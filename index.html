@@ -152,8 +152,8 @@ function drawBrainSignals(){
  const r=signalCanvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,1.6),w=Math.max(1,Math.floor(r.width*d)),h=Math.max(1,Math.floor(r.height*d));
  if(signalCanvas.width!==w||signalCanvas.height!==h){signalCanvas.width=w;signalCanvas.height=h;}
  sg.setTransform(d,0,0,d,0,0);sg.clearRect(0,0,r.width,r.height);
- if(!glReady||!$('#brainPage').classList.contains('active'))return;
  if(!signalPaused){signalClock+=.022;signalBoost*=.975;}
+ if(!glReady||!$('#brainPage').classList.contains('active'))return;
  const pts=signalNodes.map(n=>projectSignal(n,r.width,r.height));
  signalEdges.forEach(e=>{
   const a=pts[e.a],b=pts[e.b];if(!a.visible||!b.visible)return;
