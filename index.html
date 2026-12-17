@@ -328,7 +328,7 @@ $('#labImprove').onclick=async()=>{
   const raw=completion.choices?.[0]?.message?.content||'';
   const candidate=raw.replace(/^\s*```(?:javascript|js)?\s*/i,'').replace(/\s*```\s*$/,'').trim();
   if(!candidate||!candidate.includes('assessImprovement'))throw new Error('Модель не вернула полный модуль assessImprovement.');
-  if(/<\/script|\b(import|fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|document|window|eval|Function)\b/i.test(candidate))throw new Error('Код содержит запрещённые конструкции. Автосохранение отменено.');
+  if(/<\/script/i.test(candidate)||/\b(import|fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|document|window|eval)\b/i.test(candidate)||/\b(?:new\s+)?Function\s*\(/.test(candidate))throw new Error('Код содержит запрещённые конструкции. Автосохранение отменено.');
   labCode.value=candidate;labPendingAutoSave=true;
   labStatus.textContent='Новая версия создана. Автоматически запускаю изолированные тесты…';
   $('#labRun').click();
