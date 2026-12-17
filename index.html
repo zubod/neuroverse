@@ -95,13 +95,13 @@ function makeSphere(rx,ry,rz,offsetX,offsetY,offsetZ,fold){
  return{pos:new Float32Array(pos),norm,idx:new Uint16Array(idx)};
 }
 let program,objects=[],uMvp,uModel,uColor,uLight;
+function addMesh(mesh,color){let pb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.bufferData(gl.ARRAY_BUFFER,mesh.pos,gl.STATIC_DRAW);let nb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,nb);gl.bufferData(gl.ARRAY_BUFFER,mesh.norm,gl.STATIC_DRAW);let ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.idx,gl.STATIC_DRAW);objects.push({pb,nb,ib,count:mesh.idx.length,color,kind:color[0]>.7?'cerebellum':'hemisphere'})}
 if(gl){try{
 const vs='attribute vec3 p;attribute vec3 n;uniform mat4 mvp;uniform mat4 model;varying vec3 vN;varying vec3 vP;void main(){vec4 wp=model*vec4(p,1.0);vP=wp.xyz;vN=mat3(model)*n;gl_Position=mvp*vec4(p,1.0);}';
 const fs='precision mediump float;uniform vec3 color;uniform vec3 light;varying vec3 vN;varying vec3 vP;void main(){vec3 N=normalize(vN);vec3 L=normalize(light-vP);float d=max(dot(N,L),0.0);float rim=pow(1.0-max(dot(N,normalize(-vP)),0.0),2.0);vec3 c=color*(0.48+0.58*d)+vec3(0.13,0.34,0.43)*rim*0.55;gl_FragColor=vec4(c,1.0);}';
 function shader(type,src){let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
 program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vs));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
 const ap=gl.getAttribLocation(program,'p'),an=gl.getAttribLocation(program,'n');uMvp=gl.getUniformLocation(program,'mvp');uModel=gl.getUniformLocation(program,'model');uColor=gl.getUniformLocation(program,'color');uLight=gl.getUniformLocation(program,'light');
-function addMesh(mesh,color){let pb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.bufferData(gl.ARRAY_BUFFER,mesh.pos,gl.STATIC_DRAW);let nb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,nb);gl.bufferData(gl.ARRAY_BUFFER,mesh.norm,gl.STATIC_DRAW);let ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.idx,gl.STATIC_DRAW);objects.push({pb,nb,ib,count:mesh.idx.length,color,kind:color[0]>.7?'cerebellum':'hemisphere'})}
 addMesh(makeSphere(.92,1.05,.78,-.49,.08,0,true),[.72,.43,.53]);addMesh(makeSphere(.92,1.05,.78,.49,.08,0,true),[.72,.43,.53]);addMesh(makeSphere(.55,.36,.53,0,-.94,-.34,true),[.61,.36,.47]);addMesh(makeSphere(.20,.64,.22,0,-1.34,-.16,false),[.63,.40,.48]);
 gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);glReady=true;$('#gpuState').textContent='● WEBGL АКТИВЕН';
 }catch(e){console.warn('WebGL init:',e);}}
