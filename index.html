@@ -389,8 +389,9 @@ window.addEventListener('message',e=>{
 });
 function validateCandidateForServer(source){
  if(typeof source!=='string'||new TextEncoder().encode(source).length<20||new TextEncoder().encode(source).length>16384)throw new Error('Код должен занимать от 20 байт до 16 КБ.');
- const blocked=source.match(/<\/?script\b|\b(import|require|process|globalThis|global|module|exports|fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|document|window|eval|Function|setTimeout|setInterval|Worker|WebAssembly)\b/i);
+ const blocked=source.match(/<\/?script\b|\b(import|require|process|globalThis|global|module|exports|fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|document|window|eval|setTimeout|setInterval|Worker|WebAssembly)\b/i);
  if(blocked)throw new Error('Сервер отклонит запрещённую конструкцию: '+blocked[0]+'. Удали это слово даже из комментариев и строк.');
+ if(/\bnew\s+Function\s*\(/i.test(source))throw new Error('Динамическое создание исполняемого кода запрещено.');
  if(!/^\s*export\s+function\s+assessImprovement\s*\(/m.test(source))throw new Error('Нужна экспортируемая функция export function assessImprovement(input = {}).');
  if(/^\s*export\s+(?!function\s+assessImprovement\b)/m.test(source)||/^\s*import\s/m.test(source))throw new Error('Разрешён только один экспорт assessImprovement; импорты запрещены.');
 }
