@@ -92,6 +92,13 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
    <label for="labCode" style="display:block;margin:12px 0 6px;font-weight:700">agent-experiment.js</label>
    <textarea id="labCode" spellcheck="false" rows="14" style="width:100%;resize:vertical;background:#07101d;border:1px solid #30445d;border-radius:12px;padding:12px;color:#c9f5ff;font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace"></textarea>
    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="action primary" id="labImprove">✦ Улучшить себя автоматически</button><button class="action" id="labSave">Сохранить версию</button><button class="action" id="labRun">Запустить изолированный тест</button><button class="action" id="labRestore">Вернуть шаблон</button></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center">
+    <input id="labOwnerSecret" type="password" autocomplete="current-password" placeholder="Секрет владельца (только для входа)" style="flex:1;min-width:190px;background:#091321;border:1px solid #30445d;border-radius:12px;padding:11px;color:white">
+    <button class="action" id="labLogin">Войти в публикацию</button>
+    <button class="action" id="labLogout">Выйти</button>
+    <button class="action primary" id="labPublish" disabled>Сохранить проверенную версию в GitHub Preview</button>
+   </div>
+   <div id="labAuthStatus" role="status" style="font-size:11px;color:var(--muted);margin-top:7px">Публикация отключена: требуется авторизация владельца.</div>
    <div id="labStatus" role="status" style="font-size:12px;color:var(--muted);margin-top:10px">Лаборатория готова. Сначала сохрани экспериментальную версию.</div>
    <iframe id="labRunner" title="Изолированная среда тестирования" sandbox="allow-scripts" style="display:none;width:100%;height:90px;border:1px solid #30445d;border-radius:10px;margin-top:10px;background:#fff"></iframe>
    <div style="font-size:11px;color:var(--muted);margin-top:8px">Тест выполняется в отдельном sandbox iframe без доступа к DOM приложения, cookies, GitHub и серверным секретам. Результат теста не означает, что код готов к публикации.</div>
@@ -289,6 +296,53 @@ try{labState={...labState,...JSON.parse(localStorage.getItem(labKey)||'{}')}}cat
 if(typeof labState.code!=='string')labState.code=labTemplate;
 const labCode=$('#labCode'),labStatus=$('#labStatus'),labRunner=$('#labRunner');
 let labPendingAutoSave=false,labImproveBusy=false;
+let labAuthenticated=false,labLastPassedCode='';
+const labOwnerSecret=$('#labOwnerSecret'),labAuthStatus=$('#labAuthStatus'),labPublishButton=$('#labPublish');
+function refreshLabPublishButton(){
+ if(labPublishButton)labPublishButton.disabled=!labAuthenticated||!labLastPassedCode||labLastPassedCode!==labCode.value;
+}
+async function checkLabSession(){
+ try{
+  const response=await fetch('/api/agent/session',{credentials:'same-origin'});
+  const data=await response.json();
+  labAuthenticated=!!(response.ok&&data.authenticated);
+  labAuthStatus.textContent=labAuthenticated?'Авторизация активна · сессия действует до 8 часов.':'Публикация отключена: войди с секретом владельца.';
+ }catch{labAuthenticated=false;labAuthStatus.textContent='Сервер авторизации пока недоступен.'}
+ refreshLabPublishButton();
+}
+async function publishLabCode(automatic=false){
+ if(!labAuthenticated){labStatus.textContent='Сначала войди в публикацию.';return}
+ if(!labLastPassedCode||labLastPassedCode!==labCode.value){labStatus.textContent='Сначала запусти тест именно текущей версии.';return}
+ labPublishButton.disabled=true;
+ labStatus.textContent=automatic?'Тест пройден. Сохраняю экспериментальную версию в GitHub Preview…':'Отправляю проверенную версию в GitHub Preview…';
+ try{
+  const response=await fetch('/api/agent/publish',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:labCode.value})});
+  const data=await response.json();
+  if(!response.ok||!data.ok)throw new Error(data.error||'Не удалось сохранить версию.');
+  labStatus.textContent='Сохранено в GitHub: '+data.branch+'/'+data.path+' · commit '+String(data.commit||'').slice(0,7)+'. Это Preview-ветка; Production не менялся.';
+  labAuthStatus.textContent='Авторизация активна · версия сохранена в экспериментальной ветке.';
+  agentLog('Проверенная версия сохранена в GitHub Preview',data.branch+'/'+data.path+' · '+String(data.commit||'').slice(0,7));
+ }catch(error){labStatus.textContent='Публикация не выполнена: '+(error.message||String(error));}
+ finally{refreshLabPublishButton();}
+}
+$('#labLogin').onclick=async()=>{
+ const secret=labOwnerSecret.value;labOwnerSecret.value='';
+ if(!secret){labAuthStatus.textContent='Введи секрет владельца.';return}
+ try{
+  const response=await fetch('/api/agent/session',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({secret})});
+  const data=await response.json();
+  if(!response.ok||!data.authenticated)throw new Error(data.error||'Ошибка авторизации.');
+  labAuthenticated=true;labAuthStatus.textContent='Авторизация активна · секрет не сохранён в браузере.';
+ }catch(error){labAuthenticated=false;labAuthStatus.textContent='Вход не выполнен: '+(error.message||String(error));}
+ refreshLabPublishButton();
+};
+$('#labLogout').onclick=async()=>{
+ try{await fetch('/api/agent/session',{method:'DELETE',credentials:'same-origin'});}catch{}
+ labAuthenticated=false;labAuthStatus.textContent='Сессия завершена.';refreshLabPublishButton();
+};
+labPublishButton.onclick=()=>publishLabCode(false);
+labCode.addEventListener('input',refreshLabPublishButton);
+checkLabSession();
 labCode.value=labState.code;
 function saveLabState(){try{localStorage.setItem(labKey,JSON.stringify(labState))}catch(e){labStatus.textContent='Не удалось сохранить: возможно, переполнено локальное хранилище.'}}
 function renderLabHistory(){
@@ -310,8 +364,10 @@ $('#labRestore').onclick=()=>{labCode.value=labTemplate;labStatus.textContent='�
 window.addEventListener('message',e=>{
  if(e.source!==labRunner.contentWindow||!e.data||e.data.type!=='neuroverse-lab-result')return;
  const ok=!!e.data.ok;
+ labLastPassedCode=ok?labCode.value:'';
+ refreshLabPublishButton();
  labStatus.textContent=(ok?'ТЕСТ ПРОЙДЕН: ':'ОШИБКА ТЕСТА: ')+String(e.data.message||'Без подробностей');
- if(labPendingAutoSave){labPendingAutoSave=false;if(ok){saveLabVersion('Автоулучшение NEURO CORE · тест пройден');agentLog('Лабораторная версия автоматически сохранена','Код создан локальной моделью и прошёл базовый тест.');}else{agentLog('Автоулучшение не прошло тест','Неуспешная версия оставлена в редакторе и не сохранена.');}}
+ if(labPendingAutoSave){labPendingAutoSave=false;if(ok){saveLabVersion('Автоулучшение NEURO CORE · тест пройден');agentLog('Лабораторная версия автоматически сохранена','Код создан локальной моделью и прошёл базовый тест.');if(labAuthenticated)publishLabCode(true);}else{agentLog('Автоулучшение не прошло тест','Неуспешная версия оставлена в редакторе и не сохранена.');}}
 });
 $('#labImprove').onclick=async()=>{
  if(labImproveBusy||agentBusy)return;
@@ -350,7 +406,7 @@ $('#labImprove').onclick=async()=>{
  finally{labImproveBusy=false;$('#labImprove').disabled=false;}
 };
 $('#labRun').onclick=()=>{
- const code=labCode.value;if(!code.trim()){labStatus.textContent='Редактор пуст.';return}
+ const code=labCode.value;labLastPassedCode='';refreshLabPublishButton();if(!code.trim()){labStatus.textContent='Редактор пуст.';return}
  if(/<\/script/i.test(code)){labStatus.textContent='Тест остановлен: код содержит закрывающий тег script. Удали его из экспериментального файла.';return}
  const closeTag=String.fromCharCode(60)+'/script>';
  const executable=code.replace(/^\s*export\s+(?=(?:async\s+)?function\b)/gm,'');
