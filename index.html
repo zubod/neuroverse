@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEUROVERSE — интерактивный мозг</title>
+<style>
+:root{--bg:#070b14;--panel:#101827;--line:#25364d;--cyan:#6ee7f5;--violet:#a78bfa;--muted:#91a2b9;--white:#eaf3ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 35%,#14253b 0%,#080e19 48%,#050810 100%);color:var(--white);font:15px/1.5 Inter,system-ui,Arial,sans-serif;min-height:100vh}
+header{height:72px;display:flex;align-items:center;justify-content:space-between;padding:0 5vw;border-bottom:1px solid #26354a;background:#080e19cc;backdrop-filter:blur(14px);position:sticky;top:0;z-index:5}
+.brand{font-weight:800;letter-spacing:.18em}.brand span{color:var(--cyan)}nav{display:flex;gap:22px;color:var(--muted);font-size:13px}nav a{color:inherit;text-decoration:none}nav a:hover{color:var(--cyan)}
+main{max-width:1440px;margin:auto;padding:28px 4vw 50px}.intro{display:flex;justify-content:space-between;align-items:end;gap:20px;margin-bottom:20px}.eyebrow{color:var(--cyan);font-size:11px;letter-spacing:.22em;text-transform:uppercase}.intro h1{font-size:clamp(28px,4vw,48px);line-height:1.05;margin:8px 0}.intro p{color:var(--muted);max-width:620px;margin:0}.status{border:1px solid #285064;border-radius:99px;padding:8px 13px;color:#9beaf2;font-size:12px;white-space:nowrap}
+.layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,.8fr);gap:18px}.panel{background:linear-gradient(145deg,#111d2dF2,#0b1321f2);border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 60px #0005;overflow:hidden}.brain-panel{min-height:600px;position:relative}.panel-head{padding:17px 20px;border-bottom:1px solid #24344a;display:flex;justify-content:space-between;align-items:center}.panel-head strong{font-size:13px;letter-spacing:.08em}.hint{color:var(--muted);font-size:11px}#brain{width:100%;height:520px;display:block;cursor:grab}#brain:active{cursor:grabbing}.brain-overlay{position:absolute;left:20px;bottom:18px;color:#8da2bd;font-size:11px;pointer-events:none}.controls{display:flex;gap:8px}.btn{background:#15263a;border:1px solid #304760;color:#d9f6ff;padding:8px 11px;border-radius:9px;cursor:pointer;font-size:12px}.btn:hover{border-color:var(--cyan);background:#19344a}.side{display:flex;flex-direction:column;gap:18px}.info{padding:20px}.info h2{font-size:19px;margin:6px 0 8px}.info p{color:var(--muted);margin:0}.tag{display:inline-block;color:var(--cyan);background:#102c3a;border:1px solid #1d5060;border-radius:6px;padding:3px 7px;font-size:10px;letter-spacing:.1em;text-transform:uppercase}.facts{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:18px}.fact{background:#0b1523;border:1px solid #22344a;border-radius:10px;padding:11px}.fact b{display:block;font-size:18px;color:#d8f8ff}.fact small{color:var(--muted);font-size:10px}.chat{display:flex;flex-direction:column;min-height:300px}.chatlog{padding:15px;display:flex;flex-direction:column;gap:10px;max-height:230px;overflow:auto}.bubble{padding:10px 12px;border-radius:12px;background:#142338;color:#dce9f8;font-size:13px;max-width:95%}.bubble.user{align-self:flex-end;background:#173b4a}.chatform{display:flex;gap:8px;padding:12px;border-top:1px solid #24344a;margin-top:auto}.chatform input,.builder input{min-width:0;flex:1;background:#091321;border:1px solid #2b3d54;border-radius:9px;padding:10px;color:white;outline:none}.chatform input:focus,.builder input:focus{border-color:var(--cyan)}.builder{padding:18px}.builder p{color:var(--muted);font-size:12px}.module-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}.module{padding:10px 12px;background:#0b1523;border:1px solid #22344a;border-radius:9px;font-size:12px;display:flex;justify-content:space-between;gap:10px}.module button{background:none;border:0;color:#ff9eae;cursor:pointer}.builder-row{display:flex;gap:8px;margin-top:12px}.footer{color:#64758c;text-align:center;font-size:11px;padding:24px}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.brain-panel{min-height:480px}#brain{height:420px}.intro{align-items:start;flex-direction:column}nav{display:none}}
+
+/* NEURO CORE extensions */
+.core-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:18px;margin-top:18px}
+.neural-panel,.admin-panel{background:linear-gradient(145deg,#111d2df2,#0b1321f2);border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 60px #0005;overflow:hidden}
+.neural-canvas{display:block;width:100%;height:330px;background:radial-gradient(ellipse at center,#10243a 0%,#091321 70%)}
+.core-body{padding:16px 18px}
+.core-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.core-stat{background:#0b1523;border:1px solid #22344a;border-radius:10px;padding:10px}
+.core-stat b{display:block;color:#d8f8ff;font-size:17px}
+.core-stat small{color:var(--muted);font-size:10px}
+.core-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.admin-list{display:grid;gap:9px;margin-top:12px}
+.admin-user{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#0b1523;border:1px solid #22344a;border-radius:10px;padding:11px}
+.admin-user small{display:block;color:var(--muted)}
+.role{font-size:10px;letter-spacing:.08em;color:var(--cyan);border:1px solid #1d5060;border-radius:99px;padding:4px 7px;white-space:nowrap}
+.notice{border:1px solid #66532b;background:#2b2414;color:#f5d99a;padding:11px 13px;border-radius:10px;font-size:12px;margin-top:12px}
+.proposal{padding:11px;background:#0b1523;border:1px solid #22344a;border-radius:10px;margin-top:8px;font-size:12px}
+.proposal button{margin:8px 6px 0 0}
+#adminModal{position:fixed;inset:0;background:#02060ddd;z-index:20;display:none;align-items:center;justify-content:center;padding:20px}
+#adminModal.open{display:flex}
+.modal-card{width:min(440px,100%);background:#101827;border:1px solid #34516a;border-radius:16px;padding:22px;box-shadow:0 20px 80px #000b}
+.modal-card input{width:100%;background:#091321;border:1px solid #2b3d54;border-radius:9px;padding:11px;color:white;margin:6px 0 12px}
+.modal-card label{font-size:12px;color:#aabbd0}
+.credential{background:#07101c;border:1px dashed #477087;border-radius:9px;padding:12px;word-break:break-all;color:#a8f3fa;font-family:monospace;margin:10px 0}
+@media(max-width:900px){.core-grid{grid-template-columns:1fr}}
+
+</style>
+</head>
+<body>
+<header><div class="brand">NEURO<span>VERSE</span></div><nav><a href="#explore">Исследование</a><a href="#dialog">Диалог</a><a href="#growth">Развитие</a></nav><div class="status">● НЕЙРОСИСТЕМА АКТИВНА</div></header>
+<main>
+<section class="intro"><div><div class="eyebrow">Интерактивная лаборатория · v 0.1</div><h1>Исследуй свой разум.</h1><p>Вращай трёхмерную модель, выбирай области и изучай, как устроен человеческий мозг. Это интерактивный демонстрационный макет.</p></div><div class="status">3D / REAL-TIME</div></section>
+<div class="layout">
+<section class="panel brain-panel" id="explore">
+ <div class="panel-head"><strong>АНАТОМИЧЕСКАЯ МОДЕЛЬ</strong><div class="controls"><button class="btn" id="reset">Сбросить вид</button><button class="btn" id="glow">Подсветка: вкл.</button></div></div>
+ <canvas id="brain"></canvas><div class="brain-overlay">Перетаскивай — вращение · Колесо — масштаб · Нажми на область — информация</div>
+</section>
+<aside class="side">
+ <section class="panel info"><span class="tag" id="regionTag">Обзор</span><h2 id="regionTitle">Человеческий мозг</h2><p id="regionText">Сложная система, которая обрабатывает ощущения, управляет движением, формирует память и поддерживает мышление. Выбери подсвеченную область модели.</p><div class="facts"><div class="fact"><b>≈ 86 млрд</b><small>нейронов (оценка)</small></div><div class="fact"><b>2</b><small>полушария</small></div><div class="fact"><b>~1,3 кг</b><small>средняя масса у взрослого</small></div><div class="fact"><b>24/7</b><small>активность мозга</small></div></div></section>
+ <section class="panel chat" id="dialog"><div class="panel-head"><strong>ДИАЛОГ С НЕЙРОСИСТЕМОЙ</strong><span class="hint">демо-режим</span></div><div class="chatlog" id="chatlog"><div class="bubble">Привет. Я демонстрационный интерфейс NEUROVERSE. Спроси меня о мозге или выбери область на модели.</div></div><form class="chatform" id="chatform"><input id="question" placeholder="Например: за что отвечает мозжечок?" autocomplete="off"><button class="btn">Отправить</button></form></section>
+ <section class="panel builder" id="growth"><span class="tag">Лаборатория идей</span><h2 style="margin:8px 0">Развитие сайта</h2><p>Добавляй собственные заметки и идеи модулей. Они сохраняются в этом браузере. Автономное изменение кода и ответы настоящей ИИ-модели требуют подключения сервера и API.</p><div class="builder-row"><input id="moduleInput" placeholder="Название новой идеи…"><button class="btn" id="addModule">Добавить</button></div><div class="module-list" id="modules"></div></section>
+</aside>
+</div>
+<section class="core-grid" id="neurocore">
+  <section class="neural-panel">
+    <div class="panel-head"><strong>NEURO CORE · НЕЙРОННАЯ СЕТЬ</strong><span class="hint" id="coreState">обучение активно</span></div>
+    <canvas id="neuralCanvas" class="neural-canvas" aria-label="Визуализация искусственной нейронной сети"></canvas>
+    <div class="core-body">
+      <p class="hint">Экспериментальная модель: импульсы, синаптические веса, пластичность, затухание связей и стабилизация активности.</p>
+      <div class="core-stats">
+        <div class="core-stat"><b id="neuronCount">64</b><small>нейронов модели</small></div>
+        <div class="core-stat"><b id="synapseCount">—</b><small>связей</small></div>
+        <div class="core-stat"><b id="learningCount">0</b><small>циклов адаптации</small></div>
+      </div>
+      <div class="core-actions">
+        <button class="btn" id="stimulateCore">Подать импульс</button>
+        <button class="btn" id="pauseCore">Приостановить</button>
+        <button class="btn" id="resetCore">Сбросить обучение</button>
+      </div>
+    </div>
+  </section>
+  <section class="admin-panel" id="administration">
+    <div class="panel-head"><strong>ЦЕНТР УПРАВЛЕНИЯ</strong><button class="btn" id="adminLogin">Войти</button></div>
+    <div class="core-body">
+      <span class="tag">Иерархия системы</span>
+      <h2 style="margin:8px 0">Администраторы NEUROVERSE</h2>
+      <div class="admin-list">
+        <div class="admin-user"><div><b>Главный администратор</b><small>Владелец проекта · полный контроль после серверной настройки</small></div><span class="role">OWNER</span></div>
+        <div class="admin-user"><div><b>NEURO CORE</b><small>Внутренний агент · анализ и предложения по развитию</small></div><span class="role">AI CORE</span></div>
+        <div class="admin-user"><div><b>ChatGPT integration</b><small>Технический помощник · ожидает подключения серверного API</small></div><span class="role">PENDING</span></div>
+      </div>
+      <div class="notice">Это локальный демонстрационный режим. Роли и вход в этом HTML не являются защищённой системой доступа. Для реального сайта нужны серверная авторизация, база данных и безопасное хранение секретов.</div>
+      <div id="adminWorkspace" hidden>
+        <h3 style="margin:18px 0 6px">Рабочая область администратора</h3>
+        <p class="hint">Мозг может предлагать улучшения. Внедрение произвольного кода отключено: каждое изменение требует проверки и отдельного развёртывания.</p>
+        <div id="proposals"></div>
+        <div class="core-actions"><button class="btn" id="makeProposal">Попросить NEURO CORE придумать улучшение</button><button class="btn" id="adminLogout">Выйти</button></div>
+      </div>
+    </div>
+  </section>
+</section>
+<div id="adminModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal-card">
+    <h2 id="modalTitle">Доступ администратора</h2>
+    <div id="setupArea">
+      <p class="hint">Первый запуск: создайте локальные демонстрационные учётные данные главного администратора. Пароль будет создан случайно и показан один раз.</p>
+      <button class="btn" id="createOwner">Создать учётную запись владельца</button>
+      <div id="newCredentials" hidden></div>
+    </div>
+    <div id="loginArea" hidden>
+      <label for="ownerLogin">Логин</label><input id="ownerLogin" autocomplete="username" placeholder="Логин">
+      <label for="ownerPassword">Пароль</label><input id="ownerPassword" type="password" autocomplete="current-password" placeholder="Пароль">
+      <button class="btn" id="submitLogin">Войти</button>
+    </div>
+    <p class="hint" id="authMessage" aria-live="polite"></p>
+    <button class="btn" id="closeModal">Закрыть</button>
+  </div>
+</div>
+
+<div class="footer">NEUROVERSE · Учебная визуализация, не медицинский инструмент</div>
+</main>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const canvas=document.querySelector('#brain'), renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize(canvas.clientWidth,canvas.clientHeight,false); renderer.outputColorSpace=THREE.SRGBColorSpace;
+const scene=new THREE.Scene(); const camera=new THREE.PerspectiveCamera(34,canvas.clientWidth/canvas.clientHeight,.1,100); camera.position.set(0,0,8.5);
+scene.add(new THREE.AmbientLight(0x9eb8dc,2.1)); const key=new THREE.DirectionalLight(0xd7f2ff,3.2);key.position.set(3,4,5);scene.add(key);const rim=new THREE.PointLight(0x39cce8,45,20);rim.position.set(-4,-1,3);scene.add(rim);
+const root=new THREE.Group();scene.add(root);
+const brainMat=new THREE.MeshStandardMaterial({color:0xb98e9a,roughness:.82,metalness:.02});
+const highlightMat=new THREE.MeshStandardMaterial({color:0x55dff2,roughness:.55,emissive:0x0c5d72,emissiveIntensity:.65});
+const hemiGroups=[];
+function brainSurface(side){
+ const geo=new THREE.SphereGeometry(1,112,84);const p=geo.attributes.position;
+ for(let i=0;i<p.count;i++){
+  let x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+  const a=Math.atan2(z,x), lat=Math.asin(y);
+  const folds=Math.sin(a*17+lat*8)*.026+Math.sin(a*29-lat*13)*.014+Math.sin(a*43+lat*19)*.007;
+  const broad=Math.sin(a*7+lat*5)*.018;
+  const scale=1+folds+broad;
+  p.setXYZ(i,x*scale,y*scale,z*scale);
+ }
+ geo.computeVertexNormals();
+ const mesh=new THREE.Mesh(geo,brainMat.clone());mesh.scale.set(.98,1.13,1.22);mesh.position.x=side*.57;mesh.position.z=.04;
+ mesh.userData.region=side<0?'Левое полушарие':'Правое полушарие';mesh.userData.desc=side<0?'Левое и правое полушария работают совместно. У многих людей левое полушарие сильнее связано с языковой обработкой, но функции распределены сложнее, чем популярная схема «логика против творчества».':'Правое полушарие участвует в пространственной обработке, внимании и многих других функциях. Оно постоянно обменивается информацией с левым полушарием.';
+ root.add(mesh);hemiGroups.push(mesh);
+ // Curved raised gyri lines over the hemisphere for a more anatomical surface impression.
+ const ridgeMat=new THREE.MeshStandardMaterial({color:0xd5aab0,roughness:.9});
+ for(let j=0;j<19;j++){
+  const pts=[];const v=-.88+j*.098;
+  for(let k=0;k<=50;k++){const t=-1.35+k/50*2.7;const xx=side*(.57+v*.49);const yy=Math.sin(t)*.72;const zz=Math.cos(t)*.84;
+   if(side*xx>0)pts.push(new THREE.Vector3(xx,yy,zz+.05));}
+  if(pts.length>2){const curve=new THREE.CatmullRomCurve3(pts);const tube=new THREE.Mesh(new THREE.TubeGeometry(curve,48,.018,5,false),ridgeMat);root.add(tube);}
+ }
+}
+brainSurface(-1);brainSurface(1);
+// Cerebellum and brain stem
+const cereb=new THREE.Mesh(new THREE.SphereGeometry(.48,48,36),new THREE.MeshStandardMaterial({color:0x98717f,roughness:.9}));cereb.scale.set(1.25,.72,.8);cereb.position.set(0,-.93,-.7);cereb.userData.region='Мозжечок';cereb.userData.desc='Мозжечок участвует в координации движений, равновесии, моторном обучении и точной настройке действий.';root.add(cereb);
+const stem=new THREE.Mesh(new THREE.CapsuleGeometry(.19,.85,8,16),new THREE.MeshStandardMaterial({color:0x9d7883,roughness:.9}));stem.position.set(0,-1.25,-.25);stem.rotation.x=-.15;stem.userData.region='Ствол мозга';stem.userData.desc='Ствол мозга связывает головной мозг со спинным и участвует в регуляции жизненно важных функций, включая дыхание, сердечный ритм и уровень бодрствования.';root.add(stem);
+const midline=new THREE.Mesh(new THREE.BoxGeometry(.035,1.7,.04),new THREE.MeshBasicMaterial({color:0x542f47}));midline.position.set(0,.1,1.05);root.add(midline);
+let glow=true;const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();let dragging=false,lastX=0,lastY=0;
+canvas.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener('pointerup',()=>dragging=false);canvas.addEventListener('pointermove',e=>{if(dragging){root.rotation.y+=(e.clientX-lastX)*.008;root.rotation.x+=(e.clientY-lastY)*.008;lastX=e.clientX;lastY=e.clientY}});
+canvas.addEventListener('wheel',e=>{camera.position.z=Math.max(5,Math.min(12,camera.position.z+e.deltaY*.006));e.preventDefault()},{passive:false});
+canvas.addEventListener('click',e=>{const r=canvas.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;raycaster.setFromCamera(pointer,camera);const hit=raycaster.intersectObjects(root.children,true)[0];if(hit){let o=hit.object;while(o&&!o.userData.region)o=o.parent;if(o?.userData.region)showRegion(o.userData.region,o.userData.desc)}});
+function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(canvas);
+document.querySelector('#reset').onclick=()=>{root.rotation.set(0,0,0);camera.position.set(0,0,8.5)};
+document.querySelector('#glow').onclick=()=>{glow=!glow;rim.intensity=glow?45:0;document.querySelector('#glow').textContent='Подсветка: '+(glow?'вкл.':'выкл.')};
+function animate(){requestAnimationFrame(animate);if(!dragging)root.rotation.y+=.0015;renderer.render(scene,camera)}animate();
+function showRegion(title,desc){document.querySelector('#regionTitle').textContent=title;document.querySelector('#regionText').textContent=desc;document.querySelector('#regionTag').textContent='Выбранная область'}
+const log=document.querySelector('#chatlog');function reply(q){window.neuroverseStimulate?.(q);const s=q.toLowerCase();if(s.includes('мозжеч'))return 'Мозжечок помогает координировать движения, удерживать равновесие и осваивать двигательные навыки.';if(s.includes('памят'))return 'Память не хранится в одной точке: в ней участвуют распределённые сети, включая гиппокамп и области коры.';if(s.includes('эмоц'))return 'Эмоции связаны с работой распределённых сетей мозга и тела; миндалина — одна из важных, но не единственная их частей.';if(s.includes('лев')||s.includes('прав'))return 'Полушария специализируются на некоторых задачах, но постоянно взаимодействуют. Деление на «логическое» и «творческое» слишком упрощает реальность.';if(s.includes('нейрон'))return 'Нейроны — возбудимые клетки, которые передают и обрабатывают информацию с помощью электрических и химических сигналов.';if(s.includes('ствол'))return 'Ствол мозга участвует в регуляции дыхания, сердечного ритма, бодрствования и передаче сигналов между мозгом и телом.';return 'Я пока работаю в демонстрационном режиме и знаю несколько базовых тем о мозге. Для свободного диалога подключи языковую модель через защищённый серверный API.'}
+document.querySelector('#chatform').addEventListener('submit',e=>{e.preventDefault();const input=document.querySelector('#question'),q=input.value.trim();if(!q)return;const u=document.createElement('div');u.className='bubble user';u.textContent=q;log.append(u);input.value='';setTimeout(()=>{const a=document.createElement('div');a.className='bubble';a.textContent=reply(q);log.append(a);log.scrollTop=log.scrollHeight},250);log.scrollTop=log.scrollHeight});
+const modules=document.querySelector('#modules'),key='neuroverse-modules';let saved=[];try{saved=JSON.parse(localStorage.getItem(key)||'[]')}catch{}
+function renderModules(){modules.innerHTML='';saved.forEach((v,i)=>{const row=document.createElement('div');row.className='module';const name=document.createElement('span');name.textContent=v;const del=document.createElement('button');del.textContent='Удалить';del.onclick=()=>{saved.splice(i,1);persist()};row.append(name,del);modules.append(row)})}
+function persist(){localStorage.setItem(key,JSON.stringify(saved));renderModules()}
+document.querySelector('#addModule').onclick=()=>{const inp=document.querySelector('#moduleInput'),v=inp.value.trim();if(v){saved.push(v);inp.value='';persist()}};document.querySelector('#moduleInput').addEventListener('keydown',e=>{if(e.key==='Enter')document.querySelector('#addModule').click()});renderModules();
+
+// ---------------- NEURO CORE: experimental adaptive neural simulation ----------------
+(()=>{
+ const canvas=document.getElementById('neuralCanvas');
+ if(!canvas) return;
+ const ctx=canvas.getContext('2d');
+ const N=64, nodes=[], edges=[];
+ let running=true, cycles=0, tick=0;
+ for(let i=0;i<N;i++){
+   const layer=Math.floor(i/16), slot=i%16;
+   nodes.push({x:.08+layer*.28+(Math.random()-.5)*.07,y:.08+(slot/15)*.84+(Math.random()-.5)*.025,
+     activation:Math.random()*.08, bias:Math.random()*.12, refractory:0});
+ }
+ // Sparse feed-forward links with a few recurrent links.
+ nodes.forEach((node,i)=>{
+   const layer=Math.floor(i/16);
+   if(layer<3){
+     for(let k=0;k<5;k++){
+       const target=(layer+1)*16+Math.floor(Math.random()*16);
+       edges.push({a:i,b:target,w:(Math.random()-.5)*.8,trace:0});
+     }
+   }
+   if(Math.random()<.14){
+     const target=Math.floor(Math.random()*N);
+     if(target!==i) edges.push({a:i,b:target,w:(Math.random()-.5)*.35,trace:0});
+   }
+ });
+ document.getElementById('synapseCount').textContent=edges.length;
+ const resize=()=>{
+   const r=canvas.getBoundingClientRect(), dpr=Math.min(devicePixelRatio||1,2);
+   canvas.width=Math.max(1,Math.floor(r.width*dpr));canvas.height=Math.max(1,Math.floor(r.height*dpr));
+   ctx.setTransform(dpr,0,0,dpr,0,0);
+ };
+ new ResizeObserver(resize).observe(canvas); resize();
+ function pulse(index,strength=1){if(nodes[index]) nodes[index].activation=Math.min(1,nodes[index].activation+strength)}
+ function step(){
+   const incoming=new Float32Array(N);
+   edges.forEach(e=>{
+     const signal=nodes[e.a].activation;
+     incoming[e.b]+=signal*e.w;
+     // Eligibility trace: recent co-activation can change synaptic strength.
+     e.trace=e.trace*.985+signal*nodes[e.b].activation*.015;
+     e.w=Math.max(-1,Math.min(1,e.w+e.trace*.0008));
+   });
+   nodes.forEach((n,i)=>{
+     const raw=incoming[i]+n.bias;
+     const target=1/(1+Math.exp(-5*(raw-.25)));
+     n.activation=n.refractory>0? n.activation*.5 : n.activation*.76+target*.24;
+     if(n.activation>.82){n.refractory=3;n.activation=.55}
+     else if(n.refractory>0)n.refractory--;
+     // Homeostatic decay prevents runaway activation.
+     n.activation=Math.max(0,Math.min(1,n.activation*.994));
+   });
+   if(tick%30===0){cycles++;document.getElementById('learningCount').textContent=cycles}
+ }
+ function draw(){
+   const w=canvas.clientWidth,h=canvas.clientHeight;ctx.clearRect(0,0,w,h);
+   edges.forEach(e=>{
+     const a=nodes[e.a],b=nodes[e.b],act=Math.max(a.activation,b.activation);
+     ctx.beginPath();ctx.moveTo(a.x*w,a.y*h);ctx.lineTo(b.x*w,b.y*h);
+     ctx.strokeStyle=`rgba(${e.w>=0?'83,220,239':'167,139,250'},${.08+act*.55})`;
+     ctx.lineWidth=.35+Math.abs(e.w)*1.1+act;ctx.stroke();
+   });
+   nodes.forEach(n=>{
+     const x=n.x*w,y=n.y*h,r=2.2+n.activation*4;
+     ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);
+     ctx.fillStyle=n.activation>.35?'#8ff5ff':'#58718d';ctx.shadowBlur=n.activation*18;ctx.shadowColor='#55dff2';ctx.fill();ctx.shadowBlur=0;
+   });
+ }
+ function frame(){if(running){step();tick++}draw();requestAnimationFrame(frame)}
+ frame();
+ document.getElementById('stimulateCore').onclick=()=>{for(let i=0;i<16;i++)pulse(i,Math.random()*.9+.2)};
+ document.getElementById('pauseCore').onclick=e=>{running=!running;e.currentTarget.textContent=running?'Приостановить':'Продолжить';document.getElementById('coreState').textContent=running?'обучение активно':'пауза'};
+ document.getElementById('resetCore').onclick=()=>{nodes.forEach(n=>{n.activation=0;n.bias=Math.random()*.12});edges.forEach(e=>{e.w=(Math.random()-.5)*.8;e.trace=0});cycles=0;document.getElementById('learningCount').textContent='0';};
+ // Small local associative memory: prompts stimulate a repeatable pattern.
+ window.neuroverseStimulate=(text)=>{
+   const hash=[...text].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);
+   for(let j=0;j<8;j++)pulse((hash+j*13)%N,.55);
+ };
+})();
+
+// ---------------- Local prototype admin: not production authentication ----------------
+(()=>{
+ const modal=document.getElementById('adminModal'), setup=document.getElementById('setupArea'), login=document.getElementById('loginArea');
+ const workspace=document.getElementById('adminWorkspace'), message=document.getElementById('authMessage');
+ const open=()=>{modal.classList.add('open');const has=!!localStorage.getItem('nv_owner_hash');setup.hidden=has;login.hidden=!has;message.textContent='';};
+ const close=()=>modal.classList.remove('open');
+ const hash=async s=>{const bytes=new TextEncoder().encode(s);const digest=await crypto.subtle.digest('SHA-256',bytes);return [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,'0')).join('')};
+ document.getElementById('adminLogin').onclick=open;
+ document.getElementById('closeModal').onclick=close;
+ document.getElementById('createOwner').onclick=async()=>{
+   const chars='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
+   const random=new Uint8Array(24);crypto.getRandomValues(random);
+   const password=[...random].map(x=>chars[x%chars.length]).join('');
+   const username='neuro-owner';
+   localStorage.setItem('nv_owner_name',username);
+   localStorage.setItem('nv_owner_hash',await hash(password));
+   const box=document.getElementById('newCredentials');box.hidden=false;
+   box.innerHTML='<p><b>Сохраните эти данные сейчас:</b></p><div class="credential">Логин: '+username+'<br>Пароль: '+password+'</div><p class="hint">Пароль больше не будет показан. Это только локальный прототип — не используйте его как защиту публичного сайта.</p>';
+   setup.hidden=true;login.hidden=false;
+   document.getElementById('ownerLogin').value=username;
+   document.getElementById('ownerPassword').value=password;
+ };
+ document.getElementById('submitLogin').onclick=async()=>{
+   const u=document.getElementById('ownerLogin').value.trim(),p=document.getElementById('ownerPassword').value;
+   if(u===localStorage.getItem('nv_owner_name') && await hash(p)===localStorage.getItem('nv_owner_hash')){
+     workspace.hidden=false;close();renderProposals();
+   }else message.textContent='Неверный логин или пароль.';
+ };
+ document.getElementById('adminLogout').onclick=()=>workspace.hidden=true;
+ const ideas=[
+  ['Память связей','Добавить долговременную ассоциативную память с поиском по смысловым связям.'],
+  ['Лаборатория гипотез','Создать песочницу, где новые функции тестируются без влияния на рабочий сайт.'],
+  ['Панель обучения','Показывать динамику синаптических весов, качество ответов и историю обратной связи.'],
+  ['Модуль объяснений','Добавить режим, в котором NEURO CORE объясняет, почему предложил конкретное изменение.']
+ ];
+ let proposals=JSON.parse(localStorage.getItem('nv_proposals')||'[]');
+ function renderProposals(){
+   const root=document.getElementById('proposals');root.innerHTML='';
+   if(!proposals.length)root.innerHTML='<p class="hint">Пока нет предложений.</p>';
+   proposals.forEach((p,i)=>{
+     const el=document.createElement('div');el.className='proposal';
+     const title=document.createElement('b');title.textContent=p.title;
+     const desc=document.createElement('p');desc.textContent=p.desc;
+     const status=document.createElement('span');status.className='role';status.textContent=p.status;
+     el.append(title,desc,status);
+     if(p.status==='ОЖИДАЕТ РЕШЕНИЯ'){
+       const approve=document.createElement('button');approve.className='btn';approve.textContent='Одобрить идею';
+       approve.onclick=()=>{p.status='ОДОБРЕНО · НУЖНА РАЗРАБОТКА';save();};
+       const reject=document.createElement('button');reject.className='btn';reject.textContent='Отклонить';
+       reject.onclick=()=>{p.status='ОТКЛОНЕНО';save();};
+       el.append(approve,reject);
+     }
+     root.append(el);
+   });
+ }
+ function save(){localStorage.setItem('nv_proposals',JSON.stringify(proposals));renderProposals()}
+ document.getElementById('makeProposal').onclick=()=>{
+   const idea=ideas[Math.floor(Math.random()*ideas.length)];
+   proposals.unshift({title:idea[0],desc:idea[1],status:'ОЖИДАЕТ РЕШЕНИЯ'});
+   save();
+ };
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+})();
+
+</script>
+</body></html>
