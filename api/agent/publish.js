@@ -45,8 +45,9 @@ function validateSource(source) {
   if (typeof source !== "string" || Buffer.byteLength(source, "utf8") < 20 || Buffer.byteLength(source, "utf8") > MAX_BYTES) {
     throw new Error("Код должен занимать от 20 байт до 16 КБ.");
   }
-  if (/<\/?script\b|\b(import|require|process|globalThis|global|module|exports|fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|document|window|eval|Function|setTimeout|setInterval|Worker|WebAssembly)\b/i.test(source)) {
-    throw new Error("Код содержит запрещённую конструкцию.");
+  const blocked = source.match(/<\/?script\b|\b(import|require|process|globalThis|global|module|exports|fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|document|window|eval|Function|setTimeout|setInterval|Worker|WebAssembly)\b/i);
+  if (blocked) {
+    throw new Error("Код содержит запрещённую конструкцию: " + blocked[0] + ". Удали это упоминание или проверь комментарии/строки.");
   }
   if (!/^\s*export\s+function\s+assessImprovement\s*\(/m.test(source)) {
     throw new Error("Нужна экспортируемая функция assessImprovement(input = {}).");
