@@ -420,7 +420,7 @@ $('#labImprove').onclick=async()=>{
     {role:'system',content:'Ты — автономный JavaScript-инженер NEURO CORE. Верни ТОЛЬКО полный исходник модуля, без Markdown. Обязательная сигнатура: export function assessImprovement(input = {}) { ... }. Верни ровно один экспорт этой функции. Сохрани результат {status,checks,recommendation}; status должен быть ready-for-review при корректных данных. Код должен проходить серверную проверку. ЗАПРЕЩЁННЫЕ СЛОВА И КОНСТРУКЦИИ — не используй их нигде, даже в комментариях и строках: script, import, require, process, globalThis, global, module, exports, fetch, XMLHttpRequest, WebSocket, localStorage, sessionStorage, document, window, eval, Function, setTimeout, setInterval, Worker, WebAssembly. Не используй сеть, DOM, хранилища, таймеры, динамическое выполнение или доступ к окружению. Не добавляй других экспортов.'},
     {role:'user',content:(attempt===1?'Улучши этот экспериментальный модуль.':'Исправь предыдущий вариант с учётом ошибки проверки ниже. Верни полный исправленный исходник.')+'\n\nТекущая версия:\n'+current.slice(0,12000)+'\n\nОшибка предыдущей попытки:\n'+(lastError||'Нет. Сохрани базовые проверки goal и memory не более 100 элементов.')}
    ];
-   const completion=await engine.chat.completions.create({messages,temperature:0.15,max_tokens:1500});
+   const completion=await createLocalCompletion({messages,temperature:0.15,max_tokens:1500});
    const raw=completion.choices?.[0]?.message?.content||'';
    const candidate=raw.replace(/^\s*```(?:javascript|js)?\s*/i,'').replace(/\s*```\s*$/,'').trim();
    try{
@@ -489,6 +489,27 @@ async function loadLocalAgentModel(){
  })();
  try{return await agentEnginePromise}finally{agentEnginePromise=null}
 }
+function isDisposedModelError(error){
+ const message=String(error&&error.message||error||'');
+ return /object has already been disposed|disposed|device lost|device was lost|gpu.*destroyed|destroyed.*device/i.test(message);
+}
+async function createLocalCompletion(options){
+ let lastError;
+ for(let attempt=0;attempt<2;attempt++){
+  const engine=await loadLocalAgentModel();
+  try{return await engine.chat.completions.create(options)}
+  catch(error){
+   lastError=error;
+   if(!isDisposedModelError(error)||attempt>0)throw error;
+   agentEngine=null;
+   agentEnginePromise=null;
+   setAgentConnection('ПЕРЕЗАПУСК ЛОКАЛЬНОЙ МОДЕЛИ');
+   setAgentStatus('GPU-контекст был освобождён. Перезагружаю локальную модель и повторяю запрос…');
+   agentLog('Перезапуск локальной модели','Обнаружен освобождённый GPU-контекст; выполняется повторная загрузка.');
+  }
+ }
+ throw lastError||new Error('Не удалось восстановить локальную модель.');
+}
 function parseAgentPlan(raw){
  const clean=raw.replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'').trim();
  try{return JSON.parse(clean)}catch{}
@@ -511,7 +532,7 @@ $('#agentStart').onclick=async()=>{
    recentArtifacts:agentMemory.artifacts.slice(-5).map(x=>({title:x.title,kind:x.kind,content:String(x.content||'').slice(0,1200)})),
    previousCycles:agentMemory.cycles
   };
-  const completion=await engine.chat.completions.create({
+  const completion=await createLocalCompletion({
    messages:[
     {role:'system',content:'Ты — планирующее ядро собственного агента NEURO CORE проекта NEUROVERSE. Работай как инженерный исследователь. Предлагай реалистичные следующие шаги, не утверждай, что выполнил действия вне браузера. Верни только корректный JSON без Markdown по схеме: {"summary":"краткий итог","tasks":[{"title":"задача","detail":"что сделать","priority":"high|normal|low"}],"artifact_title":"название результата","artifact_content":"подробный план, спецификация или исследовательская заметка"}. До 4 задач. Артефакт должен содержать конкретные действия и критерии результата. Учитывай предыдущую локальную память.'},
     {role:'user',content:'Цель сессии: '+goal+'\n\nЛокальная память: '+JSON.stringify(memoryBrief)}
