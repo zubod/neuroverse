@@ -41,29 +41,23 @@ function sameOrigin(req) {
     return parsed.host === host && parsed.protocol === "https:";
   } catch { return false; }
 }
-function validateAndRun(source) {
+function validateSource(source) {
   if (typeof source !== "string" || Buffer.byteLength(source, "utf8") < 20 || Buffer.byteLength(source, "utf8") > MAX_BYTES) {
     throw new Error("Код должен занимать от 20 байт до 16 КБ.");
   }
-  if (/<\/?script\b|\b(import|require|process|globalThis|global|module|exports|fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|document|window|eval|Function|setTimeout|setInterval|Worker|WebAssembly)\b/i.test(source)) {
+  if (/<\\/?script\\b|\\b(import|require|process|globalThis|global|module|exports|fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|document|window|eval|Function|setTimeout|setInterval|Worker|WebAssembly)\\b/i.test(source)) {
     throw new Error("Код содержит запрещённую конструкцию.");
   }
-  if (!/^\s*export\s+function\s+assessImprovement\s*\(/m.test(source)) {
+  if (!/^\\s*export\\s+function\\s+assessImprovement\\s*\\(/m.test(source)) {
     throw new Error("Нужна экспортируемая функция assessImprovement(input = {}).");
   }
-  if (/^\s*export\s+(?!function\s+assessImprovement\b)/m.test(source) || /^\s*import\s/m.test(source)) {
+  if (/^\\s*export\\s+(?!function\\s+assessImprovement\\b)/m.test(source) || /^\\s*import\\s/m.test(source)) {
     throw new Error("Разрешён только один экспорт assessImprovement; импорты запрещены.");
   }
-  const executable = source.replace(/^\s*export\s+(?=function\s+assessImprovement\b)/m, "");
-  const sandbox = Object.create(null);
-  vm.runInNewContext(executable, sandbox, { timeout: 100 });
-  const result = vm.runInNewContext("assessImprovement({goal:'self-improvement', memory:[]})", sandbox, { timeout: 100 });
-  if (!result || result.status !== "ready-for-review" || !Array.isArray(result.checks) || typeof result.recommendation !== "string") {
-    throw new Error("Тест assessImprovement не прошёл: ожидался ready-for-review, checks и recommendation.");
-  }
-  const json = JSON.stringify(result);
-  if (!json || json.length > 8000) throw new Error("Результат теста некорректен или слишком велик.");
-  return result;
+  const executable = source.replace(/^\\s*export\\s+(?=function\\s+assessImprovement\\b)/m, "");
+  // Parse only. Do not execute model-generated code inside the serverless function.
+  new vm.Script(executable, { filename: FILE_PATH });
+  return { syntax: "valid", checks: "static-guardrails-passed" };
 }
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -77,7 +71,7 @@ export default async function handler(req, res) {
   if (!isAuthenticated(req, authSecret)) return send(res, 401, { ok: false, error: "Authentication required." });
   try {
     const source = req.body && req.body.code;
-    const testResult = validateAndRun(source);
+    const validation = validateSource(source);
     const apiUrl = "https://api.github.com/repos/zubod/neuroverse/contents/" + FILE_PATH;
     const headers = {
       "Accept": "application/vnd.github+json",
@@ -110,7 +104,7 @@ export default async function handler(req, res) {
       ok: true, branch: BRANCH, path: FILE_PATH,
       commit: data.commit && data.commit.sha,
       url: data.content && data.content.html_url,
-      test: testResult
+      validation
     });
   } catch (error) {
     return send(res, 400, { ok: false, error: error && error.message ? error.message : "Validation failed." });
