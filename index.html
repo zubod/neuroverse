@@ -312,8 +312,9 @@ window.addEventListener('message',e=>{
 });
 $('#labRun').onclick=()=>{
  const code=labCode.value;if(!code.trim()){labStatus.textContent='Редактор пуст.';return}
- const safeCode=code.replace(/<\/script/gi,'<\\/script');
- const srcdoc='<!doctype html><meta charset="utf-8"><script>onerror=(m)=>parent.postMessage({type:"neuroverse-lab-result",ok:false,message:String(m)},"*");<\\/script><script type="module">try{'+safeCode+';parent.postMessage({type:"neuroverse-lab-result",ok:true,message:"Модуль выполнен без необработанных ошибок."},"*")}catch(e){parent.postMessage({type:"neuroverse-lab-result",ok:false,message:e&&e.message||String(e)},"*")}<\\/script>';
+ if(/<\/script/i.test(code)){labStatus.textContent='Тест остановлен: код содержит закрывающий тег script. Удали его из экспериментального файла.';return}
+ const closeTag=String.fromCharCode(60)+'/script>';
+ const srcdoc='<!doctype html><meta charset="utf-8"><script type="module">try{'+code+';parent.postMessage({type:"neuroverse-lab-result",ok:true,message:"Модуль выполнен без необработанных ошибок."},"*")}catch(e){parent.postMessage({type:"neuroverse-lab-result",ok:false,message:e&&e.message||String(e)},"*")}'+closeTag;
  labRunner.style.display='block';labStatus.textContent='Запускаем код в изолированном iframe…';labRunner.srcdoc=srcdoc;
 };
 renderLabHistory();
