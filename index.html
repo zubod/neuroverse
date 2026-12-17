@@ -33,39 +33,33 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
 </section>
 <section class="page" id="corePage"><div class="page-head"><div class="eyebrow">Экспериментальная модель</div><h2>NEURO CORE</h2><p>Визуализация искусственной сети с импульсами и адаптацией связей.</p></div><div class="card"><div class="section-title"><h2>Нейронная сеть</h2><span id="coreStatus">АКТИВНА</span></div><canvas id="network" class="network"></canvas><div class="stats" style="padding:0 15px 14px"><div class="stat"><b>64</b><small>нейрона</small></div><div class="stat"><b id="synapses">—</b><small>связи</small></div><div class="stat"><b id="cycles">0</b><small>циклы</small></div></div><div class="network-controls"><button class="action primary" id="stimulate">Подать импульс</button><button class="action" id="pause">Пауза</button><button class="action" id="clearNetwork">Сбросить</button></div><div class="note">Это программная демонстрация принципов нейронной сети, а не биологический мозг или сознательная система.</div></div></section>
 <section class="page" id="sandboxPage">
- <div class="page-head"><div class="eyebrow">Творческая среда NEURO CORE</div><h2>Песочница</h2><p>Создание 3D-объектов, написание программного кода и проектирование архитектуры собственной языковой модели.</p></div>
+ <div class="page-head"><div class="eyebrow">Автономная лаборатория NEURO CORE</div><h2>Песочница</h2><p>Личное рабочее пространство NEURO CORE. Пользователь наблюдает за ходом экспериментов, а не управляет ими.</p></div>
  <div class="card">
-  <div class="section-title"><h2>Мастерская</h2><span>ТРИ ИНСТРУМЕНТА</span></div>
-  <div class="network-controls" style="padding-top:12px">
-   <button class="action primary" data-sbtab="model">3D-модели</button><button class="action" data-sbtab="code">Редактор кода</button><button class="action" data-sbtab="llm">Языковая модель</button>
-  </div>
-  <div id="sbModel" class="sbtool">
-   <div class="info"><h3>3D-конструктор</h3><p>Создавай процедурные объекты и вращай их пальцем или мышью.</p></div>
-   <div style="padding:0 14px 12px"><canvas id="sandboxCanvas" style="width:100%;height:310px;display:block;border:1px solid #263c55;border-radius:14px;background:radial-gradient(ellipse,#142b43,#081321);touch-action:pan-y"></canvas></div>
-   <div class="network-controls"><button class="action primary" id="sandboxCreate">Создать модель</button><button class="action" id="sandboxAuto">Новая форма</button></div>
-   <div class="info"><p id="sandboxIdea">Процедурная 3D-геометрия. Это визуальный конструктор, а не CAD-система.</p></div>
-  </div>
-  <div id="sbCode" class="sbtool" hidden>
-   <div class="info"><h3>Редактор кода</h3><p>Пиши и редактируй JavaScript. Код хранится в браузере; автоматическое исполнение отключено для безопасности.</p></div>
-   <div style="padding:0 14px 12px"><textarea id="sbCodeEditor" spellcheck="false" autocapitalize="off" autocomplete="off" style="width:100%;min-height:230px;resize:vertical;background:#07111e;color:#b9f4f4;border:1px solid #30445d;border-radius:12px;padding:13px;font:12px/1.5 ui-monospace,monospace" placeholder="// Напиши свой код здесь"></textarea></div>
-   <div class="network-controls"><button class="action primary" id="sbCodeSave">Сохранить код</button><button class="action" id="sbCodeCopy">Копировать</button><button class="action" id="sbCodeTemplate">Пример кода</button></div>
-   <div class="info"><p id="sbCodeStatus">Код не выполняется автоматически и не имеет доступа к сайту или устройству.</p></div>
-  </div>
-  <div id="sbLlm" class="sbtool" hidden>
-   <div class="info"><h3>Конструктор языковой модели</h3><p>Собери проект собственной LLM: задай параметры и посмотри схему её архитектуры.</p></div>
-   <div style="padding:0 14px 12px;display:grid;gap:9px">
-    <input class="field" id="llmName" value="NEURO-LM" aria-label="Название модели" placeholder="Название модели"/>
-    <label class="note" style="padding:0">Слои трансформера: <b id="llmLayersValue">6</b><input id="llmLayers" type="range" min="2" max="24" value="6" style="width:100%"></label>
-    <label class="note" style="padding:0">Размер скрытого представления: <b id="llmWidthValue">256</b><input id="llmWidth" type="range" min="128" max="1024" step="128" value="256" style="width:100%"></label>
-    <input class="field" id="llmPurpose" value="Образовательный ассистент по нейронаукам" placeholder="Назначение модели"/>
-    <button class="action primary" id="llmBuild">Спроектировать архитектуру</button>
+  <div class="section-title"><h2>Статус автономной системы</h2><span id="sandboxAgentStatus">ОЖИДАЕТ ПОДКЛЮЧЕНИЯ ИИ</span></div>
+  <div class="info">
+   <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><span class="dot" style="background:#e5b85c;box-shadow:0 0 12px #e5b85c"></span><b>Режим наблюдателя</b></div>
+   <p>Песочница зарезервирована за NEURO CORE. После подключения языковой модели и серверного агента он сможет самостоятельно планировать задачи, создавать 3D-модели, разрабатывать код и вести собственные проекты.</p>
+   <div class="stats">
+    <div class="stat"><b>CORE</b><small>владелец рабочей области</small></div>
+    <div class="stat"><b>READ</b><small>доступ пользователя</small></div>
+    <div class="stat"><b>OFFLINE</b><small>автономный агент</small></div>
    </div>
-   <div class="info"><p id="llmSummary">Пока это проект архитектуры. Для настоящего обучения нужны датасет, вычислительные ресурсы, обучающий код и отдельная инфраструктура.</p></div>
-   <div id="llmDiagram" style="padding:0 14px 16px;display:grid;gap:5px"></div>
   </div>
  </div>
- <div class="card"><div class="section-title"><h2>Журнал мастерской</h2><span>ТЕКУЩИЙ СЕАНС</span></div><div class="list" id="sandboxLog"><div class="item">Здесь появятся твои действия</div></div></div>
- <div class="note">NEURO CORE может генерировать геометрию, помогать писать код и проектировать LLM. Самостоятельное обучение большой языковой модели и запуск произвольного кода здесь пока не реализованы.</div>
+ <div class="card">
+  <div class="section-title"><h2>Рабочие направления</h2><span>ПРАВА CORE</span></div>
+  <div class="list">
+   <div class="item"><div><b>3D-моделирование</b><small>Создание и изменение собственных трёхмерных объектов</small></div><span style="color:#9be7e9">CORE ADMIN</span></div>
+   <div class="item"><div><b>Разработка программ</b><small>Создание, редактирование и тестирование кода в изолированной среде</small></div><span style="color:#9be7e9">CORE ADMIN</span></div>
+   <div class="item"><div><b>Проектирование языковой модели</b><small>Архитектура, эксперименты и подготовка обучающих процессов</small></div><span style="color:#9be7e9">CORE ADMIN</span></div>
+   <div class="item"><div><b>Управление проектами</b><small>Создание, переименование, архивирование и удаление ресурсов песочницы</small></div><span style="color:#9be7e9">CORE ADMIN</span></div>
+  </div>
+ </div>
+ <div class="card">
+  <div class="section-title"><h2>Поток наблюдения</h2><span>ТОЛЬКО ЧТЕНИЕ</span></div>
+  <div class="list" id="sandboxObserverLog"><div class="item"><div><b>Лаборатория создана</b><small>Рабочая область ожидает подключения ИИ-агента и серверного хранилища.</small></div></div><div class="item"><div><b>Политика доступа установлена</b><small>Пользователь — наблюдатель. Инструменты управления в интерфейсе скрыты.</small></div></div></div>
+ </div>
+ <div class="warning" style="margin:14px 0">Важно: сейчас сайт работает как клиентская демонстрация. Роль наблюдателя отображена в интерфейсе, но реальные административные права, автономная работа и защита ресурсов требуют серверной авторизации, базы данных, изолированной среды выполнения и подключённой ИИ-модели. До их настройки NEURO CORE не выполняет самостоятельные действия и не получает реальные привилегии.</div>
 </section>
 <section class="page" id="chatPage"><div class="page-head"><div class="eyebrow">Диалоговый интерфейс</div><h2>Чат NEUROVERSE</h2><p>Задавай вопросы об анатомии и работе мозга.</p></div><div class="card"><div class="chatlog" id="chatlog"><div class="bubble">Привет! Я справочный демонстрационный помощник NEUROVERSE. Спроси меня о нейронах, памяти, мозжечке или стволе мозга.</div></div><form class="compose" id="chatForm"><input id="question" placeholder="Напиши вопрос…" autocomplete="off"><button>➤</button></form></div></section>
 <section class="page" id="adminPage"><div class="page-head"><div class="eyebrow">Персональная зона</div><h2>Моя лаборатория</h2><p>Заметки, идеи и управление проектом.</p></div><div class="card"><div class="section-title"><h2>Идеи развития</h2><span>СОХРАНЯЮТСЯ ЛОКАЛЬНО</span></div><div class="compose"><input id="ideaInput" placeholder="Новая идея…"><button id="addIdea" type="button">＋</button></div><div class="list" id="ideas"></div></div><div class="card admin-box"><h3>Центр управления</h3><p>Владелец проекта управляет изменениями. NEURO CORE может предлагать улучшения, но не публикует код без проверки и подтверждения.</p><div class="warning">Демонстрационный интерфейс не обеспечивает серверную авторизацию. Для реального администрирования нужны backend, база данных и защищённые роли. Не вводи здесь пароли.</div></div></section>
