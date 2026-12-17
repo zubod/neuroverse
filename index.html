@@ -33,15 +33,39 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
 </section>
 <section class="page" id="corePage"><div class="page-head"><div class="eyebrow">Экспериментальная модель</div><h2>NEURO CORE</h2><p>Визуализация искусственной сети с импульсами и адаптацией связей.</p></div><div class="card"><div class="section-title"><h2>Нейронная сеть</h2><span id="coreStatus">АКТИВНА</span></div><canvas id="network" class="network"></canvas><div class="stats" style="padding:0 15px 14px"><div class="stat"><b>64</b><small>нейрона</small></div><div class="stat"><b id="synapses">—</b><small>связи</small></div><div class="stat"><b id="cycles">0</b><small>циклы</small></div></div><div class="network-controls"><button class="action primary" id="stimulate">Подать импульс</button><button class="action" id="pause">Пауза</button><button class="action" id="clearNetwork">Сбросить</button></div><div class="note">Это программная демонстрация принципов нейронной сети, а не биологический мозг или сознательная система.</div></div></section>
 <section class="page" id="sandboxPage">
- <div class="page-head"><div class="eyebrow">Творческая среда NEURO CORE</div><h2>Песочница</h2><p>Свободное пространство для экспериментов: сеть генерирует формы, узоры, миры и идеи на основе случайных комбинаций.</p></div>
+ <div class="page-head"><div class="eyebrow">Творческая среда NEURO CORE</div><h2>Песочница</h2><p>Создание 3D-объектов, написание программного кода и проектирование архитектуры собственной языковой модели.</p></div>
  <div class="card">
-  <div class="section-title"><h2 id="sandboxTitle">Неизведанная форма</h2><span id="sandboxState">ГОТОВ К ТВОРЧЕСТВУ</span></div>
-  <div style="padding:12px 14px 8px"><canvas id="sandboxCanvas" style="width:100%;height:330px;display:block;border:1px solid #263c55;border-radius:14px;background:radial-gradient(ellipse,#142b43,#081321)"></canvas></div>
-  <div class="info"><p id="sandboxIdea">Нажми «Создать», чтобы запустить новый эксперимент. Результат будет развиваться прямо на холсте.</p></div>
-  <div class="network-controls"><button class="action primary" id="sandboxCreate">✧ Создать</button><button class="action" id="sandboxAuto">Автоэволюция: выкл.</button><button class="action" id="sandboxClear">Очистить</button></div>
-  <div class="note">Песочница может создавать процедурные визуальные композиции и текстовые концепции. Она не исполняет произвольный код и не имеет доступа к устройству или внешним сервисам.</div>
+  <div class="section-title"><h2>Мастерская</h2><span>ТРИ ИНСТРУМЕНТА</span></div>
+  <div class="network-controls" style="padding-top:12px">
+   <button class="action primary" data-sbtab="model">3D-модели</button><button class="action" data-sbtab="code">Редактор кода</button><button class="action" data-sbtab="llm">Языковая модель</button>
+  </div>
+  <div id="sbModel" class="sbtool">
+   <div class="info"><h3>3D-конструктор</h3><p>Создавай процедурные объекты и вращай их пальцем или мышью.</p></div>
+   <div style="padding:0 14px 12px"><canvas id="sandboxCanvas" style="width:100%;height:310px;display:block;border:1px solid #263c55;border-radius:14px;background:radial-gradient(ellipse,#142b43,#081321);touch-action:pan-y"></canvas></div>
+   <div class="network-controls"><button class="action primary" id="sandboxCreate">Создать модель</button><button class="action" id="sandboxAuto">Новая форма</button></div>
+   <div class="info"><p id="sandboxIdea">Процедурная 3D-геометрия. Это визуальный конструктор, а не CAD-система.</p></div>
+  </div>
+  <div id="sbCode" class="sbtool" hidden>
+   <div class="info"><h3>Редактор кода</h3><p>Пиши и редактируй JavaScript. Код хранится в браузере; автоматическое исполнение отключено для безопасности.</p></div>
+   <div style="padding:0 14px 12px"><textarea id="sbCodeEditor" spellcheck="false" autocapitalize="off" autocomplete="off" style="width:100%;min-height:230px;resize:vertical;background:#07111e;color:#b9f4f4;border:1px solid #30445d;border-radius:12px;padding:13px;font:12px/1.5 ui-monospace,monospace" placeholder="// Напиши свой код здесь"></textarea></div>
+   <div class="network-controls"><button class="action primary" id="sbCodeSave">Сохранить код</button><button class="action" id="sbCodeCopy">Копировать</button><button class="action" id="sbCodeTemplate">Пример кода</button></div>
+   <div class="info"><p id="sbCodeStatus">Код не выполняется автоматически и не имеет доступа к сайту или устройству.</p></div>
+  </div>
+  <div id="sbLlm" class="sbtool" hidden>
+   <div class="info"><h3>Конструктор языковой модели</h3><p>Собери проект собственной LLM: задай параметры и посмотри схему её архитектуры.</p></div>
+   <div style="padding:0 14px 12px;display:grid;gap:9px">
+    <input class="field" id="llmName" value="NEURO-LM" aria-label="Название модели" placeholder="Название модели"/>
+    <label class="note" style="padding:0">Слои трансформера: <b id="llmLayersValue">6</b><input id="llmLayers" type="range" min="2" max="24" value="6" style="width:100%"></label>
+    <label class="note" style="padding:0">Размер скрытого представления: <b id="llmWidthValue">256</b><input id="llmWidth" type="range" min="128" max="1024" step="128" value="256" style="width:100%"></label>
+    <input class="field" id="llmPurpose" value="Образовательный ассистент по нейронаукам" placeholder="Назначение модели"/>
+    <button class="action primary" id="llmBuild">Спроектировать архитектуру</button>
+   </div>
+   <div class="info"><p id="llmSummary">Пока это проект архитектуры. Для настоящего обучения нужны датасет, вычислительные ресурсы, обучающий код и отдельная инфраструктура.</p></div>
+   <div id="llmDiagram" style="padding:0 14px 16px;display:grid;gap:5px"></div>
+  </div>
  </div>
- <div class="card"><div class="section-title"><h2>Идеи эксперимента</h2><span>ГЕНЕРАТИВНАЯ ЛАБОРАТОРИЯ</span></div><div class="list" id="sandboxLog"><div class="item"><span>Здесь появятся созданные эксперименты</span></div></div></div>
+ <div class="card"><div class="section-title"><h2>Журнал мастерской</h2><span>ТЕКУЩИЙ СЕАНС</span></div><div class="list" id="sandboxLog"><div class="item">Здесь появятся твои действия</div></div></div>
+ <div class="note">NEURO CORE может генерировать геометрию, помогать писать код и проектировать LLM. Самостоятельное обучение большой языковой модели и запуск произвольного кода здесь пока не реализованы.</div>
 </section>
 <section class="page" id="chatPage"><div class="page-head"><div class="eyebrow">Диалоговый интерфейс</div><h2>Чат NEUROVERSE</h2><p>Задавай вопросы об анатомии и работе мозга.</p></div><div class="card"><div class="chatlog" id="chatlog"><div class="bubble">Привет! Я справочный демонстрационный помощник NEUROVERSE. Спроси меня о нейронах, памяти, мозжечке или стволе мозга.</div></div><form class="compose" id="chatForm"><input id="question" placeholder="Напиши вопрос…" autocomplete="off"><button>➤</button></form></div></section>
 <section class="page" id="adminPage"><div class="page-head"><div class="eyebrow">Персональная зона</div><h2>Моя лаборатория</h2><p>Заметки, идеи и управление проектом.</p></div><div class="card"><div class="section-title"><h2>Идеи развития</h2><span>СОХРАНЯЮТСЯ ЛОКАЛЬНО</span></div><div class="compose"><input id="ideaInput" placeholder="Новая идея…"><button id="addIdea" type="button">＋</button></div><div class="list" id="ideas"></div></div><div class="card admin-box"><h3>Центр управления</h3><p>Владелец проекта управляет изменениями. NEURO CORE может предлагать улучшения, но не публикует код без проверки и подтверждения.</p><div class="warning">Демонстрационный интерфейс не обеспечивает серверную авторизацию. Для реального администрирования нужны backend, база данных и защищённые роли. Не вводи здесь пароли.</div></div></section>
@@ -198,45 +222,47 @@ $('#stimulate').onclick=()=>{nodes.slice(0,16).forEach(n=>n.a=1);signalBoost=1;s
 $('#pause').onclick=e=>{running=!running;signalPaused=!running;e.currentTarget.textContent=running?'Пауза':'Продолжить';$('#coreStatus').textContent=running?'АКТИВНА':'ПАУЗА'};
 $('#clearNetwork').onclick=()=>{nodes.forEach(n=>{n.a=0});signalBoost=0;cycles=0;$('#cycles').textContent='0'};
 
-// Творческая песочница: безопасная процедурная генерация без исполнения кода.
-const sandboxCanvas=$('#sandboxCanvas'),sb=sandboxCanvas.getContext('2d');
-let sbSeed=1,sbMode=0,sbAuto=false,sbTick=0,sbItems=[];
-const sbModes=[
- {name:'Нейронная галактика',idea:'Создана карта воображаемой нейронной галактики: узлы формируют созвездия, а импульсы прокладывают новые маршруты.'},
- {name:'Орбитальный сад',idea:'Орбитальные формы растут вокруг общего центра, словно неизвестная экосистема из света и движения.'},
- {name:'Фрактальный импульс',idea:'Повторяющиеся ветви складываются в фрактальную структуру — эксперимент с порядком и случайностью.'},
- {name:'Волновой ландшафт',idea:'Слои волн создают абстрактный ландшафт, который меняется вместе с активностью сети.'},
- {name:'Кристалл мысли',idea:'Геометрический кристалл собирается из пересечений линий и симметричных форм.'}
-];
-function sbRand(){sbSeed=(sbSeed*1664525+1013904223)>>>0;return sbSeed/4294967296}
-function sbResize(){const r=sandboxCanvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2),w=Math.max(1,Math.floor(r.width*d)),h=Math.max(1,Math.floor(r.height*d));if(sandboxCanvas.width!==w||sandboxCanvas.height!==h){sandboxCanvas.width=w;sandboxCanvas.height=h;sb.setTransform(d,0,0,d,0,0);}}
-function sbCreate(){
- sbSeed=(Math.random()*0xffffffff)>>>0;sbMode=Math.floor(sbRand()*sbModes.length);sbTick=0;
- const m=sbModes[sbMode];$('#sandboxTitle').textContent=m.name;$('#sandboxIdea').textContent=m.idea;$('#sandboxState').textContent='ЭКСПЕРИМЕНТ №'+(sbItems.length+1);
- sbItems.unshift({name:m.name,idea:m.idea});if(sbItems.length>5)sbItems.pop();
- const log=$('#sandboxLog');log.replaceChildren();sbItems.forEach((v,i)=>{const el=document.createElement('div');el.className='item sandbox-log-item';const b=document.createElement('b');b.textContent=v.name;const s=document.createElement('small');s.textContent=v.idea;el.append(b,s);log.append(el)});
+// Инструменты песочницы: процедурная 3D-сцена, безопасный редактор и проектировщик LLM.
+const sbCanvas=$('#sandboxCanvas'),sbctx=sbCanvas.getContext('2d');
+let sbShape=0,sbRX=-.35,sbRY=.45,sbDrag=null,sbLog=[];
+const sbNames=['Икосаэдр','Кристаллическая структура','Органическая форма','Абстрактный многогранник'];
+function sbLogAdd(s){sbLog.unshift(s);if(sbLog.length>6)sbLog.pop();const root=$('#sandboxLog');root.replaceChildren();sbLog.forEach(t=>{const el=document.createElement('div');el.className='item';el.textContent=t;root.append(el)})}
+function sbResize(){const r=sbCanvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,1.5),w=Math.max(1,Math.floor(r.width*d)),h=Math.max(1,Math.floor(r.height*d));if(sbCanvas.width!==w||sbCanvas.height!==h){sbCanvas.width=w;sbCanvas.height=h;sbctx.setTransform(d,0,0,d,0,0)}}
+function sbVertices(){
+ const v=[],edges=[],N=sbShape===0?2:sbShape===1?3:sbShape===2?4:5;
+ for(let i=0;i<42;i++){let t=i/42*Math.PI*2,lat=Math.acos(1-2*(i+.5)/42),r=sbShape===2?1+.18*Math.sin(t*5)*Math.sin(lat*4):1;v.push([Math.sin(lat)*Math.cos(t)*r,Math.cos(lat)*r,Math.sin(lat)*Math.sin(t)*r])}
+ for(let i=0;i<v.length;i++){let ds=v.map((p,j)=>({j,d:Math.hypot(p[0]-v[i][0],p[1]-v[i][1],p[2]-v[i][2])})).filter(q=>q.j!==i).sort((a,b)=>a.d-b.d);ds.slice(0,N).forEach(q=>{if(i<q.j)edges.push([i,q.j])})}
+ return{v,edges};
 }
+let sbGeometry=sbVertices();
 function sbDraw(){
- const r=sandboxCanvas.getBoundingClientRect();sbResize();const w=r.width,h=r.height,cx=w/2,cy=h/2;sb.clearRect(0,0,w,h);sbTick+=.012;
- const glow=sb.createRadialGradient(cx,cy,2,cx,cy,Math.max(w,h)*.65);glow.addColorStop(0,'rgba(40,105,140,.22)');glow.addColorStop(1,'rgba(4,12,24,0)');sb.fillStyle=glow;sb.fillRect(0,0,w,h);
- if(sbMode===0){
-  const pts=[];for(let i=0;i<78;i++){let a=sbRand()*Math.PI*2,rr=Math.sqrt(sbRand())*Math.min(w,h)*.43;pts.push({x:cx+Math.cos(a)*rr,y:cy+Math.sin(a)*rr})}
-  for(let i=0;i<pts.length;i++){let near=pts.map((p,j)=>({p,j,d:Math.hypot(p.x-pts[i].x,p.y-pts[i].y)})).filter(v=>v.j!==i).sort((a,b)=>a.d-b.d).slice(0,2);near.forEach(v=>{sb.beginPath();sb.moveTo(pts[i].x,pts[i].y);sb.lineTo(v.p.x,v.p.y);sb.strokeStyle='rgba(93,220,245,.22)';sb.stroke()});sb.beginPath();sb.arc(pts[i].x,pts[i].y,1.5+Math.sin(sbTick*2+i)*.8,0,Math.PI*2);sb.fillStyle='#9cf4ff';sb.fill()}
- }else if(sbMode===1||sbMode===4){
-  const count=sbMode===1?9:7;for(let k=0;k<count;k++){let radius=18+k*Math.min(w,h)*.045,angle=sbTick*(k%2?1:-.7)+k*2.4;sb.beginPath();for(let j=0;j<=240;j++){let t=j/240*Math.PI*2,rr=radius+(sbMode===4?Math.sin(t*5+k)*9:Math.sin(t*3+k+sbTick)*12),x=cx+Math.cos(t+angle)*rr*(1+k*.035),y=cy+Math.sin(t+angle)*rr*.72;if(j===0)sb.moveTo(x,y);else sb.lineTo(x,y)}sb.closePath();sb.strokeStyle='hsla('+(180+k*17)+',85%,72%,.62)';sb.lineWidth=1.2;sb.stroke()}
- }else if(sbMode===2){
-  function branch(x,y,len,a,depth){if(depth<=0||len<2)return;let ex=x+Math.cos(a)*len,ey=y+Math.sin(a)*len;sb.beginPath();sb.moveTo(x,y);sb.lineTo(ex,ey);sb.strokeStyle='hsla('+(185+depth*9)+',85%,72%,'+(0.25+depth*.07)+')';sb.lineWidth=Math.max(.6,depth*.45);sb.stroke();branch(ex,ey,len*.72,a-.48,depth-1);branch(ex,ey,len*.72,a+.48,depth-1)}
-  for(let k=0;k<5;k++)branch(cx+(k-2)*w*.12,h*.78,Math.min(w,h)*.17,-Math.PI/2+(k-2)*.12,7);
- }else{
-  for(let k=0;k<22;k++){sb.beginPath();for(let x=0;x<=w;x+=4){let y=cy+(k-11)*8+Math.sin(x*.018+k*.37+sbTick)*18+Math.sin(x*.041-sbTick*.7+k)*7;if(x===0)sb.moveTo(x,y);else sb.lineTo(x,y)}sb.strokeStyle='hsla('+(185+k*4)+',78%,70%,.42)';sb.lineWidth=1.4;sb.stroke()}
- }
- if(sbAuto&&Math.floor(sbTick*10)%160===0){sbSeed=(sbSeed+Math.floor(sbRand()*10000))>>>0;sbMode=Math.floor(sbRand()*sbModes.length);$('#sandboxTitle').textContent=sbModes[sbMode].name;$('#sandboxIdea').textContent=sbModes[sbMode].idea;}
+ const r=sbCanvas.getBoundingClientRect();sbResize();const w=r.width,h=r.height;sbctx.clearRect(0,0,w,h);
+ const {v,edges}=sbGeometry,cy=Math.cos(sbRY),sy=Math.sin(sbRY),cx=Math.cos(sbRX),sx=Math.sin(sbRX);
+ const p=v.map(q=>{let x=q[0]*cy+q[2]*sy,z=-q[0]*sy+q[2]*cy,y=q[1]*cx-z*sx;z=q[1]*sx+z*cx;let k=1.8/(3.8-z);return{x:w/2+x*k*Math.min(w,h)*.43,y:h/2-y*k*Math.min(w,h)*.43,z}});
+ edges.forEach(e=>{let a=p[e[0]],b=p[e[1]];sbctx.beginPath();sbctx.moveTo(a.x,a.y);sbctx.lineTo(b.x,b.y);sbctx.strokeStyle='rgba(104,225,245,'+(.24+(a.z+b.z+2)*.12)+')';sbctx.lineWidth=1;sbctx.stroke()});
+ p.forEach(q=>{sbctx.beginPath();sbctx.arc(q.x,q.y,2.1,0,Math.PI*2);sbctx.fillStyle='#a8f5ff';sbctx.fill()});
  requestAnimationFrame(sbDraw);
 }
-$('#sandboxCreate').onclick=sbCreate;
-$('#sandboxAuto').onclick=e=>{sbAuto=!sbAuto;e.currentTarget.textContent='Автоэволюция: '+(sbAuto?'вкл.':'выкл.');$('#sandboxState').textContent=sbAuto?'ЭВОЛЮЦИЯ АКТИВНА':'ГОТОВ К ТВОРЧЕСТВУ'};
-$('#sandboxClear').onclick=()=>{sbItems=[];$('#sandboxLog').replaceChildren();sb.clearRect(0,0,sandboxCanvas.width,sandboxCanvas.height);$('#sandboxTitle').textContent='Пустое пространство';$('#sandboxIdea').textContent='Песочница очищена. Создай новый эксперимент.';$('#sandboxState').textContent='ОЧИЩЕНО'};
-sbCreate();sbDraw();
+sbCanvas.addEventListener('pointerdown',e=>{sbDrag={x:e.clientX,y:e.clientY};sbCanvas.setPointerCapture(e.pointerId)});
+sbCanvas.addEventListener('pointermove',e=>{if(!sbDrag)return;sbRY+=(e.clientX-sbDrag.x)*.009;sbRX=Math.max(-1.5,Math.min(1.5,sbRX+(e.clientY-sbDrag.y)*.009));sbDrag={x:e.clientX,y:e.clientY}});
+sbCanvas.addEventListener('pointerup',()=>sbDrag=null);sbCanvas.addEventListener('pointercancel',()=>sbDrag=null);
+function sbNewModel(){sbShape=(sbShape+1)%sbNames.length;sbGeometry=sbVertices();$('#sandboxTitle').textContent=sbNames[sbShape];$('#sandboxIdea').textContent='Создана новая процедурная 3D-геометрия: '+sbNames[sbShape]+'. Перетаскивай объект для вращения.';sbLogAdd('Создана 3D-модель: '+sbNames[sbShape])}
+$('#sandboxCreate').onclick=sbNewModel;$('#sandboxAuto').onclick=sbNewModel;$('#sandboxTitle').textContent=sbNames[0];sbDraw();
+document.querySelectorAll('[data-sbtab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-sbtab]').forEach(x=>x.classList.toggle('primary',x===b));document.querySelectorAll('.sbtool').forEach(x=>x.hidden=x.id!==({model:'sbModel',code:'sbCode',llm:'sbLlm'}[b.dataset.sbtab]));});
+const codeEditor=$('#sbCodeEditor'),codeTemplate='// Небольшой пример: построение последовательности Фибоначчи\nfunction fibonacci(n) {\n  const result = [0, 1];\n  while (result.length < n) {\n    const i = result.length;\n    result.push(result[i - 1] + result[i - 2]);\n  }\n  return result.slice(0, n);\n}\n\nconsole.log(fibonacci(10));';
+try{codeEditor.value=localStorage.getItem('nv_sandbox_code')||codeTemplate}catch{codeEditor.value=codeTemplate}
+$('#sbCodeSave').onclick=()=>{try{localStorage.setItem('nv_sandbox_code',codeEditor.value);$('#sbCodeStatus').textContent='Код сохранён в этом браузере.';sbLogAdd('Сохранён фрагмент кода')}catch{$('#sbCodeStatus').textContent='Не удалось сохранить код в браузере.'}};
+$('#sbCodeCopy').onclick=async()=>{try{await navigator.clipboard.writeText(codeEditor.value);$('#sbCodeStatus').textContent='Код скопирован.'}catch{$('#sbCodeStatus').textContent='Копирование недоступно: выдели код вручную.'}};
+$('#sbCodeTemplate').onclick=()=>{codeEditor.value=codeTemplate;$('#sbCodeStatus').textContent='Загружен пример кода.'};
+$('#llmLayers').oninput=e=>$('#llmLayersValue').textContent=e.target.value;
+$('#llmWidth').oninput=e=>$('#llmWidthValue').textContent=e.target.value;
+$('#llmBuild').onclick=()=>{
+ const name=$('#llmName').value.trim()||'NEURO-LM',layers=Number($('#llmLayers').value),width=Number($('#llmWidth').value),purpose=$('#llmPurpose').value.trim()||'Не задано';
+ $('#llmSummary').textContent=name+': проект трансформерной языковой модели для задачи «'+purpose+'». Параметры: '+layers+' блоков, размер представления '+width+'. Это спецификация архитектуры, не обученная модель.';
+ const root=$('#llmDiagram');root.replaceChildren();
+ ['Токенизатор и входные эмбеддинги',...Array.from({length:layers},(_,i)=>'Блок Transformer '+(i+1)+' · attention + MLP'),'Линейная проекция и языковая голова'].forEach((label,i)=>{const el=document.createElement('div');el.style.cssText='padding:10px;text-align:center;border:1px solid #356078;border-radius:9px;background:#10263a;color:#c5f8ff;font-size:12px';el.textContent=label;root.append(el);if(i<layers+1){const arrow=document.createElement('div');arrow.style.cssText='text-align:center;color:#75dce9';arrow.textContent='↓';root.append(arrow)}});
+ sbLogAdd('Спроектирована архитектура '+name+' ('+layers+' слоёв)');
+};
 const replies=[[/мозжеч/i,'Мозжечок помогает координировать движения, поддерживать равновесие и осваивать двигательные навыки.'],[/памят/i,'Память распределена по сетям мозга. Гиппокамп особенно важен для формирования новых декларативных воспоминаний.'],[/нейрон/i,'Нейроны — возбудимые клетки, которые обрабатывают и передают сигналы с помощью электрических и химических процессов.'],[/ствол/i,'Ствол мозга участвует в регуляции дыхания, сердечного ритма, бодрствования и передаче сигналов между мозгом и телом.'],[/полушар/i,'Полушария имеют некоторые специализации, но постоянно взаимодействуют. Деление на «логическое» и «творческое» слишком упрощает реальность.']];
 $('#chatForm').addEventListener('submit',e=>{e.preventDefault();let input=$('#question'),q=input.value.trim();if(!q)return;let u=document.createElement('div');u.className='bubble user';u.textContent=q;$('#chatlog').append(u);let ans=replies.find(x=>x[0].test(q))?.[1]||'Я пока работаю в демонстрационном режиме. Для свободного диалога нужно подключить языковую модель через защищённый серверный API.';let a=document.createElement('div');a.className='bubble';a.textContent=ans;$('#chatlog').append(a);input.value='';$('#chatlog').scrollTop=$('#chatlog').scrollHeight});
 let ideas=[];try{ideas=JSON.parse(localStorage.getItem('nv_mobile_ideas')||'[]')}catch{}function drawIdeas(){let root=$('#ideas');root.replaceChildren();ideas.forEach((v,i)=>{let el=document.createElement('div');el.className='item';let s=document.createElement('span');s.textContent=v;let b=document.createElement('button');b.textContent='Удалить';b.onclick=()=>{ideas.splice(i,1);saveIdeas()};el.append(s,b);root.append(el)})}function saveIdeas(){localStorage.setItem('nv_mobile_ideas',JSON.stringify(ideas));drawIdeas()}$('#addIdea').onclick=()=>{let x=$('#ideaInput'),v=x.value.trim();if(v){ideas.push(v);x.value='';saveIdeas()}};drawIdeas();
