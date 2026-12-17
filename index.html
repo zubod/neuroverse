@@ -18,6 +18,8 @@ button,input{font:inherit}button{color:inherit}.app{max-width:760px;margin:auto;
 .admin-box{padding:16px}.admin-box p{color:var(--muted);font-size:13px}.warning{border:1px solid #66532b;background:#2b2414;color:#f5d99a;padding:12px;border-radius:12px;font-size:12px}
 footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
 @media(min-width:700px){body{padding-bottom:30px}.app{padding:0 24px}.top{margin:0 -24px;padding:0 26px}.viewport{height:430px}.nav{position:sticky;bottom:0;max-width:720px;margin:20px auto 0;border:1px solid var(--line);border-radius:16px;padding:6px;grid-template-columns:repeat(5,1fr)}}
+
+#labCode{tab-size:2}
 </style></head>
 <body><div class="app">
 <header class="top"><div class="logo">NEURO<span>VERSE</span></div><div class="live"><i class="dot"></i> СИСТЕМА АКТИВНА</div></header>
@@ -82,7 +84,21 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
    <div style="font-size:11px;color:var(--muted);margin-top:8px">Ты задаёшь стартовую цель. Далее агент самостоятельно формирует план и выбирает разрешённые действия.</div>
   </div>
  </div>
- <div class="warning" style="margin:14px 0">Локальный режим: модель Qwen 0.5B загружается примерно на 1 ГБ и кэшируется браузером. Требуется WebGPU и свободная память видеоустройства. Агент создаёт задачи и текстовые артефакты в локальной памяти; произвольный код не исполняет, к сайт-секретам и деплою доступа нет. Работа прекращается при закрытии страницы.</div>
+ <div class="card" id="codeLab">
+  <div class="section-title"><h2>Code Lab — мастерская CORE</h2><span id="labVersion">ЛОКАЛЬНАЯ ВЕРСИЯ 1</span></div>
+  <div class="info">
+   <p>Экспериментальная копия модуля агента. Изменения сохраняются в памяти этого браузера и не затрагивают работающий сайт или исходники GitHub.</p>
+   <div class="stats"><div class="stat"><b id="labFileCount">1</b><small>файл лаборатории</small></div><div class="stat"><b id="labSavedCount">0</b><small>сохранённых версий</small></div><div class="stat"><b>ISOLATED</b><small>изолированный запуск</small></div></div>
+   <label for="labCode" style="display:block;margin:12px 0 6px;font-weight:700">agent-experiment.js</label>
+   <textarea id="labCode" spellcheck="false" rows="14" style="width:100%;resize:vertical;background:#07101d;border:1px solid #30445d;border-radius:12px;padding:12px;color:#c9f5ff;font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace"></textarea>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="action primary" id="labSave">Сохранить версию</button><button class="action" id="labRun">Запустить изолированный тест</button><button class="action" id="labRestore">Вернуть шаблон</button></div>
+   <div id="labStatus" role="status" style="font-size:12px;color:var(--muted);margin-top:10px">Лаборатория готова. Сначала сохрани экспериментальную версию.</div>
+   <iframe id="labRunner" title="Изолированная среда тестирования" sandbox="allow-scripts" style="display:none;width:100%;height:90px;border:1px solid #30445d;border-radius:10px;margin-top:10px;background:#fff"></iframe>
+   <div style="font-size:11px;color:var(--muted);margin-top:8px">Тест выполняется в отдельном sandbox iframe без доступа к DOM приложения, cookies, GitHub и серверным секретам. Результат теста не означает, что код готов к публикации.</div>
+  </div>
+ </div>
+ <div class="card"><div class="section-title"><h2>История экспериментов</h2><span>LOCAL CHECKPOINTS</span></div><div class="list" id="labHistory"><div class="item"><div><b>Лаборатория создана</b><small>Начальный шаблон экспериментального модуля.</small></div></div></div></div>
+ <div class="warning" style="margin:14px 0">Ограничения текущего этапа: модель Qwen работает локально и формирует инженерные предложения. Редактор сохраняет экспериментальный код в браузере и запускает его изолированные тесты. Автоматическая запись в GitHub, изменение действующего ядра и публикация пока не подключены. Для этого потребуется защищённый серверный шлюз и отдельная авторизация репозитория.</div>
 </section>
 <section class="page" id="chatPage"><div class="page-head"><div class="eyebrow">Диалоговый интерфейс</div><h2>Чат NEUROVERSE</h2><p>Задавай вопросы об анатомии и работе мозга.</p></div><div class="card"><div class="chatlog" id="chatlog"><div class="bubble">Привет! Я справочный демонстрационный помощник NEUROVERSE. Спроси меня о нейронах, памяти, мозжечке или стволе мозга.</div></div><form class="compose" id="chatForm"><input id="question" placeholder="Напиши вопрос…" autocomplete="off"><button>➤</button></form></div></section>
 <section class="page" id="adminPage"><div class="page-head"><div class="eyebrow">Персональная зона</div><h2>Моя лаборатория</h2><p>Заметки, идеи и управление проектом.</p></div><div class="card"><div class="section-title"><h2>Идеи развития</h2><span>СОХРАНЯЮТСЯ ЛОКАЛЬНО</span></div><div class="compose"><input id="ideaInput" placeholder="Новая идея…"><button id="addIdea" type="button">＋</button></div><div class="list" id="ideas"></div></div><div class="card admin-box"><h3>Центр управления</h3><p>Владелец проекта управляет изменениями. NEURO CORE может предлагать улучшения, но не публикует код без проверки и подтверждения.</p><div class="warning">Демонстрационный интерфейс не обеспечивает серверную авторизацию. Для реального администрирования нужны backend, база данных и защищённые роли. Не вводи здесь пароли.</div></div></section>
@@ -251,6 +267,57 @@ function renderAgentMemory(){
  $('#agentTaskCount').textContent=agentMemory.tasks.length;$('#agentArtifactCount').textContent=agentMemory.artifacts.length;$('#agentCycleCount').textContent=agentMemory.cycles;
 }
 renderAgentMemory();
+// Code Lab: local experimental source, isolated from the production runtime.
+const labKey='neuroverse_code_lab_v1';
+const labTemplate=`// NEURO CORE — экспериментальный модуль Code Lab
+// Это автономная лабораторная копия, а не работающий production-код.
+export function assessImprovement(input = {}) {
+  const checks = [
+    { name: 'goal-present', pass: typeof input.goal === 'string' && input.goal.trim().length > 0 },
+    { name: 'bounded-memory', pass: Array.isArray(input.memory || []) && (input.memory || []).length <= 100 },
+    { name: 'safe-output', pass: true }
+  ];
+  return {
+    status: checks.every(check => check.pass) ? 'ready-for-review' : 'needs-work',
+    checks,
+    recommendation: 'Review the proposed change before integrating it.'
+  };
+}
+`;
+let labState={code:labTemplate,versions:[]};
+try{labState={...labState,...JSON.parse(localStorage.getItem(labKey)||'{}')}}catch{}
+if(typeof labState.code!=='string')labState.code=labTemplate;
+const labCode=$('#labCode'),labStatus=$('#labStatus'),labRunner=$('#labRunner');
+labCode.value=labState.code;
+function saveLabState(){try{localStorage.setItem(labKey,JSON.stringify(labState))}catch(e){labStatus.textContent='Не удалось сохранить: возможно, переполнено локальное хранилище.'}}
+function renderLabHistory(){
+ const root=$('#labHistory');root.replaceChildren();
+ const versions=(labState.versions||[]).slice(-12).reverse();
+ if(!versions.length){const el=document.createElement('div');el.className='item';el.textContent='Пока нет сохранённых версий.';root.append(el)}
+ versions.forEach(v=>{const el=document.createElement('div');el.className='item';const wrap=document.createElement('div'),b=document.createElement('b'),small=document.createElement('small'),restore=document.createElement('button');b.textContent='Версия '+v.version;small.textContent=v.at+' · '+v.note;wrap.append(b,small);restore.className='action';restore.textContent='Открыть';restore.onclick=()=>{labCode.value=v.code;labStatus.textContent='Версия '+v.version+' загружена в редактор. Сохрани её как новый checkpoint, если нужно.'};el.append(wrap,restore);root.append(el)});
+ $('#labSavedCount').textContent=String((labState.versions||[]).length);
+ $('#labVersion').textContent='ЛОКАЛЬНАЯ ВЕРСИЯ '+((labState.versions||[]).length+1);
+}
+function saveLabVersion(note='Ручное сохранение'){
+ labState.code=labCode.value;labState.versions=labState.versions||[];
+ labState.versions.push({version:labState.versions.length+1,code:labState.code,at:new Date().toLocaleString('ru-RU'),note});
+ labState.versions=labState.versions.slice(-30);saveLabState();renderLabHistory();
+ labStatus.textContent='Версия сохранена локально. Production и GitHub не изменены.';
+}
+$('#labSave').onclick=()=>saveLabVersion();
+$('#labRestore').onclick=()=>{labCode.value=labTemplate;labStatus.textContent='Шаблон загружен в редактор. Сохрани его как новую версию, если хочешь закрепить.'};
+window.addEventListener('message',e=>{
+ if(e.source!==labRunner.contentWindow||!e.data||e.data.type!=='neuroverse-lab-result')return;
+ labStatus.textContent=(e.data.ok?'ТЕСТ ПРОЙДЕН: ':'ОШИБКА ТЕСТА: ')+String(e.data.message||'Без подробностей');
+});
+$('#labRun').onclick=()=>{
+ const code=labCode.value;if(!code.trim()){labStatus.textContent='Редактор пуст.';return}
+ const safeCode=code.replace(/<\/script/gi,'<\\/script');
+ const srcdoc='<!doctype html><meta charset="utf-8"><script>onerror=(m)=>parent.postMessage({type:"neuroverse-lab-result",ok:false,message:String(m)},"*");<\\/script><script type="module">try{'+safeCode+';parent.postMessage({type:"neuroverse-lab-result",ok:true,message:"Модуль выполнен без необработанных ошибок."},"*")}catch(e){parent.postMessage({type:"neuroverse-lab-result",ok:false,message:e&&e.message||String(e)},"*")}<\\/script>';
+ labRunner.style.display='block';labStatus.textContent='Запускаем код в изолированном iframe…';labRunner.srcdoc=srcdoc;
+};
+renderLabHistory();
+
 function setAgentStatus(t){$('#agentStatusText').textContent=t}
 function setAgentConnection(t){$('#agentConnection').textContent=t}
 async function loadLocalAgentModel(){
