@@ -45,9 +45,12 @@ function validateSource(source) {
   if (typeof source !== "string" || Buffer.byteLength(source, "utf8") < 20 || Buffer.byteLength(source, "utf8") > MAX_BYTES) {
     throw new Error("Код должен занимать от 20 байт до 16 КБ.");
   }
-  const blocked = source.match(/<\/?script\b|\b(import|require|process|globalThis|global|module|exports|fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|document|window|eval|Function|setTimeout|setInterval|Worker|WebAssembly)\b/i);
+  const blocked = source.match(/<\/?script\b|\b(import|require|process|globalThis|global|module|exports|fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|document|window|eval|setTimeout|setInterval|Worker|WebAssembly)\b/i);
   if (blocked) {
     throw new Error("Код содержит запрещённую конструкцию: " + blocked[0] + ". Удали это упоминание или проверь комментарии/строки.");
+  }
+  if (/\bnew\s+Function\s*\(/i.test(source)) {
+    throw new Error("Динамическое создание исполняемого кода запрещено.");
   }
   if (!/^\s*export\s+function\s+assessImprovement\s*\(/m.test(source)) {
     throw new Error("Нужна экспортируемая функция assessImprovement(input = {}).");
