@@ -45,16 +45,16 @@ function validateSource(source) {
   if (typeof source !== "string" || Buffer.byteLength(source, "utf8") < 20 || Buffer.byteLength(source, "utf8") > MAX_BYTES) {
     throw new Error("Код должен занимать от 20 байт до 16 КБ.");
   }
-  if (/<\\/?script\\b|\\b(import|require|process|globalThis|global|module|exports|fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|document|window|eval|Function|setTimeout|setInterval|Worker|WebAssembly)\\b/i.test(source)) {
+  if (/<\/?script\b|\b(import|require|process|globalThis|global|module|exports|fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|document|window|eval|Function|setTimeout|setInterval|Worker|WebAssembly)\b/i.test(source)) {
     throw new Error("Код содержит запрещённую конструкцию.");
   }
-  if (!/^\\s*export\\s+function\\s+assessImprovement\\s*\\(/m.test(source)) {
+  if (!/^\s*export\s+function\s+assessImprovement\s*\(/m.test(source)) {
     throw new Error("Нужна экспортируемая функция assessImprovement(input = {}).");
   }
-  if (/^\\s*export\\s+(?!function\\s+assessImprovement\\b)/m.test(source) || /^\\s*import\\s/m.test(source)) {
+  if (/^\s*export\s+(?!function\s+assessImprovement\b)/m.test(source) || /^\s*import\s/m.test(source)) {
     throw new Error("Разрешён только один экспорт assessImprovement; импорты запрещены.");
   }
-  const executable = source.replace(/^\\s*export\\s+(?=function\\s+assessImprovement\\b)/m, "");
+  const executable = source.replace(/^\s*export\s+(?=function\s+assessImprovement\b)/m, "");
   // Parse only. Do not execute model-generated code inside the serverless function.
   new vm.Script(executable, { filename: FILE_PATH });
   return { syntax: "valid", checks: "static-guardrails-passed" };
