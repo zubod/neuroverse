@@ -317,14 +317,28 @@ $('#labImprove').onclick=async()=>{
  if(labImproveBusy||agentBusy)return;
  labImproveBusy=true;$('#labImprove').disabled=true;labStatus.textContent='NEURO CORE анализирует лабораторный код…';
  try{
-  const engine=await loadLocalAgentModel();
   const current=labCode.value;
-  const completion=await engine.chat.completions.create({
-   messages:[
-    {role:'system',content:'Ты — инженер по улучшению JavaScript модуля NEURO CORE. Верни только полный исходный код одного JavaScript модуля, без Markdown и пояснений. Сохрани экспортируемую функцию assessImprovement(input={}), которая возвращает объект {status,checks,recommendation}. Улучши проверки и обработку некорректного ввода. Код автономный: никаких import/export кроме export function assessImprovement, DOM, window, document, сетевых запросов, storage, eval, Function, таймеров, workers или доступа к окружению. Не добавляй теги script. Не удаляй базовую проверку goal и ограничение memory до 100 элементов.'},
-    {role:'user',content:'Проанализируй и улучши этот экспериментальный модуль. Верни полный новый исходник.\n\n'+current}
-   ],temperature:0.25,max_tokens:1300
-  });
+  const messages=[
+   {role:'system',content:'Ты — инженер по улучшению JavaScript модуля NEURO CORE. Верни только полный исходный код одного JavaScript модуля, без Markdown и пояснений. Сохрани экспортируемую функцию assessImprovement(input={}), которая возвращает объект {status,checks,recommendation}. Улучши проверки и обработку некорректного ввода. Код автономный: никаких import/export кроме export function assessImprovement, DOM, window, document, сетевых запросов, storage, eval, Function, таймеров, workers или доступа к окружению. Не добавляй теги script. Не удаляй базовую проверку goal и ограничение memory до 100 элементов.'},
+   {role:'user',content:'Проанализируй и улучши этот экспериментальный модуль. Верни полный новый исходник.\n\n'+current}
+  ];
+  let completion;
+  for(let attempt=0;attempt<2;attempt++){
+   try{
+    const engine=await loadLocalAgentModel();
+    completion=await engine.chat.completions.create({messages,temperature:0.25,max_tokens:1300});
+    break;
+   }catch(err){
+    const message=String(err&&err.message||err);
+    if(attempt===0&&/disposed|device lost|GPUDevice/i.test(message)){
+     agentEngine=null;agentEnginePromise=null;
+     labStatus.textContent='Локальный GPU-движок был освобождён. Перезагружаю модель и повторяю попытку…';
+     continue;
+    }
+    throw err;
+   }
+  }
+  if(!completion)throw new Error('Не удалось восстановить локальный движок модели.');
   const raw=completion.choices?.[0]?.message?.content||'';
   const candidate=raw.replace(/^\s*```(?:javascript|js)?\s*/i,'').replace(/\s*```\s*$/,'').trim();
   if(!candidate||!candidate.includes('assessImprovement'))throw new Error('Модель не вернула полный модуль assessImprovement.');
