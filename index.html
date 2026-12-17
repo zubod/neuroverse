@@ -56,18 +56,18 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
   </div>
  </div>
  <div class="card">
-  <div class="section-title"><h2>Панель запуска CORE</h2><span id="agentConnection">НЕ НАСТРОЕН</span></div>
+  <div class="section-title"><h2>Панель запуска CORE</h2><span id="agentConnection">ЛОКАЛЬНАЯ МОДЕЛЬ</span></div>
   <div class="info">
-   <p id="agentIntro">Собственный агент NEURO CORE. После настройки серверного ключа он сможет анализировать задачи, планировать шаги и создавать безопасные артефакты в своей рабочей памяти.</p>
+   <p id="agentIntro">Собственный агент NEURO CORE с локальной языковой моделью. Модель загружается в браузер и выполняет вычисления на устройстве — платный API-ключ не требуется.</p>
    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
     <button class="action primary" id="agentStart">Запустить цикл работы</button>
     <button class="action" id="agentPause">Пауза</button>
    </div>
-   <div id="agentStatusText" style="font-size:12px;color:var(--muted);margin-top:10px">Агент ожидает настройки модели.</div>
+   <div id="agentStatusText" style="font-size:12px;color:var(--muted);margin-top:10px">Модель ещё не загружена. Первый запуск скачает её файлы (около 1 ГБ); затем браузер сможет использовать локальный кэш.</div>
   </div>
  </div>
  <div class="card">
-  <div class="section-title"><h2>Память и результаты агента</h2><span>НА ЭТОМ УСТРОЙСТВЕ</span></div>
+  <div class="section-title"><h2>Память и результаты агента</h2><span>ЛОКАЛЬНО НА УСТРОЙСТВЕ</span></div>
   <div class="stats" style="padding:12px 15px 0">
    <div class="stat"><b id="agentTaskCount">0</b><small>задачи</small></div>
    <div class="stat"><b id="agentArtifactCount">0</b><small>артефакты</small></div>
@@ -82,7 +82,7 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
    <div style="font-size:11px;color:var(--muted);margin-top:8px">Ты задаёшь стартовую цель. Далее агент самостоятельно формирует план и выбирает разрешённые действия.</div>
   </div>
  </div>
- <div class="warning" style="margin:14px 0">Безопасность: агент получает только ограниченный набор инструментов для планирования и создания записей/спецификаций. Он не может выполнять произвольный код, читать секреты, менять сайт или публиковать деплои. Память первой версии хранится в браузере и не является общей между устройствами.</div>
+ <div class="warning" style="margin:14px 0">Локальный режим: модель Qwen 0.5B загружается примерно на 1 ГБ и кэшируется браузером. Требуется WebGPU и свободная память видеоустройства. Агент создаёт задачи и текстовые артефакты в локальной памяти; произвольный код не исполняет, к сайт-секретам и деплою доступа нет. Работа прекращается при закрытии страницы.</div>
 </section>
 <section class="page" id="chatPage"><div class="page-head"><div class="eyebrow">Диалоговый интерфейс</div><h2>Чат NEUROVERSE</h2><p>Задавай вопросы об анатомии и работе мозга.</p></div><div class="card"><div class="chatlog" id="chatlog"><div class="bubble">Привет! Я справочный демонстрационный помощник NEUROVERSE. Спроси меня о нейронах, памяти, мозжечке или стволе мозга.</div></div><form class="compose" id="chatForm"><input id="question" placeholder="Напиши вопрос…" autocomplete="off"><button>➤</button></form></div></section>
 <section class="page" id="adminPage"><div class="page-head"><div class="eyebrow">Персональная зона</div><h2>Моя лаборатория</h2><p>Заметки, идеи и управление проектом.</p></div><div class="card"><div class="section-title"><h2>Идеи развития</h2><span>СОХРАНЯЮТСЯ ЛОКАЛЬНО</span></div><div class="compose"><input id="ideaInput" placeholder="Новая идея…"><button id="addIdea" type="button">＋</button></div><div class="list" id="ideas"></div></div><div class="card admin-box"><h3>Центр управления</h3><p>Владелец проекта управляет изменениями. NEURO CORE может предлагать улучшения, но не публикует код без проверки и подтверждения.</p><div class="warning">Демонстрационный интерфейс не обеспечивает серверную авторизацию. Для реального администрирования нужны backend, база данных и защищённые роли. Не вводи здесь пароли.</div></div></section>
@@ -239,12 +239,12 @@ $('#stimulate').onclick=()=>{nodes.slice(0,16).forEach(n=>n.a=1);signalBoost=1;s
 $('#pause').onclick=e=>{running=!running;signalPaused=!running;e.currentTarget.textContent=running?'Пауза':'Продолжить';$('#coreStatus').textContent=running?'АКТИВНА':'ПАУЗА'};
 $('#clearNetwork').onclick=()=>{nodes.forEach(n=>{n.a=0});signalBoost=0;cycles=0;$('#cycles').textContent='0'};
 
-// Клиентская панель собственного агента. Серверная логика находится в /api/agent.
+// Собственный агент NEURO CORE: локальный вывод через WebLLM, без платного API.
 const agentStoreKey='neuroverse_core_memory_v1';
-let agentMemory={tasks:[],artifacts:[],cycles:0,log:[]},agentBusy=false,agentPaused=false;
+let agentMemory={tasks:[],artifacts:[],cycles:0,log:[]},agentBusy=false,agentPaused=false,agentEngine=null,agentEnginePromise=null;
 try{agentMemory={...agentMemory,...JSON.parse(localStorage.getItem(agentStoreKey)||'{}')}}catch{}
 function saveAgentMemory(){try{localStorage.setItem(agentStoreKey,JSON.stringify(agentMemory))}catch{}}
-function agentLog(title,detail){agentMemory.log.unshift({title,detail,at:new Date().toLocaleString('ru-RU')});agentMemory.log=agentMemory.log.slice(0,30);saveAgentMemory();renderAgentMemory()}
+function agentLog(title,detail){agentMemory.log.unshift({title,detail,at:new Date().toLocaleString('ru-RU')});agentMemory.log=agentMemory.log.slice(0,40);saveAgentMemory();renderAgentMemory()}
 function renderAgentMemory(){
  const root=$('#sandboxObserverLog');root.replaceChildren();
  agentMemory.log.forEach(item=>{const el=document.createElement('div');el.className='item';const wrap=document.createElement('div'),b=document.createElement('b'),small=document.createElement('small');b.textContent=item.title;small.textContent=item.detail+' · '+item.at;wrap.append(b,small);el.append(wrap);root.append(el)});
@@ -252,24 +252,80 @@ function renderAgentMemory(){
 }
 renderAgentMemory();
 function setAgentStatus(t){$('#agentStatusText').textContent=t}
-$('#agentPause').onclick=()=>{agentPaused=true;setAgentStatus('Пауза включена. Текущий запрос будет завершён, новые циклы не запускаются.')};
+function setAgentConnection(t){$('#agentConnection').textContent=t}
+async function loadLocalAgentModel(){
+ if(agentEngine)return agentEngine;
+ if(agentEnginePromise)return agentEnginePromise;
+ if(!navigator.gpu)throw new Error('На этом устройстве браузер не предоставляет WebGPU. Попробуй актуальный Chrome, Edge или Safari на совместимом устройстве.');
+ agentEnginePromise=(async()=>{
+  setAgentConnection('ЗАГРУЗКА МОДЕЛИ');
+  setAgentStatus('Подключаем бесплатный движок WebLLM…');
+  const webllm=await import('https://esm.run/@mlc-ai/web-llm');
+  const modelId='Qwen2.5-0.5B-Instruct-q4f16_1-MLC';
+  const engine=await webllm.CreateMLCEngine(modelId,{
+   initProgressCallback:(p)=>{
+    const pct=typeof p.progress==='number'?Math.round(p.progress*100):0;
+    setAgentStatus((p.text||'Загрузка локальной модели…')+(pct?' · '+pct+'%':''));
+   }
+  });
+  agentEngine=engine;
+  setAgentConnection('ЛОКАЛЬНАЯ МОДЕЛЬ ГОТОВА');
+  agentLog('Локальная модель готова',modelId+' · вычисления выполняются на устройстве');
+  return engine;
+ })();
+ try{return await agentEnginePromise}finally{agentEnginePromise=null}
+}
+function parseAgentPlan(raw){
+ const clean=raw.replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'').trim();
+ try{return JSON.parse(clean)}catch{}
+ const a=clean.indexOf('{'),b=clean.lastIndexOf('}');
+ if(a>=0&&b>a){try{return JSON.parse(clean.slice(a,b+1))}catch{}}
+ return {summary:clean,tasks:[],artifact_title:'Результат анализа NEURO CORE',artifact_content:clean};
+}
+$('#agentPause').onclick=()=>{agentPaused=true;setAgentStatus('Пауза включена. Текущий расчёт модели может завершиться, но результат не будет добавлен в память.')};
 $('#agentStart').onclick=async()=>{
  if(agentBusy)return;
  const goal=$('#agentGoal').value.trim()||'Самостоятельно проанализируй текущее состояние NEUROVERSE и предложи приоритетный следующий шаг.';
- agentBusy=true;agentPaused=false;$('#agentStart').disabled=true;$('#agentConnection').textContent='СОЕДИНЕНИЕ…';setAgentStatus('NEURO CORE анализирует цель и формирует план…');
+ agentBusy=true;agentPaused=false;$('#agentStart').disabled=true;setAgentConnection('ПОДГОТОВКА');setAgentStatus('NEURO CORE готовится к работе на этом устройстве…');
  agentLog('Цикл запущен',goal);
  try{
-  const response=await fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({goal,memory:agentMemory})});
-  const data=await response.json();
-  if(!response.ok)throw new Error(data.error||'Ошибка сервера '+response.status);
-  agentMemory=data.memory||agentMemory;agentMemory.cycles=(agentMemory.cycles||0)+1;
-  (data.actions||[]).forEach(action=>agentLog(action.title||'Действие CORE',action.detail||action.type||'Выполнено'));
-  agentLog('Цикл завершён',data.summary||'План и результаты обновлены.');
-  $('#agentConnection').textContent='МОДЕЛЬ ПОДКЛЮЧЕНА';setAgentStatus(data.reply||data.summary||'Задача обработана.');
+  const engine=await loadLocalAgentModel();
+  if(agentPaused)throw new Error('Работа приостановлена.');
+  setAgentStatus('NEURO CORE анализирует цель и формирует план локально…');
+  const memoryBrief={
+   recentTasks:agentMemory.tasks.slice(-12),
+   recentArtifacts:agentMemory.artifacts.slice(-5).map(x=>({title:x.title,kind:x.kind,content:String(x.content||'').slice(0,1200)})),
+   previousCycles:agentMemory.cycles
+  };
+  const completion=await engine.chat.completions.create({
+   messages:[
+    {role:'system',content:'Ты — планирующее ядро собственного агента NEURO CORE проекта NEUROVERSE. Работай как инженерный исследователь. Предлагай реалистичные следующие шаги, не утверждай, что выполнил действия вне браузера. Верни только корректный JSON без Markdown по схеме: {"summary":"краткий итог","tasks":[{"title":"задача","detail":"что сделать","priority":"high|normal|low"}],"artifact_title":"название результата","artifact_content":"подробный план, спецификация или исследовательская заметка"}. До 4 задач. Артефакт должен содержать конкретные действия и критерии результата. Учитывай предыдущую локальную память.'},
+    {role:'user',content:'Цель сессии: '+goal+'\n\nЛокальная память: '+JSON.stringify(memoryBrief)}
+   ],
+   temperature:0.35,
+   max_tokens:900
+  });
+  if(agentPaused)throw new Error('Работа приостановлена. Результат не сохранён.');
+  const raw=completion.choices?.[0]?.message?.content||'Модель не вернула текст.';
+  const plan=parseAgentPlan(raw);
+  const tasks=Array.isArray(plan.tasks)?plan.tasks.slice(0,4):[];
+  tasks.forEach(t=>agentMemory.tasks.push({title:String(t.title||'Новая задача').slice(0,180),detail:String(t.detail||'').slice(0,700),priority:['high','normal','low'].includes(t.priority)?t.priority:'normal',status:'planned',createdAt:new Date().toISOString()}));
+  if(plan.artifact_content||plan.summary){
+   agentMemory.artifacts.push({kind:'note',title:String(plan.artifact_title||'Результат NEURO CORE').slice(0,180),content:String(plan.artifact_content||plan.summary).slice(0,12000),createdAt:new Date().toISOString()});
+   agentMemory.artifacts=agentMemory.artifacts.slice(-40);
+  }
+  agentMemory.tasks=agentMemory.tasks.slice(-80);
+  agentMemory.cycles=(agentMemory.cycles||0)+1;
+  saveAgentMemory();
+  (tasks).forEach(t=>agentLog('Задача создана',t.title+' · '+(t.priority||'normal')));
+  agentLog('Артефакт сохранён',plan.artifact_title||'Результат анализа');
+  agentLog('Цикл завершён',plan.summary||'План и результаты обновлены.');
+  setAgentConnection('ЛОКАЛЬНАЯ МОДЕЛЬ ГОТОВА');
+  setAgentStatus(plan.summary||'План сформирован. Результаты сохранены в локальную память.');
  }catch(err){
-  $('#agentConnection').textContent='ОЖИДАЕТ НАСТРОЙКИ';
-  setAgentStatus(err.message.includes('AI_GATEWAY_API_KEY')?'Нужно добавить секрет AI_GATEWAY_API_KEY в Vercel.':err.message);
-  agentLog('Цикл остановлен',err.message);
+  setAgentConnection(agentEngine?'ЛОКАЛЬНАЯ МОДЕЛЬ ГОТОВА':'ТРЕБУЕТ ПРОВЕРКИ');
+  setAgentStatus(err.message||'Не удалось запустить локальную модель.');
+  agentLog('Цикл остановлен',err.message||'Неизвестная ошибка');
  }finally{agentBusy=false;$('#agentStart').disabled=false;renderAgentMemory()}
 };
 const replies=[[/мозжеч/i,'Мозжечок помогает координировать движения, поддерживать равновесие и осваивать двигательные навыки.'],[/памят/i,'Память распределена по сетям мозга. Гиппокамп особенно важен для формирования новых декларативных воспоминаний.'],[/нейрон/i,'Нейроны — возбудимые клетки, которые обрабатывают и передают сигналы с помощью электрических и химических процессов.'],[/ствол/i,'Ствол мозга участвует в регуляции дыхания, сердечного ритма, бодрствования и передаче сигналов между мозгом и телом.'],[/полушар/i,'Полушария имеют некоторые специализации, но постоянно взаимодействуют. Деление на «логическое» и «творческое» слишком упрощает реальность.']];
