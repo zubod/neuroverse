@@ -311,7 +311,7 @@ export function assessImprovement(input = {}) {
   result.status = checks.every(check => check.pass) ? 'ready-for-review' : 'needs-work';
   return result;
 }
-\`;
+`;
 let labState={code:labTemplate,versions:[]};
 try{labState={...labState,...JSON.parse(localStorage.getItem(labKey)||'{}')}}catch{}
 if(typeof labState.code!=='string')labState.code=labTemplate;
