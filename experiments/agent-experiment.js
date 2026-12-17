@@ -11,9 +11,10 @@ export function assessImprovement(input = {}) {
     checks,
     recommendation: 'Review the proposed change before integrating it.'
   };
+  checks.push({ name: 'safe-output', pass: false });
   let serialized = '';
   try { serialized = JSON.stringify(result); } catch {}
-  checks.push({ name: 'safe-output', pass: typeof serialized === 'string' && serialized.length <= 4096 });
+  checks[checks.length - 1].pass = typeof serialized === 'string' && serialized.length <= 4096;
   result.status = checks.every(check => check.pass) ? 'ready-for-review' : 'needs-work';
   return result;
 }
