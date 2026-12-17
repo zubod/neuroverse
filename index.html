@@ -389,20 +389,20 @@ window.addEventListener('message',e=>{
 });
 function validateCandidateForServer(source){
  if(typeof source!=='string'||new TextEncoder().encode(source).length<20||new TextEncoder().encode(source).length>16384)throw new Error('Код должен занимать от 20 байт до 16 КБ.');
- const blocked=source.match(/<\\/?script\\b|\\b(import|require|process|globalThis|global|module|exports|fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|document|window|eval|Function|setTimeout|setInterval|Worker|WebAssembly)\\b/i);
+ const blocked=source.match(/<\/?script\b|\b(import|require|process|globalThis|global|module|exports|fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|document|window|eval|Function|setTimeout|setInterval|Worker|WebAssembly)\b/i);
  if(blocked)throw new Error('Сервер отклонит запрещённую конструкцию: '+blocked[0]+'. Удали это слово даже из комментариев и строк.');
- if(!/^\\s*export\\s+function\\s+assessImprovement\\s*\\(/m.test(source))throw new Error('Нужна экспортируемая функция export function assessImprovement(input = {}).');
- if(/^\\s*export\\s+(?!function\\s+assessImprovement\\b)/m.test(source)||/^\\s*import\\s/m.test(source))throw new Error('Разрешён только один экспорт assessImprovement; импорты запрещены.');
+ if(!/^\s*export\s+function\s+assessImprovement\s*\(/m.test(source))throw new Error('Нужна экспортируемая функция export function assessImprovement(input = {}).');
+ if(/^\s*export\s+(?!function\s+assessImprovement\b)/m.test(source)||/^\s*import\s/m.test(source))throw new Error('Разрешён только один экспорт assessImprovement; импорты запрещены.');
 }
 function runLabTest(code){
  return new Promise((resolve,reject)=>{
   if(labTestResolver){reject(new Error('Предыдущий тест ещё выполняется.'));return;}
   if(!code.trim()){reject(new Error('Редактор пуст.'));return;}
-  if(/<\\/script/i.test(code)){reject(new Error('В исходнике найден закрывающий тег script.'));return;}
+  if(/<\/script/i.test(code)){reject(new Error('В исходнике найден закрывающий тег script.'));return;}
   labTestResolver=resolve;
   const closeTag=String.fromCharCode(60)+'/script>';
-  const executable=code.replace(/^\\s*export\\s+(?=(?:async\\s+)?function\\b)/gm,'');
-  const srcdoc='<!doctype html><meta charset="utf-8"><script>try{const run=new Function('+JSON.stringify(executable+'\\nreturn assessImprovement({goal:"self-improvement",memory:[]});')+');const result=run();if(!result||result.status!=="ready-for-review")throw new Error("assessImprovement вернула статус, отличный от ready-for-review");parent.postMessage({type:"neuroverse-lab-result",ok:true,message:"Изолированный тест пройден; assessImprovement вернула ready-for-review."},"*")}catch(e){parent.postMessage({type:"neuroverse-lab-result",ok:false,message:e&&e.message||String(e)},"*")}'+closeTag;
+  const executable=code.replace(/^\s*export\s+(?=(?:async\s+)?function\b)/gm,'');
+  const srcdoc='<!doctype html><meta charset="utf-8"><script>try{const run=new Function('+JSON.stringify(executable+'\nreturn assessImprovement({goal:"self-improvement",memory:[]});')+');const result=run();if(!result||result.status!=="ready-for-review")throw new Error("assessImprovement вернула статус, отличный от ready-for-review");parent.postMessage({type:"neuroverse-lab-result",ok:true,message:"Изолированный тест пройден; assessImprovement вернула ready-for-review."},"*")}catch(e){parent.postMessage({type:"neuroverse-lab-result",ok:false,message:e&&e.message||String(e)},"*")}'+closeTag;
   labRunner.style.display='block';labStatus.textContent='Запускаю изолированный тест…';labRunner.srcdoc=srcdoc;
   setTimeout(()=>{if(labTestResolver===resolve){labTestResolver=null;resolve({ok:false,message:'Изолированный тест не ответил за 10 секунд.'});}},10000);
  });
@@ -421,7 +421,7 @@ $('#labImprove').onclick=async()=>{
    ];
    const completion=await engine.chat.completions.create({messages,temperature:0.15,max_tokens:1500});
    const raw=completion.choices?.[0]?.message?.content||'';
-   const candidate=raw.replace(/^\\s*```(?:javascript|js)?\\s*/i,'').replace(/\\s*```\\s*$/,'').trim();
+   const candidate=raw.replace(/^\s*```(?:javascript|js)?\s*/i,'').replace(/\s*```\s*$/,'').trim();
    try{
     if(!candidate)throw new Error('Модель вернула пустой ответ.');
     validateCandidateForServer(candidate);
