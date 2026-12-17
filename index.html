@@ -377,57 +377,90 @@ function saveLabVersion(note='Ручное сохранение'){
 }
 $('#labSave').onclick=()=>saveLabVersion();
 $('#labRestore').onclick=()=>{labCode.value=labTemplate;labStatus.textContent='Шаблон загружен в редактор. Сохрани его как новую версию, если хочешь закрепить.'};
+let labTestResolver=null;
 window.addEventListener('message',e=>{
  if(e.source!==labRunner.contentWindow||!e.data||e.data.type!=='neuroverse-lab-result')return;
  const ok=!!e.data.ok;
  labLastPassedCode=ok?labCode.value:'';
  refreshLabPublishButton();
- labStatus.textContent=(ok?'ТЕСТ ПРОЙДЕН: ':'ОШИБКА ТЕСТА: ')+String(e.data.message||'Без подробностей');
- if(labPendingAutoSave){labPendingAutoSave=false;if(ok){saveLabVersion('Автоулучшение NEURO CORE · тест пройден');agentLog('Лабораторная версия автоматически сохранена','Код создан локальной моделью и прошёл базовый тест.');if(labAuthenticated)publishLabCode(true);}else{agentLog('Автоулучшение не прошло тест','Неуспешная версия оставлена в редакторе и не сохранена.');}}
+ const message=String(e.data.message||'Без подробностей');
+ labStatus.textContent=(ok?'ТЕСТ ПРОЙДЕН: ':'ОШИБКА ТЕСТА: ')+message;
+ if(labTestResolver){const resolve=labTestResolver;labTestResolver=null;resolve({ok,message});}
 });
+function validateCandidateForServer(source){
+ if(typeof source!=='string'||new TextEncoder().encode(source).length<20||new TextEncoder().encode(source).length>16384)throw new Error('Код должен занимать от 20 байт до 16 КБ.');
+ const blocked=source.match(/<\\/?script\\b|\\b(import|require|process|globalThis|global|module|exports|fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|document|window|eval|Function|setTimeout|setInterval|Worker|WebAssembly)\\b/i);
+ if(blocked)throw new Error('Сервер отклонит запрещённую конструкцию: '+blocked[0]+'. Удали это слово даже из комментариев и строк.');
+ if(!/^\\s*export\\s+function\\s+assessImprovement\\s*\\(/m.test(source))throw new Error('Нужна экспортируемая функция export function assessImprovement(input = {}).');
+ if(/^\\s*export\\s+(?!function\\s+assessImprovement\\b)/m.test(source)||/^\\s*import\\s/m.test(source))throw new Error('Разрешён только один экспорт assessImprovement; импорты запрещены.');
+}
+function runLabTest(code){
+ return new Promise((resolve,reject)=>{
+  if(labTestResolver){reject(new Error('Предыдущий тест ещё выполняется.'));return;}
+  if(!code.trim()){reject(new Error('Редактор пуст.'));return;}
+  if(/<\\/script/i.test(code)){reject(new Error('В исходнике найден закрывающий тег script.'));return;}
+  labTestResolver=resolve;
+  const closeTag=String.fromCharCode(60)+'/script>';
+  const executable=code.replace(/^\\s*export\\s+(?=(?:async\\s+)?function\\b)/gm,'');
+  const srcdoc='<!doctype html><meta charset="utf-8"><script>try{const run=new Function('+JSON.stringify(executable+'\\nreturn assessImprovement({goal:"self-improvement",memory:[]});')+');const result=run();if(!result||result.status!=="ready-for-review")throw new Error("assessImprovement вернула статус, отличный от ready-for-review");parent.postMessage({type:"neuroverse-lab-result",ok:true,message:"Изолированный тест пройден; assessImprovement вернула ready-for-review."},"*")}catch(e){parent.postMessage({type:"neuroverse-lab-result",ok:false,message:e&&e.message||String(e)},"*")}'+closeTag;
+  labRunner.style.display='block';labStatus.textContent='Запускаю изолированный тест…';labRunner.srcdoc=srcdoc;
+  setTimeout(()=>{if(labTestResolver===resolve){labTestResolver=null;resolve({ok:false,message:'Изолированный тест не ответил за 10 секунд.'});}},10000);
+ });
+}
 $('#labImprove').onclick=async()=>{
  if(labImproveBusy||agentBusy)return;
- labImproveBusy=true;$('#labImprove').disabled=true;labStatus.textContent='NEURO CORE анализирует лабораторный код…';
+ labImproveBusy=true;$('#labImprove').disabled=true;$('#labRun').disabled=true;
+ let current=labCode.value, lastError='';
  try{
-  const current=labCode.value;
-  const messages=[
-   {role:'system',content:'Ты — инженер по улучшению JavaScript модуля NEURO CORE. Верни только полный исходный код одного JavaScript модуля, без Markdown и пояснений. Сохрани экспортируемую функцию assessImprovement(input={}), которая возвращает объект {status,checks,recommendation}. Улучши проверки и обработку некорректного ввода. Код автономный: никаких import/export кроме export function assessImprovement, DOM, window, document, сетевых запросов, storage, eval, Function, таймеров, workers или доступа к окружению. Не добавляй теги script. Не удаляй базовую проверку goal и ограничение memory до 100 элементов.'},
-   {role:'user',content:'Проанализируй и улучши этот экспериментальный модуль. Верни полный новый исходник.\n\n'+current}
-  ];
-  let completion;
-  for(let attempt=0;attempt<2;attempt++){
+  const engine=await loadLocalAgentModel();
+  for(let attempt=1;attempt<=3;attempt++){
+   labStatus.textContent='Автоматический цикл · попытка '+attempt+'/3: модель анализирует и улучшает код…';
+   const messages=[
+    {role:'system',content:'Ты — автономный JavaScript-инженер NEURO CORE. Верни ТОЛЬКО полный исходник модуля, без Markdown. Обязательная сигнатура: export function assessImprovement(input = {}) { ... }. Верни ровно один экспорт этой функции. Сохрани результат {status,checks,recommendation}; status должен быть ready-for-review при корректных данных. Код должен проходить серверную проверку. ЗАПРЕЩЁННЫЕ СЛОВА И КОНСТРУКЦИИ — не используй их нигде, даже в комментариях и строках: script, import, require, process, globalThis, global, module, exports, fetch, XMLHttpRequest, WebSocket, localStorage, sessionStorage, document, window, eval, Function, setTimeout, setInterval, Worker, WebAssembly. Не используй сеть, DOM, хранилища, таймеры, динамическое выполнение или доступ к окружению. Не добавляй других экспортов.'},
+    {role:'user',content:(attempt===1?'Улучши этот экспериментальный модуль.':'Исправь предыдущий вариант с учётом ошибки проверки ниже. Верни полный исправленный исходник.')+'\n\nТекущая версия:\n'+current.slice(0,12000)+'\n\nОшибка предыдущей попытки:\n'+(lastError||'Нет. Сохрани базовые проверки goal и memory не более 100 элементов.')}
+   ];
+   const completion=await engine.chat.completions.create({messages,temperature:0.15,max_tokens:1500});
+   const raw=completion.choices?.[0]?.message?.content||'';
+   const candidate=raw.replace(/^\\s*```(?:javascript|js)?\\s*/i,'').replace(/\\s*```\\s*$/,'').trim();
    try{
-    const engine=await loadLocalAgentModel();
-    completion=await engine.chat.completions.create({messages,temperature:0.25,max_tokens:1300});
-    break;
-   }catch(err){
-    const message=String(err&&err.message||err);
-    if(attempt===0&&/disposed|device lost|GPUDevice/i.test(message)){
-     agentEngine=null;agentEnginePromise=null;
-     labStatus.textContent='Локальный GPU-движок был освобождён. Перезагружаю модель и повторяю попытку…';
-     continue;
+    if(!candidate)throw new Error('Модель вернула пустой ответ.');
+    validateCandidateForServer(candidate);
+    const test=await runLabTest(candidate);
+    if(!test.ok)throw new Error('Изолированный тест: '+test.message);
+    labCode.value=candidate;labLastPassedCode=candidate;refreshLabPublishButton();
+    if(labAuthenticated){
+     labStatus.textContent='Тест пройден. Сохраняю в экспериментальную ветку…';
+     try{await publishLabCode(true);}
+     catch(publishError){throw publishError;}
+     if(/Публикация не выполнена:/.test(labStatus.textContent))throw new Error(labStatus.textContent.replace('Публикация не выполнена: ',''));
     }
-    throw err;
+    saveLabVersion('Автоцикл NEURO CORE · попытка '+attempt+' · тест пройден');
+    agentLog('Автоулучшение завершено','Версия прошла локальные проверки'+(labAuthenticated?' и сохранена в GitHub Preview.':'.'));
+    labStatus.textContent='Готово: улучшение создано, изолированный тест пройден'+(labAuthenticated?' и версия отправлена в GitHub Preview.':' и версия сохранена локально. Для GitHub Preview войди в Кабинете.');
+    return;
+   }catch(error){
+    lastError=String(error&&error.message||error);
+    current=candidate||current;
+    labCode.value=current;
+    agentLog('Автоцикл обнаружил ошибку','Попытка '+attempt+'/3: '+lastError);
+    if(attempt<3)labStatus.textContent='Найдена ошибка. NEURO CORE передаёт её локальной модели для исправления…';
    }
   }
-  if(!completion)throw new Error('Не удалось восстановить локальный движок модели.');
-  const raw=completion.choices?.[0]?.message?.content||'';
-  const candidate=raw.replace(/^\s*```(?:javascript|js)?\s*/i,'').replace(/\s*```\s*$/,'').trim();
-  if(!candidate||!candidate.includes('assessImprovement'))throw new Error('Модель не вернула полный модуль assessImprovement.');
-  if(/<\/script/i.test(candidate)||/\b(import|fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|document|window|eval)\b/i.test(candidate)||/\b(?:new\s+)?Function\s*\(/.test(candidate))throw new Error('Код содержит запрещённые конструкции. Автосохранение отменено.');
-  labCode.value=candidate;labPendingAutoSave=true;
-  labStatus.textContent='Новая версия создана. Автоматически запускаю изолированные тесты…';
-  $('#labRun').click();
- }catch(e){labPendingAutoSave=false;labStatus.textContent='Автоулучшение остановлено: '+(e.message||String(e));agentLog('Автоулучшение остановлено',e.message||String(e));}
- finally{labImproveBusy=false;$('#labImprove').disabled=false;}
+  throw new Error('Не удалось получить проверенную версию за 3 попытки. Последняя ошибка: '+lastError);
+ }catch(e){
+  labLastPassedCode='';refreshLabPublishButton();
+  labStatus.textContent='Автоцикл остановлен: '+(e.message||String(e));
+  agentLog('Автоцикл остановлен',e.message||String(e));
+ }finally{
+  labImproveBusy=false;$('#labImprove').disabled=false;$('#labRun').disabled=false;
+ }
 };
-$('#labRun').onclick=()=>{
- const code=labCode.value;labLastPassedCode='';refreshLabPublishButton();if(!code.trim()){labStatus.textContent='Редактор пуст.';return}
- if(/<\/script/i.test(code)){labStatus.textContent='Тест остановлен: код содержит закрывающий тег script. Удали его из экспериментального файла.';return}
- const closeTag=String.fromCharCode(60)+'/script>';
- const executable=code.replace(/^\s*export\s+(?=(?:async\s+)?function\b)/gm,'');
- const srcdoc='<!doctype html><meta charset="utf-8"><script>try{const run=new Function('+JSON.stringify(executable+'\nreturn assessImprovement({goal:"self-improvement",memory:[]});')+');const result=run();if(!result||result.status!=="ready-for-review")throw new Error("assessImprovement returned an unexpected result");parent.postMessage({type:"neuroverse-lab-result",ok:true,message:"Синтаксис корректен; assessImprovement вернула ready-for-review."},"*")}catch(e){parent.postMessage({type:"neuroverse-lab-result",ok:false,message:e&&e.message||String(e)},"*")}'+closeTag;
- labRunner.style.display='block';labStatus.textContent='Запускаем код в изолированном iframe…';labRunner.srcdoc=srcdoc;
+$('#labRun').onclick=async()=>{
+ labLastPassedCode='';refreshLabPublishButton();
+ try{
+  const result=await runLabTest(labCode.value);
+  if(!result.ok)labStatus.textContent='ОШИБКА ТЕСТА: '+result.message;
+ }catch(error){labStatus.textContent='Тест не запущен: '+(error.message||String(error));}
 };
 renderLabHistory();
 
