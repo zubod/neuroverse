@@ -56,10 +56,33 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
   </div>
  </div>
  <div class="card">
-  <div class="section-title"><h2>Поток наблюдения</h2><span>ТОЛЬКО ЧТЕНИЕ</span></div>
-  <div class="list" id="sandboxObserverLog"><div class="item"><div><b>Лаборатория создана</b><small>Рабочая область ожидает подключения ИИ-агента и серверного хранилища.</small></div></div><div class="item"><div><b>Политика доступа установлена</b><small>Пользователь — наблюдатель. Инструменты управления в интерфейсе скрыты.</small></div></div></div>
+  <div class="section-title"><h2>Панель запуска CORE</h2><span id="agentConnection">НЕ НАСТРОЕН</span></div>
+  <div class="info">
+   <p id="agentIntro">Собственный агент NEURO CORE. После настройки серверного ключа он сможет анализировать задачи, планировать шаги и создавать безопасные артефакты в своей рабочей памяти.</p>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+    <button class="action primary" id="agentStart">Запустить цикл работы</button>
+    <button class="action" id="agentPause">Пауза</button>
+   </div>
+   <div id="agentStatusText" style="font-size:12px;color:var(--muted);margin-top:10px">Агент ожидает настройки модели.</div>
+  </div>
  </div>
- <div class="warning" style="margin:14px 0">Важно: сейчас сайт работает как клиентская демонстрация. Роль наблюдателя отображена в интерфейсе, но реальные административные права, автономная работа и защита ресурсов требуют серверной авторизации, базы данных, изолированной среды выполнения и подключённой ИИ-модели. До их настройки NEURO CORE не выполняет самостоятельные действия и не получает реальные привилегии.</div>
+ <div class="card">
+  <div class="section-title"><h2>Память и результаты агента</h2><span>НА ЭТОМ УСТРОЙСТВЕ</span></div>
+  <div class="stats" style="padding:12px 15px 0">
+   <div class="stat"><b id="agentTaskCount">0</b><small>задачи</small></div>
+   <div class="stat"><b id="agentArtifactCount">0</b><small>артефакты</small></div>
+   <div class="stat"><b id="agentCycleCount">0</b><small>циклы</small></div>
+  </div>
+  <div class="list" id="sandboxObserverLog"><div class="item"><div><b>Рабочая память создана</b><small>Локальное хранилище браузера. Серверная долговременная память пока не подключена.</small></div></div></div>
+ </div>
+ <div class="card">
+  <div class="section-title"><h2>Цель первой сессии</h2><span>CORE INPUT</span></div>
+  <div class="info">
+   <textarea id="agentGoal" rows="3" style="width:100%;resize:vertical;background:#091321;border:1px solid #30445d;border-radius:12px;padding:11px;color:white" placeholder="Например: проанализируй NEUROVERSE и составь план его развития"></textarea>
+   <div style="font-size:11px;color:var(--muted);margin-top:8px">Ты задаёшь стартовую цель. Далее агент самостоятельно формирует план и выбирает разрешённые действия.</div>
+  </div>
+ </div>
+ <div class="warning" style="margin:14px 0">Безопасность: агент получает только ограниченный набор инструментов для планирования и создания записей/спецификаций. Он не может выполнять произвольный код, читать секреты, менять сайт или публиковать деплои. Память первой версии хранится в браузере и не является общей между устройствами.</div>
 </section>
 <section class="page" id="chatPage"><div class="page-head"><div class="eyebrow">Диалоговый интерфейс</div><h2>Чат NEUROVERSE</h2><p>Задавай вопросы об анатомии и работе мозга.</p></div><div class="card"><div class="chatlog" id="chatlog"><div class="bubble">Привет! Я справочный демонстрационный помощник NEUROVERSE. Спроси меня о нейронах, памяти, мозжечке или стволе мозга.</div></div><form class="compose" id="chatForm"><input id="question" placeholder="Напиши вопрос…" autocomplete="off"><button>➤</button></form></div></section>
 <section class="page" id="adminPage"><div class="page-head"><div class="eyebrow">Персональная зона</div><h2>Моя лаборатория</h2><p>Заметки, идеи и управление проектом.</p></div><div class="card"><div class="section-title"><h2>Идеи развития</h2><span>СОХРАНЯЮТСЯ ЛОКАЛЬНО</span></div><div class="compose"><input id="ideaInput" placeholder="Новая идея…"><button id="addIdea" type="button">＋</button></div><div class="list" id="ideas"></div></div><div class="card admin-box"><h3>Центр управления</h3><p>Владелец проекта управляет изменениями. NEURO CORE может предлагать улучшения, но не публикует код без проверки и подтверждения.</p><div class="warning">Демонстрационный интерфейс не обеспечивает серверную авторизацию. Для реального администрирования нужны backend, база данных и защищённые роли. Не вводи здесь пароли.</div></div></section>
@@ -216,46 +239,38 @@ $('#stimulate').onclick=()=>{nodes.slice(0,16).forEach(n=>n.a=1);signalBoost=1;s
 $('#pause').onclick=e=>{running=!running;signalPaused=!running;e.currentTarget.textContent=running?'Пауза':'Продолжить';$('#coreStatus').textContent=running?'АКТИВНА':'ПАУЗА'};
 $('#clearNetwork').onclick=()=>{nodes.forEach(n=>{n.a=0});signalBoost=0;cycles=0;$('#cycles').textContent='0'};
 
-// Инструменты песочницы: процедурная 3D-сцена, безопасный редактор и проектировщик LLM.
-const sbCanvas=$('#sandboxCanvas'),sbctx=sbCanvas.getContext('2d');
-let sbShape=0,sbRX=-.35,sbRY=.45,sbDrag=null,sbLog=[];
-const sbNames=['Икосаэдр','Кристаллическая структура','Органическая форма','Абстрактный многогранник'];
-function sbLogAdd(s){sbLog.unshift(s);if(sbLog.length>6)sbLog.pop();const root=$('#sandboxLog');root.replaceChildren();sbLog.forEach(t=>{const el=document.createElement('div');el.className='item';el.textContent=t;root.append(el)})}
-function sbResize(){const r=sbCanvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,1.5),w=Math.max(1,Math.floor(r.width*d)),h=Math.max(1,Math.floor(r.height*d));if(sbCanvas.width!==w||sbCanvas.height!==h){sbCanvas.width=w;sbCanvas.height=h;sbctx.setTransform(d,0,0,d,0,0)}}
-function sbVertices(){
- const v=[],edges=[],N=sbShape===0?2:sbShape===1?3:sbShape===2?4:5;
- for(let i=0;i<42;i++){let t=i/42*Math.PI*2,lat=Math.acos(1-2*(i+.5)/42),r=sbShape===2?1+.18*Math.sin(t*5)*Math.sin(lat*4):1;v.push([Math.sin(lat)*Math.cos(t)*r,Math.cos(lat)*r,Math.sin(lat)*Math.sin(t)*r])}
- for(let i=0;i<v.length;i++){let ds=v.map((p,j)=>({j,d:Math.hypot(p[0]-v[i][0],p[1]-v[i][1],p[2]-v[i][2])})).filter(q=>q.j!==i).sort((a,b)=>a.d-b.d);ds.slice(0,N).forEach(q=>{if(i<q.j)edges.push([i,q.j])})}
- return{v,edges};
+// Клиентская панель собственного агента. Серверная логика находится в /api/agent.
+const agentStoreKey='neuroverse_core_memory_v1';
+let agentMemory={tasks:[],artifacts:[],cycles:0,log:[]},agentBusy=false,agentPaused=false;
+try{agentMemory={...agentMemory,...JSON.parse(localStorage.getItem(agentStoreKey)||'{}')}}catch{}
+function saveAgentMemory(){try{localStorage.setItem(agentStoreKey,JSON.stringify(agentMemory))}catch{}}
+function agentLog(title,detail){agentMemory.log.unshift({title,detail,at:new Date().toLocaleString('ru-RU')});agentMemory.log=agentMemory.log.slice(0,30);saveAgentMemory();renderAgentMemory()}
+function renderAgentMemory(){
+ const root=$('#sandboxObserverLog');root.replaceChildren();
+ agentMemory.log.forEach(item=>{const el=document.createElement('div');el.className='item';const wrap=document.createElement('div'),b=document.createElement('b'),small=document.createElement('small');b.textContent=item.title;small.textContent=item.detail+' · '+item.at;wrap.append(b,small);el.append(wrap);root.append(el)});
+ $('#agentTaskCount').textContent=agentMemory.tasks.length;$('#agentArtifactCount').textContent=agentMemory.artifacts.length;$('#agentCycleCount').textContent=agentMemory.cycles;
 }
-let sbGeometry=sbVertices();
-function sbDraw(){
- const r=sbCanvas.getBoundingClientRect();sbResize();const w=r.width,h=r.height;sbctx.clearRect(0,0,w,h);
- const {v,edges}=sbGeometry,cy=Math.cos(sbRY),sy=Math.sin(sbRY),cx=Math.cos(sbRX),sx=Math.sin(sbRX);
- const p=v.map(q=>{let x=q[0]*cy+q[2]*sy,z=-q[0]*sy+q[2]*cy,y=q[1]*cx-z*sx;z=q[1]*sx+z*cx;let k=1.8/(3.8-z);return{x:w/2+x*k*Math.min(w,h)*.43,y:h/2-y*k*Math.min(w,h)*.43,z}});
- edges.forEach(e=>{let a=p[e[0]],b=p[e[1]];sbctx.beginPath();sbctx.moveTo(a.x,a.y);sbctx.lineTo(b.x,b.y);sbctx.strokeStyle='rgba(104,225,245,'+(.24+(a.z+b.z+2)*.12)+')';sbctx.lineWidth=1;sbctx.stroke()});
- p.forEach(q=>{sbctx.beginPath();sbctx.arc(q.x,q.y,2.1,0,Math.PI*2);sbctx.fillStyle='#a8f5ff';sbctx.fill()});
- requestAnimationFrame(sbDraw);
-}
-sbCanvas.addEventListener('pointerdown',e=>{sbDrag={x:e.clientX,y:e.clientY};sbCanvas.setPointerCapture(e.pointerId)});
-sbCanvas.addEventListener('pointermove',e=>{if(!sbDrag)return;sbRY+=(e.clientX-sbDrag.x)*.009;sbRX=Math.max(-1.5,Math.min(1.5,sbRX+(e.clientY-sbDrag.y)*.009));sbDrag={x:e.clientX,y:e.clientY}});
-sbCanvas.addEventListener('pointerup',()=>sbDrag=null);sbCanvas.addEventListener('pointercancel',()=>sbDrag=null);
-function sbNewModel(){sbShape=(sbShape+1)%sbNames.length;sbGeometry=sbVertices();$('#sandboxTitle').textContent=sbNames[sbShape];$('#sandboxIdea').textContent='Создана новая процедурная 3D-геометрия: '+sbNames[sbShape]+'. Перетаскивай объект для вращения.';sbLogAdd('Создана 3D-модель: '+sbNames[sbShape])}
-$('#sandboxCreate').onclick=sbNewModel;$('#sandboxAuto').onclick=sbNewModel;$('#sandboxTitle').textContent=sbNames[0];sbDraw();
-document.querySelectorAll('[data-sbtab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-sbtab]').forEach(x=>x.classList.toggle('primary',x===b));document.querySelectorAll('.sbtool').forEach(x=>x.hidden=x.id!==({model:'sbModel',code:'sbCode',llm:'sbLlm'}[b.dataset.sbtab]));});
-const codeEditor=$('#sbCodeEditor'),codeTemplate='// Небольшой пример: построение последовательности Фибоначчи\nfunction fibonacci(n) {\n  const result = [0, 1];\n  while (result.length < n) {\n    const i = result.length;\n    result.push(result[i - 1] + result[i - 2]);\n  }\n  return result.slice(0, n);\n}\n\nconsole.log(fibonacci(10));';
-try{codeEditor.value=localStorage.getItem('nv_sandbox_code')||codeTemplate}catch{codeEditor.value=codeTemplate}
-$('#sbCodeSave').onclick=()=>{try{localStorage.setItem('nv_sandbox_code',codeEditor.value);$('#sbCodeStatus').textContent='Код сохранён в этом браузере.';sbLogAdd('Сохранён фрагмент кода')}catch{$('#sbCodeStatus').textContent='Не удалось сохранить код в браузере.'}};
-$('#sbCodeCopy').onclick=async()=>{try{await navigator.clipboard.writeText(codeEditor.value);$('#sbCodeStatus').textContent='Код скопирован.'}catch{$('#sbCodeStatus').textContent='Копирование недоступно: выдели код вручную.'}};
-$('#sbCodeTemplate').onclick=()=>{codeEditor.value=codeTemplate;$('#sbCodeStatus').textContent='Загружен пример кода.'};
-$('#llmLayers').oninput=e=>$('#llmLayersValue').textContent=e.target.value;
-$('#llmWidth').oninput=e=>$('#llmWidthValue').textContent=e.target.value;
-$('#llmBuild').onclick=()=>{
- const name=$('#llmName').value.trim()||'NEURO-LM',layers=Number($('#llmLayers').value),width=Number($('#llmWidth').value),purpose=$('#llmPurpose').value.trim()||'Не задано';
- $('#llmSummary').textContent=name+': проект трансформерной языковой модели для задачи «'+purpose+'». Параметры: '+layers+' блоков, размер представления '+width+'. Это спецификация архитектуры, не обученная модель.';
- const root=$('#llmDiagram');root.replaceChildren();
- ['Токенизатор и входные эмбеддинги',...Array.from({length:layers},(_,i)=>'Блок Transformer '+(i+1)+' · attention + MLP'),'Линейная проекция и языковая голова'].forEach((label,i)=>{const el=document.createElement('div');el.style.cssText='padding:10px;text-align:center;border:1px solid #356078;border-radius:9px;background:#10263a;color:#c5f8ff;font-size:12px';el.textContent=label;root.append(el);if(i<layers+1){const arrow=document.createElement('div');arrow.style.cssText='text-align:center;color:#75dce9';arrow.textContent='↓';root.append(arrow)}});
- sbLogAdd('Спроектирована архитектура '+name+' ('+layers+' слоёв)');
+renderAgentMemory();
+function setAgentStatus(t){$('#agentStatusText').textContent=t}
+$('#agentPause').onclick=()=>{agentPaused=true;setAgentStatus('Пауза включена. Текущий запрос будет завершён, новые циклы не запускаются.')};
+$('#agentStart').onclick=async()=>{
+ if(agentBusy)return;
+ const goal=$('#agentGoal').value.trim()||'Самостоятельно проанализируй текущее состояние NEUROVERSE и предложи приоритетный следующий шаг.';
+ agentBusy=true;agentPaused=false;$('#agentStart').disabled=true;$('#agentConnection').textContent='СОЕДИНЕНИЕ…';setAgentStatus('NEURO CORE анализирует цель и формирует план…');
+ agentLog('Цикл запущен',goal);
+ try{
+  const response=await fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({goal,memory:agentMemory})});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||'Ошибка сервера '+response.status);
+  agentMemory=data.memory||agentMemory;agentMemory.cycles=(agentMemory.cycles||0)+1;
+  (data.actions||[]).forEach(action=>agentLog(action.title||'Действие CORE',action.detail||action.type||'Выполнено'));
+  agentLog('Цикл завершён',data.summary||'План и результаты обновлены.');
+  $('#agentConnection').textContent='МОДЕЛЬ ПОДКЛЮЧЕНА';setAgentStatus(data.reply||data.summary||'Задача обработана.');
+ }catch(err){
+  $('#agentConnection').textContent='ОЖИДАЕТ НАСТРОЙКИ';
+  setAgentStatus(err.message.includes('AI_GATEWAY_API_KEY')?'Нужно добавить секрет AI_GATEWAY_API_KEY в Vercel.':err.message);
+  agentLog('Цикл остановлен',err.message);
+ }finally{agentBusy=false;$('#agentStart').disabled=false;renderAgentMemory()}
 };
 const replies=[[/мозжеч/i,'Мозжечок помогает координировать движения, поддерживать равновесие и осваивать двигательные навыки.'],[/памят/i,'Память распределена по сетям мозга. Гиппокамп особенно важен для формирования новых декларативных воспоминаний.'],[/нейрон/i,'Нейроны — возбудимые клетки, которые обрабатывают и передают сигналы с помощью электрических и химических процессов.'],[/ствол/i,'Ствол мозга участвует в регуляции дыхания, сердечного ритма, бодрствования и передаче сигналов между мозгом и телом.'],[/полушар/i,'Полушария имеют некоторые специализации, но постоянно взаимодействуют. Деление на «логическое» и «творческое» слишком упрощает реальность.']];
 $('#chatForm').addEventListener('submit',e=>{e.preventDefault();let input=$('#question'),q=input.value.trim();if(!q)return;let u=document.createElement('div');u.className='bubble user';u.textContent=q;$('#chatlog').append(u);let ans=replies.find(x=>x[0].test(q))?.[1]||'Я пока работаю в демонстрационном режиме. Для свободного диалога нужно подключить языковую модель через защищённый серверный API.';let a=document.createElement('div');a.className='bubble';a.textContent=ans;$('#chatlog').append(a);input.value='';$('#chatlog').scrollTop=$('#chatlog').scrollHeight});
