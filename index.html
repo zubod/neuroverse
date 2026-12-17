@@ -85,14 +85,14 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
   </div>
  </div>
  <div class="card" id="codeLab">
-  <div class="section-title"><h2>Code Lab — мастерская CORE</h2><span id="labVersion">ЛОКАЛЬНАЯ ВЕРСИЯ 1</span></div>
+  <div class="section-title"><h2>Мастерская кода NEURO CORE</h2><span id="labVersion">ЛОКАЛЬНАЯ ВЕРСИЯ 1</span></div>
   <div class="info">
    <p>Агент может улучшать экспериментальный модуль, запускать изолированные тесты и после успешной проверки сохранять код в отдельную ветку GitHub. Рабочее ядро и Production не изменяются.</p>
    <div class="stats"><div class="stat"><b id="labFileCount">1</b><small>файл лаборатории</small></div><div class="stat"><b id="labSavedCount">0</b><small>сохранённых версий</small></div><div class="stat"><b>ISOLATED</b><small>изолированный запуск</small></div></div>
    <label for="labCode" style="display:block;margin:12px 0 6px;font-weight:700">agent-experiment.js</label>
    <textarea id="labCode" spellcheck="false" rows="14" style="width:100%;resize:vertical;background:#07101d;border:1px solid #30445d;border-radius:12px;padding:12px;color:#c9f5ff;font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace"></textarea>
-   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="action primary" id="labImprove">✦ Улучшить себя автоматически</button><button class="action" id="labSave">Сохранить версию</button><button class="action" id="labRun">Запустить изолированный тест</button><button class="action" id="labRestore">Вернуть шаблон</button></div>
-   <div id="labStatus" role="status" style="font-size:12px;color:var(--muted);margin-top:10px">Лаборатория готова. Сначала сохрани экспериментальную версию.</div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="action primary" id="labImprove">✦ Улучшить себя автоматически</button><button class="action" id="labSave">Сохранить версию</button><button class="action" id="labRun">Запустить изолированный тест</button><button class="action" id="labRestore">Вернуть шаблон</button><button class="action primary" id="labPublish" disabled>Сохранить проверенную версию в GitHub Preview</button></div>
+   <div id="labStatus" role="status" style="font-size:12px;color:var(--muted);margin-top:10px">Песочница готова. Сначала запусти изолированный тест.</div>
    <iframe id="labRunner" title="Изолированная среда тестирования" sandbox="allow-scripts" style="display:none;width:100%;height:90px;border:1px solid #30445d;border-radius:10px;margin-top:10px;background:#fff"></iframe>
    <div style="font-size:11px;color:var(--muted);margin-top:8px">Тест выполняется в отдельном sandbox iframe без доступа к DOM приложения, cookies, GitHub и серверным секретам. Результат теста не означает, что код готов к публикации.</div>
   </div>
@@ -101,14 +101,26 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
  <div class="warning" style="margin:14px 0">Защита публикации: сервер принимает только экспериментальный модуль assessImprovement размером до 16 КБ, проверяет синтаксис и запрещённые конструкции и записывает его только в ветку agent/self-improvement. Код не исполняется на сервере. Production и main этой кнопкой не затрагиваются; переход к Production потребует отдельного CI и проверки Preview.</div>
 <div class="card"><div class="section-title"><h2>Идеи развития</h2><span>СОХРАНЯЮТСЯ ЛОКАЛЬНО</span></div><div class="compose"><input id="ideaInput" placeholder="Новая идея…"><button id="addIdea" type="button">＋</button></div><div class="list" id="ideas"></div></div><div class="card admin-box"><h3>Центр управления</h3><p>Владелец проекта управляет изменениями. NEURO CORE может предлагать улучшения, но не публикует код без проверки и подтверждения.</p><div class="warning">Демонстрационный интерфейс не обеспечивает серверную авторизацию. Для реального администрирования нужны backend, база данных и защищённые роли. Не вводи здесь пароли.</div></div></section>
 <section class="page" id="chatPage"><div class="page-head"><div class="eyebrow">Диалоговый интерфейс</div><h2>Чат NEUROVERSE</h2><p>Задавай вопросы об анатомии и работе мозга.</p></div><div class="card"><div class="chatlog" id="chatlog"><div class="bubble">Привет! Я справочный демонстрационный помощник NEUROVERSE. Спроси меня о нейронах, памяти, мозжечке или стволе мозга.</div></div><form class="compose" id="chatForm"><input id="question" placeholder="Напиши вопрос…" autocomplete="off"><button>➤</button></form></div></section>
-<section class="page" id="adminPage"><div class="page-head"><div class="eyebrow">Персональная<section class="page" id="cabinetPage"><div class="page-head"><div class="eyebrow">Личный профиль и доступ</div><h2>Кабинет</h2><p>Данные пользователя и защищённый вход владельца NEUROVERSE.</p></div><div class="card"><div class="section-title"><h2>Профиль пользователя</h2><span>НЕОБЯЗАТЕЛЬНО</span></div><div class="info"><label for="profileName">Имя</label><input id="profileName" autocomplete="name" placeholder="Как к тебе обращаться" style="width:100%;background:#091321;border:1px solid #30445d;border-radius:12px;padding:11px;color:white"><label for="profileEmail">Электронная почта</label><input id="profileEmail" type="email" autocomplete="email" placeholder="name@example.com" style="width:100%;background:#091321;border:1px solid #30445d;border-radius:12px;padding:11px;color:white"><label for="profileAbout">О себе</label><textarea id="profileAbout" rows="3" placeholder="Дополнительная информация (необязательно)" style="width:100%;background:#091321;border:1px solid #30445d;border-radius:12px;padding:11px;color:white"></textarea><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="action primary" id="profileSave" type="button">Сохранить данные</button><button class="action" id="profileClear" type="button">Очистить профиль</button></div><div id="profileStatus" role="status" style="font-size:11px;color:var(--muted);margin-top:8px">Профиль хранится только в этом браузере.</div></div></div><div class="card"><div class="section-title"><h2>Доступ владельца</h2><span>ЗАЩИЩЁННАЯ СЕССИЯ</span></div><div class="info"><p>Секрет используется только для входа. После авторизации сервер выдаёт защищённую HttpOnly-сессию.</p>   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center">
-    <input id="labOwnerSecret" type="password" autocomplete="current-password" placeholder="Секрет владельца (только для входа)" style="flex:1;min-width:190px;background:#091321;border:1px solid #30445d;border-radius:12px;padding:11px;color:white">
-    <button class="action" id="labLogin">Войти в публикацию</button>
-    <button class="action" id="labLogout">Выйти</button>
-    <button class="action primary" id="labPublish" disabled>Сохранить проверенную версию в GitHub Preview</button>
-   </div>
-   <div id="labAuthStatus" role="status" style="font-size:11px;color:var(--muted);margin-top:7px">Публикация отключена: требуется авторизация владельца.</div>
-</div></div></section>>
+<section class="page" id="cabinetPage">
+ <div class="page-head"><div class="eyebrow">Личный профиль и доступ</div><h2>Кабинет</h2><p>Здесь находятся твои данные и настройки доступа владельца NEUROVERSE.</p></div>
+ <div class="card"><div class="section-title"><h2>Данные пользователя</h2><span>НЕОБЯЗАТЕЛЬНО</span></div>
+  <div class="info">
+   <label for="profileName">Имя</label><input id="profileName" autocomplete="name" placeholder="Как к тебе обращаться" style="width:100%;background:#091321;border:1px solid #30445d;border-radius:12px;padding:11px;color:white">
+   <label for="profileEmail" style="display:block;margin-top:12px">Электронная почта</label><input id="profileEmail" type="email" autocomplete="email" placeholder="name@example.com" style="width:100%;background:#091321;border:1px solid #30445d;border-radius:12px;padding:11px;color:white">
+   <label for="profileAbout" style="display:block;margin-top:12px">О себе</label><textarea id="profileAbout" rows="3" placeholder="Дополнительная информация (необязательно)" style="width:100%;background:#091321;border:1px solid #30445d;border-radius:12px;padding:11px;color:white"></textarea>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="action primary" id="profileSave" type="button">Сохранить данные</button><button class="action" id="profileClear" type="button">Очистить профиль</button></div>
+   <div id="profileStatus" role="status" style="font-size:11px;color:var(--muted);margin-top:8px">Профиль хранится только в этом браузере. Заполненные поля будут отображаться здесь при следующем входе с этого устройства.</div>
+  </div>
+ </div>
+ <div class="card"><div class="section-title"><h2>Доступ владельца</h2><span>ЗАЩИЩЁННАЯ СЕССИЯ</span></div><div class="info">
+  <p>Введи секрет владельца для включения публикации проверенных экспериментов из песочницы. Секрет не сохраняется в браузере; сервер выдаёт защищённую HttpOnly-сессию.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center">
+   <input id="labOwnerSecret" type="password" autocomplete="current-password" placeholder="Секрет владельца (только для входа)" style="flex:1;min-width:190px;background:#091321;border:1px solid #30445d;border-radius:12px;padding:11px;color:white">
+   <button class="action" id="labLogin" type="button">Войти в публикацию</button><button class="action" id="labLogout" type="button">Выйти</button>
+  </div>
+  <div id="labAuthStatus" role="status" style="font-size:11px;color:var(--muted);margin-top:7px">Публикация отключена: требуется авторизация владельца.</div>
+ </div></div>
+</section>
 <nav class="nav"><button class="active" data-page="brainPage"><b>◉</b>Мозг</button><button data-page="corePage"><b>⌘</b>NEURO CORE</button><button data-page="sandboxPage"><b>✧</b>Песочница</button><button data-page="chatPage"><b>✳</b>Чат</button><button data-page="cabinetPage"><b>♙</b>Кабинет</button></nav>
 </div>
 <script>
