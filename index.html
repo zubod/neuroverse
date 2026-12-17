@@ -87,11 +87,11 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
  <div class="card" id="codeLab">
   <div class="section-title"><h2>Code Lab — мастерская CORE</h2><span id="labVersion">ЛОКАЛЬНАЯ ВЕРСИЯ 1</span></div>
   <div class="info">
-   <p>Экспериментальная копия модуля агента. Изменения сохраняются в памяти этого браузера и не затрагивают работающий сайт или исходники GitHub.</p>
+   <p>Агент может анализировать и переписывать экспериментальный модуль, автоматически запускать тесты и сохранять прошедшие версии. Изменения не затрагивают рабочее ядро, сайт или исходники GitHub.</p>
    <div class="stats"><div class="stat"><b id="labFileCount">1</b><small>файл лаборатории</small></div><div class="stat"><b id="labSavedCount">0</b><small>сохранённых версий</small></div><div class="stat"><b>ISOLATED</b><small>изолированный запуск</small></div></div>
    <label for="labCode" style="display:block;margin:12px 0 6px;font-weight:700">agent-experiment.js</label>
    <textarea id="labCode" spellcheck="false" rows="14" style="width:100%;resize:vertical;background:#07101d;border:1px solid #30445d;border-radius:12px;padding:12px;color:#c9f5ff;font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace"></textarea>
-   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="action primary" id="labSave">Сохранить версию</button><button class="action" id="labRun">Запустить изолированный тест</button><button class="action" id="labRestore">Вернуть шаблон</button></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="action primary" id="labImprove">✦ Улучшить себя автоматически</button><button class="action" id="labSave">Сохранить версию</button><button class="action" id="labRun">Запустить изолированный тест</button><button class="action" id="labRestore">Вернуть шаблон</button></div>
    <div id="labStatus" role="status" style="font-size:12px;color:var(--muted);margin-top:10px">Лаборатория готова. Сначала сохрани экспериментальную версию.</div>
    <iframe id="labRunner" title="Изолированная среда тестирования" sandbox="allow-scripts" style="display:none;width:100%;height:90px;border:1px solid #30445d;border-radius:10px;margin-top:10px;background:#fff"></iframe>
    <div style="font-size:11px;color:var(--muted);margin-top:8px">Тест выполняется в отдельном sandbox iframe без доступа к DOM приложения, cookies, GitHub и серверным секретам. Результат теста не означает, что код готов к публикации.</div>
@@ -288,6 +288,7 @@ let labState={code:labTemplate,versions:[]};
 try{labState={...labState,...JSON.parse(localStorage.getItem(labKey)||'{}')}}catch{}
 if(typeof labState.code!=='string')labState.code=labTemplate;
 const labCode=$('#labCode'),labStatus=$('#labStatus'),labRunner=$('#labRunner');
+let labPendingAutoSave=false,labImproveBusy=false;
 labCode.value=labState.code;
 function saveLabState(){try{localStorage.setItem(labKey,JSON.stringify(labState))}catch(e){labStatus.textContent='Не удалось сохранить: возможно, переполнено локальное хранилище.'}}
 function renderLabHistory(){
@@ -308,8 +309,32 @@ $('#labSave').onclick=()=>saveLabVersion();
 $('#labRestore').onclick=()=>{labCode.value=labTemplate;labStatus.textContent='Шаблон загружен в редактор. Сохрани его как новую версию, если хочешь закрепить.'};
 window.addEventListener('message',e=>{
  if(e.source!==labRunner.contentWindow||!e.data||e.data.type!=='neuroverse-lab-result')return;
- labStatus.textContent=(e.data.ok?'ТЕСТ ПРОЙДЕН: ':'ОШИБКА ТЕСТА: ')+String(e.data.message||'Без подробностей');
+ const ok=!!e.data.ok;
+ labStatus.textContent=(ok?'ТЕСТ ПРОЙДЕН: ':'ОШИБКА ТЕСТА: ')+String(e.data.message||'Без подробностей');
+ if(labPendingAutoSave){labPendingAutoSave=false;if(ok){saveLabVersion('Автоулучшение NEURO CORE · тест пройден');agentLog('Лабораторная версия автоматически сохранена','Код создан локальной моделью и прошёл базовый тест.');}else{agentLog('Автоулучшение не прошло тест','Неуспешная версия оставлена в редакторе и не сохранена.');}}
 });
+$('#labImprove').onclick=async()=>{
+ if(labImproveBusy||agentBusy)return;
+ labImproveBusy=true;$('#labImprove').disabled=true;labStatus.textContent='NEURO CORE анализирует лабораторный код…';
+ try{
+  const engine=await loadLocalAgentModel();
+  const current=labCode.value;
+  const completion=await engine.chat.completions.create({
+   messages:[
+    {role:'system',content:'Ты — инженер по улучшению JavaScript модуля NEURO CORE. Верни только полный исходный код одного JavaScript модуля, без Markdown и пояснений. Сохрани экспортируемую функцию assessImprovement(input={}), которая возвращает объект {status,checks,recommendation}. Улучши проверки и обработку некорректного ввода. Код автономный: никаких import/export кроме export function assessImprovement, DOM, window, document, сетевых запросов, storage, eval, Function, таймеров, workers или доступа к окружению. Не добавляй теги script. Не удаляй базовую проверку goal и ограничение memory до 100 элементов.'},
+    {role:'user',content:'Проанализируй и улучши этот экспериментальный модуль. Верни полный новый исходник.\n\n'+current}
+   ],temperature:0.25,max_tokens:1300
+  });
+  const raw=completion.choices?.[0]?.message?.content||'';
+  const candidate=raw.replace(/^\s*```(?:javascript|js)?\s*/i,'').replace(/\s*```\s*$/,'').trim();
+  if(!candidate||!candidate.includes('assessImprovement'))throw new Error('Модель не вернула полный модуль assessImprovement.');
+  if(/<\/script|\b(import|fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|document|window|eval|Function)\b/i.test(candidate))throw new Error('Код содержит запрещённые конструкции. Автосохранение отменено.');
+  labCode.value=candidate;labPendingAutoSave=true;
+  labStatus.textContent='Новая версия создана. Автоматически запускаю изолированные тесты…';
+  $('#labRun').click();
+ }catch(e){labPendingAutoSave=false;labStatus.textContent='Автоулучшение остановлено: '+(e.message||String(e));agentLog('Автоулучшение остановлено',e.message||String(e));}
+ finally{labImproveBusy=false;$('#labImprove').disabled=false;}
+};
 $('#labRun').onclick=()=>{
  const code=labCode.value;if(!code.trim()){labStatus.textContent='Редактор пуст.';return}
  if(/<\/script/i.test(code)){labStatus.textContent='Тест остановлен: код содержит закрывающий тег script. Удали его из экспериментального файла.';return}
