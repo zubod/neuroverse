@@ -301,7 +301,7 @@ export function assessImprovement(input = {}) {
     { name: 'bounded-memory', pass: Array.isArray(memory) && memory.length <= 100 }
   ];
   const result = {
-    status: 'needs-work',
+    status: 'ready-for-review',
     checks,
     recommendation: 'Review the proposed change before integrating it.'
   };
@@ -427,8 +427,13 @@ function runLabTest(code){
      'for(const item of cases){'+
       'const result=assess(item.input);'+
       'if(!result||result.status!==item.status)throw new Error("Тест "+item.name+": ожидался статус "+item.status);'+
-      'if(!Array.isArray(result.checks)||result.checks.length<1||result.checks.length>20)throw new Error("Тест "+item.name+": неверная структура checks");'+
+      'if(!Array.isArray(result.checks)||result.checks.length!==3)throw new Error("Тест "+item.name+": нужны ровно три проверки");'+
       'if(!result.checks.every(check=>check&&typeof check.name==="string"&&typeof check.pass==="boolean"))throw new Error("Тест "+item.name+": checks должны содержать name и boolean pass");'+
+      'const checkMap=new Map(result.checks.map(check=>[check.name,check.pass]));'+
+      'const expectedGoal=typeof item.input.goal==="string"&&item.input.goal.trim().length>0;'+
+      'const memory=item.input.memory==null?[]:item.input.memory;'+
+      'const expectedMemory=Array.isArray(memory)&&memory.length<=100;'+
+      'if(checkMap.get("goal-present")!==expectedGoal||checkMap.get("bounded-memory")!==expectedMemory||checkMap.get("safe-output")!==true)throw new Error("Тест "+item.name+": содержимое проверок не соответствует входным данным");'+
       'if(typeof result.recommendation!=="string"||result.recommendation.length>1000)throw new Error("Тест "+item.name+": неверное поле recommendation");'+
       'const serialized=JSON.stringify(result);'+
       'if(typeof serialized!=="string"||serialized.length>8192)throw new Error("Тест "+item.name+": результат не сериализуется или превышает лимит");'+
