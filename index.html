@@ -111,8 +111,18 @@ function render(){if(!glReady)return;resizeGL();gl.clearColor(.035,.07,.12,0);gl
 
 const signalCanvas=$('#brainSignals');signalCanvas.style.display='none';
 const signalNodes=[],signalEdges=[];let signalClock=0,signalBoost=0;
-for(let i=0;i<42;i++){const side=i<21?-1:1,k=i%21,yy=-.72+(k/20)*1.48,ring=Math.sqrt(Math.max(.08,1-(yy/1.12)**2)),theta=k*2.39996+(side<0?.12:Math.PI);signalNodes.push({x:side*.49+Math.cos(theta)*.82*ring,y:yy,z:Math.sin(theta)*.68*ring,phase:Math.random()*6.28});}
-for(let i=0;i<signalNodes.length;i++){const near=signalNodes.map((n,j)=>({j,d:Math.hypot(n.x-signalNodes[i].x,(n.y-signalNodes[i].y)*.85,n.z-signalNodes[i].z)})).filter(v=>v.j!==i).sort((a,b)=>a.d-b.d).slice(0,3);near.forEach(v=>{if(i<v.j)signalEdges.push({a:i,b:v.j,phase:Math.random()*6.28,speed:.7+Math.random()*.8})});}
+for(let i=0;i<42;i++){
+ const side=i<21?-1:1,k=i%21,ny=(-.72+(k/20)*1.44)/1.05;
+ const ring=Math.sqrt(Math.max(.04,1-ny*ny)),theta=k*2.39996+(side<0?.12:Math.PI);
+ // Узлы лежат снаружи эллипсоидальной коры, а не внутри объёма полушария.
+ const nx=side*Math.abs(Math.cos(theta))*ring,nz=Math.sin(theta)*ring,offset=1.055;
+ signalNodes.push({x:side*.49+.92*nx*offset,y:.08+1.05*ny*offset,z:.78*nz*offset,side,phase:Math.random()*6.28});
+}
+for(let i=0;i<signalNodes.length;i++){
+ const near=signalNodes.map((n,j)=>({j,d:Math.hypot(n.x-signalNodes[i].x,(n.y-signalNodes[i].y)*.85,n.z-signalNodes[i].z)}))
+ .filter(v=>v.j!==i&&signalNodes[v.j].side===signalNodes[i].side).sort((a,b)=>a.d-b.d).slice(0,3);
+ near.forEach(v=>{if(i<v.j)signalEdges.push({a:i,b:v.j,phase:Math.random()*6.28,speed:.7+Math.random()*.8})});
+}
 
 /* Нейронная сеть — часть той же 3D-сцены: вершины, рёбра и мозг
    проходят через один model/view/projection transform и depth buffer. */
@@ -126,8 +136,19 @@ function buildNeuralMesh(){
   for(let end=0;end<2;end++){const center=end?B:A,ring=[];for(let k=0;k<sides;k++){let t=k/sides*Math.PI*2,cs=Math.cos(t),sn=Math.sin(t),n=[u[0]*cs+v[0]*sn,u[1]*cs+v[1]*sn,u[2]*cs+v[2]*sn];ring.push(vertex([center[0]+n[0]*r,center[1]+n[1]*r,center[2]+n[2]*r],n));}rings.push(ring);}
   for(let k=0;k<sides;k++){let q=(k+1)%sides;I.push(rings[0][k],rings[0][q],rings[1][k],rings[0][q],rings[1][q],rings[1][k]);}
  }
- signalEdges.forEach(e=>tube(signalNodes[e.a],signalNodes[e.b],.008,5));
- signalNodes.forEach(n=>{const r=.027,base=vertex([n.x,n.y+r,n.z],[0,1,0]),v1=vertex([n.x+r,n.y,n.z],[1,0,0]),v2=vertex([n.x,n.y,n.z+r],[0,0,1]),v3=vertex([n.x-r,n.y,n.z],[ -1,0,0]),v4=vertex([n.x,n.y,n.z-r],[0,0,-1]),bot=vertex([n.x,n.y-r,n.z],[0,-1,0]);I.push(base,v1,v2,base,v2,v3,base,v3,v4,base,v4,v1,bot,v2,v1,bot,v3,v2,bot,v4,v3,bot,v1,v4);});
+ function surfacePoint(side,q){
+  const len=Math.hypot(q.x,q.y,q.z)||1,nx=q.x/len,ny=q.y/len,nz=q.z/len;
+  return{x:side*.49+.92*nx*1.055,y:.08+1.05*ny*1.055,z:.78*nz*1.055};
+ }
+ function surfaceArc(a,b,steps=9){
+  const side=a.side,qa={x:(a.x-side*.49)/(.92*1.055),y:(a.y-.08)/(1.05*1.055),z:a.z/(.78*1.055)};
+  const qb={x:(b.x-side*.49)/(.92*1.055),y:(b.y-.08)/(1.05*1.055),z:b.z/(.78*1.055)};
+  const dot=Math.max(-.999,Math.min(.999,qa.x*qb.x+qa.y*qb.y+qa.z*qb.z)),ang=Math.acos(dot),sin=Math.sin(ang),pts=[];
+  for(let s=0;s<=steps;s++){let t=s/steps,u=sin<.001?1-t:Math.sin((1-t)*ang)/sin,v=sin<.001?t:Math.sin(t*ang)/sin;pts.push(surfacePoint(side,{x:qa.x*u+qb.x*v,y:qa.y*u+qb.y*v,z:qa.z*u+qb.z*v}));}
+  return pts;
+ }
+ signalEdges.forEach(e=>{const pts=surfaceArc(signalNodes[e.a],signalNodes[e.b]);for(let k=0;k<pts.length-1;k++)tube(pts[k],pts[k+1],.009,5);});
+ signalNodes.forEach(n=>{const r=.032,base=vertex([n.x,n.y+r,n.z],[0,1,0]),v1=vertex([n.x+r,n.y,n.z],[1,0,0]),v2=vertex([n.x,n.y,n.z+r],[0,0,1]),v3=vertex([n.x-r,n.y,n.z],[-1,0,0]),v4=vertex([n.x,n.y,n.z-r],[0,0,-1]),bot=vertex([n.x,n.y-r,n.z],[0,-1,0]);I.push(base,v1,v2,base,v2,v3,base,v3,v4,base,v4,v1,bot,v2,v1,bot,v3,v2,bot,v4,v3,bot,v1,v4);});
  return{pos:new Float32Array(P),norm:new Float32Array(N),idx:new Uint16Array(I)};
 }
 addMesh(buildNeuralMesh(),[.22,.78,.88]);
