@@ -386,15 +386,9 @@ $('#labRestore').onclick=()=>{labCode.value=labTemplate;labStatus.textContent='�
 let labTestResolver=null;
 window.addEventListener('message',e=>{
  const pending=labTestResolver;
- if(e.source!==labRunner.contentWindow||!pending||!e.data||e.data.type!=='neuroverse-lab-result'||e.data.token!==pending.token)return;
- const ok=e.data.ok===true;
- const message=String(e.data.message||'Без подробностей').slice(0,500);
- clearTimeout(pending.timer);
- labTestResolver=null;
- labLastPassedCode=ok?pending.code:'';
- refreshLabPublishButton();
- labStatus.textContent=(ok?'ТЕСТ ПРОЙДЕН: ':'ОШИБКА ТЕСТА: ')+message;
- pending.resolve({ok,message});
+ if(e.source!==labRunner.contentWindow||!pending||!e.data||e.data.type!=='neuroverse-lab-ready'||pending.initSent)return;
+ pending.initSent=true;
+ labRunner.contentWindow.postMessage({type:'neuroverse-lab-init'},'*',[pending.channel.port2]);
 });
 function validateCandidateForServer(source){
  if(typeof source!=='string'||new TextEncoder().encode(source).length<20||new TextEncoder().encode(source).length>16384)throw new Error('Код должен занимать от 20 байт до 16 КБ.');
@@ -409,42 +403,62 @@ function runLabTest(code){
   if(labTestResolver){reject(new Error('Предыдущий тест ещё выполняется.'));return;}
   if(!code.trim()){reject(new Error('Редактор пуст.'));return;}
   if(/<\/script/i.test(code)){reject(new Error('В исходнике найден закрывающий тег script.'));return;}
-  const token=Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,'0')).join('');
   const executable=code.replace(/^\s*export\s+(?=(?:async\s+)?function\b)/gm,'');
   const closeTag=String.fromCharCode(60)+'/script>';
   const testProgram=executable+'\nreturn assessImprovement;';
   const wrapper='<!doctype html><meta charset="utf-8"><script>'+
-   'const testToken='+JSON.stringify(token)+';'+
-   'function report(ok,message){parent.postMessage({type:"neuroverse-lab-result",token:testToken,ok,message},"*")}'+
-   'try{'+
-   'const factory=new Function('+JSON.stringify(testProgram)+');'+
-   'const assess=factory();'+
-   'if(typeof assess!=="function")throw new Error("Модуль не вернул функцию assessImprovement");'+
-   'const cases=['+
-    '{name:"valid-input",input:{goal:"self-improvement",memory:[]},status:"ready-for-review"},'+
-    '{name:"empty-goal",input:{goal:"   ",memory:[]},status:"needs-work"},'+
-    '{name:"missing-goal",input:{memory:[]},status:"needs-work"},'+
-    '{name:"memory-limit",input:{goal:"test",memory:Array.from({length:100},(_,i)=>i)},status:"ready-for-review"},'+
-    '{name:"memory-over-limit",input:{goal:"test",memory:Array.from({length:101},(_,i)=>i)},status:"needs-work"},'+
-    '{name:"invalid-memory",input:{goal:"test",memory:"not-an-array"},status:"needs-work"}'+
-   '];'+
-   'for(const item of cases){'+
-    'const result=assess(item.input);'+
-    'if(!result||result.status!==item.status)throw new Error("Тест "+item.name+": ожидался статус "+item.status);'+
-    'if(!Array.isArray(result.checks)||result.checks.length<1||result.checks.length>20)throw new Error("Тест "+item.name+": неверная структура checks");'+
-    'if(!result.checks.every(check=>check&&typeof check.name==="string"&&typeof check.pass==="boolean"))throw new Error("Тест "+item.name+": checks должны содержать name и boolean pass");'+
-    'if(typeof result.recommendation!=="string"||result.recommendation.length>1000)throw new Error("Тест "+item.name+": неверное поле recommendation");'+
-    'const serialized=JSON.stringify(result);'+
-    'if(typeof serialized!=="string"||serialized.length>8192)throw new Error("Тест "+item.name+": результат не сериализуется или превышает лимит");'+
+   'function receiveInit(event){'+
+    'if(event.source!==parent||!event.data||event.data.type!=="neuroverse-lab-init"||!event.ports||!event.ports[0])return;'+
+    'window.removeEventListener("message",receiveInit);'+
+    'const resultPort=event.ports[0];'+
+    'const sendResult=resultPort.postMessage.bind(resultPort);'+
+    'try{'+
+     'const factory=new Function('+JSON.stringify(testProgram)+');'+
+     'const assess=factory();'+
+     'if(typeof assess!=="function")throw new Error("Модуль не вернул функцию assessImprovement");'+
+     'const cases=['+
+      '{name:"valid-input",input:{goal:"self-improvement",memory:[]},status:"ready-for-review"},'+
+      '{name:"empty-goal",input:{goal:"   ",memory:[]},status:"needs-work"},'+
+      '{name:"missing-goal",input:{memory:[]},status:"needs-work"},'+
+      '{name:"memory-limit",input:{goal:"test",memory:Array.from({length:100},(_,i)=>i)},status:"ready-for-review"},'+
+      '{name:"memory-over-limit",input:{goal:"test",memory:Array.from({length:101},(_,i)=>i)},status:"needs-work"},'+
+      '{name:"invalid-memory",input:{goal:"test",memory:"not-an-array"},status:"needs-work"}'+
+     '];'+
+     'for(const item of cases){'+
+      'const result=assess(item.input);'+
+      'if(!result||result.status!==item.status)throw new Error("Тест "+item.name+": ожидался статус "+item.status);'+
+      'if(!Array.isArray(result.checks)||result.checks.length<1||result.checks.length>20)throw new Error("Тест "+item.name+": неверная структура checks");'+
+      'if(!result.checks.every(check=>check&&typeof check.name==="string"&&typeof check.pass==="boolean"))throw new Error("Тест "+item.name+": checks должны содержать name и boolean pass");'+
+      'if(typeof result.recommendation!=="string"||result.recommendation.length>1000)throw new Error("Тест "+item.name+": неверное поле recommendation");'+
+      'const serialized=JSON.stringify(result);'+
+      'if(typeof serialized!=="string"||serialized.length>8192)throw new Error("Тест "+item.name+": результат не сериализуется или превышает лимит");'+
+     '}'+
+     'sendResult({ok:true,message:"Пройдены 6 функциональных сценариев и проверка структуры/размера результата."});'+
+    '}catch(error){sendResult({ok:false,message:error&&error.message||String(error)})}'+
    '}'+
-   'report(true,"Пройдены 6 функциональных сценариев и проверка структуры/размера результата.");'+
-   '}catch(error){report(false,error&&error.message||String(error))}'+closeTag;
-  labTestResolver={resolve,token,code,timer:null};
+   'window.addEventListener("message",receiveInit);'+
+   'parent.postMessage({type:"neuroverse-lab-ready"},"*");'+closeTag;
+  const channel=new MessageChannel();
+  const pending={resolve,code,channel,initSent:false,timer:null};
+  labTestResolver=pending;
+  channel.port1.onmessage=event=>{
+   if(labTestResolver!==pending)return;
+   const data=event.data||{};
+   const ok=data.ok===true;
+   const message=String(data.message||'Без подробностей').slice(0,500);
+   clearTimeout(pending.timer);
+   labTestResolver=null;
+   channel.port1.close();
+   labLastPassedCode=ok?code:'';
+   refreshLabPublishButton();
+   labStatus.textContent=(ok?'ТЕСТ ПРОЙДЕН: ':'ОШИБКА ТЕСТА: ')+message;
+   resolve({ok,message});
+  };
   labStatus.textContent='Запускаю 6 функциональных сценариев в изолированной среде…';
   labRunner.style.display='block';labRunner.srcdoc=wrapper;
-  labTestResolver.timer=setTimeout(()=>{
-   if(labTestResolver&&labTestResolver.token===token){
-    labTestResolver=null;labLastPassedCode='';refreshLabPublishButton();
+  pending.timer=setTimeout(()=>{
+   if(labTestResolver===pending){
+    labTestResolver=null;channel.port1.close();labLastPassedCode='';refreshLabPublishButton();
     resolve({ok:false,message:'Изолированный тест не ответил за 10 секунд.'});
    }
   },10000);
