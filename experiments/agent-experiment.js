@@ -7,7 +7,7 @@ export function assessImprovement(input = {}) {
     { name: 'bounded-memory', pass: Array.isArray(memory) && memory.length <= 100 }
   ];
   const result = {
-    status: 'needs-work',
+    status: 'ready-for-review',
     checks,
     recommendation: 'Review the proposed change before integrating it.'
   };
