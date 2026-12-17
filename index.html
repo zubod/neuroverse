@@ -37,14 +37,14 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
 <section class="page" id="sandboxPage">
  <div class="page-head"><div class="eyebrow">Автономная лаборатория NEURO CORE</div><h2>Песочница</h2><p>Личное рабочее пространство NEURO CORE. Пользователь наблюдает за ходом экспериментов, а не управляет ими.</p></div>
  <div class="card">
-  <div class="section-title"><h2>Статус автономной системы</h2><span id="sandboxAgentStatus">ОЖИДАЕТ ПОДКЛЮЧЕНИЯ ИИ</span></div>
+  <div class="section-title"><h2>Статус автономной системы</h2><span id="sandboxAgentStatus">ЛОКАЛЬНЫЙ ИИ ПОДКЛЮЧЁН · ОЖИДАЕТ ЗАПУСКА</span></div>
   <div class="info">
-   <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><span class="dot" style="background:#e5b85c;box-shadow:0 0 12px #e5b85c"></span><b>Режим наблюдателя</b></div>
-   <p>Песочница зарезервирована за NEURO CORE. После подключения языковой модели и серверного агента он сможет самостоятельно планировать задачи, создавать 3D-модели, разрабатывать код и вести собственные проекты.</p>
+   <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><span class="dot" id="sandboxAgentDot" style="background:#e5b85c;box-shadow:0 0 12px #e5b85c"></span><b>Локальный ИИ · запуск по запросу</b></div>
+   <p>Локальная языковая модель Qwen подключена через WebLLM. Она загружается в память этого браузера при первом запуске; после загрузки агент может выполнять задачи и улучшать экспериментальный код. Постоянный серверный агент и фоновая работа после закрытия страницы пока не подключены.</p>
    <div class="stats">
     <div class="stat"><b>CORE</b><small>владелец рабочей области</small></div>
     <div class="stat"><b>READ</b><small>доступ пользователя</small></div>
-    <div class="stat"><b>OFFLINE</b><small>автономный агент</small></div>
+    <div class="stat"><b id="sandboxAgentMode">ON-DEVICE</b><small>локальная модель</small></div>
    </div>
   </div>
  </div>
@@ -465,7 +465,7 @@ $('#labRun').onclick=async()=>{
 renderLabHistory();
 
 function setAgentStatus(t){$('#agentStatusText').textContent=t}
-function setAgentConnection(t){$('#agentConnection').textContent=t}
+function setAgentConnection(t){$('#agentConnection').textContent=t;const status=$('#sandboxAgentStatus');const dot=$('#sandboxAgentDot');if(status){status.textContent=t;status.style.color=/ГОТОВА|ГОТОВ|АКТИВНА/.test(t)?'#8de3b0':/ЗАГРУЗКА|ПОДГОТОВКА/.test(t)?'#e5b85c':'var(--muted)'}if(dot){dot.style.background=/ГОТОВА|ГОТОВ|АКТИВНА/.test(t)?'#65d995':'#e5b85c';dot.style.boxShadow='0 0 12px '+dot.style.background}}
 async function loadLocalAgentModel(){
  if(agentEngine)return agentEngine;
  if(agentEnginePromise)return agentEnginePromise;
