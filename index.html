@@ -353,7 +353,8 @@ $('#labRun').onclick=()=>{
  const code=labCode.value;if(!code.trim()){labStatus.textContent='Редактор пуст.';return}
  if(/<\/script/i.test(code)){labStatus.textContent='Тест остановлен: код содержит закрывающий тег script. Удали его из экспериментального файла.';return}
  const closeTag=String.fromCharCode(60)+'/script>';
- const srcdoc='<!doctype html><meta charset="utf-8"><script>try{const executable='+JSON.stringify(code)+'.replace(/^\\s*export\\s+(?=(async\\s+)?(function|class|const|let|var)\\b)/gm,"");const run=new Function(executable+String.fromCharCode(10)+"if(typeof assessImprovement===\\\"function\\\"){const result=assessImprovement({goal:\\\"self-improvement\\\",memory:[]});if(!result||result.status!==\\\"ready-for-review\\\")throw new Error(\\\"assessImprovement returned an unexpected result\\\")}");run();parent.postMessage({type:"neuroverse-lab-result",ok:true,message:"Синтаксис корректен; базовый self-improvement тест пройден."},"*")}catch(e){parent.postMessage({type:"neuroverse-lab-result",ok:false,message:e&&e.message||String(e)},"*")}'+closeTag;
+ const executable=code.replace(/\\bexport\\s+(?=(?:async\\s+)?function\\b)/g,'');
+ const srcdoc='<!doctype html><meta charset="utf-8"><script>try{const run=new Function('+JSON.stringify(executable+'\nreturn assessImprovement({goal:"self-improvement",memory:[]});')+');const result=run();if(!result||result.status!=="ready-for-review")throw new Error("assessImprovement returned an unexpected result");parent.postMessage({type:"neuroverse-lab-result",ok:true,message:"Синтаксис корректен; assessImprovement вернула ready-for-review."},"*")}catch(e){parent.postMessage({type:"neuroverse-lab-result",ok:false,message:e&&e.message||String(e)},"*")}'+closeTag;
  labRunner.style.display='block';labStatus.textContent='Запускаем код в изолированном iframe…';labRunner.srcdoc=srcdoc;
 };
 renderLabHistory();
