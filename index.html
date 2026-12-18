@@ -628,7 +628,8 @@ async function loadLocalAgentModel(){
   const modelId='Qwen2.5-0.5B-Instruct-q4f16_1-MLC';
   let engine;
   try{
-   const webllm=await import('https://esm.run/@mlc-ai/web-llm');
+   const webllm=await import('https://esm.run/@mlc-ai/web-llm@0.2.89');
+   agentLog('Версия WebLLM','@mlc-ai/web-llm 0.2.89 · версия закреплена для воспроизводимой диагностики.');
    engine=await webllm.CreateMLCEngine(modelId,{
     initProgressCallback:(p)=>{
      const pct=typeof p.progress==='number'?Math.round(p.progress*100):0;
