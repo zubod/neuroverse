@@ -188,6 +188,8 @@ function updateNetworkMetrics(){
  $('#coreSignalIntensity').textContent=lastCoreSignal.source==='none'?'—':lastCoreSignal.intensity.toFixed(2);
 }
 function drawNet(){
+ // Продвигаем внутренние часы только во время работы сети: без этого частицы на связях остаются неподвижными.
+ if(running)signalClock+=.012;
  let r=net.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);
  if(net.width!==Math.floor(r.width*d)||net.height!==Math.floor(r.height*d)){net.width=Math.floor(r.width*d);net.height=Math.floor(r.height*d)}
  ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,r.width,r.height);
