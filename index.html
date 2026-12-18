@@ -121,6 +121,15 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
    <button class="action" id="labLogin" type="button">Войти в публикацию</button><button class="action" id="labLogout" type="button">Выйти</button>
   </div>
   <div id="labAuthStatus" role="status" style="font-size:11px;color:var(--muted);margin-top:7px">Публикация отключена: требуется авторизация владельца.</div>
+  <div style="border-top:1px solid var(--line);margin-top:12px;padding-top:12px">
+   <b style="font-size:12px">Резервные копии main</b>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+    <button class="action" id="selfRepairBackupsRefresh" type="button">Обновить список копий</button>
+    <select id="selfRepairBackupSelect" aria-label="Резервная копия для восстановления" style="flex:1;min-width:190px;background:#091321;border:1px solid #30445d;border-radius:10px;padding:9px;color:white"><option value="">Список ещё не загружен</option></select>
+    <button class="action" id="selfRepairBackupRestore" type="button" disabled>Восстановить копию</button>
+   </div>
+   <div id="selfRepairBackupStatus" role="status" style="font-size:11px;color:var(--muted);margin-top:7px">История резервных копий доступна после входа владельца.</div>
+  </div>
  </div></div>
 </section>
 <nav class="nav"><button class="active" data-page="corePage"><b>⌘</b>NEURO CORE</button><button data-page="sandboxPage"><b>✧</b>Песочница</button><button data-page="workshopPage"><b>⌘</b>Мастерская</button><button data-page="cabinetPage"><b>♙</b>Кабинет</button></nav>
@@ -339,6 +348,50 @@ async function checkLabSession(){
  }catch{labAuthenticated=false;labAuthStatus.textContent='Сервер авторизации пока недоступен.'}
  refreshLabPublishButton();
 }
+const selfRepairBackupSelect=$('#selfRepairBackupSelect');
+const selfRepairBackupStatus=$('#selfRepairBackupStatus');
+const selfRepairBackupRestore=$('#selfRepairBackupRestore');
+async function refreshSelfRepairBackups(){
+ if(!labAuthenticated){selfRepairBackupStatus.textContent='Сначала войди в защищённую сессию владельца.';return}
+ selfRepairBackupStatus.textContent='Загружаю список резервных копий main…';
+ selfRepairBackupRestore.disabled=true;
+ try{
+  const response=await fetch('/api/agent/self-repair?action=backups',{credentials:'same-origin',cache:'no-store'});
+  const data=await response.json();
+  if(!response.ok||!data.ok)throw new Error(data.error||'Не удалось получить историю копий.');
+  selfRepairBackupSelect.replaceChildren();
+  (data.backups||[]).forEach(item=>{
+   const option=document.createElement('option');
+   option.value=item.path;
+   option.textContent=item.name+' · '+Math.round((item.size||0)/1024)+' КБ';
+   selfRepairBackupSelect.append(option);
+  });
+  if(!data.backups||!data.backups.length){
+   const option=document.createElement('option');option.value='';option.textContent='Резервных копий пока нет';selfRepairBackupSelect.append(option);
+  }
+  selfRepairBackupRestore.disabled=!(data.backups&&data.backups.length);
+  selfRepairBackupStatus.textContent='Найдено резервных копий: '+(data.backups||[]).length+'. Восстановление сначала сохранит текущий main в новую копию.';
+ }catch(error){selfRepairBackupStatus.textContent='Ошибка загрузки копий: '+(error.message||String(error));}
+}
+$('#selfRepairBackupsRefresh').onclick=refreshSelfRepairBackups;
+selfRepairBackupRestore.onclick=async()=>{
+ const backupPath=selfRepairBackupSelect.value;
+ if(!labAuthenticated||!backupPath)return;
+ if(!window.confirm('Восстановить main/index.html из выбранной резервной копии? Текущий main сначала будет сохранён в новую резервную копию.'))return;
+ selfRepairBackupRestore.disabled=true;
+ selfRepairBackupStatus.textContent='Проверяю текущую версию main и готовлю безопасное восстановление…';
+ try{
+  const currentResponse=await fetch('/api/agent/self-repair',{credentials:'same-origin',cache:'no-store'});
+  const current=await currentResponse.json();
+  if(!currentResponse.ok||!current.ok)throw new Error(current.error||'Не удалось прочитать текущий main.');
+  const response=await fetch('/api/agent/self-repair',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'restore',backupPath,expectedSha:current.sha})});
+  const data=await response.json();
+  if(!response.ok||!data.ok)throw new Error(data.error||'Восстановление отклонено.');
+  selfRepairBackupStatus.textContent='Восстановлено. Создана резервная копия прежнего main: '+data.backupPath+'. Commit: '+String(data.commit||'').slice(0,7)+'.';
+  await refreshSelfRepairBackups();
+ }catch(error){selfRepairBackupStatus.textContent='Восстановление не выполнено: '+(error.message||String(error));}
+ finally{selfRepairBackupRestore.disabled=!selfRepairBackupSelect.value;}
+};
 async function publishLabCode(automatic=false){
  if(!labAuthenticated){labStatus.textContent='Сначала войди в публикацию.';return}
  if(!labLastPassedCode||labLastPassedCode!==labCode.value){labStatus.textContent='Сначала запусти тест именно текущей версии.';return}
