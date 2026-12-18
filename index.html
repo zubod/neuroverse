@@ -57,7 +57,9 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
     <button class="action primary" id="agentStart">Запустить единую систему CORE · до 3 циклов</button>
     <button class="action" id="agentPause">Остановить</button>
+    <button class="action" id="agentCopyDiagnostics" type="button">Скопировать диагностику CORE</button>
    </div>
+   <div id="agentDiagnosticsStatus" role="status" aria-live="polite" style="font-size:11px;color:var(--muted);margin-top:8px">Отчёт включает журнал, состояние WebGPU, самооценку и телеметрию; личные поля профиля и секреты не копируются.</div>
    <div id="agentStatusText" style="font-size:12px;color:var(--muted);margin-top:10px">Модель ещё не загружена. Первый запуск скачает её файлы (около 1 ГБ); затем браузер сможет использовать локальный кэш.</div>
   </div>
  </div>
@@ -154,12 +156,22 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
 <script>
 (()=>{'use strict';
 const $=s=>document.querySelector(s);
+const agentDiagnosticErrors=[];
+function rememberAgentDiagnosticError(kind,detail){
+ agentDiagnosticErrors.unshift({kind:String(kind||'error'),detail:String(detail||'').slice(0,1800),at:new Date().toISOString()});
+ agentDiagnosticErrors.splice(30);
+}
 window.addEventListener('error',event=>{
  const message='Ошибка JavaScript интерфейса: '+String(event.message||'неизвестная ошибка')+(event.filename?' · '+event.filename.split('/').pop()+':'+event.lineno:'');
+ rememberAgentDiagnosticError('window.error',message+' · '+String(event.error&&event.error.stack||'').slice(0,1200));
  const status=document.querySelector('#agentStatusText');
  if(status)status.textContent=message;
  const log=document.querySelector('#sandboxObserverLog');
  if(log){const item=document.createElement('div'),wrap=document.createElement('div'),title=document.createElement('b'),detail=document.createElement('small');item.className='item';title.textContent='Ошибка запуска интерфейса';detail.textContent=message;wrap.append(title,detail);item.append(wrap);log.prepend(item);}
+});
+window.addEventListener('unhandledrejection',event=>{
+ const reason=event.reason;
+ rememberAgentDiagnosticError('unhandledrejection',String(reason&&reason.stack||reason&&reason.message||reason||'unknown rejection'));
 });
 document.addEventListener('click',event=>{
  const button=event.target&&event.target.closest?event.target.closest('#agentStart'):null;
@@ -329,6 +341,74 @@ function renderAgentMemory(){
  $('#selfModelInsight').textContent=insight;
 }
 renderAgentMemory();
+
+function collectCoreDiagnostics(){
+ const safe=(fn,fallback=null)=>{try{return fn()}catch{return fallback}};
+ const storage=safe(()=>{
+  const keys=[];let chars=0;
+  for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key){keys.push(key);chars+=key.length+(localStorage.getItem(key)||'').length;}}
+  return {keys,approxChars:chars};
+ },{keys:[],approxChars:null});
+ const networkMean=signalNodes.reduce((sum,node)=>sum+(Number(node.a)||0),0)/Math.max(1,signalNodes.length);
+ const auto=safe(()=>agentAutoSession?{
+  status:agentAutoSession.status,stage:agentAutoSession.stage,
+  completedCycles:Number(agentAutoSession.completedCycles)||0,
+  recoveryCount:Number(agentAutoSession.recoveryCount)||0,
+  repairAttempts:Number(agentAutoSession.repairAttempts)||0,
+  lastError:String(agentAutoSession.lastError||'').slice(0,700)
+ }:null,null);
+ return {
+  reportVersion:1,generatedAt:new Date().toISOString(),
+  app:{title:document.title,url:location.origin+location.pathname,visibility:document.visibilityState,secureContext:!!window.isSecureContext},
+  device:{userAgent:navigator.userAgent,platform:navigator.platform||'',language:navigator.language||'',languages:navigator.languages||[],online:navigator.onLine,hardwareConcurrency:navigator.hardwareConcurrency||null,deviceMemory:navigator.deviceMemory||null,viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio||1}},
+  runtime:{webllm:'@mlc-ai/web-llm@0.2.89',model:'Qwen2.5-0.5B-Instruct-q4f16_1-MLC',enginePresent:!!agentEngine,enginePromisePending:!!agentEnginePromise,modelRecoveryRequired:!!agentModelRecoveryRequired,modelRecoveryReason:String(agentModelRecoveryReason||''),gpuCooldownRemainingMs:Math.max(0,agentGpuRecoveryUntil-Date.now()),gpuRecoveryReason:String(agentGpuRecoveryReason||''),busy:!!agentBusy,paused:!!agentPaused,autonomous:!!agentAutonomous,currentStage:String(agentCurrentStage||''),autoSession:auto,completionRequests:Number(agentCycleCompletionCount)||0},
+  gpu:{navigatorGpuPresent:!!navigator.gpu,webgpuFeature:!!(navigator.gpu&&navigator.gpu.requestAdapter),lastProbeReason:String(agentGpuRecoveryReason||''),adapterProbe:'Выполняется при создании отчёта отдельным безопасным запросом; GPUDevice и модель не создаются.'},
+  selfModel:agentSelfModelSummary(),
+  memory:{cycles:Number(agentMemory.cycles)||0,tasks:(agentMemory.tasks||[]).slice(-30),artifactCount:(agentMemory.artifacts||[]).length,signalHistory:(agentMemory.signalHistory||[]).slice(-12),recentLog:(agentMemory.log||[]).slice(0,40).map(item=>({title:item.title,detail:String(item.detail||'').slice(0,2200),at:item.at})),diagnosticErrors:agentDiagnosticErrors.slice(0,30)},
+  network:{nodeCount:signalNodes.length,edgeCount:signalEdges.length,meanActivity:Number(networkMean.toFixed(5)),activeNodes:signalNodes.filter(node=>(Number(node.a)||0)>=.1).length,nodeActivity:signalNodes.map((node,id)=>({id,activity:Number((Number(node.a)||0).toFixed(4))})),lastSignal:lastCoreSignal},
+  workshop:{artifactCount:(agentWorkshop.artifacts||[]).length,codeVersionCount:(agentWorkshop.codeVersions||[]).length,lastDirection:agentWorkshop.lastDirection||null,lastCodeTitle:agentWorkshop.lastCodeTitle||null},
+  storage:{keys:storage.keys,approxChars:storage.approxChars},
+  performance:safe(()=>({memory:performance.memory?{usedJSHeapSize:performance.memory.usedJSHeapSize,totalJSHeapSize:performance.memory.totalJSHeapSize,jsHeapSizeLimit:performance.memory.jsHeapSizeLimit}:null}),null)
+ };
+}
+async function copyCoreDiagnostics(){
+ const button=$('#agentCopyDiagnostics'),status=$('#agentDiagnosticsStatus');
+ if(button)button.disabled=true;
+ if(status)status.textContent='Собираю журнал, состояние WebGPU и телеметрию…';
+ try{
+  const report=collectCoreDiagnostics();
+  let adapter=null,adapterError='';
+  if(navigator.gpu&&typeof navigator.gpu.requestAdapter==='function'){
+   try{
+    adapter=await navigator.gpu.requestAdapter({powerPreference:'low-power'});
+    if(!adapter)adapter=await navigator.gpu.requestAdapter({powerPreference:'high-performance'});
+   }catch(error){adapterError=String(error&&error.message||error).slice(0,500);}
+  }
+  report.gpu.adapterAvailable=!!adapter;
+  report.gpu.adapterError=adapterError;
+  if(adapter){
+   report.gpu.adapterFeatures=adapter.features?Array.from(adapter.features):[];
+   report.gpu.adapterLimits=adapter.limits?{maxBufferSize:adapter.limits.maxBufferSize,maxStorageBufferBindingSize:adapter.limits.maxStorageBufferBindingSize,maxComputeWorkgroupsPerDimension:adapter.limits.maxComputeWorkgroupsPerDimension}:null;
+   report.gpu.adapterInfo=safe(()=>adapter.info?{vendor:adapter.info.vendor,architecture:adapter.info.architecture,device:adapter.info.device,description:adapter.info.description}:null,null);
+  }
+  report.gpu.adapterProbe='Только requestAdapter; модель и GPUDevice не создавались.';
+  report.storage.estimate=await safe(()=>navigator.storage&&navigator.storage.estimate?navigator.storage.estimate():Promise.resolve(null),null);
+  const output='NEURO CORE DIAGNOSTIC REPORT\n'+JSON.stringify(report,null,2);
+  try{
+   if(navigator.clipboard&&navigator.clipboard.writeText)await navigator.clipboard.writeText(output);
+   else throw new Error('Clipboard API недоступен');
+  }catch(clipboardError){
+   const area=document.createElement('textarea');area.value=output;area.setAttribute('readonly','');area.style.position='fixed';area.style.opacity='0';area.style.left='-9999px';document.body.append(area);area.select();
+   const copied=safe(()=>document.execCommand('copy'),false);area.remove();
+   if(!copied)throw new Error('Браузер запретил автоматическое копирование. '+String(clipboardError&&clipboardError.message||clipboardError));
+  }
+  if(status)status.textContent='Диагностический отчёт скопирован. В нём нет содержимого профиля или секрета владельца; отправь отчёт сюда целиком.';
+ }catch(error){
+  if(status)status.textContent='Не удалось скопировать отчёт: '+String(error&&error.message||error)+'.';
+ }finally{if(button)button.disabled=false;}
+}
+$('#agentCopyDiagnostics').addEventListener('click',copyCoreDiagnostics);
+
 // Keep autonomous work, self-understanding, and recovery in one visible CORE panel.
 const unifiedCoreCard=$('#agentStart').closest('.card');
 const unifiedCoreInfo=unifiedCoreCard&&unifiedCoreCard.querySelector('.info');
@@ -783,16 +863,18 @@ async function probeLocalGpu(reason){
   return {available:false,reason:'navigator.gpu отсутствует'};
  }
  try{
-  const adapter=await navigator.gpu.requestAdapter();
+  let adapter=await navigator.gpu.requestAdapter({powerPreference:'low-power'});
+  let adapterMode='low-power';
+  if(!adapter){adapter=await navigator.gpu.requestAdapter({powerPreference:'high-performance'});adapterMode='high-performance fallback';}
   if(!adapter){
-   deferAgentGpuRecovery('requestAdapter() вернул null');
-   agentLog('Диагностика WebGPU',reason+' · requestAdapter() вернул null: Safari сейчас не предоставляет GPU-адаптер.');
-   return {available:false,reason:'requestAdapter() вернул null'};
+   deferAgentGpuRecovery('requestAdapter() вернул null для low-power и high-performance');
+   agentLog('Диагностика WebGPU',reason+' · requestAdapter() вернул null для двух режимов питания; браузер не предоставил адаптер.');
+   return {available:false,reason:'requestAdapter() вернул null (low-power и high-performance)'};
   }
   agentGpuRecoveryUntil=0;agentGpuRecoveryReason='';
   const featureCount=adapter.features?adapter.features.size:0;
   const maxBuffer=adapter.limits&&adapter.limits.maxBufferSize||'недоступно';
-  agentLog('Диагностика WebGPU',reason+' · адаптер доступен; features='+featureCount+'; maxBufferSize='+maxBuffer+'; '+checkedAt);
+  agentLog('Диагностика WebGPU',reason+' · адаптер доступен ('+adapterMode+'); features='+featureCount+'; maxBufferSize='+maxBuffer+'; '+checkedAt);
   return {available:true,reason:'адаптер доступен'};
  }catch(error){
   const detail=describeGpuError(error);
