@@ -374,33 +374,17 @@ function collectCoreDiagnostics(){
 async function copyCoreDiagnostics(){
  const button=$('#agentCopyDiagnostics'),status=$('#agentDiagnosticsStatus');
  if(button)button.disabled=true;
- if(status)status.textContent='Собираю журнал, состояние WebGPU и телеметрию…';
+ if(status)status.textContent='Собираю журнал и телеметрию…';
  try{
   const report=collectCoreDiagnostics();
-  let adapter=null,adapterError='';
-  if(navigator.gpu&&typeof navigator.gpu.requestAdapter==='function'){
-   try{
-    adapter=await navigator.gpu.requestAdapter({powerPreference:'low-power'});
-    if(!adapter)adapter=await navigator.gpu.requestAdapter({powerPreference:'high-performance'});
-   }catch(error){adapterError=String(error&&error.message||error).slice(0,500);}
-  }
-  report.gpu.adapterAvailable=!!adapter;
-  report.gpu.adapterError=adapterError;
-  if(adapter){
-   report.gpu.adapterFeatures=adapter.features?Array.from(adapter.features):[];
-   report.gpu.adapterLimits=adapter.limits?{maxBufferSize:adapter.limits.maxBufferSize,maxStorageBufferBindingSize:adapter.limits.maxStorageBufferBindingSize,maxComputeWorkgroupsPerDimension:adapter.limits.maxComputeWorkgroupsPerDimension}:null;
-   report.gpu.adapterInfo=safe(()=>adapter.info?{vendor:adapter.info.vendor,architecture:adapter.info.architecture,device:adapter.info.device,description:adapter.info.description}:null,null);
-  }
-  report.gpu.adapterProbe='Только requestAdapter; модель и GPUDevice не создавались.';
-  report.storage.estimate=await safe(()=>navigator.storage&&navigator.storage.estimate?navigator.storage.estimate():Promise.resolve(null),null);
-  const output='NEURO CORE DIAGNOSTIC REPORT\n'+JSON.stringify(report,null,2);
-  try{
-   if(navigator.clipboard&&navigator.clipboard.writeText)await navigator.clipboard.writeText(output);
-   else throw new Error('Clipboard API недоступен');
-  }catch(clipboardError){
+  report.gpu.adapterProbe='Новый GPU-запрос не выполнялся: отчёт использует последние ошибки и состояние, уже записанные в журнале, чтобы не перегружать WebGPU.';
+  const output='NEURO CORE DIAGNOSTIC REPORT\\n'+JSON.stringify(report,null,2);
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+   await navigator.clipboard.writeText(output);
+  }else{
    const area=document.createElement('textarea');area.value=output;area.setAttribute('readonly','');area.style.position='fixed';area.style.opacity='0';area.style.left='-9999px';document.body.append(area);area.select();
    const copied=safe(()=>document.execCommand('copy'),false);area.remove();
-   if(!copied)throw new Error('Браузер запретил автоматическое копирование. '+String(clipboardError&&clipboardError.message||clipboardError));
+   if(!copied)throw new Error('Браузер запретил автоматическое копирование. Разреши доступ к буферу обмена и повтори.');
   }
   if(status)status.textContent='Диагностический отчёт скопирован. В нём нет содержимого профиля или секрета владельца; отправь отчёт сюда целиком.';
  }catch(error){
