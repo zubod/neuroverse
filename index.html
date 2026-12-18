@@ -117,6 +117,16 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
  <div class="card"><div class="section-title"><h2>История экспериментов</h2><span>LOCAL CHECKPOINTS</span></div><div class="list" id="labHistory"><div class="item"><div><b>Лаборатория создана</b><small>Начальный шаблон экспериментального модуля.</small></div></div></div></div>
  <div class="warning" style="margin:14px 0">Защита публикации: сервер принимает только экспериментальный модуль assessImprovement размером до 16 КБ, проверяет синтаксис и запрещённые конструкции и записывает его только в ветку agent/self-improvement. Код не исполняется на сервере. Production и main этой кнопкой не затрагиваются; переход к Production потребует отдельного CI и проверки Preview.</div>
 <div class="card"><div class="section-title"><h2>Идеи развития</h2><span>СОХРАНЯЮТСЯ ЛОКАЛЬНО</span></div><div class="compose"><input id="ideaInput" placeholder="Новая идея…"><button id="addIdea" type="button">＋</button></div><div class="list" id="ideas"></div></div><div class="card admin-box"><h3>Центр управления</h3><p>Владелец проекта управляет изменениями. NEURO CORE может предлагать улучшения, но не публикует код без проверки и подтверждения.</p><div class="warning">Демонстрационный интерфейс не обеспечивает серверную авторизацию. Для реального администрирования нужны backend, база данных и защищённые роли. Не вводи здесь пароли.</div></div></section>
+<section class="page" id="workshopPage">
+ <div class="page-head"><div class="eyebrow">Локальная автономная разработка</div><h2>Мастерская агента</h2><p>Отдельное пространство результатов рабочих направлений Песочницы. Код здесь изолирован от основного приложения.</p></div>
+ <div class="card"><div class="section-title"><h2>Рабочие направления</h2><span>ДОСТУП АГЕНТА</span></div><div class="list">
+ <div class="item"><div><b>3D-моделирование</b><small>Геометрия и визуальные эксперименты</small></div></div>
+ <div class="item"><div><b>Разработка программ</b><small>Алгоритмы, прототипы и тестирование</small></div></div>
+ <div class="item"><div><b>Проектирование языковой модели</b><small>Архитектура, промпты и оценка</small></div></div>
+ <div class="item"><div><b>Управление проектами</b><small>Планирование и критерии готовности</small></div></div></div></div>
+ <div class="card"><div class="section-title"><h2>Результаты направлений</h2><span id="workshopArtifactCount">0</span></div><div class="list" id="workshopArtifacts"></div></div>
+ <div class="card"><div class="section-title"><h2>Кодовая зона агента</h2><span>LOCAL ONLY</span></div><div class="info"><p>Агент может создавать и изменять код только в этом локальном редакторе. Код хранится как текстовый артефакт, не подключён к сайту и не исполняется автоматически.</p><textarea id="agentWorkspaceCode" spellcheck="false" rows="12" style="width:100%;background:#07101d;color:#c9f5ff;border:1px solid #30445d;border-radius:12px;padding:12px;font:12px/1.5 monospace" placeholder="// Изолированный кодовый артефакт"></textarea><button class="action primary" id="agentWorkspaceSave">Сохранить код в мастерской</button><div id="agentWorkspaceStatus" role="status"></div></div></div>
+</section>
 <section class="page" id="cabinetPage">
  <div class="page-head"><div class="eyebrow">Личный профиль и доступ</div><h2>Кабинет</h2><p>Здесь находятся твои данные и настройки доступа владельца NEUROVERSE.</p></div>
  <div class="card"><div class="section-title"><h2>Данные пользователя</h2><span>НЕОБЯЗАТЕЛЬНО</span></div>
@@ -137,7 +147,7 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
   <div id="labAuthStatus" role="status" style="font-size:11px;color:var(--muted);margin-top:7px">Публикация отключена: требуется авторизация владельца.</div>
  </div></div>
 </section>
-<nav class="nav"><button class="active" data-page="brainPage"><b>◉</b>Мозг</button><button data-page="corePage"><b>⌘</b>NEURO CORE</button><button data-page="sandboxPage"><b>✧</b>Песочница</button><button data-page="cabinetPage"><b>♙</b>Кабинет</button></nav>
+<nav class="nav"><button class="active" data-page="brainPage"><b>◉</b>Мозг</button><button data-page="corePage"><b>⌘</b>NEURO CORE</button><button data-page="sandboxPage"><b>✧</b>Песочница</button><button data-page="workshopPage"><b>⌘</b>Мастерская</button><button data-page="cabinetPage"><b>♙</b>Кабинет</button></nav>
 </div>
 <script>
 (()=>{'use strict';
@@ -338,6 +348,18 @@ function renderAgentMemory(){
  $('#agentTaskCount').textContent=agentMemory.tasks.length;$('#agentArtifactCount').textContent=agentMemory.artifacts.length;$('#agentCycleCount').textContent=agentMemory.cycles;
 }
 renderAgentMemory();
+// Isolated local workspace for agent-owned code and result artifacts.
+const agentWorkshopKey='neuroverse_agent_workshop_v1';
+let agentWorkshop={artifacts:[],code:''};
+try{agentWorkshop={...agentWorkshop,...JSON.parse(localStorage.getItem(agentWorkshopKey)||'{}')}}catch{}
+function saveAgentWorkshop(){try{localStorage.setItem(agentWorkshopKey,JSON.stringify(agentWorkshop));}catch{}}
+function renderAgentWorkshop(){
+ const root=$('#workshopArtifacts');root.replaceChildren();
+ (agentWorkshop.artifacts||[]).slice().reverse().forEach(item=>{const el=document.createElement('div'),wrap=document.createElement('div'),b=document.createElement('b'),small=document.createElement('small');el.className='item';b.textContent=item.title||'Результат';small.textContent=(item.direction||'Направление')+' · '+(item.at||'');wrap.append(b,small);el.append(wrap);root.append(el)});
+ $('#workshopArtifactCount').textContent=String((agentWorkshop.artifacts||[]).length);$('#agentWorkspaceCode').value=agentWorkshop.code||'';
+}
+$('#agentWorkspaceSave').onclick=()=>{agentWorkshop.code=$('#agentWorkspaceCode').value.slice(0,16000);saveAgentWorkshop();$('#agentWorkspaceStatus').textContent='Сохранено только в локальной мастерской.';};
+renderAgentWorkshop();
 // Code Lab: local experimental source, isolated from the production runtime.
 const labKey='neuroverse_code_lab_v1';
 const labTemplate=`// NEURO CORE — экспериментальный модуль Code Lab
@@ -873,7 +895,7 @@ $('#agentStart').onclick=async()=>{
   const engine=await loadLocalAgentModel();
   if(agentPaused)throw new Error('Работа приостановлена.');
   setAgentStatus('NEURO CORE анализирует цель и формирует план локально…');
-  const memoryBrief={
+  const memoryBrief={availableWorkstreams:['3D-моделирование','Разработка программ','Проектирование языковой модели','Управление проектами'],recentWorkshopResults:(agentWorkshop.artifacts||[]).slice(-3).map(x=>({direction:x.direction,title:x.title})),
    pendingTasks:agentMemory.tasks.filter(x=>x&&x.status==='planned').slice(0,3).map(x=>({title:String(x.title||'').slice(0,70),detail:String(x.detail||'').slice(0,100),priority:x.priority||'normal'})),
    recentTasks:agentMemory.tasks.slice(-3).map(x=>({title:String(x.title||'').slice(0,70),status:x.status||'planned'})),
    recentArtifacts:agentMemory.artifacts.slice(-1).map(x=>({title:String(x.title||'').slice(0,70),content:String(x.content||'').slice(0,100)})),
@@ -881,7 +903,7 @@ $('#agentStart').onclick=async()=>{
    previousCycles:agentMemory.cycles
   };
   const agentMessages=[
-   {role:'system',content:'Ты — автономный локальный аналитический агент NEUROVERSE. Пользователь не назначает тебе задачи: самостоятельно выбери приоритеты по телеметрии, локальной памяти, незавершённым задачам и обратной связи предыдущих циклов. Не повторяй уже существующие задачи. Сформируй 1–3 конкретные задачи с проверяемым следующим шагом; заголовки должны быть содержательными, без обрывков и общих формулировок. Верни ровно один корректный JSON-объект без Markdown по схеме: {"summary":"краткий итог собственного анализа","tasks":[{"title":"конкретная задача","detail":"проверяемый следующий шаг","priority":"high|normal|low"}],"artifact_title":"название результата","artifact_content":"план и выводы"}. Не добавляй neural_signal и другие поля. Не используй код или пояснения вне JSON. Это программная симуляция, не заявляй о биологическом сознании. Учитывай обратную связь и не выдавай план за выполненную работу.'},
+   {role:'system',content:'Ты — автономный локальный аналитический агент NEUROVERSE. Самостоятельно выбирай приоритеты по телеметрии, памяти и обратной связи. Тебе доступны направления Песочницы: 3D-моделирование, разработка программ, проектирование языковой модели, управление проектами. Чередуй направления и создавай по ним конкретные проверяемые задачи, не повторяй общие планы. Сформируй 1–3 конкретные задачи с проверяемым следующим шагом; заголовки должны быть содержательными, без обрывков и общих формулировок. Верни ровно один корректный JSON-объект без Markdown по схеме: {"summary":"краткий итог собственного анализа","tasks":[{"title":"конкретная задача","detail":"проверяемый следующий шаг","priority":"high|normal|low"}],"artifact_title":"название результата","artifact_content":"план и выводы"}. Не добавляй neural_signal и другие поля. Не используй код или пояснения вне JSON. Это программная симуляция, не заявляй о биологическом сознании. Учитывай обратную связь и не выдавай план за выполненную работу.'},
    {role:'user',content:'Цель сессии: '+String(goal).slice(0,500)+'\n\nКраткая телеметрия: '+JSON.stringify({neuronCount:signalNodes.length,connections:signalEdges.length,meanActivity:Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(3)),activeNodes:signalNodes.map((n,i)=>({id:i,a:Number(n.a.toFixed(2))})).filter(n=>n.a>0.15).sort((a,b)=>b.a-a.a).slice(0,8),cycles,region:document.querySelector("#regionBadge")?.textContent||"ОБЗОР"})+'\n\nКраткая память: '+JSON.stringify(memoryBrief)}
   ];
   agentLog('Размер контекста модели','План: '+agentMessages.reduce((sum,m)=>sum+String(m.content||'').length,0)+' символов; лимит ответа 420 токенов.');
@@ -979,6 +1001,12 @@ $('#agentStart').onclick=async()=>{
   agentLog('Обратная связь NEURO CORE','Средняя активность: '+meanBeforeSignal.toFixed(3)+' → '+meanAfterSignal.toFixed(3)+' · изменение '+(activityDelta>=0?'+':'')+activityDelta.toFixed(3)+'.');
   agentMemory.signalHistory=agentMemory.signalHistory.slice(-30);
   const tasks=Array.isArray(plan.tasks)?plan.tasks.slice(0,3):[];
+  const directions=['3D-моделирование','Разработка программ','Проектирование языковой модели','Управление проектами'];
+  const direction=directions[agentMemory.cycles%directions.length];
+  agentWorkshop.artifacts=agentWorkshop.artifacts||[];
+  agentWorkshop.artifacts.push({title:String(plan.artifact_title||'Результат направления').slice(0,120),direction,content:String(plan.artifact_content||plan.summary||'').slice(0,6000),at:new Date().toLocaleString('ru-RU')});
+  agentWorkshop.artifacts=agentWorkshop.artifacts.slice(-60);saveAgentWorkshop();renderAgentWorkshop();
+  agentLog('Результат сохранён в Мастерской',direction+' · '+String(plan.artifact_title||'Результат').slice(0,100));
   const normalizeTask=v=>String(v||'').toLocaleLowerCase('ru-RU').replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/gi,' ').trim();
   const taskTokens=v=>normalizeTask(v).split(/\s+/).filter(w=>w.length>3&&!['проверить','разработать','составить','исследовать','улучшить','создать','план','результаты','возможные','решения'].includes(w));
   const knownTitles=agentMemory.tasks.map(t=>({title:String(t.title||''),tokens:new Set(taskTokens(t.title+' '+(t.detail||'')))}));
