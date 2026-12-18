@@ -21,7 +21,7 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
 @media(min-width:700px){body{padding-bottom:30px}.app{padding:0 24px}.top{margin:0 -24px;padding:0 26px}.viewport{height:430px}.nav{position:sticky;bottom:0;max-width:720px;margin:20px auto 0;border:1px solid var(--line);border-radius:16px;padding:6px;grid-template-columns:repeat(4,1fr)}}
 
 #labCode{tab-size:2}
-</style></head>
+.character-stage{position:relative;height:min(68vh,560px);min-height:360px;background:radial-gradient(ellipse at 50% 42%,#1d3852,#0b1727 62%,#08111d);overflow:hidden;touch-action:none}#characterCanvas{display:block;width:100%;height:100%;touch-action:none}.character-loading{position:absolute;inset:0;display:grid;place-items:center;color:#b8d7e8;font-size:12px;pointer-events:none;z-index:1}.character-controls{display:flex;flex-wrap:wrap;gap:7px;padding:12px 16px 0}.character-controls .action{flex:1 1 40%;min-height:40px}</style></head>
 <body><div class="app">
 <header class="top"><div class="logo">NEURO<span>VERSE</span></div><div class="live"><i class="dot"></i> СИСТЕМА АКТИВНА</div></header>
 
@@ -100,7 +100,7 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
  <div class="item"><div><b>Разработка программ</b><small>Алгоритмы, прототипы и тестирование</small></div></div>
  <div class="item"><div><b>Проектирование языковой модели</b><small>Архитектура, промпты и оценка</small></div></div>
  <div class="item"><div><b>Управление проектами</b><small>Планирование и критерии готовности</small></div></div></div></div>
- <div class="card"><div class="section-title"><h2>Результаты направлений</h2><span id="workshopArtifactCount">0</span></div><div class="list" id="workshopArtifacts"></div></div>
+ <div class="card" id="workshopCharacterCard"><div class="section-title"><h2>Андроид · интерактивная 3D-модель</h2><span>ПРОТОТИП</span></div><div class="character-stage" id="characterStage"><div class="character-loading" id="characterLoading">Подготовка 3D-сцены…</div><canvas id="characterCanvas" aria-label="Интерактивная 3D-модель взрослой девушки-андроида"></canvas></div><div class="character-controls"><button class="action" id="characterRotate">Вращение: вкл.</button><button class="action" id="characterReset">Сбросить вид</button><button class="action" id="characterZoomIn">Приблизить</button><button class="action" id="characterZoomOut">Отдалить</button></div><p class="note">Взрослый персонаж с человеческим телом, одной роботизированной рукой и одной роботизированной стопой. Перетаскивай для вращения, используй жесты для масштабирования. Процедурный 3D-прототип — основа для дальнейшей детализации.</p></div><div class="card"><div class="section-title"><h2>Результаты направлений</h2><span id="workshopArtifactCount">0</span></div><div class="list" id="workshopArtifacts"></div></div>
  <div class="card"><div class="section-title"><h2>Кодовая зона агента</h2><span>LOCAL ONLY</span></div><div class="info"><p>Агент может создавать и изменять код только в этом локальном редакторе. Код хранится как текстовый артефакт, не подключён к сайту и не исполняется автоматически.</p><textarea id="agentWorkspaceCode" spellcheck="false" rows="12" style="width:100%;background:#07101d;color:#c9f5ff;border:1px solid #30445d;border-radius:12px;padding:12px;font:12px/1.5 monospace" placeholder="// Изолированный кодовый артефакт"></textarea><button class="action" id="agentWorkspaceGenerate">Попросить локальную модель написать код</button><button class="action primary" id="agentWorkspaceSave">Сохранить код в мастерской</button><div id="agentWorkspaceStatus" role="status"></div></div></div>
 </section>
 <section class="page" id="cabinetPage">
@@ -1477,4 +1477,70 @@ window.__nvStartAgent=async()=>{
 
 let ideas=[];try{ideas=JSON.parse(localStorage.getItem('nv_mobile_ideas')||'[]')}catch{}function drawIdeas(){let root=$('#ideas');root.replaceChildren();ideas.forEach((v,i)=>{let el=document.createElement('div');el.className='item';let s=document.createElement('span');s.textContent=v;let b=document.createElement('button');b.textContent='Удалить';b.onclick=()=>{ideas.splice(i,1);saveIdeas()};el.append(s,b);root.append(el)})}function saveIdeas(){localStorage.setItem('nv_mobile_ideas',JSON.stringify(ideas));drawIdeas()}$('#addIdea').onclick=()=>{let x=$('#ideaInput'),v=x.value.trim();if(v){ideas.push(v);x.value='';saveIdeas()}};drawIdeas();
 })();
+
+let workshop3dPromise=null,workshop3dRotate=true;
+async function initWorkshopCharacter(){
+ const canvas=document.getElementById('characterCanvas'),stage=document.getElementById('characterStage');
+ if(!canvas||!stage||canvas.dataset.ready==='1'||workshop3dPromise)return workshop3dPromise;
+ workshop3dPromise=(async()=>{
+  const loading=document.getElementById('characterLoading');
+  try{
+   const T=await import('https://esm.sh/three@0.180.0');
+   const scene=new T.Scene();scene.background=new T.Color(0x0b1727);
+   const camera=new T.PerspectiveCamera(32,1,.1,100);camera.position.set(0,.35,8.5);
+   const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'});
+   renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;
+   scene.add(new T.HemisphereLight(0xc9e7ff,0x263044,2.1));
+   const key=new T.DirectionalLight(0xffe6d2,3);key.position.set(3,5,5);scene.add(key);
+   const rim=new T.DirectionalLight(0x63dff5,2.5);rim.position.set(-4,2,-3);scene.add(rim);
+   const root=new T.Group();scene.add(root);
+   const mat=(color,metalness=0,roughness=.45,emissive=0)=>new T.MeshStandardMaterial({color,metalness,roughness,emissive,emissiveIntensity:.3});
+   const skin=mat(0xe5b79e,0,.46),skin2=mat(0xf0c7ae,0,.4),suit=mat(0x172b42,.45,.3),cyan=mat(0x65d9e8,.7,.22,0x092a35),steel=mat(0xaebdca,.85,.23),dark=mat(0x25394d,.8,.28),gold=mat(0xd9a96b,.8,.22),hair=mat(0x241b29,0,.32),eye=mat(0x6bbbc7,.2,.18);
+   const mesh=(g,m,p=[0,0,0],s=null)=>{const o=new T.Mesh(g,m);o.position.set(...p);if(s)o.scale.set(...s);root.add(o);return o};
+   const ball=(m,p,s)=>mesh(new T.SphereGeometry(1,28,20),m,p,s);
+   const limb=(m,a,b,r1,r2=r1)=>{const A=new T.Vector3(...a),B=new T.Vector3(...b),d=B.clone().sub(A);const o=mesh(new T.CylinderGeometry(r2,r1,d.length(),18),m,A.clone().add(B).multiplyScalar(.5).toArray());o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());ball(m,a,[r1,r1,r1]);ball(m,b,[r2,r2,r2]);return o};
+   const lathe=(pts,m,p)=>mesh(new T.LatheGeometry(pts.map(v=>new T.Vector2(v[0],v[1])),48),m,p);
+   // Adult human silhouette, fitted torso, pelvis, neck and head.
+   lathe([[.25,0],[.34,.12],[.39,.28],[.31,.48],[.27,.68],[.34,.88],[.48,1.05],[.45,1.18],[.25,1.26],[.16,1.34]],skin,[0,0,0]);
+   ball(skin,[0,.08,0],[.39,.25,.24]);ball(skin,[0,1.04,0],[.49,.22,.25]);
+   limb(skin,[0,1.23,0],[0,1.52,0],.13,.105);ball(skin2,[0,1.88,0],[.235,.32,.205]);ball(skin,[0,1.73,.02],[.18,.19,.17]);
+   ball(skin2,[-.245,1.88,0],[.045,.085,.045]);ball(skin2,[.245,1.88,0],[.045,.085,.045]);
+   limb(skin,[0,1.88,.19],[0,1.79,.235],.027,.018);ball(mat(0x9e5266),[0,1.735,.205],[.075,.022,.025]);
+   for(const s of [-1,1]){ball(eye,[s*.09,1.91,.176],[.047,.027,.02]);ball(hair,[s*.09,1.955,.177],[.055,.012,.014]);}
+   ball(hair,[0,2.08,-.015],[.25,.19,.23]);
+   for(let i=0;i<9;i++){let x=-.22+i*.055;limb(hair,[x,2.12,-.015],[x*.88,1.58,-.12-Math.abs(x)*.25],.035,.018);}
+   // Human right arm and hand.
+   ball(skin,[-.49,1.16,0],[.19,.17,.19]);limb(skin,[-.55,1.13,0],[-.72,.76,.015],.105,.078);limb(skin,[-.72,.76,.015],[-.77,.38,.04],.078,.055);ball(skin,[-.77,.32,.04],[.07,.11,.045]);
+   for(let i=0;i<5;i++)limb(skin,[-.81+i*.025,.29,.05],[-.83+i*.03,.16,.08],.018,.012);
+   // Single robotic left arm: shoulder, plated segments, rotary elbow, articulated fingers.
+   ball(dark,[.5,1.16,0],[.19,.17,.19]);limb(steel,[.55,1.13,0],[.72,.78,.015],.105,.082);ball(gold,[.72,.78,.015],[.095,.095,.095]);limb(dark,[.72,.78,.015],[.78,.42,.04],.083,.062);limb(steel,[.72,.69,.07],[.79,.49,.07],.045,.045);ball(dark,[.79,.39,.04],[.075,.09,.07]);ball(steel,[.8,.29,.055],[.075,.095,.055]);
+   for(let i=0;i<5;i++){let x=.75+i*.027;limb(steel,[x,.28,.07],[x+.01,.17,.09],.018,.013);ball(gold,[x,.22,.085],[.014,.014,.014]);}
+   // Minimal, opaque technical bodysuit; no nudity.
+   lathe([[.29,.08],[.34,.18],[.31,.34],[.27,.5],[.25,.66],[.3,.82],[.39,.99],[.37,1.08],[.2,1.18]],suit,[0,.02,.012]);
+   limb(cyan,[-.31,.93,.12],[-.2,.56,.25],.012);limb(cyan,[.31,.93,.12],[.2,.56,.25],.012);ball(cyan,[0,.98,.255],[.055,.075,.025]);
+   // Human right leg and one robotic left foot.
+   limb(skin,[-.2,.02,0],[-.22,-.62,.015],.16,.115);ball(skin,[-.22,-.62,.015],[.12,.13,.12]);limb(skin,[-.22,-.62,.015],[-.23,-1.25,.02],.11,.075);ball(skin,[-.23,-1.29,.04],[.085,.1,.09]);ball(skin,[-.23,-1.38,.13],[.12,.055,.22]);
+   limb(skin,[.2,.02,0],[.22,-.62,.015],.16,.115);ball(skin,[.22,-.62,.015],[.12,.13,.12]);limb(skin,[.22,-.62,.015],[.23,-1.24,.02],.11,.075);
+   ball(dark,[.23,-1.28,.03],[.1,.12,.1]);limb(steel,[.23,-1.3,.02],[.24,-1.42,.09],.09,.075);ball(steel,[.24,-1.45,.18],[.11,.065,.22]);ball(dark,[.24,-1.45,.29],[.09,.035,.08]);
+   for(let i=0;i<4;i++)limb(steel,[.17+i*.045,-1.46,.31],[.16+i*.045,-1.47,.42],.018,.012);
+   ball(cyan,[.24,-1.34,.11],[.025,.025,.025]);
+   limb(cyan,[-.31,.22,.02],[.31,.22,.02],.012);ball(suit,[0,1.28,0],[.18,.08,.17]);
+   const base=mesh(new T.CylinderGeometry(1.05,1.12,.08,48),mat(0x14283b,.6,.35),[0,-1.62,0]);const ring=mesh(new T.TorusGeometry(.92,.012,8,72),cyan,[0,-1.56,0]);ring.rotation.x=Math.PI/2;
+   // Drag to orbit, pinch and buttons to zoom.
+   let drag=false,lx=0,ly=0,pointers=new Map(),pinch=0;
+   canvas.addEventListener('pointerdown',e=>{drag=true;lx=e.clientX;ly=e.clientY;canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});});
+   canvas.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;let p=pointers.get(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size>1){let a=[...pointers.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinch)camera.position.z=Math.max(4.5,Math.min(12,camera.position.z+(pinch-d)*.018));pinch=d;return;}if(drag){root.rotation.y+=(e.clientX-lx)*.009;root.rotation.x=Math.max(-.25,Math.min(.25,root.rotation.x+(e.clientY-ly)*.004));lx=e.clientX;ly=e.clientY;}});
+   const up=e=>{pointers.delete(e.pointerId);if(!pointers.size){drag=false;pinch=0;}};canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
+   const resize=()=>{let w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();};new ResizeObserver(resize).observe(stage);resize();
+   let raf=0;const animate=()=>{raf=requestAnimationFrame(animate);if(workshop3dRotate&&!drag)root.rotation.y+=.002;renderer.render(scene,camera);};animate();
+   document.getElementById('characterRotate').onclick=()=>{workshop3dRotate=!workshop3dRotate;document.getElementById('characterRotate').textContent='Вращение: '+(workshop3dRotate?'вкл.':'выкл.');};
+   document.getElementById('characterReset').onclick=()=>{root.rotation.set(0,0,0);camera.position.set(0,.35,8.5);};
+   document.getElementById('characterZoomIn').onclick=()=>camera.position.z=Math.max(4.5,camera.position.z-.6);
+   document.getElementById('characterZoomOut').onclick=()=>camera.position.z=Math.min(12,camera.position.z+.6);
+   document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelAnimationFrame(raf);else animate();});
+   canvas.dataset.ready='1';loading?.remove();
+  }catch(e){if(loading)loading.textContent='3D-сцена не загрузилась: '+String(e.message||e).slice(0,140);console.error(e);workshop3dPromise=null;}
+ })();return workshop3dPromise;
+}
+document.addEventListener('click',e=>{if(e.target.closest('[data-page="workshopPage"]'))setTimeout(initWorkshopCharacter,80);});
 </script></body></html>
