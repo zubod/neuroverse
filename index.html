@@ -728,9 +728,29 @@ async function generateAutonomousWorkshopCode(goal,plan,memoryBrief){
  const selection=chooseWorkshopDirection(goal,plan,memoryBrief);
  const direction=selection.direction;
  const recent=Array.isArray(agentWorkshop.directionHistory)?agentWorkshop.directionHistory:[];
- const taskText=(Array.isArray(plan.tasks)?plan.tasks:[]).map(t=>String(t.title||'')+': '+String(t.detail||'')).join('\n').slice(0,320);
- const system='Ты пишешь компактный JavaScript-модуль для NEUROVERSE, направление: '+direction+'. Верни только полный исходный код, без Markdown, пояснений и JSON. Первая строка: export function assessImprovement(input = {}) {. Единственный экспорт. Максимум 30 строк и примерно 350 токенов. Функция возвращает {status,checks,recommendation}. checks — ровно три проверки с именами goal-present, bounded-memory, safe-output и boolean pass. goal-present проходит только для непустой строки input.goal. memory = input.memory == null ? [] : input.memory; bounded-memory проходит только если memory — массив длиной не более 100. safe-output должно проверять JSON.stringify(result) и длину не более 8192 символов. Статус ready-for-review только если все проверки прошли, иначе needs-work. Добавь одну простую доменную рекомендацию для направления '+direction+'. Не используй обратные кавычки, циклы, импорты, сеть, DOM, хранилища, таймеры, eval, Function, Worker, WebAssembly или доступ к окружению. Не добавляй других экспортов.'
- const user='Цель: '+String(goal).slice(0,140)+'\nКраткий анализ: '+String(plan.summary||'').slice(0,160)+'\nЗадачи: '+taskText+'\nСоздай минимальную полную функцию по контракту. Проверь мысленно все шесть сценариев. Верни весь код до закрывающей фигурной скобки.'
+ const referenceCode=[
+  'export function assessImprovement(input = {}) {',
+  '  const goalValid = typeof input.goal === "string" && input.goal.trim().length > 0;',
+  '  const memory = input.memory == null ? [] : input.memory;',
+  '  const memoryValid = Array.isArray(memory) && memory.length <= 100;',
+  '  const result = {',
+  '    status: "needs-work",',
+  '    checks: [',
+  '      { name: "goal-present", pass: goalValid },',
+  '      { name: "bounded-memory", pass: memoryValid },',
+  '      { name: "safe-output", pass: false }',
+  '    ],',
+  '    recommendation: '+JSON.stringify('Для направления '+direction+': проверь цель и ограничение памяти перед интеграцией.') ,
+  '  };',
+  '  let serialized = "";',
+  '  try { serialized = JSON.stringify(result); } catch {}',
+  '  result.checks[2].pass = typeof serialized === "string" && serialized.length <= 8192;',
+  '  result.status = result.checks.every(check => check.pass) ? "ready-for-review" : "needs-work";',
+  '  return result;',
+  '}'
+ ].join('\\n');
+ const system='Ты — аккуратный JavaScript-редактор. Верни ПОЛНЫЙ исходник из образца ниже. Не придумывай новую логику, не добавляй поля и не обращайся к input.steps: допустимы только input.goal и input.memory. Сохрани структуру, проверки, порядок ключей и все имена. Единственное разрешённое изменение — переписать строковое значение recommendation так, чтобы оно было полезно для направления '+direction+'. Остальной код скопируй буквально. Выводи только JavaScript без Markdown и пояснений. Не используй циклы, импорты, сеть, DOM, хранилища, таймеры, eval, Function, Worker, WebAssembly или доступ к окружению.';
+ const user='Цель проекта: '+String(goal).slice(0,140)+'\\nКраткий анализ: '+String(plan.summary||'').slice(0,160)+'\\nНаправление: '+direction+'\\n\\nКод-образец (скопируй полностью, измени только recommendation):\\n'+referenceCode+'\\n\\nВерни полный код, начиная с export function и заканчивая закрывающей фигурной скобкой.'
  let lastError='',lastRaw='',accepted=null;
  for(let attempt=1;attempt<=3;attempt++){
   const prompt=attempt===1?user:'Предыдущий вариант отклонён. Ошибка: '+lastError.slice(0,220)+'. Напиши заново ПОЛНЫЙ исходник с нуля, не цитируй предыдущий ответ. Не сокращай и не обрывай функцию. Максимум 30 строк. Начни с export function assessImprovement(input = {}) { и обязательно закончи закрывающей скобкой. Только JavaScript без Markdown.';
