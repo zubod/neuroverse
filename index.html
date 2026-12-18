@@ -574,6 +574,9 @@ async function loadLocalAgentModel(){
    try{adapter=await navigator.gpu.requestAdapter({powerPreference:'high-performance'});}catch(e){adapterError=e;}
   }
   if(!adapter){
+   try{adapter=await navigator.gpu.requestAdapter();}catch(e){adapterError=e;}
+  }
+  if(!adapter){
    const detail=adapterError&&adapterError.message?' ('+String(adapterError.message).slice(0,180)+')':'';
    throw new Error('Браузер видит WebGPU, но сейчас не может выделить совместимый GPU-адаптер.'+detail+' Закрой тяжёлые вкладки и приложения, полностью перезапусти Chrome и попробуй снова. Модель не переключалась на сервер и данные не удалены.');
   }
