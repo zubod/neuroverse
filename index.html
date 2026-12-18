@@ -732,26 +732,26 @@ async function generateAutonomousWorkshopCode(goal,plan,memoryBrief){
   }
  }
  if(!accepted){
-  const fallbackCode='// Проверяемый локальный каркас NEUROVERSE для направления: '+direction+'\\n'+
-   'export function assessImprovement(input = {}) {\\n'+
-   '  const goalValid = typeof input.goal === "string" && input.goal.trim().length > 0;\\n'+
-   '  const memory = input.memory == null ? [] : input.memory;\\n'+
-   '  const memoryValid = Array.isArray(memory) && memory.length <= 100;\\n'+
-   '  const result = {\\n'+
-   '    status: "needs-work",\\n'+
-   '    checks: [\\n'+
-   '      { name: "goal-present", pass: goalValid },\\n'+
-   '      { name: "bounded-memory", pass: memoryValid },\\n'+
-   '      { name: "safe-output", pass: false }\\n'+
-   '    ],\\n'+
-   '    recommendation: '+JSON.stringify('Проверь цель и ограничение памяти перед интеграцией: '+direction)+ '\\n'+
-   '  };\\n'+
-   '  let serialized = "";\\n'+
-   '  try { serialized = JSON.stringify(result); } catch {}\\n'+
-   '  result.checks[2].pass = typeof serialized === "string" && serialized.length <= 8192;\\n'+
-   '  result.status = result.checks.every(check => check.pass) ? "ready-for-review" : "needs-work";\\n'+
-   '  return result;\\n'+
-   '}\\n';
+  const fallbackCode='// Проверяемый локальный каркас NEUROVERSE для направления: '+direction+'\n'+
+   'export function assessImprovement(input = {}) {\n'+
+   '  const goalValid = typeof input.goal === "string" && input.goal.trim().length > 0;\n'+
+   '  const memory = input.memory == null ? [] : input.memory;\n'+
+   '  const memoryValid = Array.isArray(memory) && memory.length <= 100;\n'+
+   '  const result = {\n'+
+   '    status: "needs-work",\n'+
+   '    checks: [\n'+
+   '      { name: "goal-present", pass: goalValid },\n'+
+   '      { name: "bounded-memory", pass: memoryValid },\n'+
+   '      { name: "safe-output", pass: false }\n'+
+   '    ],\n'+
+   '    recommendation: '+JSON.stringify('Проверь цель и ограничение памяти перед интеграцией: '+direction)+ '\n'+
+   '  };\n'+
+   '  let serialized = "";\n'+
+   '  try { serialized = JSON.stringify(result); } catch {}\n'+
+   '  result.checks[2].pass = typeof serialized === "string" && serialized.length <= 8192;\n'+
+   '  result.status = result.checks.every(check => check.pass) ? "ready-for-review" : "needs-work";\n'+
+   '  return result;\n'+
+   '}\n';
   const fallbackTest=await runLabTest(fallbackCode);
   if(!fallbackTest.ok)throw new Error('Модель не прошла проверку за 3 попытки; безопасный резервный каркас тоже отклонён: '+fallbackTest.message+'. Последняя ошибка модели: '+lastError);
   accepted={title:direction+' — проверяемый резервный каркас',code:fallbackCode,source:'deterministic-fallback'};
@@ -1054,7 +1054,7 @@ function parseAgentPlanText(raw){
  const tasks=[];
  for(let n=0;n<starts.length&&tasks.length<3;n++){
   const start=starts[n],end=starts[n+1]?.index??lines.length,title=start.title;
-  if(title.length<10||title.length>150||/:\\s*$/.test(title))continue;
+  if(title.length<10||title.length>150||/:\s*$/.test(title))continue;
   const body=lines.slice(start.index+1,end).map(cleanAgentTextLine).filter(x=>x.length>=20&&!/^\d+[.)]?$/.test(x));
   const detail=body.join(' ').slice(0,500);
   if(!detail)continue;
