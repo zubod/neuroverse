@@ -642,43 +642,37 @@ function chooseWorkshopDirection(goal,plan,memoryBrief){
  const chosen=scores[0];
  return {direction:chosen.name,scores,reason:'Смысловое совпадение с текущей задачей: '+chosen.hits+' маркера(ов); учтены последние направления и история'};
 }
+function extractWorkshopCode(raw){
+ let text=String(raw||'').trim();
+ if(!text)return '';
+ text=text.replace(/^\x60{3}(?:javascript|js)?\s*/i,'').replace(/\s*\x60{3}$/,'').trim();
+ const parsed=parseStrictJsonObject(text)||parseStrictJsonObject(extractJsonObjectText(text));
+ if(parsed&&typeof parsed.code==='string')text=parsed.code.trim();
+ const marker='export function assessImprovement';
+ const index=text.indexOf(marker);
+ if(index>=0)text=text.slice(index).trim();
+ return text.replace(/^\x60{3}(?:javascript|js)?\s*/i,'').replace(/\s*\x60{3}$/,'').trim();
+}
 async function generateAutonomousWorkshopCode(goal,plan,memoryBrief){
  const selection=chooseWorkshopDirection(goal,plan,memoryBrief);
  const direction=selection.direction;
  const recent=Array.isArray(agentWorkshop.directionHistory)?agentWorkshop.directionHistory:[];
- const taskText=(Array.isArray(plan.tasks)?plan.tasks:[]).map(t=>String(t.title||'')+': '+String(t.detail||'')).join('\n').slice(0,1200);
- const system='Ты автономный инженер NEUROVERSE. Направление уже выбрано по текущей задаче и истории: '+direction+'. Не меняй его. Создай небольшой проверяемый JavaScript-модуль для этого направления. Верни ровно один JSON-объект без Markdown: {"direction":"'+direction+'","title":"название модуля","code":"полный исходник JavaScript"}. Код обязан содержать ровно один экспорт: export function assessImprovement(input = {}) { ... }. Функция должна возвращать объект {status,checks,recommendation}. checks — ровно три объекта с name и boolean pass: goal-present, bounded-memory, safe-output. Для непустой строки input.goal и массива input.memory длиной до 100 status должен быть ready-for-review; иначе needs-work. safe-output должен подтверждать сериализуемый результат размером до 8192 символов. Код должен быть полезным по выбранному направлению: включи осмысленные доменные проверки/рекомендации, сохранив обязательный контракт. Не используй import, fetch, XMLHttpRequest, WebSocket, document, window, localStorage, sessionStorage, eval, Function, globalThis, process, require, Worker, WebAssembly, таймеры, HTML/script-теги или доступ к сети/DOM/хранилищу. Не используй new Function. До 100 строк. Не добавляй других экспортов. Не спрашивай подтверждения.';
- const user='Цель: '+String(goal).slice(0,350)+'\nИтог анализа: '+String(plan.summary||'').slice(0,700)+'\nЗадачи: '+taskText+'\nРезультаты: '+JSON.stringify(memoryBrief.recentWorkshopResults||[]).slice(0,700)+'\nИстория направлений: '+JSON.stringify(recent.slice(-5))+'\nОбоснование выбора: '+selection.reason+'. Создай модуль именно для направления '+direction+'.';
- const readOutput=result=>String(result?.choices?.[0]?.message?.content||result?.text||'').trim();
- let lastError='';let lastRaw='';let accepted=null;
+ const taskText=(Array.isArray(plan.tasks)?plan.tasks:[]).map(t=>String(t.title||'')+': '+String(t.detail||'')).join('\n').slice(0,900);
+ const system='Ты автономный JavaScript-разработчик NEUROVERSE. Напиши небольшой законченный JavaScript-модуль для направления: '+direction+'. Верни ТОЛЬКО исходный код JavaScript, без JSON, без Markdown, без тройных обратных кавычек и без пояснений. Первая строка строго: export function assessImprovement(input = {}) {. Единственный экспорт — эта функция. Она возвращает {status,checks,recommendation}. checks — ровно три объекта с name и boolean pass: goal-present, bounded-memory, safe-output. Для непустой строки input.goal и массива input.memory длиной до 100 status ready-for-review, иначе needs-work. safe-output проверяет сериализуемость результата и длину до 8192 символов. Добавь небольшую полезную доменную проверку для направления '+direction+'. Не используй import, fetch, XMLHttpRequest, WebSocket, document, window, localStorage, sessionStorage, eval, Function, globalThis, process, require, Worker, WebAssembly, таймеры, HTML/script-теги, сеть, DOM или хранилища. Не используй new Function. До 80 строк. Не добавляй других экспортов.';
+ const user='Цель: '+String(goal).slice(0,260)+'\nКраткий анализ: '+String(plan.summary||'').slice(0,450)+'\nЗадачи: '+taskText+'\nНедавние результаты: '+JSON.stringify(memoryBrief.recentWorkshopResults||[]).slice(0,350)+'\nСоздай компактный, законченный и проверяемый модуль. Выводи только JavaScript-код.';
+ let lastError='',lastRaw='',accepted=null;
  for(let attempt=1;attempt<=3;attempt++){
-  const messages=[
-   {role:'system',content:system},
-   {role:'user',content:attempt===1?user:user+'\n\nПредыдущий ответ модели:\n'+lastRaw.slice(0,6500)+'\n\nИсправь его. Ошибка проверки: '+lastError+'. Верни полный объект JSON с тем же направлением и полным исправленным кодом. Не сокращай код и обязательно укажи непустое название title.'}
-  ];
-  let raw=readOutput(await createLocalCompletion({messages,temperature:attempt===1?0.15:0,max_tokens:1050}));
-  lastRaw=raw;
-  let obj=parseStrictJsonObject(raw)||parseStrictJsonObject(extractJsonObjectText(raw));
-  if(!obj||typeof obj.code!=='string'){
-   const repair=await createLocalCompletion({messages:[
-    {role:'system',content:'Верни только корректный JSON-объект с полями direction, title, code. direction должен быть строго равен '+direction+'. code — полный JavaScript с единственным экспортом export function assessImprovement(input = {}). Никакого Markdown и пояснений.'},
-    {role:'user',content:'Исправь формат и сохрани исходную идею. Ошибка: '+lastError+'\nОтвет:\n'+raw.slice(0,7500)}
-   ],temperature:0,max_tokens:1050});
-   raw=readOutput(repair);obj=parseStrictJsonObject(raw)||parseStrictJsonObject(extractJsonObjectText(raw));
-  }
+  const prompt=attempt===1?user:user+'\n\nПредыдущий ответ:\n'+lastRaw.slice(0,4200)+'\n\nИсправь исходник. Ошибка проверки: '+lastError+'. Верни только полный JavaScript-код, начиная с export function assessImprovement(input = {}) {';
+  const result=await createLocalCompletion({messages:[{role:'system',content:system},{role:'user',content:prompt}],temperature:attempt===1?0.1:0,max_tokens:850});
+  lastRaw=String(result?.choices?.[0]?.message?.content||result?.text||'').trim();
   try{
-   if(!obj||typeof obj.code!=='string')throw new Error('Модель не вернула полный JSON с исходником.');
-   if(String(obj.direction||'').trim()!==direction)throw new Error('Модель выбрала другое направление; ожидается '+direction+'.');
-   const suppliedTitle=String(obj.title||'').trim();
-   const title=(suppliedTitle.length>=5?suppliedTitle:direction+' — модуль улучшения').slice(0,120);
-   const code=String(obj.code||'').replace(/^\s*\x60{3}(?:javascript|js)?\s*/i,'').replace(/\s*\x60{3}\s*$/,'').trim();
-   if(code.length<40)throw new Error('Исходник слишком короткий: '+code.length+' символов; требуется не менее 40. Модель должна вернуть полную функцию assessImprovement.');
-   if(code.length>12000)throw new Error('Исходник слишком большой: '+code.length+' символов; допустимо не более 12000. Сократи реализацию, сохранив контракт.');
-   if(!title||title.length<5)throw new Error('Не удалось сформировать название модуля.');
+   const code=extractWorkshopCode(lastRaw);
+   if(!code||code.length<40)throw new Error('Модель не вернула полный исходник JavaScript (получено '+code.length+' символов).');
+   if(code.length>12000)throw new Error('Исходник слишком большой: '+code.length+' символов.');
    validateCandidateForServer(code);
    const test=await runLabTest(code);
    if(!test.ok)throw new Error('Изолированные функциональные тесты: '+test.message);
-   accepted={title,code};
+   accepted={title:direction+' — модуль улучшения',code};
    agentLog('Изолированные тесты кода пройдены',direction+' · '+test.message);
    break;
   }catch(error){
@@ -699,14 +693,13 @@ async function generateAutonomousWorkshopCode(goal,plan,memoryBrief){
  agentWorkshop.directionHistory.push({direction,title,at:now,testStatus:'passed'});
  agentWorkshop.directionHistory=agentWorkshop.directionHistory.slice(-20);
  agentWorkshop.artifacts=Array.isArray(agentWorkshop.artifacts)?agentWorkshop.artifacts:[];
- agentWorkshop.artifacts.push({title,direction,content:'Автономно выбранный и созданный локальной моделью модуль. Изолированные функциональные тесты пройдены. Код сохранён в Мастерской; основное приложение не изменялось.\n\n'+code,at:new Date().toLocaleString('ru-RU')});
+ agentWorkshop.artifacts.push({title,direction,content:'Автономно выбранный и созданный локальной моделью модуль. Изолированные функциональные тесты пройдены. Код сохранён в Мастерской; основное приложение не изменялось.\\n\\n'+code,at:new Date().toLocaleString('ru-RU')});
  agentWorkshop.artifacts=agentWorkshop.artifacts.slice(-60);
  saveAgentWorkshop();renderAgentWorkshop();
  $('#labStatus').textContent='Автономный модуль прошёл изолированные функциональные тесты и сохранён в Мастерской. Публикация в GitHub не выполнялась.';
  agentLog('Агент самостоятельно выбрал и написал код',direction+' · '+title+' · изолированные тесты пройдены; сохранено в Мастерской.');
- return {direction,title,tested:true};
+ return {direction,title,code,testStatus:'passed'};
 }
- function setAgentStatus(t){$('#agentStatusText').textContent=t}
 function setAgentConnection(t){$('#agentConnection').textContent=t;$('#integratedAI').textContent=/ГОТОВА|ГОТОВ|АКТИВНА/.test(t)?'ON':'…';const status=$('#sandboxAgentStatus');const dot=$('#sandboxAgentDot');if(status){status.textContent=t;status.style.color=/ГОТОВА|ГОТОВ|АКТИВНА/.test(t)?'#8de3b0':/ЗАГРУЗКА|ПОДГОТОВКА/.test(t)?'#e5b85c':'var(--muted)'}if(dot){dot.style.background=/ГОТОВА|ГОТОВ|АКТИВНА/.test(t)?'#65d995':'#e5b85c';dot.style.boxShadow='0 0 12px '+dot.style.background}}
 function describeGpuError(error){
  const seen=new Set();
