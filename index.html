@@ -507,7 +507,7 @@ function runLabTest(code){
 }
 $('#labImprove').onclick=async()=>{
  if(labImproveBusy||agentBusy)return;
- labImproveBusy=true;$('#labImprove').disabled=true;$('#labRun').disabled=true;
+ labImproveBusy=true;$('#labImprove').disabled=true;$('#labRun').disabled=true;$('#agentStart').disabled=true;
  let current=labCode.value, lastError='';
  try{
   const engine=await loadLocalAgentModel();
@@ -550,7 +550,7 @@ $('#labImprove').onclick=async()=>{
   labStatus.textContent='Автоцикл остановлен: '+(e.message||String(e));
   agentLog('Автоцикл остановлен',e.message||String(e));
  }finally{
-  labImproveBusy=false;$('#labImprove').disabled=false;$('#labRun').disabled=false;
+  labImproveBusy=false;$('#labImprove').disabled=false;$('#labRun').disabled=false;$('#agentStart').disabled=false;
  }
 };
 $('#labRun').onclick=async()=>{
@@ -701,9 +701,9 @@ function parseAgentPlan(raw){
 }
 $('#agentPause').onclick=()=>{agentPaused=true;setAgentStatus('Пауза включена. Текущий расчёт модели может завершиться, но результат не будет добавлен в память.')};
 $('#agentStart').onclick=async()=>{
- if(agentBusy)return;
+ if(agentBusy||labImproveBusy)return;
  const goal=$('#agentGoal').value.trim()||'Самостоятельно проанализируй текущее состояние NEUROVERSE и предложи приоритетный следующий шаг.';
- agentBusy=true;agentPaused=false;$('#agentStart').disabled=true;setAgentConnection('ПОДГОТОВКА');setAgentStatus('NEURO CORE готовится к работе на этом устройстве…');
+ agentBusy=true;agentPaused=false;$('#agentStart').disabled=true;$('#labImprove').disabled=true;$('#labRun').disabled=true;setAgentConnection('ПОДГОТОВКА');setAgentStatus('NEURO CORE готовится к работе на этом устройстве…');
  agentLog('Цикл запущен',goal);
  agentLog('Состояние локального движка','Перед циклом: agentEngine='+(agentEngine?'сохранён':'отсутствует')+'; agentEnginePromise='+(agentEnginePromise?'активен':'отсутствует')+'; navigator.gpu='+(navigator.gpu?'доступен':'отсутствует')+'.');
  try{
@@ -792,7 +792,7 @@ $('#agentStart').onclick=async()=>{
   setAgentConnection(agentEngine?'ЛОКАЛЬНАЯ МОДЕЛЬ ГОТОВА':'ТРЕБУЕТ ПРОВЕРКИ');
   setAgentStatus(err.message||'Не удалось запустить локальную модель.');
   agentLog('Цикл остановлен',err.message||'Неизвестная ошибка');
- }finally{agentBusy=false;$('#agentStart').disabled=false;$('#agentStart').blur();renderAgentMemory()}
+ }finally{agentBusy=false;$('#agentStart').disabled=false;$('#labImprove').disabled=false;$('#labRun').disabled=false;$('#agentStart').blur();renderAgentMemory()}
 };
 
 let ideas=[];try{ideas=JSON.parse(localStorage.getItem('nv_mobile_ideas')||'[]')}catch{}function drawIdeas(){let root=$('#ideas');root.replaceChildren();ideas.forEach((v,i)=>{let el=document.createElement('div');el.className='item';let s=document.createElement('span');s.textContent=v;let b=document.createElement('button');b.textContent='Удалить';b.onclick=()=>{ideas.splice(i,1);saveIdeas()};el.append(s,b);root.append(el)})}function saveIdeas(){localStorage.setItem('nv_mobile_ideas',JSON.stringify(ideas));drawIdeas()}$('#addIdea').onclick=()=>{let x=$('#ideaInput'),v=x.value.trim();if(v){ideas.push(v);x.value='';saveIdeas()}};drawIdeas();
