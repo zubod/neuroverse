@@ -776,7 +776,7 @@ async function generateAutonomousWorkshopCode(goal,plan,memoryBrief){
  agentWorkshop.directionHistory.push({direction,title,at:now,testStatus:'passed'});
  agentWorkshop.directionHistory=agentWorkshop.directionHistory.slice(-20);
  agentWorkshop.artifacts=Array.isArray(agentWorkshop.artifacts)?agentWorkshop.artifacts:[];
- agentWorkshop.artifacts.push({title,direction,content:(accepted.source==='deterministic-fallback'?'Детерминированный резервный каркас, созданный локальным кодом приложения после сбоя/неудачи генерации модели.':'Модуль, сгенерированный локальной моделью.')+' Изолированные функциональные тесты пройдены. Код сохранён в Мастерской; основное приложение не изменялось.\\n\\n'+code,at:new Date().toLocaleString('ru-RU')});
+ agentWorkshop.artifacts.push({title,direction,content:(accepted.source==='deterministic-fallback'?'Детерминированный резервный каркас, созданный локальным кодом приложения после сбоя/неудачи генерации модели.':'Модуль, сгенерированный локальной моделью.')+' Изолированные функциональные тесты пройдены. Код сохранён в Мастерской; основное приложение не изменялось.\n\n'+code,at:new Date().toLocaleString('ru-RU')});
  agentWorkshop.artifacts=agentWorkshop.artifacts.slice(-60);
  saveAgentWorkshop();renderAgentWorkshop();
  $('#labStatus').textContent='Автономный модуль прошёл изолированные функциональные тесты и сохранён в Мастерской. Публикация в GitHub не выполнялась.';
