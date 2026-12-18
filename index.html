@@ -88,10 +88,10 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
   </div>
  </div>
  <div class="card">
-  <div class="section-title"><h2>Автономная работа агента</h2><span>SELF-DIRECTED CORE</span></div>
+  <div class="section-title"><h2>Необязательный фокус внимания</h2><span>УПРАВЛЯЮЩИЙ КОНТЕКСТ</span></div>
   <div class="info">
    <textarea id="agentGoal" rows="2" style="width:100%;resize:vertical;background:#091321;border:1px solid #30445d;border-radius:12px;padding:11px;color:white" placeholder="Необязательно: направление или область внимания"></textarea>
-   <div style="font-size:11px;color:var(--muted);margin-top:8px">Цели, направления и следующий модуль кода агент выбирает сам по телеметрии, результатам предыдущих циклов и локальной памяти. После каждого успешного цикла он автономно пишет код и сохраняет его в Мастерской без подтверждения. Текст выше — только необязательное направление, не задание.</div>
+   <div style="font-size:11px;color:var(--muted);margin-top:8px">CORE самостоятельно выбирает цель по телеметрии, истории, самооценке и результатам ремонта. Текст выше — только необязательный контекст внимания; он не запускает отдельный процесс и не заменяет собственное планирование агента.</div>
   </div>
  </div>
  <div class="card" id="codeLab">
@@ -317,6 +317,8 @@ const unifiedCoreCard=$('#agentStart').closest('.card');
 const unifiedCoreInfo=unifiedCoreCard&&unifiedCoreCard.querySelector('.info');
 const selfUnderstandingPanel=$('#selfUnderstandingCard');
 if(unifiedCoreInfo&&selfUnderstandingPanel)unifiedCoreInfo.appendChild(selfUnderstandingPanel);
+const autonomousGoalCard=$('#agentGoal').closest('.card');
+if(unifiedCoreInfo&&autonomousGoalCard)unifiedCoreInfo.appendChild(autonomousGoalCard);
 const legacyImproveButton=$('#labImprove');
 if(legacyImproveButton){legacyImproveButton.hidden=true;legacyImproveButton.setAttribute('aria-hidden','true');legacyImproveButton.disabled=true;}
 // Isolated local workspace for agent-owned code and result artifacts.
