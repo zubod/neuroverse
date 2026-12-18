@@ -942,6 +942,7 @@ function createLocalCompletion(options){
  const run=async()=>{
   const requestNumber=++agentCycleCompletionCount;
   const stage=agentCompletionStage(options);
+  setAgentAutoStage(stage);
   agentLog('Обращение к локальной модели','#'+requestNumber+' · '+stage+' · запрос выполняется последовательно.');
   try{
    const result=await performLocalCompletion(options);
@@ -1082,6 +1083,13 @@ function parseAgentPlanText(raw){
 }
 let agentAutonomous=false,agentAutoCycles=0,agentAutoTimer=null;
 const AGENT_AUTO_MAX_CYCLES=3;
+const agentAutoSessionKey='neuroverse_autonomous_session_v1';
+let agentAutoSession=null,agentCurrentStage='ожидание';
+try{const saved=JSON.parse(localStorage.getItem(agentAutoSessionKey)||'null');if(saved&&saved.version===1&&typeof saved.id==='string'&&Number.isInteger(saved.completedCycles)&&saved.completedCycles>=0&&saved.completedCycles<=AGENT_AUTO_MAX_CYCLES)agentAutoSession=saved;}catch{}
+function saveAgentAutoSession(){if(!agentAutoSession)return;agentAutoSession.updatedAt=new Date().toISOString();try{localStorage.setItem(agentAutoSessionKey,JSON.stringify(agentAutoSession));}catch(error){agentLog('Не удалось сохранить состояние серии',String(error&&error.message||error).slice(0,180));}}
+function setAgentAutoStage(stage){agentCurrentStage=String(stage||'неизвестный этап').slice(0,100);if(agentAutoSession&&agentAutonomous){agentAutoSession.stage=agentCurrentStage;saveAgentAutoSession();}}
+function beginAgentAutoSession(){agentAutoSession={version:1,id:'nv-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),status:'running',maxCycles:AGENT_AUTO_MAX_CYCLES,completedCycles:0,stage:'подготовка',goal:'',lastError:'',repairAttempts:0,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};agentAutoCycles=0;saveAgentAutoSession();}
+function markAgentAutoFailure(error){if(!agentAutoSession)return;agentAutoSession.status='repair-needed';agentAutoSession.stage=agentCurrentStage;agentAutoSession.lastError=String(error&&error.message||error||'Неизвестная ошибка').slice(0,500);agentAutoSession.failedAt=new Date().toISOString();saveAgentAutoSession();}
 function chooseAutonomousGoal(userFocus){
  const pending=agentMemory.tasks.filter(t=>t&&t.status==='planned'&&!isAgentMetaTask(t)&&(Number(t.failedAttempts)||0)<3&&(!t.retryAfter||!Number.isFinite(Date.parse(t.retryAfter))||Date.parse(t.retryAfter)<=Date.now())).sort((a,b)=>(({high:0,normal:1,low:2}[a.priority]??1)+(Number(a.failedAttempts)||0)*1.5)-(({high:0,normal:1,low:2}[b.priority]??1)+(Number(b.failedAttempts)||0)*1.5));
  const mean=signalNodes.reduce((sum,n)=>sum+(Number(n.a)||0),0)/signalNodes.length;
@@ -1106,8 +1114,10 @@ function chooseAutonomousGoal(userFocus){
 $('#agentPause').onclick=()=>{agentAutonomous=false;if(agentAutoTimer){clearTimeout(agentAutoTimer);agentAutoTimer=null;}agentPaused=true;setAgentStatus('Автономная работа остановлена. Текущий расчёт завершится без сохранения результата, если он ещё не прошёл проверку.')};
 window.__nvStartAgent=async()=>{
  if(agentBusy||labImproveBusy)return;
- if(!agentAutonomous){agentAutonomous=true;agentAutoCycles=0;}
+ if(!agentAutonomous){agentAutonomous=true;if(!agentAutoSession||agentAutoSession.status!=='running'||agentAutoSession.completedCycles>=AGENT_AUTO_MAX_CYCLES)beginAgentAutoSession();else agentAutoCycles=agentAutoSession.completedCycles;}
  const {goal,selectedTask}=chooseAutonomousGoal($('#agentGoal').value.trim());
+ if(agentAutoSession){agentAutoSession.goal=String(goal).slice(0,700);agentAutoSession.status='running';agentAutoSession.stage='запуск цикла';saveAgentAutoSession();}
+ setAgentAutoStage('инициализация локальной модели');
  agentBusy=true;agentCycleCompletionCount=0;agentPaused=false;$('#agentStart').disabled=true;$('#labImprove').disabled=true;$('#labRun').disabled=true;setAgentConnection('ПОДГОТОВКА');setAgentStatus('NEURO CORE готовится к работе на этом устройстве…');
  agentLog('Самостоятельная цель выбрана',goal+(selectedTask?' · задача из собственной памяти':' · цель выбрана по телеметрии'));
  agentLog('Цикл запущен',goal);
@@ -1305,10 +1315,13 @@ window.__nvStartAgent=async()=>{
   agentLog('Артефакт сохранён',plan.artifact_title||'Результат анализа');
   agentLog('Цикл завершён',plan.summary||'План и результаты обновлены.');
   cycleCompleted=true;
+  setAgentAutoStage('цикл успешно завершён');
   setAgentConnection('ЛОКАЛЬНАЯ МОДЕЛЬ ГОТОВА');
   setAgentStatus(plan.summary||'План сформирован. Результаты сохранены в локальную память.');
  }catch(err){
   cycleFailureReason=String(err&&err.message||err||'Неизвестная ошибка').slice(0,350);
+  markAgentAutoFailure(err);
+  agentLog('Сбой автономной серии зафиксирован','Этап: '+agentCurrentStage+' · состояние сохранено для последующего саморемонта.');
   if(selectedTask&&selectedTask.status==='planned'){
    selectedTask.failedAttempts=(Number(selectedTask.failedAttempts)||0)+1;
    selectedTask.lastError=String(err.message||err).slice(0,180);
@@ -1322,6 +1335,7 @@ window.__nvStartAgent=async()=>{
   agentLog('Цикл остановлен',err.message||'Неизвестная ошибка');
  }finally{
   recordAgentCycleOutcome(cycleCompleted,codeGenerationCompleted,cycleFailureReason);
+  if(agentAutoSession&&cycleCompleted&&codeGenerationCompleted){agentAutoSession.completedCycles=Math.min(AGENT_AUTO_MAX_CYCLES,(Number(agentAutoSession.completedCycles)||0)+1);agentAutoSession.status=agentAutoSession.completedCycles>=AGENT_AUTO_MAX_CYCLES?'completed':'running';agentAutoSession.stage='между циклами';agentAutoSession.lastError='';agentAutoCycles=agentAutoSession.completedCycles;saveAgentAutoSession();}
   agentBusy=false;$('#agentStart').disabled=false;$('#labImprove').disabled=false;$('#labRun').disabled=false;$('#agentStart').blur();renderAgentMemory();
   if(agentAutonomous&&!agentPaused&&cycleCompleted&&codeGenerationCompleted){
    agentAutoCycles++;
@@ -1338,6 +1352,8 @@ window.__nvStartAgent=async()=>{
    setAgentStatus(codeFallbackUsed?'План и телеметрия сохранены. Резервный каркас прошёл изолированные тесты, но код моделью не создан; автономная серия приостановлена.':'План и телеметрия сохранены, но генерация кода моделью не завершилась. Задача оставлена в очереди; повтор будет доступен после восстановления WebGPU.');
    agentLog('Автономная серия приостановлена',codeFallbackUsed?'Аналитика сохранена; детерминированный резервный каркас прошёл тесты, но не засчитывается как код модели или полное выполнение задачи.':'Аналитический этап сохранён частично; код модели не создан и задача не отмечена выполненной. Повторный запуск ожидает доступности WebGPU.');
   }else if(!cycleCompleted){agentAutonomous=false;}
+  if(agentAutoSession&&agentAutoSession.status==='repair-needed')setAgentStatus('Автономная серия сохранена. Зафиксирован сбой на этапе «'+agentAutoSession.stage+'». Продолжение ожидает проверенного саморемонта.');
+  else if(agentAutoSession&&agentAutoSession.status==='completed')saveAgentAutoSession();
  }
 };
 
