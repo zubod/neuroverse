@@ -311,6 +311,7 @@ $('#clearNetwork').onclick=()=>{nodes.forEach(n=>{n.a=0});signalBoost=0;cycles=0
 // Собственный агент NEURO CORE: локальный вывод через WebLLM, без платного API.
 const agentStoreKey='neuroverse_core_memory_v1';
 let agentMemory={tasks:[],artifacts:[],cycles:0,log:[],signalHistory:[]},agentBusy=false,agentPaused=false,agentEngine=null,agentEnginePromise=null;
+let agentCompletionQueue=Promise.resolve();
 try{agentMemory={...agentMemory,...JSON.parse(localStorage.getItem(agentStoreKey)||'{}')}}catch{}
 if(!Array.isArray(agentMemory.tasks))agentMemory.tasks=[];
 if(!Array.isArray(agentMemory.artifacts))agentMemory.artifacts=[];
@@ -658,33 +659,31 @@ function isDisposedModelError(error){
  const message=String(error&&error.message||error||'');
  return /object has already been disposed|disposed|device lost|device was lost|gpu.*destroyed|destroyed.*device/i.test(message);
 }
-async function createLocalCompletion(options){
- let lastError;
- for(let attempt=0;attempt<2;attempt++){
-  const engine=await loadLocalAgentModel();
-  try{return await engine.chat.completions.create(options)}
-  catch(error){
-   lastError=error;
-   if(!isDisposedModelError(error)||attempt>0)throw error;
+async function performLocalCompletion(options){
+ const engine=await loadLocalAgentModel();
+ try{
+  return await engine.chat.completions.create(options);
+ }catch(error){
+  if(isDisposedModelError(error)){
    agentLog('Исходная ошибка GPU при генерации',describeGpuError(error));
-   setAgentStatus('Обнаружена потеря GPU-устройства. Освобождаю ресурсы предыдущего движка перед восстановлением…');
-   try{
-    if(typeof engine.unload==='function'){
-     await engine.unload();
-     agentLog('Очистка GPU завершена','engine.unload() завершился без ошибки.');
-    }else{
-     agentLog('Очистка GPU пропущена','У текущего экземпляра WebLLM нет метода unload().');
-    }
-   }catch(cleanupError){agentLog('Предупреждение очистки GPU',describeGpuError(cleanupError))}
-   agentEngine=null;
-   agentEnginePromise=null;
-   await new Promise(resolve=>setTimeout(resolve,1800));
-   setAgentConnection('ПЕРЕЗАПУСК ЛОКАЛЬНОЙ МОДЕЛИ');
-   setAgentStatus('GPU-контекст был освобождён. Перезагружаю локальную модель и повторяю запрос…');
-   agentLog('Перезапуск локальной модели','Обнаружен освобождённый GPU-контекст; выполняется повторная загрузка.');
+   // Не вызываем unload() на уже освобождённом объекте и не пытаемся
+   // немедленно создать новый WebGPU-контекст в Safari.
+   if(agentEngine===engine)agentEngine=null;
+   agentLog('Восстановление WebLLM отложено','Повреждённый экземпляр исключён из повторного использования; автоматическая очистка и повторная инициализация отключены до следующего ручного запуска.');
+   setAgentConnection('GPU-КОНТЕКСТ НЕДОСТУПЕН');
+   throw new Error('Локальный GPU-контекст WebLLM был освобождён во время генерации. Экземпляр модели отключён; автоматическая перезагрузка не выполнялась. Повтори запуск позже, когда Safari снова предоставит WebGPU-адаптер.');
   }
+  throw error;
  }
- throw lastError||new Error('Не удалось восстановить локальную модель.');
+}
+function createLocalCompletion(options){
+ // Все обращения к chat.completions.create проходят через одну очередь.
+ // Даже если в будущем появятся дополнительные инициаторы, они не смогут
+ // одновременно использовать один GPU-движок.
+ const run=()=>performLocalCompletion(options);
+ const result=agentCompletionQueue.then(run,run);
+ agentCompletionQueue=result.then(()=>undefined,()=>undefined);
+ return result;
 }
 function parseAgentPlan(raw){
  const clean=String(raw||'').replace(/^\x60{3}(?:json)?\s*/i,'').replace(/\s*\x60{3}$/,'').trim();
