@@ -53,9 +53,9 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
  <div class="card">
   <div class="section-title"><h2>Панель запуска CORE</h2><span id="agentConnection">ЛОКАЛЬНАЯ МОДЕЛЬ</span></div>
   <div class="info">
-   <p id="agentIntro">Собственный агент NEURO CORE с локальной языковой моделью. Модель загружается в браузер и выполняет вычисления на устройстве — платный API-ключ не требуется.</p>
+   <p id="agentIntro">Единая система NEURO CORE: автономное планирование, самооценка и автоматическая диагностика/саморемонт при сбоях. До 3 связанных циклов на локальной модели; результаты и ограничения фиксируются в памяти устройства.</p>
    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-    <button class="action primary" id="agentStart">Начать автономную работу · до 3 циклов</button>
+    <button class="action primary" id="agentStart">Запустить единую систему CORE · до 3 циклов</button>
     <button class="action" id="agentPause">Остановить</button>
    </div>
    <div id="agentStatusText" style="font-size:12px;color:var(--muted);margin-top:10px">Модель ещё не загружена. Первый запуск скачает её файлы (около 1 ГБ); затем браузер сможет использовать локальный кэш.</div>
@@ -71,9 +71,9 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
   <div class="list" id="sandboxObserverLog"><div class="item"><div><b>Рабочая память создана</b><small>Локальное хранилище браузера. Серверная долговременная память пока не подключена.</small></div></div></div>
  </div>
  <div class="card" id="selfUnderstandingCard">
-  <div class="section-title"><h2>Самопонимание и развитие CORE</h2><span>МЕТАКОГНИТИВНЫЙ КОНТУР</span></div>
+  <div class="section-title"><h2>Самопонимание · диагностика · развитие</h2><span>ЕДИНЫЙ КОНТУР CORE</span></div>
   <div class="info">
-   <p>CORE сопоставляет собственные планы с фактическими результатами, отмечает ограничения и выбирает следующий эксперимент на основе накопленной обратной связи. Это измеряемая самооценка программного агента, а не утверждение о сознании.</p>
+   <p>После каждого цикла CORE сравнивает прогноз с результатом и обновляет самооценку. При ошибке единый контур автоматически запускает диагностику исходного кода и подготовку точечного патча, проверяет его структуру и сохраняет резервное состояние. Это программная самооценка, не сознание.</p>
    <div class="stats">
     <div class="stat"><b id="selfModelObserved">0</b><small>оценённых циклов</small></div>
     <div class="stat"><b id="selfModelSuccess">—</b><small>полных успехов</small></div>
@@ -88,10 +88,10 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
   </div>
  </div>
  <div class="card">
-  <div class="section-title"><h2>Автономная работа агента</h2><span>SELF-DIRECTED CORE</span></div>
+  <div class="section-title"><h2>Необязательный фокус внимания</h2><span>УПРАВЛЯЮЩИЙ КОНТЕКСТ</span></div>
   <div class="info">
    <textarea id="agentGoal" rows="2" style="width:100%;resize:vertical;background:#091321;border:1px solid #30445d;border-radius:12px;padding:11px;color:white" placeholder="Необязательно: направление или область внимания"></textarea>
-   <div style="font-size:11px;color:var(--muted);margin-top:8px">Цели, направления и следующий модуль кода агент выбирает сам по телеметрии, результатам предыдущих циклов и локальной памяти. После каждого успешного цикла он автономно пишет код и сохраняет его в Мастерской без подтверждения. Текст выше — только необязательное направление, не задание.</div>
+   <div style="font-size:11px;color:var(--muted);margin-top:8px">CORE самостоятельно выбирает цель по телеметрии, истории, самооценке и результатам ремонта. Текст выше — только необязательный контекст внимания; он не запускает отдельный процесс и не заменяет собственное планирование агента.</div>
   </div>
  </div>
  <div class="card" id="codeLab">
@@ -101,7 +101,7 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
    <div class="stats"><div class="stat"><b id="labFileCount">1</b><small>файл лаборатории</small></div><div class="stat"><b id="labSavedCount">0</b><small>сохранённых версий</small></div><div class="stat"><b>ISOLATED</b><small>изолированный запуск</small></div></div>
    <label for="labCode" style="display:block;margin:12px 0 6px;font-weight:700">agent-experiment.js</label>
    <textarea id="labCode" spellcheck="false" rows="14" style="width:100%;resize:vertical;background:#07101d;border:1px solid #30445d;border-radius:12px;padding:12px;color:#c9f5ff;font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace"></textarea>
-   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="action primary" id="labImprove">✦ Улучшить себя автоматически</button><button class="action" id="labSave">Сохранить версию</button><button class="action" id="labRun">Запустить изолированный тест</button><button class="action" id="labRestore">Вернуть шаблон</button><button class="action primary" id="labPublish" disabled>Сохранить проверенную версию в GitHub Preview</button></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="action" id="labSave">Сохранить версию</button><button class="action" id="labRun">Запустить изолированный тест</button><button class="action" id="labRestore">Вернуть шаблон</button><button class="action primary" id="labPublish" disabled>Сохранить проверенную версию в GitHub Preview</button></div>
    <div id="labStatus" role="status" style="font-size:12px;color:var(--muted);margin-top:10px">Песочница готова. Сначала запусти изолированный тест.</div>
    <iframe id="labRunner" title="Изолированная среда тестирования" sandbox="allow-scripts" style="display:none;width:100%;height:90px;border:1px solid #30445d;border-radius:10px;margin-top:10px;background:#fff"></iframe>
    <div style="font-size:11px;color:var(--muted);margin-top:8px">Тест выполняется в отдельном sandbox iframe без доступа к DOM приложения, cookies, GitHub и серверным секретам. Результат теста не означает, что код готов к публикации.</div>
@@ -312,6 +312,15 @@ function renderAgentMemory(){
  $('#selfModelInsight').textContent=insight;
 }
 renderAgentMemory();
+// Keep autonomous work, self-understanding, and recovery in one visible CORE panel.
+const unifiedCoreCard=$('#agentStart').closest('.card');
+const unifiedCoreInfo=unifiedCoreCard&&unifiedCoreCard.querySelector('.info');
+const selfUnderstandingPanel=$('#selfUnderstandingCard');
+if(unifiedCoreInfo&&selfUnderstandingPanel)unifiedCoreInfo.appendChild(selfUnderstandingPanel);
+const autonomousGoalCard=$('#agentGoal').closest('.card');
+if(unifiedCoreInfo&&autonomousGoalCard)unifiedCoreInfo.appendChild(autonomousGoalCard);
+const legacyImproveButton=$('#labImprove');
+if(legacyImproveButton){legacyImproveButton.hidden=true;legacyImproveButton.setAttribute('aria-hidden','true');legacyImproveButton.disabled=true;}
 // Isolated local workspace for agent-owned code and result artifacts.
 const agentWorkshopKey='neuroverse_agent_workshop_v1';
 let agentWorkshop={artifacts:[],code:''};
@@ -1222,7 +1231,7 @@ function saveAgentAutoSession(){if(!agentAutoSession)return;agentAutoSession.upd
 function setAgentAutoStage(stage){agentCurrentStage=String(stage||'неизвестный этап').slice(0,100);if(agentAutoSession&&agentAutonomous){agentAutoSession.stage=agentCurrentStage;saveAgentAutoSession();}}
 function beginAgentAutoSession(){if(agentAutoSession){try{const history=JSON.parse(localStorage.getItem(agentAutoHistoryKey)||'[]');history.unshift({id:agentAutoSession.id,status:agentAutoSession.status,completedCycles:agentAutoSession.completedCycles,stage:agentAutoSession.stage,lastError:agentAutoSession.lastError,baseSha:agentAutoSession.baseSha,candidateSha:agentAutoSession.candidateSha,updatedAt:agentAutoSession.updatedAt});localStorage.setItem(agentAutoHistoryKey,JSON.stringify(history.slice(0,5)));}catch{}}agentAutoSession={version:1,id:'nv-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),status:'running',maxCycles:AGENT_AUTO_MAX_CYCLES,completedCycles:0,stage:'подготовка',goal:'',lastError:'',repairAttempts:0,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};agentAutoCycles=0;saveAgentAutoSession();}
 function markAgentAutoFailure(error){if(!agentAutoSession)return;agentAutoSession.status='repair-needed';agentAutoSession.stage=agentCurrentStage;agentAutoSession.lastError=String(error&&error.message||error||'Неизвестная ошибка').slice(0,500);agentAutoSession.lastStack=String(error&&error.stack||'').slice(0,1800);agentAutoSession.failedAt=new Date().toISOString();saveAgentAutoSession();}
-function isResumableAgentAutoSession(session){return Boolean(session&&session.version===1&&session.completedCycles<AGENT_AUTO_MAX_CYCLES&&typeof session.goal==='string'&&session.goal.trim()&&['running','repair-needed','repair-blocked','recovery-wait','diagnosing','candidate-ready','paused'].includes(session.status));}
+function isResumableAgentAutoSession(session){return Boolean(session&&session.version===1&&session.completedCycles<AGENT_AUTO_MAX_CYCLES&&typeof session.goal==='string'&&session.goal.trim()&&['running','repair-needed','repair-blocked','recovery-wait','diagnosing','paused'].includes(session.status));}
 function chooseAutonomousGoal(userFocus){
  const pending=agentMemory.tasks.filter(t=>t&&t.status==='planned'&&!isAgentMetaTask(t)&&(Number(t.failedAttempts)||0)<3&&(!t.retryAfter||!Number.isFinite(Date.parse(t.retryAfter))||Date.parse(t.retryAfter)<=Date.now())).sort((a,b)=>(({high:0,normal:1,low:2}[a.priority]??1)+(Number(a.failedAttempts)||0)*1.5)-(({high:0,normal:1,low:2}[b.priority]??1)+(Number(b.failedAttempts)||0)*1.5));
  const mean=signalNodes.reduce((sum,n)=>sum+(Number(n.a)||0),0)/signalNodes.length;
@@ -1470,7 +1479,10 @@ window.__nvStartAgent=async()=>{
   cycleFailureReason=String(err&&err.message||err||'Неизвестная ошибка').slice(0,350);
   markAgentAutoFailure(err);
   agentLog('Сбой автономной серии зафиксирован','Этап: '+agentCurrentStage+' · состояние сохранено для последующего саморемонта.');
-  void attemptAgentSourceRepair(err);
+  const repairReady=await attemptAgentSourceRepair(err);
+  if(repairReady){
+   agentLog('Саморемонт подготовил кандидата','Патч проверен по структуре HTML/JavaScript и сохранён как кандидат. Основной код не перезаписан автоматически: для изменения main требуется отдельное подтверждение владельца.');
+  }
   if(selectedTask&&selectedTask.status==='planned'){
    selectedTask.failedAttempts=(Number(selectedTask.failedAttempts)||0)+1;
    selectedTask.lastError=String(err.message||err).slice(0,180);
@@ -1500,8 +1512,10 @@ window.__nvStartAgent=async()=>{
    setAgentStatus(codeFallbackUsed?'План и телеметрия сохранены. Резервный каркас прошёл изолированные тесты, но код моделью не создан; автономная серия приостановлена.':'План и телеметрия сохранены, но генерация кода моделью не завершилась. Задача оставлена в очереди; повтор будет доступен после восстановления WebGPU.');
    agentLog('Автономная серия приостановлена',codeFallbackUsed?'Аналитика сохранена; детерминированный резервный каркас прошёл тесты, но не засчитывается как код модели или полное выполнение задачи.':'Аналитический этап сохранён частично; код модели не создан и задача не отмечена выполненной. Повторный запуск ожидает доступности WebGPU.');
   }else if(!cycleCompleted){agentAutonomous=false;}
-  if(agentAutoSession&&agentAutoSession.status==='repair-needed')setAgentStatus('Автономная серия сохранена. Зафиксирован сбой на этапе «'+agentAutoSession.stage+'». Продолжение ожидает проверенного саморемонта.');
-  else if(agentAutoSession&&agentAutoSession.status==='completed')saveAgentAutoSession();
+  if(agentAutoSession&&['repair-needed','repair-blocked','recovery-wait','candidate-ready','diagnosing'].includes(agentAutoSession.status)){
+   const suffix=agentAutoSession.status==='candidate-ready'?' Кандидат прошёл предварительную проверку, но main не изменён.':'';
+   setAgentStatus('Единый цикл приостановлен на этапе «'+agentAutoSession.stage+'». '+(agentAutoSession.lastError||'Требуется безопасное восстановление.')+suffix);
+  }else if(agentAutoSession&&agentAutoSession.status==='completed')saveAgentAutoSession();
  }
 };
 
