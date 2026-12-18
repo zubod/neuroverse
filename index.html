@@ -841,7 +841,7 @@ function parseAgentPlanText(raw){
 let agentAutonomous=false,agentAutoCycles=0,agentAutoTimer=null;
 const AGENT_AUTO_MAX_CYCLES=3;
 function chooseAutonomousGoal(userFocus){
- const pending=agentMemory.tasks.filter(t=>t&&t.status==='planned').sort((a,b)=>({high:0,normal:1,low:2}[a.priority]??1)-({high:0,normal:1,low:2}[b.priority]??1));
+ const pending=agentMemory.tasks.filter(t=>t&&t.status==='planned'&&(Number(t.failedAttempts)||0)<1).sort((a,b)=>({high:0,normal:1,low:2}[a.priority]??1)-({high:0,normal:1,low:2}[b.priority]??1));
  const mean=signalNodes.reduce((sum,n)=>sum+(Number(n.a)||0),0)/signalNodes.length;
  const active=signalNodes.filter(n=>(Number(n.a)||0)>=.1).length;
  const last=agentMemory.signalHistory[agentMemory.signalHistory.length-1];
@@ -874,10 +874,10 @@ $('#agentStart').onclick=async()=>{
   if(agentPaused)throw new Error('Работа приостановлена.');
   setAgentStatus('NEURO CORE анализирует цель и формирует план локально…');
   const memoryBrief={
-   pendingTasks:agentMemory.tasks.filter(x=>x&&x.status==='planned').slice(-5).map(x=>({title:String(x.title||'').slice(0,90),detail:String(x.detail||'').slice(0,180),priority:x.priority||'normal'})),
-   recentTasks:agentMemory.tasks.slice(-5).map(x=>({title:String(x.title||'').slice(0,90),priority:x.priority||'normal',status:x.status||'planned'})),
-   recentArtifacts:agentMemory.artifacts.slice(-2).map(x=>({title:String(x.title||'').slice(0,90),kind:x.kind||'note',content:String(x.content||'').slice(0,240)})),
-   recentSignals:agentMemory.signalHistory.slice(-3).map(x=>({targets:Array.isArray(x.targets)?x.targets.slice(0,5):[],intensity:x.intensity})),
+   pendingTasks:agentMemory.tasks.filter(x=>x&&x.status==='planned').slice(0,3).map(x=>({title:String(x.title||'').slice(0,70),detail:String(x.detail||'').slice(0,100),priority:x.priority||'normal'})),
+   recentTasks:agentMemory.tasks.slice(-3).map(x=>({title:String(x.title||'').slice(0,70),status:x.status||'planned'})),
+   recentArtifacts:agentMemory.artifacts.slice(-1).map(x=>({title:String(x.title||'').slice(0,70),content:String(x.content||'').slice(0,100)})),
+   recentSignals:agentMemory.signalHistory.slice(-2).map(x=>({targets:Array.isArray(x.targets)?x.targets.slice(0,3):[],intensity:x.intensity,activityDelta:x.activityDelta})),
    previousCycles:agentMemory.cycles
   };
   const agentMessages=[
@@ -947,12 +947,27 @@ $('#agentStart').onclick=async()=>{
    signalObject=parseStrictJsonObject(signalRaw);
    signalError=signalObject?validateSignal({neural_signal:signalObject}):'ответ не является чистым JSON или содержит повторяющиеся ключи';
   }
-  if(signalError)throw new Error('Локальная модель не сформировала допустимый neural_signal: '+signalError+'. Цикл не сохранён; память и сеть не изменены.');
+  let signalSource='local-ai';
+  if(signalError){
+   const ranked=signalNodes.map((n,i)=>({id:i,activity:Number(n.a)||0})).sort((a,b)=>a.activity-b.activity||a.id-b.id);
+   const picked=[];
+   for(const candidate of ranked){
+    if(picked.every(id=>Math.abs(id-candidate.id)>1))picked.push(candidate.id);
+    if(picked.length===3)break;
+   }
+   for(const candidate of ranked){if(picked.length===3)break;if(!picked.includes(candidate.id))picked.push(candidate.id);}
+   const meanNow=signalNodes.reduce((sum,n)=>sum+(Number(n.a)||0),0)/signalNodes.length;
+   signalObject={targets:picked,intensity:Number(Math.max(.25,Math.min(.65,.48+(0.12-meanNow)*.25)).toFixed(2)),reason:'Резервный безопасный сигнал рассчитан локально по наименее активным узлам после невалидного ответа модели.'};
+   signalError=validateSignal({neural_signal:signalObject});
+   if(signalError)throw new Error('Не удалось сформировать безопасный резервный сигнал: '+signalError);
+   signalSource='local-telemetry-fallback';
+   agentLog('Резервный сигнал сформирован','Ответ модели не прошёл строгую проверку. Сформирован локальный сигнал по телеметрии; исходный ответ не использован.');
+  }
   plan.neural_signal=signalObject;
   const neuralSignal=plan.neural_signal;
   const meanBeforeSignal=Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(3));
-  applyCoreSignal({...neuralSignal,source:'local-ai'});
-  agentLog('Сигнал ИИ принят и применён','Узлы: '+neuralSignal.targets.join(', ')+' · интенсивность: '+Number(neuralSignal.intensity).toFixed(2));
+  applyCoreSignal({...neuralSignal,source:signalSource});
+  agentLog(signalSource==='local-ai'?'Сигнал ИИ принят и применён':'Резервный сигнал применён', 'Узлы: '+neuralSignal.targets.join(', ')+' · интенсивность: '+Number(neuralSignal.intensity).toFixed(2)+' · источник: '+(signalSource==='local-ai'?'локальная модель':'локальная телеметрия'));
   const meanAfterSignal=Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(3));
   const activityDelta=Number((meanAfterSignal-meanBeforeSignal).toFixed(3));
   agentMemory.signalHistory.push({cycle:agentMemory.cycles+1,targets:[...new Set(neuralSignal.targets)],intensity:Number(neuralSignal.intensity),meanBefore:meanBeforeSignal,meanActivity:meanAfterSignal,activityDelta,reason:String(neuralSignal.reason||'').slice(0,240),summary:String(plan.summary||'').slice(0,500),at:new Date().toISOString()});
@@ -964,13 +979,17 @@ $('#agentStart').onclick=async()=>{
   agentLog('Обратная связь NEURO CORE','Средняя активность: '+meanBeforeSignal.toFixed(3)+' → '+meanAfterSignal.toFixed(3)+' · изменение '+(activityDelta>=0?'+':'')+activityDelta.toFixed(3)+'.');
   agentMemory.signalHistory=agentMemory.signalHistory.slice(-30);
   const tasks=Array.isArray(plan.tasks)?plan.tasks.slice(0,3):[];
-  const knownTitles=new Set(agentMemory.tasks.map(t=>String(t.title||'').toLocaleLowerCase('ru-RU').replace(/[^a-zа-яё0-9]+/gi,' ').trim()));
+  const normalizeTask=v=>String(v||'').toLocaleLowerCase('ru-RU').replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/gi,' ').trim();
+  const taskTokens=v=>normalizeTask(v).split(/\s+/).filter(w=>w.length>3&&!['проверить','разработать','составить','исследовать','улучшить','создать','план','результаты','возможные','решения'].includes(w));
+  const knownTitles=agentMemory.tasks.map(t=>({title:String(t.title||''),tokens:new Set(taskTokens(t.title+' '+(t.detail||'')))}));
   tasks.forEach(t=>{
-   const title=String(t.title||'').trim().slice(0,180),key=title.toLocaleLowerCase('ru-RU').replace(/[^a-zа-яё0-9]+/gi,' ').trim();
-   if(title.length>=12&&key&&!knownTitles.has(key)){
+   const title=String(t.title||'').trim().slice(0,180),key=normalizeTask(title),tokens=taskTokens(title+' '+String(t.detail||''));
+   const generic=/^(разработать план|составить план|проверить результаты|исследовать возможные решения|улучшить функциональность|тестирование новой системы)$/i.test(title);
+   const duplicate=knownTitles.some(old=>{const overlap=tokens.filter(w=>old.tokens.has(w)).length;return key===normalizeTask(old.title)|| (tokens.length>=2&&overlap/Math.max(1,Math.min(tokens.length,old.tokens.size))>=.75)});
+   if(title.length>=18&&key&&!generic&&!duplicate&&tokens.length>=2){
     agentMemory.tasks.push({title,detail:String(t.detail||'').slice(0,700),priority:['high','normal','low'].includes(t.priority)?t.priority:'normal',status:'planned',source:'self-generated',createdAt:new Date().toISOString()});
-    knownTitles.add(key);
-   }else if(key)agentLog('Повтор задачи пропущен',title);
+    knownTitles.push({title,tokens:new Set(tokens)});
+   }else if(key)agentLog('Повтор или общая задача пропущена',title);
   });
   if(plan.artifact_content||plan.summary){
    agentMemory.artifacts.push({kind:'note',title:String(plan.artifact_title||'Результат NEURO CORE').slice(0,180),content:String(plan.artifact_content||plan.summary).slice(0,12000),createdAt:new Date().toISOString()});
@@ -986,6 +1005,12 @@ $('#agentStart').onclick=async()=>{
   setAgentConnection('ЛОКАЛЬНАЯ МОДЕЛЬ ГОТОВА');
   setAgentStatus(plan.summary||'План сформирован. Результаты сохранены в локальную память.');
  }catch(err){
+  if(selectedTask&&selectedTask.status==='planned'){
+   selectedTask.failedAttempts=(Number(selectedTask.failedAttempts)||0)+1;
+   selectedTask.lastError=String(err.message||err).slice(0,180);
+   agentLog('Задача временно отложена',String(selectedTask.title||'Задача')+' · цикл не завершён; агент выберет другую задачу в следующем запуске.');
+   saveAgentMemory();
+  }
   setAgentConnection(agentEngine?'ЛОКАЛЬНАЯ МОДЕЛЬ ГОТОВА':'ТРЕБУЕТ ПРОВЕРКИ');
   setAgentStatus(err.message||'Не удалось запустить локальную модель.');
   agentLog('Цикл остановлен',err.message||'Неизвестная ошибка');
