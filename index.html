@@ -334,6 +334,9 @@ $('#clearNetwork').onclick=()=>{nodes.forEach(n=>{n.a=0;n.aiHoldUntil=0});edges.
 const agentStoreKey='neuroverse_core_memory_v1';
 let agentMemory={tasks:[],artifacts:[],cycles:0,log:[],signalHistory:[]},agentBusy=false,agentPaused=false,agentEngine=null,agentEnginePromise=null;
 let agentCompletionQueue=Promise.resolve();
+const AGENT_GPU_COOLDOWN_MS=45000;
+let agentGpuRecoveryUntil=0,agentGpuRecoveryReason='';
+function deferAgentGpuRecovery(reason,ms=AGENT_GPU_COOLDOWN_MS){agentGpuRecoveryUntil=Date.now()+ms;agentGpuRecoveryReason=String(reason||'WebGPU временно недоступен');}
 try{agentMemory={...agentMemory,...JSON.parse(localStorage.getItem(agentStoreKey)||'{}')}}catch{}
 if(!Array.isArray(agentMemory.tasks))agentMemory.tasks=[];
 if(!Array.isArray(agentMemory.artifacts))agentMemory.artifacts=[];
@@ -560,7 +563,7 @@ $('#labImprove').onclick=async()=>{
  if(labImproveBusy||agentBusy)return;
  labImproveBusy=true;$('#labImprove').disabled=true;$('#labRun').disabled=true;$('#agentStart').disabled=true;
  let current=labCode.value, lastError='';
- let cycleCompleted=false;
+ let cycleCompleted=false,codeGenerationCompleted=false;
  try{
   const engine=await loadLocalAgentModel();
   for(let attempt=1;attempt<=3;attempt++){
@@ -718,21 +721,25 @@ function describeGpuError(error){
 async function probeLocalGpu(reason){
  const checkedAt=new Date().toISOString();
  if(!navigator.gpu){
+  deferAgentGpuRecovery('navigator.gpu отсутствует');
   agentLog('Диагностика WebGPU',reason+' · navigator.gpu отсутствует в этом контексте.');
   return {available:false,reason:'navigator.gpu отсутствует'};
  }
  try{
   const adapter=await navigator.gpu.requestAdapter();
   if(!adapter){
+   deferAgentGpuRecovery('requestAdapter() вернул null');
    agentLog('Диагностика WebGPU',reason+' · requestAdapter() вернул null: Safari сейчас не предоставляет GPU-адаптер.');
    return {available:false,reason:'requestAdapter() вернул null'};
   }
+  agentGpuRecoveryUntil=0;agentGpuRecoveryReason='';
   const featureCount=adapter.features?adapter.features.size:0;
   const maxBuffer=adapter.limits&&adapter.limits.maxBufferSize||'недоступно';
   agentLog('Диагностика WebGPU',reason+' · адаптер доступен; features='+featureCount+'; maxBufferSize='+maxBuffer+'; '+checkedAt);
   return {available:true,reason:'адаптер доступен'};
  }catch(error){
   const detail=describeGpuError(error);
+  deferAgentGpuRecovery(detail);
   agentLog('Диагностика WebGPU',reason+' · requestAdapter() завершился ошибкой: '+detail);
   return {available:false,reason:detail};
  }
@@ -785,6 +792,10 @@ async function loadLocalAgentModel(){
   return agentEngine;
  }
  if(agentEnginePromise)return agentEnginePromise;
+ if(Date.now()<agentGpuRecoveryUntil){
+  const seconds=Math.max(1,Math.ceil((agentGpuRecoveryUntil-Date.now())/1000));
+  throw new Error('Повторная инициализация WebGPU временно отложена на '+seconds+' с. Причина: '+agentGpuRecoveryReason+'. Подожди и запусти агента вручную позже.');
+ }
  agentEnginePromise=(async()=>{
   setAgentConnection('ПОДГОТОВКА WEBLLM');
   agentLog('Состояние движка перед загрузкой','agentEngine отсутствует; agentEnginePromise='+Boolean(agentEnginePromise)+'.');
@@ -836,6 +847,7 @@ async function performLocalCompletion(options){
    // Object disposed указывает на недействительный внутренний объект WebLLM,
    // но сам по себе не доказывает, что GPUDevice потерян.
    if(agentEngine===engine)agentEngine=null;
+   deferAgentGpuRecovery('WebLLM сообщил Object disposed; экземпляр исключён из повторного использования',60000);
    const gpuDevices=findAgentGpuDevices(engine);
    agentLog('Состояние GPU после ошибки','Доступные GPUDevice в повреждённом движке: '+(gpuDevices.length?gpuDevices.map(x=>x.path).join(', '):'не обнаружены')+'. Экземпляр WebLLM исключён из повторного использования.');
    agentLog('Восстановление WebLLM отложено','Повреждённый экземпляр отключён без вызова unload/dispose. Новая инициализация не выполняется внутри аварийного цикла; следующий ручной запуск сначала проверит доступность WebGPU.');
@@ -965,7 +977,7 @@ function parseAgentPlanText(raw){
 let agentAutonomous=false,agentAutoCycles=0,agentAutoTimer=null;
 const AGENT_AUTO_MAX_CYCLES=3;
 function chooseAutonomousGoal(userFocus){
- const pending=agentMemory.tasks.filter(t=>t&&t.status==='planned'&&(Number(t.failedAttempts)||0)<1).sort((a,b)=>({high:0,normal:1,low:2}[a.priority]??1)-({high:0,normal:1,low:2}[b.priority]??1));
+ const pending=agentMemory.tasks.filter(t=>t&&t.status==='planned'&&(Number(t.failedAttempts)||0)<3&&(!t.retryAfter||!Number.isFinite(Date.parse(t.retryAfter))||Date.parse(t.retryAfter)<=Date.now())).sort((a,b)=>({high:0,normal:1,low:2}[a.priority]??1)-({high:0,normal:1,low:2}[b.priority]??1));
  const mean=signalNodes.reduce((sum,n)=>sum+(Number(n.a)||0),0)/signalNodes.length;
  const active=signalNodes.filter(n=>(Number(n.a)||0)>=.1).length;
  const last=agentMemory.signalHistory[agentMemory.signalHistory.length-1];
@@ -1095,11 +1107,6 @@ $('#agentStart').onclick=async()=>{
   const meanAfterSignal=Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(3));
   const activityDelta=Number((meanAfterSignal-meanBeforeSignal).toFixed(3));
   agentMemory.signalHistory.push({cycle:agentMemory.cycles+1,targets:[...new Set(neuralSignal.targets)],intensity:Number(neuralSignal.intensity),meanBefore:meanBeforeSignal,meanActivity:meanAfterSignal,activityDelta,reason:String(neuralSignal.reason||'').slice(0,240),summary:String(plan.summary||'').slice(0,500),at:new Date().toISOString()});
-  if(selectedTask){
-   selectedTask.status='reviewed';
-   selectedTask.lastReviewedAt=new Date().toISOString();
-   agentLog('Собственная задача рассмотрена',String(selectedTask.title||'Задача')+' · результат сопоставлен с обратной связью сети; дальнейшая реализация не заявляется.');
-  }
   agentLog('Обратная связь NEURO CORE','Средняя активность: '+meanBeforeSignal.toFixed(3)+' → '+meanAfterSignal.toFixed(3)+' · изменение '+(activityDelta>=0?'+':'')+activityDelta.toFixed(3)+'.');
   agentMemory.signalHistory=agentMemory.signalHistory.slice(-30);
   const tasks=Array.isArray(plan.tasks)?plan.tasks.slice(0,3):[];
@@ -1107,7 +1114,25 @@ $('#agentStart').onclick=async()=>{
   try{
    const codeChoice=await generateAutonomousWorkshopCode(goal,plan,memoryBrief);
    direction=codeChoice.direction;
-  }catch(codeError){agentLog('Автономная генерация кода пропущена',String(codeError&&codeError.message||codeError).slice(0,350));}
+   codeGenerationCompleted=Boolean(codeChoice&&codeChoice.tested);
+  }catch(codeError){
+   const detail=String(codeError&&codeError.message||codeError).slice(0,350);
+   agentLog('Автономная генерация кода пропущена',detail);
+   if(selectedTask&&selectedTask.status==='planned'){
+    selectedTask.failedAttempts=(Number(selectedTask.failedAttempts)||0)+1;
+    selectedTask.lastError=detail.slice(0,180);
+    const delay=Math.min(300000,60000*Math.pow(2,Math.max(0,selectedTask.failedAttempts-1)));
+    selectedTask.retryAfter=new Date(Date.now()+delay).toISOString();
+    agentLog('Задача сохранена для повтора',String(selectedTask.title||'Задача')+' · попытка '+selectedTask.failedAttempts+'/3; повтор не раньше чем через '+Math.round(delay/1000)+' с.');
+    saveAgentMemory();
+   }
+  }
+  if(selectedTask&&codeGenerationCompleted){
+   selectedTask.status='reviewed';selectedTask.lastReviewedAt=new Date().toISOString();
+   delete selectedTask.retryAfter;delete selectedTask.lastError;
+   agentLog('Собственная задача рассмотрена',String(selectedTask.title||'Задача')+' · модуль создан и прошёл изолированные проверки.');
+   saveAgentMemory();
+  }
   agentWorkshop.artifacts=agentWorkshop.artifacts||[];
   agentWorkshop.artifacts.push({title:String(plan.artifact_title||'Результат направления').slice(0,120),direction,content:String(plan.artifact_content||plan.summary||'').slice(0,6000),at:new Date().toLocaleString('ru-RU')});
   agentWorkshop.artifacts=agentWorkshop.artifacts.slice(-60);saveAgentWorkshop();renderAgentWorkshop();
@@ -1149,7 +1174,7 @@ $('#agentStart').onclick=async()=>{
   agentLog('Цикл остановлен',err.message||'Неизвестная ошибка');
  }finally{
   agentBusy=false;$('#agentStart').disabled=false;$('#labImprove').disabled=false;$('#labRun').disabled=false;$('#agentStart').blur();renderAgentMemory();
-  if(agentAutonomous&&!agentPaused&&cycleCompleted){
+  if(agentAutonomous&&!agentPaused&&cycleCompleted&&codeGenerationCompleted){
    agentAutoCycles++;
    if(agentAutoCycles<AGENT_AUTO_MAX_CYCLES){
     setAgentStatus('Цикл '+agentAutoCycles+' завершён. Агент оценивает обратную связь и выберет следующую собственную задачу через несколько секунд…');
@@ -1159,6 +1184,10 @@ $('#agentStart').onclick=async()=>{
     setAgentStatus('Автономная серия завершена: '+AGENT_AUTO_MAX_CYCLES+' цикла. Результаты сохранены локально. Для следующей серии нажми «Начать автономную работу».');
     agentLog('Автономная серия завершена','Выполнено '+AGENT_AUTO_MAX_CYCLES+' последовательных циклов с обратной связью.');
    }
+  }else if(cycleCompleted&&!codeGenerationCompleted){
+   agentAutonomous=false;
+   setAgentStatus('План и телеметрия сохранены, но генерация и проверка кода не завершились. Задача оставлена в очереди; повтор будет доступен после восстановления WebGPU.');
+   agentLog('Автономная серия приостановлена','Аналитический этап сохранён частично; код не создан и задача не отмечена выполненной. Повторный запуск ожидает доступности WebGPU.');
   }else if(!cycleCompleted){agentAutonomous=false;}
  }
 };
