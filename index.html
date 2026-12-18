@@ -1016,6 +1016,75 @@ function parseStrictJsonObject(raw){
  if(!clean||hasDuplicateJsonKeys(clean))return null;
  try{const value=JSON.parse(clean);return value&&typeof value==='object'&&!Array.isArray(value)?value:null}catch{return null}
 }
+async function attemptAgentSourceRepair(error){
+ if(!agentAutoSession||agentAutoSession.repairBusy||agentAutoSession.repairAttempts>=1)return false;
+ agentAutoSession.repairBusy=true;
+ agentAutoSession.repairAttempts=(Number(agentAutoSession.repairAttempts)||0)+1;
+ agentAutoSession.status='diagnosing';
+ agentAutoSession.stage='диагностика исходного кода';
+ saveAgentAutoSession();
+ agentLog('Автоматический саморемонт запущен','Получаю текущий main и готовлю локальную диагностику. Изменения пока не публикуются.');
+ try{
+  if(!labAuthenticated&&typeof checkLabSession==='function')await checkLabSession();
+  if(!labAuthenticated)throw new Error('Нет авторизованной сессии владельца. Исходный main недоступен для саморемонта.');
+  const sourceResponse=await fetch('/api/agent/self-repair',{credentials:'same-origin',cache:'no-store'});
+  const sourceData=await sourceResponse.json();
+  if(!sourceResponse.ok||!sourceData.ok||typeof sourceData.source!=='string'||!sourceData.sha)throw new Error(sourceData.error||'Не удалось получить исходный код main.');
+  const source=sourceData.source;
+  const stack=String(error&&error.stack||agentAutoSession.lastStack||'');
+  const locationMatch=stack.match(/(?:index(?:\.html)?|neuroverse[^\s:]*):(\d+):(\d+)/i);
+  let context='';
+  if(locationMatch){
+   const lineNo=Number(locationMatch[1]),column=Number(locationMatch[2]);
+   const rows=source.split('\n');
+   if(lineNo>0&&lineNo<=rows.length){
+    const row=rows[lineNo-1]||'';
+    const center=Math.max(0,Math.min(row.length,column-1));
+    context='Фрагмент исходника около позиции ошибки (строка '+lineNo+', столбец '+column+'):\n'+row.slice(Math.max(0,center-1800),Math.min(row.length,center+1800));
+   }
+  }
+  if(!context){
+   const key=/gpu|webllm|disposed|device lost|модель/i.test(String(error&&error.message||error))?'async function performLocalCompletion':'window.__nvStartAgent';
+   const at=source.indexOf(key);
+   if(at>=0)context='Фрагмент исходника функции '+key+':\n'+source.slice(Math.max(0,at-700),Math.min(source.length,at+4200));
+  }
+  if(!context)throw new Error('Не удалось локализовать участок исходника по стеку ошибки.');
+  const system='Ты анализируешь исходный код NEUROVERSE для узкого исправления ошибки. Верни только JSON-объект формата {"patches":[{"search":"точная уникальная подстрока исходника","replace":"исправленная подстрока"}]}. Допустим ровно 1 патч. search должен дословно встречаться в предоставленном фрагменте один раз; replace должен быть минимальным. Не меняй архитектуру, не удаляй функции, не добавляй сетевые API, облачные модели, секреты или новые зависимости. Если достоверное исправление невозможно, верни {"patches":[]} .';
+  const user='Ошибка: '+String(error&&error.message||error||'неизвестная ошибка').slice(0,500)+'\nЭтап: '+String(agentAutoSession.stage||agentCurrentStage)+'\nСтек: '+stack.slice(0,900)+'\nSHA main: '+sourceData.sha+'\n'+context+'\nПредложи минимальный безопасный точечный патч. Поле search должно быть точным фрагментом из контекста.';
+  const completion=await createLocalCompletion({messages:[{role:'system',content:system},{role:'user',content:user}],temperature:0,max_tokens:650});
+  const raw=String(completion?.choices?.[0]?.message?.content||completion?.text||'');
+  const parsed=parseStrictJsonObject(raw)||parseStrictJsonObject(extractJsonObjectText(raw));
+  if(!parsed||!Array.isArray(parsed.patches)||parsed.patches.length!==1)throw new Error('Локальная модель не предложила ровно один проверяемый патч.');
+  const patch=parsed.patches[0];
+  if(!patch||typeof patch.search!=='string'||typeof patch.replace!=='string'||patch.search.length<24||patch.search.length>1800||patch.replace.length>2200)throw new Error('Патч не прошёл ограничения размера или структуры.');
+  if(source.split(patch.search).length!==2)throw new Error('Фрагмент search не встречается в main ровно один раз.');
+  if(/AGENT_PUBLISH_SECRET|GH_AUTO_PUBLISH_TOKEN|nv_agent_session/i.test(patch.search+' '+patch.replace))throw new Error('Патч затрагивает защищённые данные.');
+  const validationResponse=await fetch('/api/agent/self-repair',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'validate',patches:[patch]})});
+  const validation=await validationResponse.json();
+  if(!validationResponse.ok||!validation.ok||!validation.candidateSha)throw new Error(validation.error||'Сервер отклонил предварительную проверку патча.');
+  agentAutoSession.status='candidate-ready';
+  agentAutoSession.stage='патч прошёл предварительную проверку';
+  agentAutoSession.candidateSha=validation.candidateSha;
+  agentAutoSession.baseSha=sourceData.sha;
+  agentAutoSession.patchPreview={search:patch.search,replace:patch.replace};
+  agentAutoSession.validation=validation.validation||null;
+  agentAutoSession.lastError='';
+  saveAgentAutoSession();
+  agentLog('Патч прошёл предварительную проверку','Кандидат '+validation.candidateSha.slice(0,12)+' · main не изменён · требуется изолированный runtime-тест.');
+  if(typeof setAgentStatus==='function')setAgentStatus('Саморемонт подготовил проверенный по структуре кандидат. Main пока не изменён: ожидается изолированный runtime-тест.');
+  return true;
+ }catch(repairError){
+  agentAutoSession.status='repair-blocked';
+  agentAutoSession.stage='саморемонт остановлен';
+  agentAutoSession.lastError=String(repairError&&repairError.message||repairError||'Ошибка саморемонта').slice(0,500);
+  saveAgentAutoSession();
+  agentLog('Автоматический саморемонт остановлен',agentAutoSession.lastError);
+  if(typeof setAgentStatus==='function')setAgentStatus('Саморемонт остановлен без изменения main: '+agentAutoSession.lastError);
+  return false;
+ }finally{
+  if(agentAutoSession){agentAutoSession.repairBusy=false;saveAgentAutoSession();}
+ }
+}
 function extractJsonObjectText(raw){
  const text=String(raw||'').trim();
  if(!text)return '';
@@ -1089,7 +1158,7 @@ try{const saved=JSON.parse(localStorage.getItem(agentAutoSessionKey)||'null');if
 function saveAgentAutoSession(){if(!agentAutoSession)return;agentAutoSession.updatedAt=new Date().toISOString();try{localStorage.setItem(agentAutoSessionKey,JSON.stringify(agentAutoSession));}catch(error){agentLog('Не удалось сохранить состояние серии',String(error&&error.message||error).slice(0,180));}}
 function setAgentAutoStage(stage){agentCurrentStage=String(stage||'неизвестный этап').slice(0,100);if(agentAutoSession&&agentAutonomous){agentAutoSession.stage=agentCurrentStage;saveAgentAutoSession();}}
 function beginAgentAutoSession(){agentAutoSession={version:1,id:'nv-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),status:'running',maxCycles:AGENT_AUTO_MAX_CYCLES,completedCycles:0,stage:'подготовка',goal:'',lastError:'',repairAttempts:0,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};agentAutoCycles=0;saveAgentAutoSession();}
-function markAgentAutoFailure(error){if(!agentAutoSession)return;agentAutoSession.status='repair-needed';agentAutoSession.stage=agentCurrentStage;agentAutoSession.lastError=String(error&&error.message||error||'Неизвестная ошибка').slice(0,500);agentAutoSession.failedAt=new Date().toISOString();saveAgentAutoSession();}
+function markAgentAutoFailure(error){if(!agentAutoSession)return;agentAutoSession.status='repair-needed';agentAutoSession.stage=agentCurrentStage;agentAutoSession.lastError=String(error&&error.message||error||'Неизвестная ошибка').slice(0,500);agentAutoSession.lastStack=String(error&&error.stack||'').slice(0,1800);agentAutoSession.failedAt=new Date().toISOString();saveAgentAutoSession();}
 function chooseAutonomousGoal(userFocus){
  const pending=agentMemory.tasks.filter(t=>t&&t.status==='planned'&&!isAgentMetaTask(t)&&(Number(t.failedAttempts)||0)<3&&(!t.retryAfter||!Number.isFinite(Date.parse(t.retryAfter))||Date.parse(t.retryAfter)<=Date.now())).sort((a,b)=>(({high:0,normal:1,low:2}[a.priority]??1)+(Number(a.failedAttempts)||0)*1.5)-(({high:0,normal:1,low:2}[b.priority]??1)+(Number(b.failedAttempts)||0)*1.5));
  const mean=signalNodes.reduce((sum,n)=>sum+(Number(n.a)||0),0)/signalNodes.length;
@@ -1322,6 +1391,7 @@ window.__nvStartAgent=async()=>{
   cycleFailureReason=String(err&&err.message||err||'Неизвестная ошибка').slice(0,350);
   markAgentAutoFailure(err);
   agentLog('Сбой автономной серии зафиксирован','Этап: '+agentCurrentStage+' · состояние сохранено для последующего саморемонта.');
+  void attemptAgentSourceRepair(err);
   if(selectedTask&&selectedTask.status==='planned'){
    selectedTask.failedAttempts=(Number(selectedTask.failedAttempts)||0)+1;
    selectedTask.lastError=String(err.message||err).slice(0,180);
