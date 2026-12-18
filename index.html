@@ -577,46 +577,74 @@ function describeGpuError(error){
  }
  return parts.join(' | ').slice(0,2600);
 }
+async function probeLocalGpu(reason){
+ const checkedAt=new Date().toISOString();
+ if(!navigator.gpu){
+  agentLog('Диагностика WebGPU',reason+' · navigator.gpu отсутствует в этом контексте.');
+  return {available:false,reason:'navigator.gpu отсутствует'};
+ }
+ try{
+  const adapter=await navigator.gpu.requestAdapter();
+  if(!adapter){
+   agentLog('Диагностика WebGPU',reason+' · requestAdapter() вернул null: Safari сейчас не предоставляет GPU-адаптер.');
+   return {available:false,reason:'requestAdapter() вернул null'};
+  }
+  const featureCount=adapter.features?adapter.features.size:0;
+  const maxBuffer=adapter.limits&&adapter.limits.maxBufferSize||'недоступно';
+  agentLog('Диагностика WebGPU',reason+' · адаптер доступен; features='+featureCount+'; maxBufferSize='+maxBuffer+'; '+checkedAt);
+  return {available:true,reason:'адаптер доступен'};
+ }catch(error){
+  const detail=describeGpuError(error);
+  agentLog('Диагностика WebGPU',reason+' · requestAdapter() завершился ошибкой: '+detail);
+  return {available:false,reason:detail};
+ }
+}
+function watchAgentGpuDevice(engine){
+ const candidates=[engine&&engine.device,engine&&engine.gpuDevice,engine&&engine.webgpuDevice,engine&&engine.device&&engine.device.device];
+ const device=candidates.find(value=>value&&value.lost&&typeof value.lost.then==='function');
+ if(!device)return;
+ device.lost.then(info=>{
+  const detail=info&&info.message?info.message:JSON.stringify(info||{});
+  agentLog('GPU-устройство потеряно','WebLLM сообщил device.lost: '+detail);
+  if(agentEngine===engine){
+   agentEngine=null;
+   setAgentConnection('GPU-УСТРОЙСТВО ПОТЕРЯНО');
+  }
+ }).catch(error=>agentLog('Ошибка наблюдения GPU',describeGpuError(error)));
+}
 async function loadLocalAgentModel(){
- if(agentEngine)return agentEngine;
+ if(agentEngine){
+  agentLog('Повторное использование WebLLM','Сохранённый движок используется повторно; новая инициализация не требуется.');
+  return agentEngine;
+ }
  if(agentEnginePromise)return agentEnginePromise;
  agentEnginePromise=(async()=>{
   setAgentConnection('ПОДГОТОВКА WEBLLM');
-  setAgentStatus('Передаю управление WebLLM: библиотека сама запросит WebGPU-адаптер и создаст вычислительное устройство…');
+  agentLog('Состояние движка перед загрузкой','agentEngine отсутствует; agentEnginePromise='+Boolean(agentEnginePromise)+'.');
+  const gpuProbe=await probeLocalGpu('Перед инициализацией локальной модели');
+  if(!gpuProbe.available)throw new Error('Safari сейчас не предоставляет WebGPU-адаптер ('+gpuProbe.reason+'). Повторная загрузка модели без доступного адаптера не запускалась; попробуй позже.');
+  setAgentStatus('WebGPU-адаптер доступен. Инициализирую локальную модель WebLLM…');
   const modelId='Qwen2.5-0.5B-Instruct-q4f16_1-MLC';
   let engine;
   try{
    const webllm=await import('https://esm.run/@mlc-ai/web-llm');
-   let lastInitError;
-   for(let initAttempt=1;initAttempt<=3;initAttempt++){
-    try{
-     engine=await webllm.CreateMLCEngine(modelId,{
-      initProgressCallback:(p)=>{
-       const pct=typeof p.progress==='number'?Math.round(p.progress*100):0;
-       setAgentStatus((p.text||'Загрузка локальной модели…')+(pct?' · '+pct+'%':''));
-      }
-     });
-     lastInitError=null;
-     break;
-    }catch(error){
-     lastInitError=error;
-     const detail=describeGpuError(error);
-     const transientGpu=/compatible GPU|WebGPU|adapter|null/i.test(detail);
-     agentLog('Повторная инициализация WebLLM','Попытка '+initAttempt+'/3 завершилась ошибкой: '+detail);
-     if(!transientGpu||initAttempt===3)throw error;
-     setAgentStatus('Safari временно не выдал GPU-адаптер. Ожидаю освобождения GPU перед повтором '+(initAttempt+1)+'/3…');
-     await new Promise(resolve=>setTimeout(resolve,1500*initAttempt));
+   engine=await webllm.CreateMLCEngine(modelId,{
+    initProgressCallback:(p)=>{
+     const pct=typeof p.progress==='number'?Math.round(p.progress*100):0;
+     setAgentStatus((p.text||'Загрузка локальной модели…')+(pct?' · '+pct+'%':''));
     }
-   }
-   if(!engine)throw lastInitError||new Error('WebLLM не вернул движок после трёх попыток.');
+   });
+   if(!engine)throw new Error('WebLLM не вернул экземпляр движка.');
   }catch(error){
    const detail=describeGpuError(error);
-   agentLog('Ошибка инициализации WebLLM','WebLLM трижды самостоятельно запросил GPU без отдельного requestAdapter. Ошибка: '+detail);
-   throw new Error('WebLLM не смог восстановить локальную модель после трёх попыток с паузами. Подробная ошибка: '+detail);
+   const afterFailure=await probeLocalGpu('Сразу после ошибки инициализации WebLLM');
+   agentLog('Ошибка инициализации WebLLM','Инициализация выполнена один раз после предварительной проверки GPU. Адаптер после ошибки: '+(afterFailure.available?'доступен':'недоступен')+'. Ошибка: '+detail);
+   throw new Error('Не удалось инициализировать локальную модель WebLLM. GPU после ошибки: '+(afterFailure.available?'адаптер доступен':'адаптер недоступен')+'. Подробности: '+detail);
   }
   agentEngine=engine;
+  watchAgentGpuDevice(engine);
   setAgentConnection('ЛОКАЛЬНАЯ МОДЕЛЬ ГОТОВА');
-  agentLog('Локальная модель готова',modelId+' · вычисления выполняются на устройстве');
+  agentLog('Локальная модель готова',modelId+' · движок сохранён для повторного использования; вычисления выполняются на устройстве.');
   return engine;
  })();
  try{return await agentEnginePromise}
@@ -678,6 +706,7 @@ $('#agentStart').onclick=async()=>{
  const goal=$('#agentGoal').value.trim()||'Самостоятельно проанализируй текущее состояние NEUROVERSE и предложи приоритетный следующий шаг.';
  agentBusy=true;agentPaused=false;$('#agentStart').disabled=true;setAgentConnection('ПОДГОТОВКА');setAgentStatus('NEURO CORE готовится к работе на этом устройстве…');
  agentLog('Цикл запущен',goal);
+ agentLog('Состояние локального движка','Перед циклом: agentEngine='+(agentEngine?'сохранён':'отсутствует')+'; agentEnginePromise='+(agentEnginePromise?'активен':'отсутствует')+'; navigator.gpu='+(navigator.gpu?'доступен':'отсутствует')+'.');
  try{
   const engine=await loadLocalAgentModel();
   if(agentPaused)throw new Error('Работа приостановлена.');
