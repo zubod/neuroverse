@@ -702,6 +702,7 @@ $('#agentStart').onclick=async()=>{
   let raw=completion.choices?.[0]?.message?.content||'';
   let plan=parseAgentPlan(raw);
   const validateSignal=value=>{
+   if(value&&typeof value==='object'&&!value.neural_signal&&Array.isArray(value.targets))value.neural_signal=value;
    const signal=value&&value.neural_signal;
    if(!signal||typeof signal!=='object')return 'отсутствует объект neural_signal';
    if(!Array.isArray(signal.targets))return 'targets должен быть массивом';
@@ -730,7 +731,7 @@ $('#agentStart').onclick=async()=>{
     setAgentStatus('Полный ответ всё ещё некорректен ('+signalError+'). Запрашиваю отдельно сигнал сети…');
     const signalOnly=await createLocalCompletion({
      messages:[
-      {role:'system',content:'Верни только один JSON-объект строго такой формы: {"neural_signal":{"targets":[0,1,2],"intensity":0.65,"reason":"..."} }. targets — 3–8 уникальных целых JSON-чисел от 0 до 63. intensity — JSON-число от 0.1 до 1.0. Без Markdown, без дополнительных полей и без текста.'},
+      {role:'system',content:'Верни только JSON-объект с тремя полями: {"targets":[0,1,2],"intensity":0.65,"reason":"кратко"}. targets — массив из 3–8 уникальных целых ЧИСЕЛ от 0 до 63. intensity — число от 0.1 до 1.0. Не добавляй обёртку neural_signal. Не пиши Markdown или пояснения.'},
       {role:'user',content:'Сформируй допустимый сигнал для программной сети из 64 нейронов. Выбери 3–8 разных индексов от 0 до 63. Предыдущая ошибка схемы: '+signalError+'\nТелеметрия: '+JSON.stringify({activity:signalNodes.map((n,i)=>({id:i,a:Number(n.a.toFixed(3))})),cycles})}
      ],
      temperature:0.05,max_tokens:350
