@@ -781,7 +781,7 @@ async function generateAutonomousWorkshopCode(goal,plan,memoryBrief){
    break;
   }catch(error){
    lastError=String(error&&error.message||error).slice(0,500);
-   agentLog('Кандидат кода отклонён','Попытка '+attempt+'/3 · '+lastError);
+   agentLog('Кандидат кода отклонён','Саморемонт копии · попытка '+attempt+'/'+AGENT_SELF_REPAIR_MAX_ATTEMPTS+' · '+lastError);
   }
  }
  if(!accepted){
