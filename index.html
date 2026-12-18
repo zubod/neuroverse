@@ -614,18 +614,20 @@ $('#labImprove').onclick=async()=>{
  if(labImproveBusy||agentBusy)return;
  labImproveBusy=true;$('#labImprove').disabled=true;$('#labRun').disabled=true;$('#agentStart').disabled=true;
  let current=labCode.value, lastError='';
+ let repairCopy=current, lastCandidate='';
  let cycleCompleted=false,codeGenerationCompleted=false;
  try{
   const engine=await loadLocalAgentModel();
-  for(let attempt=1;attempt<=3;attempt++){
-   labStatus.textContent='Автоматический цикл · попытка '+attempt+'/3: модель анализирует и улучшает код…';
+  for(let attempt=1;attempt<=AGENT_SELF_REPAIR_MAX_ATTEMPTS;attempt++){
+   labStatus.textContent='Саморемонт изолированной копии · попытка '+attempt+'/'+AGENT_SELF_REPAIR_MAX_ATTEMPTS+': модель анализирует причину и исправляет копию…';
    const messages=[
     {role:'system',content:'Ты — автономный JavaScript-инженер NEURO CORE. Верни ТОЛЬКО полный исходник JavaScript-модуля, без Markdown и без Python. Не используй циклы for, for...of или for...in; для перебора массивов используй методы map/filter/reduce/every/some. Обязательная сигнатура: export function assessImprovement(input = {}) { ... }. Верни ровно один экспорт этой функции. Сохрани результат {status,checks,recommendation}; status должен быть ready-for-review при корректных данных. Код должен проходить серверную проверку. ЗАПРЕЩЁННЫЕ СЛОВА И КОНСТРУКЦИИ — не используй их нигде, даже в комментариях и строках: script, import, require, process, globalThis, global, module, exports, fetch, XMLHttpRequest, WebSocket, localStorage, sessionStorage, document, window, eval, setTimeout, setInterval, Worker, WebAssembly. ВАЖНО: ключевое слово function разрешено и обязательно в сигнатуре export function assessImprovement(input = {}). Запрещено только динамическое создание кода через new Function(...). Не используй сеть, DOM, хранилища, таймеры, динамическое выполнение или доступ к окружению. Не добавляй других экспортов.'},
-    {role:'user',content:(attempt===1?'Улучши этот экспериментальный модуль.':'Исправь предыдущий вариант с учётом ошибки проверки ниже. Верни полный исправленный исходник.')+'\n\nТекущая версия:\n'+current.slice(0,12000)+'\n\nОшибка предыдущей попытки:\n'+(lastError||'Нет. Сохрани базовые проверки goal и memory не более 100 элементов.')}
+    {role:'user',content:(attempt===1?'Улучши этот экспериментальный модуль.':'Исправь предыдущий вариант с учётом ошибки проверки ниже. Верни полный исправленный исходник.')+'\n\nТекущая версия:\n'+(lastCandidate||repairCopy).slice(0,12000)+'\n\nДиагностика предыдущей проверки:\n'+(lastError||'Первичная проверка. Сохрани базовые проверки goal и memory не более 100 элементов.')+'\nИсправь именно причину ошибки, не повторяй прежний вариант. Каждый ответ будет проверен отдельно в sandbox.'}
    ];
    const completion=await createLocalCompletion({messages,temperature:0.15,max_tokens:1500});
    const raw=completion.choices?.[0]?.message?.content||'';
    const candidate=raw.replace(/^\s*```(?:javascript|js)?\s*/i,'').replace(/\s*```\s*$/,'').trim();
+    lastCandidate=candidate;
    try{
     if(!candidate)throw new Error('Модель вернула пустой ответ.');
     validateCandidateForServer(candidate);
@@ -646,11 +648,11 @@ $('#labImprove').onclick=async()=>{
     lastError=String(error&&error.message||error);
     // Не заменяем последнюю рабочую версию невалидным кандидатом: следующая попытка исправляет исходник, а не испорченный текст.
     labCode.value=current;
-    agentLog('Автоцикл обнаружил ошибку','Попытка '+attempt+'/3: '+lastError);
-    if(attempt<3)labStatus.textContent='Найдена ошибка. NEURO CORE передаёт её локальной модели для исправления…';
+    agentLog('Автоцикл обнаружил ошибку','Саморемонт копии · попытка '+attempt+'/'+AGENT_SELF_REPAIR_MAX_ATTEMPTS+': '+lastError);
+    if(attempt<AGENT_SELF_REPAIR_MAX_ATTEMPTS)labStatus.textContent='Найдена ошибка. NEURO CORE передаёт её локальной модели для исправления…';
    }
   }
-  throw new Error('Не удалось получить проверенную версию за 3 попытки. Последняя ошибка: '+lastError);
+  throw new Error('Не удалось восстановить модуль за '+AGENT_SELF_REPAIR_MAX_ATTEMPTS+' попыток. Основная версия сохранена без изменений. Последняя ошибка: '+lastError);
  }catch(e){
   labLastPassedCode='';refreshLabPublishButton();
   labStatus.textContent='Автоцикл остановлен: '+(e.message||String(e));
@@ -724,23 +726,24 @@ function extractWorkshopCode(raw){
  }
  return text.replace(/\\s*\\x60{3}\\s*$/,'').trim();
 }
+const AGENT_SELF_REPAIR_MAX_ATTEMPTS=5;
 async function generateAutonomousWorkshopCode(goal,plan,memoryBrief){
  const selection=chooseWorkshopDirection(goal,plan,memoryBrief);
  const direction=selection.direction;
  const recent=Array.isArray(agentWorkshop.directionHistory)?agentWorkshop.directionHistory:[];
  const system='Ты создаёшь короткую рекомендацию для модуля NEUROVERSE. Верни ровно один JSON-объект с единственным строковым полем recommendation. Без Markdown и пояснений. Значение — конкретный, безопасный и применимый следующий шаг по направлению '+direction+'. Не повторяй входные данные. Максимум 180 символов. Не добавляй другие ключи.';
  const user='Цель: '+String(goal).slice(0,140)+'\\nАнализ: '+String(plan.summary||'').slice(0,160)+'\\nЗадачи: '+taskText+'\\nСформулируй одну полезную рекомендацию для направления '+direction+'.';
- let lastError='',lastRaw='',accepted=null;
- for(let attempt=1;attempt<=3;attempt++){
-  const prompt=attempt===1?user:'Предыдущий вариант отклонён. Ошибка: '+lastError.slice(0,220)+'. Напиши заново ПОЛНЫЙ исходник с нуля, не цитируй предыдущий ответ. Не сокращай и не обрывай функцию. Максимум 30 строк. Начни с export function assessImprovement(input = {}) { и обязательно закончи закрывающей скобкой. Только JavaScript без Markdown.';
-  agentLog('Размер запроса генерации кода','Попытка '+attempt+'/3 · '+(system.length+prompt.length)+' символов входного текста · лимит генерации 1100 токенов.');
+ let lastError='',lastRaw='',accepted=null,temporaryCopy='';
+ for(let attempt=1;attempt<=AGENT_SELF_REPAIR_MAX_ATTEMPTS;attempt++){
+  const prompt=attempt===1?user:'Предыдущая изолированная копия отклонена. Диагностика: '+lastError.slice(0,220)+'. Проанализируй причину и предложи другую конкретную рекомендацию в том же JSON-формате. Не возвращай JavaScript и не добавляй ключи. Предыдущая копия не является основной версией.';
+  agentLog('Размер запроса генерации кода','Саморемонт · попытка '+attempt+'/'+AGENT_SELF_REPAIR_MAX_ATTEMPTS+' · '+(system.length+prompt.length)+' символов входного текста · лимит генерации 1100 токенов.');
   let result;
   try{
    result=await createLocalCompletion({messages:[{role:'system',content:system},{role:'user',content:prompt}],temperature:attempt===1?0.1:0,max_tokens:1100});
    lastRaw=String(result?.choices?.[0]?.message?.content||result?.text||'').trim();
   }catch(modelError){
    lastError=String(modelError&&modelError.message||modelError).slice(0,500);
-   agentLog('Генерация модели остановлена','Попытка '+attempt+'/3 · '+lastError+' · дальнейшие обращения к WebLLM прекращены; будет проверен локальный резервный каркас.');
+   agentLog('Генерация модели остановлена','Саморемонт копии · попытка '+attempt+'/'+AGENT_SELF_REPAIR_MAX_ATTEMPTS+' · '+lastError+' · дальнейшие обращения к WebLLM прекращены; будет проверен локальный резервный каркас.');
    break;
   }
   try{
@@ -769,10 +772,11 @@ async function generateAutonomousWorkshopCode(goal,plan,memoryBrief){
     '  return result;',
     '}'
    ].join('\\n');
-   validateCandidateForServer(code);
-   const test=await runLabTest(code);
+   temporaryCopy=code;
+   validateCandidateForServer(temporaryCopy);
+   const test=await runLabTest(temporaryCopy);
    if(!test.ok)throw new Error('Изолированные функциональные тесты: '+test.message);
-   accepted={title:direction+' — модуль на основе рекомендации локальной модели',code,source:'model-assisted-template'};
+   accepted={title:direction+' — модуль на основе рекомендации локальной модели',code:temporaryCopy,source:'model-assisted-template'};
    agentLog('Модельная рекомендация встроена в проверяемый модуль',direction+' · '+test.message+' · исполняемая структура собрана из локального проверенного шаблона.');
    break;
   }catch(error){
@@ -802,9 +806,9 @@ async function generateAutonomousWorkshopCode(goal,plan,memoryBrief){
    '  return result;\n'+
    '}\n';
   const fallbackTest=await runLabTest(fallbackCode);
-  if(!fallbackTest.ok)throw new Error('Модель не прошла проверку за 3 попытки; безопасный резервный каркас тоже отклонён: '+fallbackTest.message+'. Последняя ошибка модели: '+lastError);
+  if(!fallbackTest.ok)throw new Error('Модель не прошла проверку за '+AGENT_SELF_REPAIR_MAX_ATTEMPTS+' попыток; безопасный резервный каркас тоже отклонён: '+fallbackTest.message+'. Последняя ошибка модели: '+lastError);
   accepted={title:direction+' — проверяемый резервный каркас',code:fallbackCode,source:'deterministic-fallback'};
-  agentLog('Резервный каркас создан','Модель не прошла 3 проверки. Создан детерминированный шаблон, который отдельно прошёл все изолированные тесты; это не код, написанный моделью.');
+  agentLog('Резервный каркас создан','Модель не прошла '+AGENT_SELF_REPAIR_MAX_ATTEMPTS+' проверок. Создан детерминированный шаблон, который отдельно прошёл все изолированные тесты; это не код, написанный моделью.');
  }
  const title=accepted.title,code=accepted.code,now=new Date().toISOString();
  agentWorkshop.code=code;
