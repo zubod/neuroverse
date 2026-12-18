@@ -696,25 +696,43 @@ function chooseWorkshopDirection(goal,plan,memoryBrief){
 function extractWorkshopCode(raw){
  let text=String(raw||'').trim();
  if(!text)return '';
- text=text.replace(/^\x60{3}(?:javascript|js)?\s*/i,'').replace(/\s*\x60{3}$/,'').trim();
  const parsed=parseStrictJsonObject(text)||parseStrictJsonObject(extractJsonObjectText(text));
  if(parsed&&typeof parsed.code==='string')text=parsed.code.trim();
  const marker='export function assessImprovement';
  const index=text.indexOf(marker);
- if(index>=0)text=text.slice(index).trim();
- return text.replace(/^\x60{3}(?:javascript|js)?\s*/i,'').replace(/\s*\x60{3}$/,'').trim();
+ if(index<0)return text.replace(/^\\s*\\x60{3}[^\\n]*\\n?/,'').replace(/\\n?\\s*\\x60{3}\\s*$/,'').trim();
+ text=text.slice(index);
+ // Выделяем одну функцию: модель может добавить Markdown-ограждение или пояснение после кода.
+ let depth=0,started=false,quote='',escaped=false,lineComment=false,blockComment=false;
+ for(let i=0;i<text.length;i++){
+  const ch=text[i],next=text[i+1];
+  if(lineComment){if(ch==='\\n')lineComment=false;continue;}
+  if(blockComment){if(ch==='*'&&next==='/'){blockComment=false;i++;}continue;}
+  if(quote){
+   if(escaped){escaped=false;continue;}
+   if(ch==='\\\\'){escaped=true;continue;}
+   if(ch===quote)quote='';
+   continue;
+  }
+  if(ch==='/'&&next==='/'){lineComment=true;i++;continue;}
+  if(ch==='/'&&next==='*'){blockComment=true;i++;continue;}
+  if(ch==='"'||ch==="'"||ch==='\\x60'){quote=ch;continue;}
+  if(ch==='{'){depth++;started=true;continue;}
+  if(ch==='}'&&started){depth--;if(depth===0)return text.slice(0,i+1).trim();}
+ }
+ return text.replace(/\\s*\\x60{3}\\s*$/,'').trim();
 }
 async function generateAutonomousWorkshopCode(goal,plan,memoryBrief){
  const selection=chooseWorkshopDirection(goal,plan,memoryBrief);
  const direction=selection.direction;
  const recent=Array.isArray(agentWorkshop.directionHistory)?agentWorkshop.directionHistory:[];
  const taskText=(Array.isArray(plan.tasks)?plan.tasks:[]).map(t=>String(t.title||'')+': '+String(t.detail||'')).join('\n').slice(0,520);
- const system='Ты автономный JavaScript-разработчик NEUROVERSE. Напиши небольшой законченный JavaScript-модуль для направления: '+direction+'. Верни ТОЛЬКО исходный код JavaScript, без JSON, без Markdown, без тройных обратных кавычек и без пояснений. Первая строка строго: export function assessImprovement(input = {}) {. Единственный экспорт — эта функция. Она возвращает {status,checks,recommendation}. checks — ровно три объекта с name и boolean pass: goal-present, bounded-memory, safe-output. Для непустой строки input.goal и массива input.memory длиной до 100 status ready-for-review, иначе needs-work. safe-output проверяет сериализуемость результата и длину до 8192 символов. Добавь небольшую полезную доменную проверку для направления '+direction+'. Не используй import, fetch, XMLHttpRequest, WebSocket, document, window, localStorage, sessionStorage, eval, Function, globalThis, process, require, Worker, WebAssembly, таймеры, HTML/script-теги, сеть, DOM или хранилища. Не используй new Function. До 80 строк. Не добавляй других экспортов.';
+ const system='Ты автономный JavaScript-разработчик NEUROVERSE. Создай небольшой законченный JavaScript-модуль для направления: '+direction+'. Верни только исходный JavaScript-код. Не добавляй Markdown-ограждения, обратные кавычки, JSON-обёртку или пояснения. Начни точно с: export function assessImprovement(input = {}) { и закончи закрывающей фигурной скобкой функции. Единственный экспорт — assessImprovement. Функция возвращает объект {status,checks,recommendation}. checks — ровно три объекта с name и boolean pass: goal-present, bounded-memory, safe-output. Для непустой строки input.goal и массива input.memory длиной до 100 status должен быть ready-for-review, иначе needs-work. safe-output проверяет JSON-сериализацию результата и длину до 8192 символов. Добавь одну простую полезную доменную проверку для направления '+direction+'. Не используй шаблонные строки с обратными кавычками. Не используй import, fetch, XMLHttpRequest, WebSocket, document, window, localStorage, sessionStorage, eval, Function, globalThis, process, require, Worker, WebAssembly, таймеры, HTML/script-теги, сеть, DOM или хранилища. Не используй new Function. До 80 строк. Не добавляй других экспортов.'
  const user='Цель: '+String(goal).slice(0,200)+'\nАнализ: '+String(plan.summary||'').slice(0,300)+'\nЗадачи: '+taskText+'\nНедавние результаты: '+JSON.stringify(memoryBrief.recentWorkshopResults||[]).slice(0,180)+'\nСоздай компактный проверяемый модуль. Только JavaScript-код.';
  let lastError='',lastRaw='',accepted=null;
  for(let attempt=1;attempt<=3;attempt++){
   const repairContext=lastRaw.slice(0,900);
-  const prompt=attempt===1?user:user+'\\n\\nФрагмент предыдущего ответа (не копируй его целиком):\\n'+repairContext+'\\n\\nОшибка проверки: '+lastError.slice(0,240)+'. Исправь её и верни полный компактный JavaScript-код, начиная с export function assessImprovement(input = {}) {';
+  const prompt=attempt===1?user:user+'\n\nФрагмент предыдущего ответа (не копируй его целиком):\n'+repairContext+'\n\nОшибка проверки: '+lastError.slice(0,240)+'. Исправь её и верни полный компактный JavaScript-код, начиная с export function assessImprovement(input = {}) { и без Markdown-ограждений.'
   agentLog('Размер запроса генерации кода','Попытка '+attempt+'/3 · '+(system.length+prompt.length)+' символов входного текста · предыдущий ответ ограничен 900 символами.');
   let result;
   try{
