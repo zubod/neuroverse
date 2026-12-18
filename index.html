@@ -351,6 +351,14 @@ $('#clearNetwork').onclick=()=>{nodes.forEach(n=>{n.a=0;n.aiHoldUntil=0});edges.
 const agentStoreKey='neuroverse_core_memory_v1';
 let agentMemory={tasks:[],artifacts:[],cycles:0,log:[],signalHistory:[]},agentBusy=false,agentPaused=false,agentEngine=null,agentEnginePromise=null;
 let agentCompletionQueue=Promise.resolve();
+let agentCycleCompletionCount=0;
+function agentCompletionStage(options){
+ const system=String(options?.messages?.find(m=>m.role==='system')?.content||'').toLowerCase();
+ if(system.includes('управляющий сигнал')||system.includes('neural_signal')||system.includes('"targets"'))return 'сигнал NEURO CORE';
+ if(system.includes('javascript-разработчик')||system.includes('assessimprovement'))return 'генерация кода';
+ if(system.includes('валидный json')||system.includes('схема:'))return 'исправление плана';
+ return 'анализ / план';
+}
 const AGENT_GPU_COOLDOWN_MS=45000;
 let agentGpuRecoveryUntil=0,agentGpuRecoveryReason='';
 function deferAgentGpuRecovery(reason,ms=AGENT_GPU_COOLDOWN_MS){agentGpuRecoveryUntil=Date.now()+ms;agentGpuRecoveryReason=String(reason||'WebGPU временно недоступен');}
@@ -868,18 +876,30 @@ async function performLocalCompletion(options){
    deferAgentGpuRecovery('WebLLM сообщил Object disposed; экземпляр исключён из повторного использования',60000);
    const gpuDevices=findAgentGpuDevices(engine);
    agentLog('Состояние GPU после ошибки','Доступные GPUDevice в повреждённом движке: '+(gpuDevices.length?gpuDevices.map(x=>x.path).join(', '):'не обнаружены')+'. Экземпляр WebLLM исключён из повторного использования.');
-   agentLog('Восстановление WebLLM отложено','Повреждённый экземпляр отключён без вызова unload/dispose. Новая инициализация не выполняется внутри аварийного цикла; следующий ручной запуск сначала проверит доступность WebGPU.');
+   agentLog('Восстановление WebLLM отложено','Повреждённый экземпляр отключён без unload/dispose. Все дальнейшие обращения к модели в этом цикле прекращены; следующий ручной запуск сначала проверит WebGPU.');
    setAgentConnection('ДВИЖОК WEBLLM ПОВРЕЖДЁН');
-   throw new Error('WebLLM сообщил Object disposed во время генерации. Повреждённый экземпляр отключён; автоматическая перезагрузка не выполнялась. Потеря самого GPUDevice отдельно не подтверждена. Следующий ручной запуск проверит доступность WebGPU.');
+   const fatal=new Error('WebLLM сообщил Object disposed. Текущий цикл генерации немедленно остановлен; повреждённый движок исключён без unload/dispose. Потеря GPUDevice отдельно не подтверждена. Следующий ручной запуск выполнит новую проверку WebGPU.');
+   fatal.agentFatalModelError=true;
+   throw fatal;
   }
   throw error;
  }
 }
 function createLocalCompletion(options){
- // Все обращения к chat.completions.create проходят через одну очередь.
- // Даже если в будущем появятся дополнительные инициаторы, они не смогут
- // одновременно использовать один GPU-движок.
- const run=()=>performLocalCompletion(options);
+ // Единственная последовательная очередь для всех вызовов модели.
+ const run=async()=>{
+  const requestNumber=++agentCycleCompletionCount;
+  const stage=agentCompletionStage(options);
+  agentLog('Обращение к локальной модели','#'+requestNumber+' · '+stage+' · запрос выполняется последовательно.');
+  try{
+   const result=await performLocalCompletion(options);
+   agentLog('Ответ локальной модели','#'+requestNumber+' · '+stage+' · ответ получен.');
+   return result;
+  }catch(error){
+   agentLog('Ошибка обращения к локальной модели','#'+requestNumber+' · '+stage+' · '+String(error&&error.message||error).slice(0,240));
+   throw error;
+  }
+ };
  const result=agentCompletionQueue.then(run,run);
  agentCompletionQueue=result.then(()=>undefined,()=>undefined);
  return result;
@@ -1018,7 +1038,7 @@ window.__nvStartAgent=async()=>{
  if(agentBusy||labImproveBusy)return;
  if(!agentAutonomous){agentAutonomous=true;agentAutoCycles=0;}
  const {goal,selectedTask}=chooseAutonomousGoal($('#agentGoal').value.trim());
- agentBusy=true;agentPaused=false;$('#agentStart').disabled=true;$('#labImprove').disabled=true;$('#labRun').disabled=true;setAgentConnection('ПОДГОТОВКА');setAgentStatus('NEURO CORE готовится к работе на этом устройстве…');
+ agentBusy=true;agentCycleCompletionCount=0;agentPaused=false;$('#agentStart').disabled=true;$('#labImprove').disabled=true;$('#labRun').disabled=true;setAgentConnection('ПОДГОТОВКА');setAgentStatus('NEURO CORE готовится к работе на этом устройстве…');
  agentLog('Самостоятельная цель выбрана',goal+(selectedTask?' · задача из собственной памяти':' · цель выбрана по телеметрии'));
  agentLog('Цикл запущен',goal);
  agentLog('Состояние локального движка','Перед циклом: agentEngine='+(agentEngine?'сохранён':'отсутствует')+'; agentEnginePromise='+(agentEnginePromise?'активен':'отсутствует')+'; navigator.gpu='+(navigator.gpu?'доступен':'отсутствует')+'.');
@@ -1091,15 +1111,9 @@ window.__nvStartAgent=async()=>{
   let signalObject=parseStrictJsonObject(signalRaw);
   let signalError=signalObject?validateSignal({neural_signal:signalObject}):'ответ не является чистым JSON или содержит повторяющиеся ключи';
   if(signalError){
-   agentLog('Сигнал модели не прошёл проверку','Ошибка: '+signalError+' · Ответ: '+String(signalRaw).slice(0,700));
-   const signalRepair=await createLocalCompletion({messages:[
-    {role:'system',content:'Полностью сформируй заново один корректный JSON-объект и верни только его: {"targets":[2,7,11],"intensity":0.55,"reason":"кратко"}. Разрешены ровно три ключа: targets, intensity, reason. Каждый ключ должен встретиться ровно один раз. В предыдущем ответе был повторён ключ reason — оставь только одно поле reason и не дублируй никакие ключи. targets — ровно 3 уникальных целых числа 0–63; intensity — JSON-число 0.1–1.0; reason — короткая строка. Никакого Markdown, кода или текста вне JSON.'},
-    {role:'user',content:'Предыдущий ответ отклонён: '+signalError+'. Сформируй новый короткий сигнал по телеметрии: '+JSON.stringify(signalNodes.map((n,i)=>({id:i,a:Number(n.a.toFixed(2))})))}
-   ],temperature:0,max_tokens:100});
-   if(agentPaused)throw new Error('Работа приостановлена. Результат не сохранён.');
-   signalRaw=signalRepair.choices?.[0]?.message?.content||'';
-   signalObject=parseStrictJsonObject(signalRaw);
-   signalError=signalObject?validateSignal({neural_signal:signalObject}):'ответ не является чистым JSON или содержит повторяющиеся ключи';
+   // Не тратим второй вызов GPU-модели на исправление короткого сигнала.
+   // Невалидный ответ сразу переводится на детерминированный локальный fallback.
+   agentLog('Сигнал модели не прошёл проверку','Ошибка: '+signalError+' · повторная генерация сигнала пропущена для снижения нагрузки. Ответ: '+String(signalRaw).slice(0,700));
   }
   let signalSource='local-ai';
   if(signalError){
