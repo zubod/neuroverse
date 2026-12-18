@@ -583,10 +583,11 @@ async function loadLocalAgentModel(){
   }
   if(!adapter){
    const detail=adapterError&&adapterError.message?' ('+String(adapterError.message).slice(0,180)+')':'';
-   throw new Error('Браузер видит WebGPU, но сейчас не может выделить совместимый GPU-адаптер.'+detail+' Закрой тяжёлые вкладки и приложения, полностью перезапусти Chrome и попробуй снова. Модель не переключалась на сервер и данные не удалены.');
+   agentLog('Предварительная проверка WebGPU не получила адаптер','Передаю проверку самому WebLLM'+detail);
+   setAgentStatus('Предварительный запрос GPU не получил адаптер. Проверяю возможность запуска напрямую через локальный WebLLM…');
   }
   setAgentConnection('ЗАГРУЗКА МОДЕЛИ');
-  setAgentStatus('GPU доступен. Подключаю локальный движок WebLLM…');
+  setAgentStatus(adapter?'GPU доступен. Подключаю локальный движок WebLLM…':'Проверяю GPU средствами локального WebLLM…');
   const webllm=await import('https://esm.run/@mlc-ai/web-llm');
   const modelId='Qwen2.5-0.5B-Instruct-q4f16_1-MLC';
   let engine;
