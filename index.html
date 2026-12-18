@@ -50,7 +50,7 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
  </div>
 </div>
 </section>
-<section class="page" id="corePage"><div class="page-head"><div class="eyebrow">Экспериментальная модель</div><h2>NEURO CORE</h2><p>Визуализация искусственной сети с импульсами и адаптацией связей.</p></div><div class="card"><div class="section-title"><h2>Нейронная сеть</h2><span id="coreStatus">АКТИВНА</span></div><canvas id="network" class="network"></canvas><div class="stats" style="padding:0 15px 14px"><div class="stat"><b>64</b><small>нейрона</small></div><div class="stat"><b id="synapses">—</b><small>связи</small></div><div class="stat"><b id="cycles">0</b><small>циклы</small></div></div><div class="network-controls"><button class="action primary" id="stimulate">Подать импульс</button><button class="action" id="pause">Пауза</button><button class="action" id="clearNetwork">Сбросить</button></div><div class="note">Это программная демонстрация принципов нейронной сети, а не биологический мозг или сознательная система.</div></div></section>
+<section class="page" id="corePage"><div class="page-head"><div class="eyebrow">Экспериментальная модель</div><h2>NEURO CORE</h2><p>Визуализация искусственной сети с импульсами и адаптацией связей.</p></div><div class="card"><div class="section-title"><h2>Нейронная сеть</h2><span id="coreStatus">АКТИВНА</span></div><canvas id="network" class="network"></canvas><div class="stats" style="padding:0 15px 8px"><div class="stat"><b>64</b><small>нейрона</small></div><div class="stat"><b id="synapses">—</b><small>связи</small></div><div class="stat"><b id="cycles">0</b><small>циклы</small></div></div><div class="stats" style="padding:0 15px 12px"><div class="stat"><b id="coreMeanActivity">0.000</b><small>средняя активность</small></div><div class="stat"><b id="coreActiveNeurons">0</b><small>активных нейронов</small></div><div class="stat"><b id="coreSignalIntensity">—</b><small>сила последнего сигнала</small></div></div><div id="coreSignalTargets" class="note" style="padding:0 15px 12px">Последний сигнал ИИ: пока не поступал.</div><div class="network-controls"><button class="action primary" id="stimulate">Подать импульс</button><button class="action" id="pause">Пауза</button><button class="action" id="clearNetwork">Сбросить</button></div><div class="note">Это программная демонстрация принципов нейронной сети, а не биологический мозг или сознательная система.</div></div></section>
 <section class="page" id="sandboxPage">
  <div class="page-head"><div class="eyebrow">Автономная лаборатория NEURO CORE</div><h2>Песочница</h2><p>Личное рабочее пространство NEURO CORE. Пользователь наблюдает за ходом экспериментов, а не управляет ими.</p></div>
  <div class="card">
@@ -283,17 +283,26 @@ function drawNet(){
  ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,r.width,r.height);
  edges.forEach(e=>{let a=nodes[e.a],b=nodes[e.b],ax=(.08+a.layer*.28)*r.width,ay=(.08+a.slot/15*.84)*r.height,bx=(.08+b.layer*.28)*r.width,by=(.08+b.slot/15*.84)*r.height;
   ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.strokeStyle='rgba(100,211,235,'+(0.12+(e.w||.3)*.42)+')';ctx.lineWidth=.6+(e.w||.3)*1.5;ctx.stroke();
-  if(running){let t=(signalClock*e.speed+e.phase)%1,px=ax+(bx-ax)*t,py=ay+(by-ay)*t,g=ctx.createRadialGradient(px,py,0,px,py,7);g.addColorStop(0,'rgba(235,255,255,1)');g.addColorStop(1,'rgba(70,220,255,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(px,py,7,0,Math.PI*2);ctx.fill();if(e.aiStrength>0.025){let at=(signalClock*(e.speed*1.35)+e.aiPhase)%1,sx=ax+(bx-ax)*at,sy=ay+(by-ay)*at,glow=ctx.createRadialGradient(sx,sy,0,sx,sy,13);glow.addColorStop(0,'rgba(255,255,255,1)');glow.addColorStop(.28,'rgba(73,255,190,.98)');glow.addColorStop(1,'rgba(73,255,190,0)');ctx.fillStyle=glow;ctx.beginPath();ctx.arc(sx,sy,13,0,Math.PI*2);ctx.fill();e.aiStrength*=.997;}}
+  if(running){let t=(signalClock*e.speed+e.phase)%1,px=ax+(bx-ax)*t,py=ay+(by-ay)*t,g=ctx.createRadialGradient(px,py,0,px,py,7);g.addColorStop(0,'rgba(235,255,255,1)');g.addColorStop(1,'rgba(70,220,255,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(px,py,7,0,Math.PI*2);ctx.fill();if(e.aiStrength>0.025){let at=(signalClock*(e.speed*1.35)+e.aiPhase)%1,sx=ax+(bx-ax)*at,sy=ay+(by-ay)*at,glow=ctx.createRadialGradient(sx,sy,0,sx,sy,13);glow.addColorStop(0,'rgba(255,255,255,1)');glow.addColorStop(.28,'rgba(73,255,190,.98)');glow.addColorStop(1,'rgba(73,255,190,0)');ctx.fillStyle=glow;ctx.beginPath();ctx.arc(sx,sy,13,0,Math.PI*2);ctx.fill();e.aiStrength*=.9994;}}
  });
- nodes.forEach(n=>{if(running)n.a*=.995;let x=(.08+n.layer*.28)*r.width,y=(.08+n.slot/15*.84)*r.height;ctx.beginPath();ctx.arc(x,y,2.2+n.a*4,0,Math.PI*2);ctx.fillStyle=n.a>.25?'#eaffff':n.a>.06?'#9cecff':'#58718d';ctx.fill();});
+ nodes.forEach(n=>{if(running&&Date.now()>(n.aiHoldUntil||0))n.a*=.9985;let x=(.08+n.layer*.28)*r.width,y=(.08+n.slot/15*.84)*r.height;ctx.beginPath();ctx.arc(x,y,2.2+n.a*4,0,Math.PI*2);ctx.fillStyle=n.a>.25?'#eaffff':n.a>.06?'#9cecff':'#58718d';ctx.fill();});
+ if(++networkMetricFrame%12===0)updateNetworkMetrics();
  requestAnimationFrame(drawNet);
+}
+let networkMetricFrame=0,lastCoreSignal={targets:[],intensity:0,source:'none'};
+function updateNetworkMetrics(){
+ const mean=signalNodes.reduce((sum,n)=>sum+(Number(n.a)||0),0)/signalNodes.length;
+ const active=signalNodes.filter(n=>(Number(n.a)||0)>=.1).length;
+ $('#coreMeanActivity').textContent=mean.toFixed(3);
+ $('#coreActiveNeurons').textContent=String(active);
+ $('#coreSignalIntensity').textContent=lastCoreSignal.source==='none'?'—':lastCoreSignal.intensity.toFixed(2);
 }
 drawNet();
 function applyCoreSignal(signal={}){
  const targets=Array.isArray(signal.targets)?signal.targets:[];
  const intensity=Math.max(.15,Math.min(1,Number(signal.intensity)||.7));
  const valid=[...new Set(targets.map(Number).filter(n=>Number.isInteger(n)&&n>=0&&n<signalNodes.length))].slice(0,16);
- valid.forEach(index=>{signalNodes[index].a=Math.max(signalNodes[index].a,intensity);signalNodes[index].phase=signalClock+Math.random()*.12});
+ valid.forEach(index=>{signalNodes[index].a=Math.max(signalNodes[index].a,intensity);signalNodes[index].aiHoldUntil=Date.now()+6000;signalNodes[index].phase=signalClock+Math.random()*.12});
  signalEdges.forEach(edge=>{if(valid.includes(edge.a)||valid.includes(edge.b)){edge.w=Math.max(.08,Math.min(1,(edge.w||.3)*.72+intensity*.28));edge.aiStrength=Math.max(edge.aiStrength||0,intensity);edge.aiPhase=signalClock+Math.random()*.18;}});
  signalBoost=Math.max(signalBoost,intensity); 
  const count=Number($('#integratedSignals').textContent||0)+1;
@@ -301,12 +310,15 @@ function applyCoreSignal(signal={}){
  $('#integratedAI').textContent='ON';
  $('#integratedStatus').textContent='ИИ ВОЗДЕЙСТВУЕТ НА СЕТЬ';
  $('#integratedFeedback').textContent=(signal.reason||'ИИ сформировал импульсную активность.')+' Активировано нейронов: '+valid.length+'.';
+ lastCoreSignal={targets:valid.slice(),intensity,source:signal.source||'manual'};
+ $('#coreSignalTargets').textContent=(lastCoreSignal.source==='local-ai'?'Последний сигнал локального ИИ: ':'Последний сигнал: ')+(valid.length?valid.map(n=>'N'+n).join(', '):'нет выбранных узлов')+'. Активность удерживается 6 секунд, затем плавно затухает.';
+ updateNetworkMetrics();
 }
 $('#brainAgentStart').onclick=()=>{$('#agentStart').click()};
 $('#brainStimulate').onclick=()=>{applyCoreSignal({targets:Array.from({length:12},(_,i)=>i),intensity:.95,reason:'Пользователь подал общий импульс в мозговую сеть.'})};
 $('#stimulate').onclick=()=>{nodes.slice(0,16).forEach(n=>n.a=1);signalBoost=1;signalNodes.forEach((n,i)=>{if(i<14||Math.random()<.35)n.phase=signalClock+Math.random()*.25})};
 $('#pause').onclick=e=>{running=!running;signalPaused=!running;e.currentTarget.textContent=running?'Пауза':'Продолжить';$('#coreStatus').textContent=running?'АКТИВНА':'ПАУЗА'};
-$('#clearNetwork').onclick=()=>{nodes.forEach(n=>{n.a=0});signalBoost=0;cycles=0;$('#cycles').textContent='0'};
+$('#clearNetwork').onclick=()=>{nodes.forEach(n=>{n.a=0;n.aiHoldUntil=0});edges.forEach(e=>{e.aiStrength=0});signalBoost=0;lastCoreSignal={targets:[],intensity:0,source:'none'};cycles=0;$('#cycles').textContent='0';$('#coreSignalTargets').textContent='Последний сигнал ИИ: сеть сброшена.';updateNetworkMetrics()};
 
 // Собственный агент NEURO CORE: локальный вывод через WebLLM, без платного API.
 const agentStoreKey='neuroverse_core_memory_v1';
@@ -912,7 +924,8 @@ $('#agentStart').onclick=async()=>{
   if(signalError)throw new Error('Локальная модель не сформировала допустимый neural_signal: '+signalError+'. Цикл не сохранён; память и сеть не изменены.');
   plan.neural_signal=signalObject;
   const neuralSignal=plan.neural_signal;
-  applyCoreSignal(neuralSignal);
+  applyCoreSignal({...neuralSignal,source:'local-ai'});
+  agentLog('Сигнал ИИ принят и применён','Узлы: '+neuralSignal.targets.join(', ')+' · интенсивность: '+Number(neuralSignal.intensity).toFixed(2));
   const meanAfterSignal=Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(3));
   agentMemory.signalHistory.push({cycle:agentMemory.cycles+1,targets:[...new Set(neuralSignal.targets)],intensity:Number(neuralSignal.intensity),meanActivity:meanAfterSignal,reason:String(neuralSignal.reason||'').slice(0,240),summary:String(plan.summary||'').slice(0,500),at:new Date().toISOString()});
   agentMemory.signalHistory=agentMemory.signalHistory.slice(-30);
