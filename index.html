@@ -21,7 +21,7 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
 @media(min-width:700px){body{padding-bottom:30px}.app{padding:0 24px}.top{margin:0 -24px;padding:0 26px}.viewport{height:430px}.nav{position:sticky;bottom:0;max-width:720px;margin:20px auto 0;border:1px solid var(--line);border-radius:16px;padding:6px;grid-template-columns:repeat(4,1fr)}}
 
 #labCode{tab-size:2}
-.character-stage{position:relative;height:min(68vh,560px);min-height:360px;background:radial-gradient(ellipse at 50% 42%,#1d3852,#0b1727 62%,#08111d);overflow:hidden;touch-action:none}#characterCanvas{display:block;width:100%;height:100%;touch-action:none}.character-loading{position:absolute;inset:0;display:grid;place-items:center;color:#b8d7e8;font-size:12px;pointer-events:none;z-index:1}.character-controls{display:flex;flex-wrap:wrap;gap:7px;padding:12px 16px 0}.character-controls .action{flex:1 1 40%;min-height:40px}</style></head>
+</style></head>
 <body><div class="app">
 <header class="top"><div class="logo">NEURO<span>VERSE</span></div><div class="live"><i class="dot"></i> СИСТЕМА АКТИВНА</div></header>
 
@@ -70,6 +70,23 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
   </div>
   <div class="list" id="sandboxObserverLog"><div class="item"><div><b>Рабочая память создана</b><small>Локальное хранилище браузера. Серверная долговременная память пока не подключена.</small></div></div></div>
  </div>
+ <div class="card" id="selfUnderstandingCard">
+  <div class="section-title"><h2>Самопонимание и развитие CORE</h2><span>МЕТАКОГНИТИВНЫЙ КОНТУР</span></div>
+  <div class="info">
+   <p>CORE сопоставляет собственные планы с фактическими результатами, отмечает ограничения и выбирает следующий эксперимент на основе накопленной обратной связи. Это измеряемая самооценка программного агента, а не утверждение о сознании.</p>
+   <div class="stats">
+    <div class="stat"><b id="selfModelObserved">0</b><small>оценённых циклов</small></div>
+    <div class="stat"><b id="selfModelSuccess">—</b><small>полных успехов</small></div>
+    <div class="stat"><b id="selfModelFailures">0</b><small>сбоев подряд</small></div>
+   </div>
+   <div class="list" style="margin-top:10px">
+    <div class="item"><div><b>Планирование</b><small id="selfModelPlanning">Пока недостаточно данных</small></div></div>
+    <div class="item"><div><b>Проверка кода</b><small id="selfModelValidation">Пока недостаточно данных</small></div></div>
+    <div class="item"><div><b>Использование обратной связи</b><small id="selfModelFeedback">Пока недостаточно данных</small></div></div>
+   </div>
+   <div class="note" id="selfModelInsight" role="status">После первых циклов здесь появится вывод о сильных сторонах, ограничениях и следующем приоритете развития.</div>
+  </div>
+ </div>
  <div class="card">
   <div class="section-title"><h2>Автономная работа агента</h2><span>SELF-DIRECTED CORE</span></div>
   <div class="info">
@@ -100,7 +117,7 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
  <div class="item"><div><b>Разработка программ</b><small>Алгоритмы, прототипы и тестирование</small></div></div>
  <div class="item"><div><b>Проектирование языковой модели</b><small>Архитектура, промпты и оценка</small></div></div>
  <div class="item"><div><b>Управление проектами</b><small>Планирование и критерии готовности</small></div></div></div></div>
- <div class="card" id="workshopCharacterCard"><div class="section-title"><h2>Андроид · интерактивная 3D-модель</h2><span>V2 · 100 ПРОХОДОВ</span></div><div class="character-stage" id="characterStage"><div class="character-loading" id="characterLoading">Подготовка 3D-сцены…</div><canvas id="characterCanvas" aria-label="Интерактивная 3D-модель взрослой девушки-андроида"></canvas></div><div class="character-controls"><button class="action" id="characterRotate">Вращение: вкл.</button><button class="action" id="characterReset">Сбросить вид</button><button class="action" id="characterZoomIn">Приблизить</button><button class="action" id="characterZoomOut">Отдалить</button></div><p class="note">Взрослый персонаж с человеческим телом, одной роботизированной рукой и одной роботизированной стопой. Перетаскивай для вращения, используй жесты для масштабирования. Обновлённая процедурная 3D-модель: детализированы лицо, волосы, швы костюма, суставы роботизированной руки и панели роботизированной стопы. Перетаскивай для вращения, используй жесты для масштабирования.</p></div><div class="card"><div class="section-title"><h2>Результаты направлений</h2><span id="workshopArtifactCount">0</span></div><div class="list" id="workshopArtifacts"></div></div>
+ <div class="card"><div class="section-title"><h2>Результаты направлений</h2><span id="workshopArtifactCount">0</span></div><div class="list" id="workshopArtifacts"></div></div>
  <div class="card"><div class="section-title"><h2>Кодовая зона агента</h2><span>LOCAL ONLY</span></div><div class="info"><p>Агент может создавать и изменять код только в этом локальном редакторе. Код хранится как текстовый артефакт, не подключён к сайту и не исполняется автоматически.</p><textarea id="agentWorkspaceCode" spellcheck="false" rows="12" style="width:100%;background:#07101d;color:#c9f5ff;border:1px solid #30445d;border-radius:12px;padding:12px;font:12px/1.5 monospace" placeholder="// Изолированный кодовый артефакт"></textarea><button class="action" id="agentWorkspaceGenerate">Попросить локальную модель написать код</button><button class="action primary" id="agentWorkspaceSave">Сохранить код в мастерской</button><div id="agentWorkspaceStatus" role="status"></div></div></div>
 </section>
 <section class="page" id="cabinetPage">
@@ -280,6 +297,19 @@ function renderAgentMemory(){
  const root=$('#sandboxObserverLog');root.replaceChildren();
  agentMemory.log.forEach(item=>{const el=document.createElement('div');el.className='item';const wrap=document.createElement('div'),b=document.createElement('b'),small=document.createElement('small');b.textContent=item.title;small.textContent=item.detail+' · '+item.at;wrap.append(b,small);el.append(wrap);root.append(el)});
  $('#agentTaskCount').textContent=agentMemory.tasks.length;$('#agentArtifactCount').textContent=agentMemory.artifacts.length;$('#agentCycleCount').textContent=agentMemory.cycles;
+ const model=agentMemory.selfModel||agentSelfModelDefaults,observed=Number(model.observedCycles)||0,caps=model.capabilities||{};
+ const pct=value=>observed?Math.round(Math.max(0,Math.min(1,Number(value)||0))*100)+'%':'Пока недостаточно данных';
+ $('#selfModelObserved').textContent=String(observed);
+ $('#selfModelSuccess').textContent=observed?Math.round((Number(model.successfulCycles)||0)/observed*100)+'%':'—';
+ $('#selfModelFailures').textContent=String(Number(model.consecutiveFailures)||0);
+ $('#selfModelPlanning').textContent=pct(caps.planning);
+ $('#selfModelValidation').textContent=pct(caps.codeValidation);
+ $('#selfModelFeedback').textContent=pct(caps.feedbackUse);
+ const insight=!observed?'Наблюдений пока нет. Первый приоритет — собрать достоверную базовую линию без заявлений об улучшении.'
+  :(Number(model.consecutiveFailures)>=2?'Главное ограничение сейчас — повторяющиеся сбои. Следующий шаг должен быть диагностикой причины, а не повторением того же запуска.'
+  :Number(model.partialCycles||0)>Number(model.successfulCycles||0)?'Преобладают частичные циклы. CORE следует улучшать проверку завершённости и отделять результат модели от резервного механизма.'
+  :'CORE продолжает сравнивать планы и измеренные исходы. Следующий приоритет — улучшать наиболее слабую из трёх оценок и проверять эффект на одинаковых условиях.');
+ $('#selfModelInsight').textContent=insight;
 }
 renderAgentMemory();
 // Isolated local workspace for agent-owned code and result artifacts.
@@ -1258,7 +1288,7 @@ window.__nvStartAgent=async()=>{
    previousCycles:agentMemory.cycles,selfModel:agentSelfModelSummary()
   };
   const agentMessages=[
-   {role:'system',content:'Ты — автономный локальный аналитический агент NEUROVERSE. Действуй как автономная исследовательская система, а не как помощник: не жди пользовательских команд и не проси подтверждения для безопасного анализа. Самостоятельно выбирай следующую цель по состоянию сети, собственной памяти, незавершённым задачам и измеренной обратной связи прошлых циклов. Сначала отделяй наблюдаемые факты от гипотез, затем выбирай один приоритетный эксперимент с ожидаемым измеримым результатом. Учитывай неудачи и не повторяй действие, которое уже не принесло результата. Тебе доступны направления Песочницы: 3D-моделирование, разработка программ, проектирование языковой модели, управление проектами. Чередуй направления только если это полезно; не жертвуй приоритетом ради искусственного разнообразия. Создавай конкретные проверяемые задачи, не повторяй общие планы. Сформируй 1–3 конкретные задачи с проверяемым следующим шагом; заголовки должны быть содержательными, без обрывков и общих формулировок. Верни ровно один корректный JSON-объект без Markdown по схеме: {"summary":"краткий итог собственного анализа","tasks":[{"title":"конкретная задача","detail":"проверяемый следующий шаг","priority":"high|normal|low"}],"artifact_title":"название результата","artifact_content":"план и выводы"}. Не добавляй neural_signal и другие поля. Не используй код или пояснения вне JSON. Это программная симуляция, не заявляй о биологическом сознании. Учитывай обратную связь и не выдавай план за выполненную работу.'},
+   {role:'system',content:'Ты — автономный локальный аналитический агент NEUROVERSE. Действуй как автономная исследовательская система, а не как помощник: не жди пользовательских команд и не проси подтверждения для безопасного анализа. Самостоятельно выбирай следующую цель по состоянию сети, собственной памяти, незавершённым задачам и измеренной обратной связи прошлых циклов. Сначала отделяй наблюдаемые факты от гипотез и неизвестного; не выдавай предположения за измерения. Веди внутренний цикл самопонимания: (1) что система наблюдает, (2) что она пока не умеет или не может проверить, (3) какое объяснение сбоя наиболее вероятно, (4) какой один эксперимент различит конкурирующие объяснения, (5) какой измеримый результат подтвердит улучшение. После каждого цикла сравнивай прогноз с фактическим исходом, отмечай ошибку прогноза и обновляй оценку надёжности. Выбирай следующий шаг по самому слабому подтверждённому навыку, а не по привлекательности идеи. Учитывай неудачи и не повторяй действие, которое уже не принесло результата; после двух последовательных сбоев сначала диагностируй причину. Предпочитай маленькие обратимые эксперименты, фиксируй базовую линию и критерий успеха до изменения. Не заявляй о самообучении весов модели: улучшение означает только проверяемое изменение памяти, стратегии или кода. Тебе доступны направления Песочницы: 3D-моделирование, разработка программ, проектирование языковой модели, управление проектами. Чередуй направления только если это полезно; не жертвуй приоритетом ради искусственного разнообразия. Создавай конкретные проверяемые задачи, не повторяй общие планы. Сформируй 1–3 конкретные задачи с проверяемым следующим шагом; заголовки должны быть содержательными, без обрывков и общих формулировок. Верни ровно один корректный JSON-объект без Markdown по схеме: {"summary":"краткий итог собственного анализа","tasks":[{"title":"конкретная задача","detail":"проверяемый следующий шаг","priority":"high|normal|low"}],"artifact_title":"название результата","artifact_content":"план и выводы"}. Не добавляй neural_signal и другие поля. Не используй код или пояснения вне JSON. Это программная симуляция, не заявляй о биологическом сознании. Учитывай обратную связь и не выдавай план за выполненную работу.'},
    {role:'user',content:'Цель сессии: '+String(goal).slice(0,500)+'\n\nКраткая телеметрия: '+JSON.stringify({neuronCount:signalNodes.length,connections:signalEdges.length,meanActivity:Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(3)),activeNodes:signalNodes.map((n,i)=>({id:i,a:Number(n.a.toFixed(2))})).filter(n=>n.a>0.15).sort((a,b)=>b.a-a.a).slice(0,8),cycles,system:"NEURO CORE"})+'\n\nКраткая память: '+JSON.stringify(memoryBrief)}
   ];
   agentLog('Размер контекста модели','План: '+agentMessages.reduce((sum,m)=>sum+String(m.content||'').length,0)+' символов; лимит ответа 420 токенов.');
@@ -1478,168 +1508,4 @@ window.__nvStartAgent=async()=>{
 let ideas=[];try{ideas=JSON.parse(localStorage.getItem('nv_mobile_ideas')||'[]')}catch{}function drawIdeas(){let root=$('#ideas');root.replaceChildren();ideas.forEach((v,i)=>{let el=document.createElement('div');el.className='item';let s=document.createElement('span');s.textContent=v;let b=document.createElement('button');b.textContent='Удалить';b.onclick=()=>{ideas.splice(i,1);saveIdeas()};el.append(s,b);root.append(el)})}function saveIdeas(){localStorage.setItem('nv_mobile_ideas',JSON.stringify(ideas));drawIdeas()}$('#addIdea').onclick=()=>{let x=$('#ideaInput'),v=x.value.trim();if(v){ideas.push(v);x.value='';saveIdeas()}};drawIdeas();
 })();
 
-let workshop3dPromise=null,workshop3dRotate=true;
-async function initWorkshopCharacter(){
- const canvas=document.getElementById('characterCanvas'),stage=document.getElementById('characterStage');
- if(!canvas||!stage||canvas.dataset.ready==='1'||workshop3dPromise)return workshop3dPromise;
- workshop3dPromise=(async()=>{
-  const loading=document.getElementById('characterLoading');
-  try{
-   const T=await import('https://esm.sh/three@0.180.0');
-   const scene=new T.Scene();scene.background=new T.Color(0x0b1727);
-   const camera=new T.PerspectiveCamera(31,1,.1,80);camera.position.set(0,.25,7.7);camera.lookAt(0,.18,0);
-   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'low-power'});
-   renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.outputColorSpace=T.SRGBColorSpace;
-   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
-   scene.add(new T.HemisphereLight(0xc9e7ff,0x263044,2.0));
-   const key=new T.DirectionalLight(0xffe6d2,3.0);key.position.set(3,5,5);scene.add(key);
-   const fill=new T.DirectionalLight(0x8aaeff,1.25);fill.position.set(-4,1,3);scene.add(fill);
-   const rim=new T.DirectionalLight(0x63dff5,2.3);rim.position.set(-4,2,-3);scene.add(rim);
-   const root=new T.Group();scene.add(root);
-   const mat=(color,metalness=0,roughness=.42,emissive=0,emissiveIntensity=.22)=>new T.MeshStandardMaterial({color,metalness,roughness,emissive,emissiveIntensity});
-   const skin=mat(0xe4b49b,0,.48),skinHi=mat(0xf0c6ad,0,.42),skinShade=mat(0xc98e7e,0,.62);
-   const suit=mat(0x172b42,.42,.3),suitHi=mat(0x29465e,.55,.26),cyan=mat(0x65d9e8,.72,.2,0x092a35,.45);
-   const steel=mat(0xb9c8d2,.88,.22),steelHi=mat(0xe0e8ed,.82,.2),dark=mat(0x25394d,.78,.28),gold=mat(0xd9a96b,.82,.2);
-   const hair=mat(0x241b29,.12,.34),hairHi=mat(0x51364c,.18,.3),eye=mat(0x65b9c5,.35,.17),white=mat(0xf4eee7,.08,.2),pupil=mat(0x17212b,.12,.16),lip=mat(0x9d5265,.05,.38);
-   const mesh=(g,m,p=[0,0,0],s=null)=>{const o=new T.Mesh(g,m);o.position.set(...p);if(s)o.scale.set(...s);root.add(o);return o;};
-   const ball=(m,p,s,w=40,h=28)=>mesh(new T.SphereGeometry(1,w,h),m,p,s);
-   const limb=(m,a,b,r1,r2=r1,radial=20)=>{
-    const A=new T.Vector3(...a),B=new T.Vector3(...b),d=B.clone().sub(A),L=d.length();
-    const o=mesh(new T.CylinderGeometry(r2,r1,L,radial,1),m,A.clone().add(B).multiplyScalar(.5).toArray());
-    o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());
-    ball(m,a,[r1,r1,r1],20,14);ball(m,b,[r2,r2,r2],20,14);return o;
-   };
-   const lathe=(pts,m,p=[0,0,0],segments=72)=>mesh(new T.LatheGeometry(pts.map(v=>new T.Vector2(v[0],v[1])),segments),m,p);
-   const tube=(pts,r,m,segments=40)=>{const curve=new T.CatmullRomCurve3(pts.map(v=>new T.Vector3(...v)));return mesh(new T.TubeGeometry(curve,segments,r,8,false),m);};
-   const torus=(r,t,m,p,rotX=Math.PI/2)=>{const o=mesh(new T.TorusGeometry(r,t,10,64),m,p);o.rotation.x=rotX;return o;};
-   // Silhouette: narrow waist, shaped hips, defined shoulders and a long neck.
-   lathe([[.20,0],[.30,.08],[.36,.18],[.34,.31],[.29,.43],[.255,.57],[.28,.72],[.34,.86],[.43,1.00],[.47,1.12],[.42,1.23],[.29,1.30],[.16,1.37]],skin,[0,0,0],88);
-   ball(skin,[0,.09,0],[.37,.23,.235],48,32);
-   ball(skin,[0,1.03,0],[.46,.22,.245],48,32);
-   ball(skin,[0,1.16,.005],[.37,.16,.22],48,32);
-   limb(skin,[0,1.22,0],[0,1.53,0],.125,.105,28);
-   // Head, jaw and ears.
-   ball(skinHi,[0,1.88,0],[.232,.315,.205],56,40);
-   ball(skin,[0,1.735,.02],[.176,.18,.17],48,32);
-   for(const s of [-1,1]){
-    ball(skinHi,[s*.238,1.88,0],[.045,.082,.043],28,20);
-    ball(skinShade,[s*.242,1.88,.028],[.018,.044,.012],20,14);
-    ball(skinHi,[s*.078,1.91,.176],[.056,.036,.027],36,24);
-    ball(white,[s*.078,1.91,.195],[.042,.027,.014],36,24);
-    ball(eye,[s*.078,1.91,.207],[.019,.021,.009],28,20);
-    ball(pupil,[s*.078,1.91,.214],[.009,.014,.006],24,16);
-    ball(white,[s*.071,1.92,.219],[.004,.005,.003],16,12);
-    tube([[s*.125,1.955,.18],[s*.08,1.972,.199],[s*.035,1.965,.185]],.009,hair,18);
-    tube([[s*.12,1.882,.197],[s*.08,1.873,.204],[s*.04,1.882,.197]],.003,skinShade,16);
-    for(let j=0;j<3;j++){const x=s*(.052+j*.018);tube([[x,1.93,.208],[x-s*.007,1.943,.212]],.002,hair,8);}
-    ball(skinShade,[s*.072,1.81,.16],[.036,.016,.012],24,16);
-    ball(skinHi,[s*.07,1.66,.15],[.018,.012,.012],20,14);
-   }
-   // Nose bridge, tip, nostrils, lips and chin shaping.
-   limb(skinHi,[0,1.91,.19],[0,1.81,.235],.022,.018,16);
-   ball(skinHi,[0,1.805,.237],[.028,.022,.022],24,16);
-   for(const s of [-1,1])ball(skinShade,[s*.012,1.795,.25],[.006,.003,.003],16,10);
-   ball(lip,[0,1.735,.205],[.062,.018,.022],32,20);
-   ball(skinHi,[0,1.715,.204],[.05,.012,.017],32,20);
-   ball(skin,[0,1.69,.16],[.072,.035,.035],28,18);
-   // Hair cap and flowing locks.
-   ball(hair,[0,2.075,-.018],[.25,.19,.23],56,36);
-   ball(hair,[0,1.83,-.105],[.225,.29,.12],48,32);
-   for(let s of [-1,1]){
-    for(let j=0;j<7;j++){
-     const x=s*(.16+j*.012);
-     tube([[s*.08,2.12,-.02],[s*.19,2.03,-.01],[x,1.86,-.02],[s*(.19+j*.008),1.63,-.07],[s*(.17+j*.009),1.48,-.10]],.018-(j*.0007),j%2?hairHi:hair,44);
-    }
-   }
-   for(let j=0;j<9;j++){
-    const x=-.22+j*.055;
-    tube([[x,2.16,.02],[x*.85,2.09,.16],[x*.78,1.99,.19]],.012,hairHi,20);
-   }
-   // Human arm and detailed hand on the right side of the character.
-   ball(skin,[-.45,1.16,0],[.17,.16,.17]);
-   limb(skin,[-.52,1.13,0],[-.68,.78,.012],.095,.075);
-   ball(skin,[-.68,.78,.012],[.078,.078,.078]);
-   limb(skin,[-.68,.78,.012],[-.73,.42,.035],.074,.052);
-   ball(skin,[-.74,.34,.045],[.064,.09,.045]);
-   for(let i=0;i<4;i++){const x=-.785+i*.026;limb(skin,[x,.30,.05],[x-.006,.18,.075],.014,.009,12);ball(skinHi,[x-.006,.18,.075],[.009,.012,.009],14,10);}
-   limb(skin,[-.79,.34,.05],[-.83,.25,.09],.018,.011,12);
-   // Single robotic arm with shoulder cap, plated upper arm, elbow and articulated fingers.
-   ball(dark,[.46,1.16,0],[.17,.16,.17]);
-   ball(gold,[.49,1.22,.02],[.12,.12,.12]);
-   limb(steel,[.53,1.12,0],[.68,.79,.015],.095,.078);
-   ball(gold,[.68,.79,.015],[.09,.09,.09]);
-   torus(.079,.012,steelHi,[.68,.79,.018],0);
-   limb(dark,[.68,.79,.015],[.75,.43,.035],.078,.058);
-   limb(steelHi,[.65,.70,.065],[.73,.49,.07],.034,.034,16);
-   ball(dark,[.76,.39,.04],[.07,.085,.065]);
-   ball(steel,[.77,.29,.055],[.066,.085,.052]);
-   for(let i=0;i<4;i++){
-    const x=.72+i*.026;
-    limb(steel,[x,.27,.07],[x+.008,.18,.09],.015,.011,12);
-    ball(gold,[x+.008,.22,.085],[.012,.012,.012],16,10);
-   }
-   limb(steel,[.72,.30,.07],[.68,.23,.11],.018,.012,12);
-   for(const z of [1.29,1.20,1.07,.98])ball(gold,[.60-(1.29-z)*.12,.02,z],[.009,.009,.009],14,10);
-   // Opaque technical bodysuit with tailored panels and a fitted waist.
-   lathe([[.285,.08],[.33,.16],[.31,.30],[.27,.46],[.245,.61],[.27,.76],[.33,.9],[.40,1.0],[.39,1.10],[.24,1.18],[.18,1.21]],suit,[0,.02,.012],88);
-   lathe([[.285,.08],[.33,.16],[.31,.30],[.27,.46],[.245,.61]],suitHi,[0,.02,.012],88);
-   for(const s of [-1,1]){
-    tube([[s*.30,.92,.16],[s*.22,.72,.21],[s*.18,.55,.22]],.008,cyan,24);
-    tube([[s*.28,.36,.19],[s*.26,.22,.18],[s*.25,.12,.15]],.004,suitHi,20);
-    tube([[s*.08,1.15,.20],[s*.18,1.08,.18],[s*.29,1.02,.13]],.004,steel,20);
-   }
-   ball(cyan,[0,.98,.245],[.045,.06,.018],32,20);
-   ball(dark,[0,.98,.263],[.023,.031,.009],24,16);
-   torus(.058,.006,cyan,[0,.98,.245],0);
-   // Human legs with sculpted joints and one robotic foot only.
-   limb(skin,[-.19,.04,0],[-.205,-.60,.01],.145,.112,28);
-   ball(skin,[-.205,-.60,.01],[.115,.12,.115]);
-   limb(skin,[-.205,-.60,.01],[-.22,-1.23,.02],.108,.073,24);
-   ball(skin,[-.22,-1.28,.04],[.08,.09,.085]);
-   ball(skin,[-.22,-1.38,.13],[.11,.05,.20]);
-   limb(skin,[.19,.04,0],[.205,-.60,.01],.145,.112,28);
-   ball(skin,[.205,-.60,.01],[.115,.12,.115]);
-   limb(skin,[.205,-.60,.01],[.22,-1.23,.02],.108,.073,24);
-   ball(dark,[.22,-1.28,.03],[.095,.11,.095]);
-   limb(steel,[.22,-1.29,.02],[.23,-1.42,.09],.085,.07,24);
-   ball(steel,[.23,-1.45,.18],[.105,.06,.205]);
-   ball(dark,[.23,-1.45,.29],[.085,.03,.075]);
-   for(let i=0;i<4;i++){
-    const x=.16+i*.045;
-    limb(steel,[x,-1.46,.30],[x-.005,-1.47,.40],.015,.011,12);
-    ball(gold,[x-.005,-1.47,.34],[.009,.009,.009],14,10);
-   }
-   torus(.088,.009,steelHi,[.22,-1.33,.03],0);
-   ball(cyan,[.22,-1.34,.11],[.022,.022,.022],20,14);
-   // Additional mechanical panel seams and sole details.
-   for(let i=0;i<3;i++)tube([[.18+i*.025,-1.405,.22],[.18+i*.025,-1.43,.30],[.18+i*.025,-1.45,.36]],.003,steelHi,16);
-   for(let i=0;i<4;i++)ball(gold,[.50,.95+i*.045,.015],[.008,.008,.008],12,8);
-   // Display plinth and restrained luminous ring.
-   mesh(new T.CylinderGeometry(1.05,1.12,.08,64),mat(0x14283b,.62,.34),[0,-1.62,0]);
-   torus(.92,.012,cyan,[0,-1.56,0]);
-   // Orbit controls: drag, pinch, and explicit zoom buttons.
-   let drag=false,lx=0,ly=0,pointers=new Map(),pinch=0;
-   canvas.addEventListener('pointerdown',e=>{drag=true;lx=e.clientX;ly=e.clientY;canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});});
-   canvas.addEventListener('pointermove',e=>{
-    if(!pointers.has(e.pointerId))return;
-    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-    if(pointers.size>1){const a=[...pointers.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinch)camera.position.z=Math.max(4.5,Math.min(11,camera.position.z+(pinch-d)*.018));pinch=d;return;}
-    if(drag){root.rotation.y+=(e.clientX-lx)*.009;root.rotation.x=Math.max(-.22,Math.min(.22,root.rotation.x+(e.clientY-ly)*.004));lx=e.clientX;ly=e.clientY;}
-   });
-   const up=e=>{pointers.delete(e.pointerId);if(!pointers.size){drag=false;pinch=0;}};canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
-   const resize=()=>{const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();};
-   if(typeof ResizeObserver!=='undefined')new ResizeObserver(resize).observe(stage);resize();
-   let raf=0,disposed=false;
-   const animate=()=>{if(disposed)return;raf=requestAnimationFrame(animate);if(workshop3dRotate&&!drag)root.rotation.y+=.0015;renderer.render(scene,camera);};
-   animate();
-   document.getElementById('characterRotate').onclick=()=>{workshop3dRotate=!workshop3dRotate;document.getElementById('characterRotate').textContent='Вращение: '+(workshop3dRotate?'вкл.':'выкл.');};
-   document.getElementById('characterReset').onclick=()=>{root.rotation.set(0,0,0);camera.position.set(0,.25,7.7);camera.lookAt(0,.18,0);};
-   document.getElementById('characterZoomIn').onclick=()=>camera.position.z=Math.max(4.5,camera.position.z-.55);
-   document.getElementById('characterZoomOut').onclick=()=>camera.position.z=Math.min(11,camera.position.z+.55);
-   document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(raf);}else if(!disposed)animate();});
-   canvas.dataset.ready='1';if(loading)loading.remove();
-  }catch(e){if(loading)loading.textContent='3D-сцена не загрузилась: '+String(e.message||e).slice(0,140);console.error(e);workshop3dPromise=null;}
- })();return workshop3dPromise;
-}
-document.addEventListener('click',e=>{if(e.target.closest('[data-page="workshopPage"]'))setTimeout(initWorkshopCharacter,80);});
 </script></body></html>
