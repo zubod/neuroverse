@@ -714,8 +714,15 @@ async function generateAutonomousWorkshopCode(goal,plan,memoryBrief){
  let lastError='',lastRaw='',accepted=null;
  for(let attempt=1;attempt<=3;attempt++){
   const prompt=attempt===1?user:user+'\n\nПредыдущий ответ:\n'+lastRaw.slice(0,4200)+'\n\nИсправь исходник. Ошибка проверки: '+lastError+'. Верни только полный JavaScript-код, начиная с export function assessImprovement(input = {}) {';
-  const result=await createLocalCompletion({messages:[{role:'system',content:system},{role:'user',content:prompt}],temperature:attempt===1?0.1:0,max_tokens:850});
-  lastRaw=String(result?.choices?.[0]?.message?.content||result?.text||'').trim();
+  let result;
+  try{
+   result=await createLocalCompletion({messages:[{role:'system',content:system},{role:'user',content:prompt}],temperature:attempt===1?0.1:0,max_tokens:850});
+   lastRaw=String(result?.choices?.[0]?.message?.content||result?.text||'').trim();
+  }catch(modelError){
+   lastError=String(modelError&&modelError.message||modelError).slice(0,500);
+   agentLog('Генерация модели остановлена','Попытка '+attempt+'/3 · '+lastError+' · дальнейшие обращения к WebLLM прекращены; будет проверен локальный резервный каркас.');
+   break;
+  }
   try{
    const code=extractWorkshopCode(lastRaw);
    if(!code||code.length<40)throw new Error('Модель не вернула полный исходник JavaScript (получено '+code.length+' символов).');
@@ -769,7 +776,7 @@ async function generateAutonomousWorkshopCode(goal,plan,memoryBrief){
  agentWorkshop.directionHistory.push({direction,title,at:now,testStatus:'passed'});
  agentWorkshop.directionHistory=agentWorkshop.directionHistory.slice(-20);
  agentWorkshop.artifacts=Array.isArray(agentWorkshop.artifacts)?agentWorkshop.artifacts:[];
- agentWorkshop.artifacts.push({title,direction,content:'Автономно выбранный и созданный локальной моделью модуль. Изолированные функциональные тесты пройдены. Код сохранён в Мастерской; основное приложение не изменялось.\\n\\n'+code,at:new Date().toLocaleString('ru-RU')});
+ agentWorkshop.artifacts.push({title,direction,content:(accepted.source==='deterministic-fallback'?'Детерминированный резервный каркас, созданный локальным кодом приложения после сбоя/неудачи генерации модели.':'Модуль, сгенерированный локальной моделью.')+' Изолированные функциональные тесты пройдены. Код сохранён в Мастерской; основное приложение не изменялось.\\n\\n'+code,at:new Date().toLocaleString('ru-RU')});
  agentWorkshop.artifacts=agentWorkshop.artifacts.slice(-60);
  saveAgentWorkshop();renderAgentWorkshop();
  $('#labStatus').textContent='Автономный модуль прошёл изолированные функциональные тесты и сохранён в Мастерской. Публикация в GitHub не выполнялась.';
@@ -1045,30 +1052,23 @@ function isAgentMetaTask(task){
  return /(?:учитывай собственн|самооценк|оценк[уы] надёжност|серия сбоев|подряд неудач|успешных полных циклов|последний исход|необязательное направление пользователя|выбери диагностическ[ийое]+ эксперимент|повторяй прежнюю генерац)/i.test(text);
 }
 function parseAgentPlanText(raw){
- const lines=String(raw||'').replace(/\r/g,'').split('\n').map(x=>x.trim()).filter(Boolean);
- const starts=[];
- for(let i=0;i<lines.length;i++){
-  const match=lines[i].match(/^\s*(\d{1,2})[.)]\s+(.+)$/);
-  if(match)starts.push({index:i,title:cleanAgentTextLine(match[2])});
- }
+ const source=String(raw||'').replace(/\\r/g,' ').replace(/\\n/g,' ').replace(/\\*\\*/g,'').replace(/__/g,'').replace(/\\s+/g,' ').trim();
+ const matches=[...source.matchAll(/(?:^|\\s)(\\d{1,2})[.)]\\s+([\\s\\S]*?)(?=(?:\\s+\\d{1,2}[.)]\\s+)|$)/g)];
  const tasks=[];
- for(let n=0;n<starts.length&&tasks.length<3;n++){
-  const start=starts[n],end=starts[n+1]?.index??lines.length,title=start.title;
-  if(title.length<10||title.length>150||/:\s*$/.test(title))continue;
-  const body=lines.slice(start.index+1,end).map(cleanAgentTextLine).filter(x=>x.length>=20&&!/^\d+[.)]?$/.test(x));
-  const detail=body.join(' ').slice(0,500);
-  if(!detail)continue;
-  const lastWord=(detail||title).split(/\s+/).pop()?.toLowerCase().replace(/[.,:;!?…]+$/,'')||'';
+ for(const match of matches){
+  if(tasks.length>=3)break;
+  let segment=String(match[2]||'').trim();
+  const split=segment.match(/^(.{8,150}?):\\s*(?:[-–—]\\s*)?([\\s\\S]*)$/);
+  if(!split)continue;
+  const title=cleanAgentTextLine(split[1]).replace(/[:;,.!?]+$/,'').trim();
+  const detail=cleanAgentTextLine(split[2]).slice(0,500);
+  if(title.length<10||title.length>140||detail.length<20||isAgentMetaTask({title,detail}))continue;
+  const lastWord=detail.split(/\\s+/).pop()?.toLowerCase().replace(/[.,:;!?…]+$/,'')||'';
   if(['и','или','для','с','со','на','в','во','по','к','ко','о','об','от','из','у','а','но'].includes(lastWord))continue;
-  if(/\b(?:разработк|внезапн|реализац|создан|анализ)[а-яё]*$/i.test(detail||title))continue;
-  if(!detail&&title.split(/\s+/).length<3)continue;
-  const candidate={title,detail:detail||title,priority:tasks.length===0?'high':'normal'};
-  if(isAgentMetaTask(candidate))continue;
-  tasks.push(candidate);
+  tasks.push({title,detail,priority:tasks.length===0?'high':'normal'});
  }
  if(!tasks.length)return null;
- const content=lines.map(cleanAgentTextLine).filter(Boolean).join('\n').slice(0,3500);
- return {summary:'Локальная модель вернула план обычным текстом. Извлечено полноценных задач: '+tasks.length+'.',tasks,artifact_title:'Текстовый план NEUROVERSE',artifact_content:content};
+ return {summary:'Локальная модель вернула план обычным текстом. Извлечено полноценных задач: '+tasks.length+'.',tasks,artifact_title:'Текстовый план NEUROVERSE',artifact_content:source.slice(0,3500)};
 }
 let agentAutonomous=false,agentAutoCycles=0,agentAutoTimer=null;
 const AGENT_AUTO_MAX_CYCLES=3;
@@ -1149,6 +1149,18 @@ window.__nvStartAgent=async()=>{
      artifact_content:looksLikeCode?'Исходный ответ модели не сохранён как план, поскольку он похож на код. Для продолжения использован безопасный локальный резервный план.':(plain||'План сформирован локальным резервным механизмом на основе доступной телеметрии.')
     };
    }
+  }
+  if(!Array.isArray(plan.tasks)||!plan.tasks.length){
+   const measuredMean=signalNodes.reduce((sum,n)=>sum+(Number(n.a)||0),0)/Math.max(1,signalNodes.length);
+   const measuredActive=signalNodes.filter(n=>(Number(n.a)||0)>.15).length;
+   plan.tasks=[
+    {title:'Зафиксировать базовую активность нейронной сети',detail:'Сохранить среднюю активность и число активных узлов до следующего воздействия; сравнивать повторные измерения на одинаковом интервале.',priority:'high'},
+    {title:'Проверить распределение низкоактивных узлов',detail:'Сопоставить значения активности всех 64 узлов и проверить, сохраняется ли группа наименее активных узлов между измерениями.',priority:'normal'},
+    {title:'Оценить безопасный локальный сигнал',detail:'Проверить на симуляции ограниченный сигнал для трёх узлов и сравнить изменение средней активности с исходным уровнем без изменения основного приложения.',priority:'normal'}
+   ];
+   plan.summary=String(plan.summary||'Резервный анализ по телеметрии.')+' Задачи сформированы детерминированно, поскольку модель не вернула проверяемый список.';
+   plan.artifact_content=String(plan.artifact_content||'')+'\\n\\nРезервные задачи основаны на измеренной телеметрии: средняя активность '+measuredMean.toFixed(3)+', активных узлов '+measuredActive+' из '+signalNodes.length+'.';
+   agentLog('Задачи сформированы локально','Модель не вернула пригодный список; созданы 3 проверяемые задачи на основе телеметрии. Это резерв планировщика, не ответ модели.');
   }
   const validateSignal=value=>{
    const signal=value&&value.neural_signal;
