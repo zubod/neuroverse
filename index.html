@@ -717,6 +717,10 @@ async function generateAutonomousWorkshopCode(goal,plan,memoryBrief){
  agentLog('Агент самостоятельно выбрал и написал код',direction+' · '+title+' · изолированные тесты пройдены; сохранено в Мастерской.');
  return {direction,title,code,testStatus:'passed'};
 }
+function setAgentStatus(message){
+ const node=$('#agentStatusText');
+ if(node)node.textContent=String(message??'');
+}
 function setAgentConnection(t){$('#agentConnection').textContent=t;$('#integratedAI').textContent=/ГОТОВА|ГОТОВ|АКТИВНА/.test(t)?'ON':'…';const status=$('#sandboxAgentStatus');const dot=$('#sandboxAgentDot');if(status){status.textContent=t;status.style.color=/ГОТОВА|ГОТОВ|АКТИВНА/.test(t)?'#8de3b0':/ЗАГРУЗКА|ПОДГОТОВКА/.test(t)?'#e5b85c':'var(--muted)'}if(dot){dot.style.background=/ГОТОВА|ГОТОВ|АКТИВНА/.test(t)?'#65d995':'#e5b85c';dot.style.boxShadow='0 0 12px '+dot.style.background}}
 function describeGpuError(error){
  const seen=new Set();
