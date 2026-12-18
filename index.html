@@ -125,7 +125,7 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
  <div class="item"><div><b>Проектирование языковой модели</b><small>Архитектура, промпты и оценка</small></div></div>
  <div class="item"><div><b>Управление проектами</b><small>Планирование и критерии готовности</small></div></div></div></div>
  <div class="card"><div class="section-title"><h2>Результаты направлений</h2><span id="workshopArtifactCount">0</span></div><div class="list" id="workshopArtifacts"></div></div>
- <div class="card"><div class="section-title"><h2>Кодовая зона агента</h2><span>LOCAL ONLY</span></div><div class="info"><p>Агент может создавать и изменять код только в этом локальном редакторе. Код хранится как текстовый артефакт, не подключён к сайту и не исполняется автоматически.</p><textarea id="agentWorkspaceCode" spellcheck="false" rows="12" style="width:100%;background:#07101d;color:#c9f5ff;border:1px solid #30445d;border-radius:12px;padding:12px;font:12px/1.5 monospace" placeholder="// Изолированный кодовый артефакт"></textarea><button class="action primary" id="agentWorkspaceSave">Сохранить код в мастерской</button><div id="agentWorkspaceStatus" role="status"></div></div></div>
+ <div class="card"><div class="section-title"><h2>Кодовая зона агента</h2><span>LOCAL ONLY</span></div><div class="info"><p>Агент может создавать и изменять код только в этом локальном редакторе. Код хранится как текстовый артефакт, не подключён к сайту и не исполняется автоматически.</p><textarea id="agentWorkspaceCode" spellcheck="false" rows="12" style="width:100%;background:#07101d;color:#c9f5ff;border:1px solid #30445d;border-radius:12px;padding:12px;font:12px/1.5 monospace" placeholder="// Изолированный кодовый артефакт"></textarea><button class="action" id="agentWorkspaceGenerate">Попросить локальную модель написать код</button><button class="action primary" id="agentWorkspaceSave">Сохранить код в мастерской</button><div id="agentWorkspaceStatus" role="status"></div></div></div>
 </section>
 <section class="page" id="cabinetPage">
  <div class="page-head"><div class="eyebrow">Личный профиль и доступ</div><h2>Кабинет</h2><p>Здесь находятся твои данные и настройки доступа владельца NEUROVERSE.</p></div>
@@ -358,6 +358,23 @@ function renderAgentWorkshop(){
  (agentWorkshop.artifacts||[]).slice().reverse().forEach(item=>{const el=document.createElement('div'),wrap=document.createElement('div'),b=document.createElement('b'),small=document.createElement('small');el.className='item';b.textContent=item.title||'Результат';small.textContent=(item.direction||'Направление')+' · '+(item.at||'');wrap.append(b,small);el.append(wrap);root.append(el)});
  $('#workshopArtifactCount').textContent=String((agentWorkshop.artifacts||[]).length);$('#agentWorkspaceCode').value=agentWorkshop.code||'';
 }
+$('#agentWorkspaceGenerate').onclick=async()=>{
+ const btn=$('#agentWorkspaceGenerate');if(btn.disabled)return;
+ btn.disabled=true;$('#agentWorkspaceStatus').textContent='Локальная модель готовит код для изолированной мастерской…';
+ try{
+  const engine=await loadLocalAgentModel();
+  const result=await createLocalCompletion({messages:[
+   {role:'system',content:'Ты пишешь небольшой самостоятельный JavaScript-модуль для локальной мастерской NEUROVERSE. Верни только исходный код без Markdown. Код будет сохранён как текстовый артефакт и не будет автоматически исполнен. Не используй import, fetch, document, window, localStorage, eval, Function, сетевые запросы или доступ к основному приложению. Предпочитай чистые функции и экспортируемые функции.'},
+   {role:'user',content:'Создай полезный самостоятельный прототип по направлениям Песочницы: 3D-моделирование, разработка программ, проектирование языковой модели или управление проектами. Направление выбери сам. До 120 строк. Добавь короткий комментарий с назначением.'}
+  ],temperature:0.2,max_tokens:500});
+  const code=String(result||'').replace(/^`{3}(?:javascript|js)?\s*/i,'').replace(/\s*`{3}$/,'').trim();
+  if(code.length<30||code.length>16000)throw new Error('Модель не вернула код допустимого размера.');
+  if(/\b(import|fetch|document|window|localStorage|eval|Function|XMLHttpRequest|WebSocket)\b/i.test(code))throw new Error('Код содержит запрещённый доступ за пределы мастерской.');
+  $('#agentWorkspaceCode').value=code;agentWorkshop.code=code;saveAgentWorkshop();
+  $('#agentWorkspaceStatus').textContent='Код подготовлен локальной моделью и сохранён как текстовый артефакт. Он не исполнялся и не менял другие разделы.';
+ }catch(err){$('#agentWorkspaceStatus').textContent='Не удалось подготовить код: '+(err.message||err);}
+ finally{btn.disabled=false;}
+};
 $('#agentWorkspaceSave').onclick=()=>{agentWorkshop.code=$('#agentWorkspaceCode').value.slice(0,16000);saveAgentWorkshop();$('#agentWorkspaceStatus').textContent='Сохранено только в локальной мастерской.';};
 renderAgentWorkshop();
 // Code Lab: local experimental source, isolated from the production runtime.
