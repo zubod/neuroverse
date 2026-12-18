@@ -1052,18 +1052,18 @@ function isAgentMetaTask(task){
  return /(?:учитывай собственн|самооценк|оценк[уы] надёжност|серия сбоев|подряд неудач|успешных полных циклов|последний исход|необязательное направление пользователя|выбери диагностическ[ийое]+ эксперимент|повторяй прежнюю генерац)/i.test(text);
 }
 function parseAgentPlanText(raw){
- const source=String(raw||'').replace(/\\r/g,' ').replace(/\\n/g,' ').replace(/\\*\\*/g,'').replace(/__/g,'').replace(/\\s+/g,' ').trim();
- const matches=[...source.matchAll(/(?:^|\\s)(\\d{1,2})[.)]\\s+([\\s\\S]*?)(?=(?:\\s+\\d{1,2}[.)]\\s+)|$)/g)];
+ const source=String(raw||'').replace(/\r/g,' ').replace(/\n/g,' ').replace(/\*\*/g,'').replace(/__/g,'').replace(/\s+/g,' ').trim();
+ const matches=[...source.matchAll(/(?:^|\s)(\d{1,2})[.)]\s+([\s\S]*?)(?=(?:\s+\d{1,2}[.)]\s+)|$)/g)];
  const tasks=[];
  for(const match of matches){
   if(tasks.length>=3)break;
-  let segment=String(match[2]||'').trim();
-  const split=segment.match(/^(.{8,150}?):\\s*(?:[-–—]\\s*)?([\\s\\S]*)$/);
+  const segment=String(match[2]||'').trim();
+  const split=segment.match(/^(.{8,150}?):\s*(?:[-–—]\s*)?([\s\S]*)$/);
   if(!split)continue;
   const title=cleanAgentTextLine(split[1]).replace(/[:;,.!?]+$/,'').trim();
   const detail=cleanAgentTextLine(split[2]).slice(0,500);
   if(title.length<10||title.length>140||detail.length<20||isAgentMetaTask({title,detail}))continue;
-  const lastWord=detail.split(/\\s+/).pop()?.toLowerCase().replace(/[.,:;!?…]+$/,'')||'';
+  const lastWord=detail.split(/\s+/).pop()?.toLowerCase().replace(/[.,:;!?…]+$/,'')||'';
   if(['и','или','для','с','со','на','в','во','по','к','ко','о','об','от','из','у','а','но'].includes(lastWord))continue;
   tasks.push({title,detail,priority:tasks.length===0?'high':'normal'});
  }
