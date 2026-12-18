@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import vm from "node:vm";
 
 const COOKIE = "nv_agent_session";
@@ -184,6 +184,20 @@ export default async function handler(req, res) {
       candidate = applyPatches(current.html, body.patches);
     }
     const validation = validateHtml(candidate);
+    if (body.action === "validate") {
+      const candidateSha = createHash("sha256").update(candidate, "utf8").digest("hex");
+      return send(res, 200, {
+        ok: true,
+        operation: "validate",
+        branch: TARGET_BRANCH,
+        path: INDEX_PATH,
+        baseSha: current.sha,
+        candidateSha,
+        validation,
+        published: false,
+        backupCreated: false
+      });
+    }
     const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
     const backupPath = BACKUP_DIR + "/index-" + timestamp + "-" + current.sha.slice(0, 12) + ".html";
     const backup = await putFile(
