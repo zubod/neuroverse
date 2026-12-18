@@ -1212,7 +1212,7 @@ function chooseAutonomousGoal(userFocus){
 $('#agentPause').onclick=()=>{agentAutonomous=false;if(agentAutoTimer){clearTimeout(agentAutoTimer);agentAutoTimer=null;}agentPaused=true;setAgentStatus('Автономная работа остановлена. Текущий расчёт завершится без сохранения результата, если он ещё не прошёл проверку.')};
 window.__nvStartAgent=async()=>{
  if(agentBusy||labImproveBusy)return;
- const resumeExisting=isResumableAgentAutoSession(agentAutoSession);
+ const resumeExisting=!agentAutonomous&&isResumableAgentAutoSession(agentAutoSession);
  if(!agentAutonomous){
   agentAutonomous=true;
   if(!resumeExisting)beginAgentAutoSession();
