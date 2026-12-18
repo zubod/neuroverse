@@ -675,8 +675,9 @@ async function generateAutonomousWorkshopCode(goal,plan,memoryBrief){
  const taskText=(Array.isArray(plan&&plan.tasks)?plan.tasks:[]).map(task=>String(task&&task.title||'')+' '+String(task&&task.detail||'')).join(' ').slice(0,900);
  const system='Ты создаёшь короткую рекомендацию для модуля NEUROVERSE. Верни ровно один JSON-объект с единственным строковым полем recommendation. Без Markdown и пояснений. Значение — конкретный, безопасный и применимый следующий шаг по направлению '+direction+'. Не повторяй входные данные. Максимум 180 символов. Не добавляй другие ключи.';
  const user='Цель: '+String(goal).slice(0,140)+'\\nАнализ: '+String(plan.summary||'').slice(0,160)+'\\nЗадачи: '+taskText+'\\nСформулируй одну полезную рекомендацию для направления '+direction+'.';
- let lastError='',lastRaw='',accepted=null,temporaryCopy='';
+ let lastError='',lastRaw='',accepted=null,temporaryCopy='',attemptsUsed=0,modelUnavailable=false;
  for(let attempt=1;attempt<=AGENT_SELF_REPAIR_MAX_ATTEMPTS;attempt++){
+  attemptsUsed=attempt;
   const prompt=attempt===1?user:'Предыдущая изолированная копия отклонена. Диагностика: '+lastError.slice(0,220)+'. Проанализируй причину и предложи другую конкретную рекомендацию в том же JSON-формате. Не возвращай JavaScript и не добавляй ключи. Предыдущая копия не является основной версией.';
   agentLog('Размер запроса генерации кода','Саморемонт · попытка '+attempt+'/'+AGENT_SELF_REPAIR_MAX_ATTEMPTS+' · '+(system.length+prompt.length)+' символов входного текста · лимит генерации 1100 токенов.');
   let result;
@@ -685,7 +686,8 @@ async function generateAutonomousWorkshopCode(goal,plan,memoryBrief){
    lastRaw=String(result?.choices?.[0]?.message?.content||result?.text||'').trim();
   }catch(modelError){
    lastError=String(modelError&&modelError.message||modelError).slice(0,500);
-   agentLog('Генерация модели остановлена','Саморемонт копии · попытка '+attempt+'/'+AGENT_SELF_REPAIR_MAX_ATTEMPTS+' · '+lastError+' · дальнейшие обращения к WebLLM прекращены; будет проверен локальный резервный каркас.');
+   modelUnavailable=Boolean(modelError&&modelError.agentFatalModelError)||isDisposedModelError(modelError);
+   agentLog('Генерация модели остановлена','Саморемонт копии · выполнено '+attemptsUsed+'/'+AGENT_SELF_REPAIR_MAX_ATTEMPTS+' попыток · '+lastError+' · дальнейшие обращения к WebLLM прекращены; будет проверен локальный резервный каркас.');
    break;
   }
   try{
@@ -745,7 +747,7 @@ async function generateAutonomousWorkshopCode(goal,plan,memoryBrief){
   const fallbackTest=await runLabTest(fallbackCode);
   if(!fallbackTest.ok)throw new Error('Модель не прошла проверку за '+AGENT_SELF_REPAIR_MAX_ATTEMPTS+' попыток; безопасный резервный каркас тоже отклонён: '+fallbackTest.message+'. Последняя ошибка модели: '+lastError);
   accepted={title:direction+' — проверяемый резервный каркас',code:fallbackCode,source:'deterministic-fallback'};
-  agentLog('Резервный каркас создан','Модель не прошла '+AGENT_SELF_REPAIR_MAX_ATTEMPTS+' проверок. Создан детерминированный шаблон, который отдельно прошёл все изолированные тесты; это не код, написанный моделью.');
+  agentLog('Резервный каркас создан',(modelUnavailable?'Локальная модель стала недоступна после '+attemptsUsed+' из '+AGENT_SELF_REPAIR_MAX_ATTEMPTS+' попыток. ':'Модель не прошла '+attemptsUsed+' из '+AGENT_SELF_REPAIR_MAX_ATTEMPTS+' проверок. ')+'Создан детерминированный шаблон, который отдельно прошёл все изолированные тесты; это не код, написанный моделью.');
  }
  const title=accepted.title,code=accepted.code,now=new Date().toISOString();
  agentWorkshop.code=code;
