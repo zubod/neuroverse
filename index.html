@@ -152,6 +152,23 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
 <script>
 (()=>{'use strict';
 const $=s=>document.querySelector(s), viewport=$('#viewport'),canvas=$('#brain3d'),gl=canvas.getContext('webgl',{antialias:true,alpha:true,powerPreference:'low-power'});
+window.addEventListener('error',event=>{
+ const message='Ошибка JavaScript интерфейса: '+String(event.message||'неизвестная ошибка')+(event.filename?' · '+event.filename.split('/').pop()+':'+event.lineno:'');
+ const status=document.querySelector('#agentStatusText');
+ if(status)status.textContent=message;
+ const log=document.querySelector('#sandboxObserverLog');
+ if(log){const item=document.createElement('div'),wrap=document.createElement('div'),title=document.createElement('b'),detail=document.createElement('small');item.className='item';title.textContent='Ошибка запуска интерфейса';detail.textContent=message;wrap.append(title,detail);item.append(wrap);log.prepend(item);}
+});
+document.addEventListener('click',event=>{
+ const button=event.target&&event.target.closest?event.target.closest('#agentStart'):null;
+ if(!button)return;
+ event.preventDefault();event.stopImmediatePropagation();
+ const status=document.querySelector('#agentStatusText');
+ if(typeof window.__nvStartAgent==='function'){
+  try{Promise.resolve(window.__nvStartAgent()).catch(error=>{if(status)status.textContent='Ошибка запуска агента: '+(error&&error.message||String(error));});}
+  catch(error){if(status)status.textContent='Ошибка запуска агента: '+(error&&error.message||String(error));}
+ }else if(status){status.textContent='Обработчик CORE не инициализирован. Обнови страницу; если ошибка повторится, журнал диагностики покажет причину.';}
+},true);
 const profileFields={name:$('#profileName'),email:$('#profileEmail'),about:$('#profileAbout')};
 function loadProfile(){try{const p=JSON.parse(localStorage.getItem('nv_user_profile')||'{}');profileFields.name.value=p.name||'';profileFields.email.value=p.email||'';profileFields.about.value=p.about||'';}catch{}}
 $('#profileSave').addEventListener('click',()=>{const p={name:profileFields.name.value.trim(),email:profileFields.email.value.trim(),about:profileFields.about.value.trim()};try{localStorage.setItem('nv_user_profile',JSON.stringify(p));$('#profileStatus').textContent='Профиль сохранён локально в этом браузере.';}catch{$('#profileStatus').textContent='Не удалось сохранить профиль.';}});
@@ -993,7 +1010,7 @@ function chooseAutonomousGoal(userFocus){
  return {goal,selectedTask:selected};
 }
 $('#agentPause').onclick=()=>{agentAutonomous=false;if(agentAutoTimer){clearTimeout(agentAutoTimer);agentAutoTimer=null;}agentPaused=true;setAgentStatus('Автономная работа остановлена. Текущий расчёт завершится без сохранения результата, если он ещё не прошёл проверку.')};
-$('#agentStart').onclick=async()=>{
+window.__nvStartAgent=async()=>{
  if(agentBusy||labImproveBusy)return;
  if(!agentAutonomous){agentAutonomous=true;agentAutoCycles=0;}
  const {goal,selectedTask}=chooseAutonomousGoal($('#agentGoal').value.trim());
