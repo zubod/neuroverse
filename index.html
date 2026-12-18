@@ -600,18 +600,47 @@ async function probeLocalGpu(reason){
   return {available:false,reason:detail};
  }
 }
+const agentWatchedGpuDevices=new WeakSet();
+function findAgentGpuDevices(root){
+ const found=[],seen=new WeakSet(),queue=[{value:root,path:'engine',depth:0}];
+ while(queue.length&&seen.size<180){
+  const item=queue.shift(),value=item.value;
+  if(!value||(typeof value!=='object'&&typeof value!=='function')||seen.has(value))continue;
+  seen.add(value);
+  try{
+   if(value.lost&&typeof value.lost.then==='function')found.push({device:value,path:item.path});
+  }catch{}
+  if(item.depth>=5)continue;
+  let keys=[];
+  try{keys=Object.keys(value).slice(0,45)}catch{}
+  keys.forEach(key=>{
+   if(/^(?:__proto__|prototype|constructor)$/i.test(key))return;
+   try{
+    const descriptor=Object.getOwnPropertyDescriptor(value,key);
+    if(descriptor&&Object.prototype.hasOwnProperty.call(descriptor,'value')){
+     const child=descriptor.value;
+     if(child&&(typeof child==='object'||typeof child==='function'))queue.push({value:child,path:item.path+'.'+key,depth:item.depth+1});
+    }
+   }catch{}
+  });
+ }
+ return found;
+}
 function watchAgentGpuDevice(engine){
- const candidates=[engine&&engine.device,engine&&engine.gpuDevice,engine&&engine.webgpuDevice,engine&&engine.device&&engine.device.device];
- const device=candidates.find(value=>value&&value.lost&&typeof value.lost.then==='function');
- if(!device)return;
- device.lost.then(info=>{
-  const detail=info&&info.message?info.message:JSON.stringify(info||{});
-  agentLog('GPU-устройство потеряно','WebLLM сообщил device.lost: '+detail);
-  if(agentEngine===engine){
-   agentEngine=null;
-   setAgentConnection('GPU-УСТРОЙСТВО ПОТЕРЯНО');
-  }
- }).catch(error=>agentLog('Ошибка наблюдения GPU',describeGpuError(error)));
+ const devices=findAgentGpuDevices(engine);
+ agentLog('Диагностика GPU-устройства',devices.length?'Обнаружено GPUDevice: '+devices.map(x=>x.path).join(', '):'GPUDevice не обнаружен среди доступных полей WebLLM; внутреннее устройство может быть скрыто библиотекой.');
+ devices.forEach(({device,path})=>{
+  if(agentWatchedGpuDevices.has(device))return;
+  agentWatchedGpuDevices.add(device);
+  device.lost.then(info=>{
+   const detail=info&&info.message?info.message:JSON.stringify(info||{});
+   agentLog('GPU-устройство потеряно','device.lost получен от '+path+': '+detail);
+   if(agentEngine===engine){
+    agentEngine=null;
+    setAgentConnection('GPU-УСТРОЙСТВО ПОТЕРЯНО');
+   }
+  }).catch(error=>agentLog('Ошибка наблюдения GPU',path+' · '+describeGpuError(error)));
+ });
 }
 async function loadLocalAgentModel(){
  if(agentEngine){
@@ -666,13 +695,15 @@ async function performLocalCompletion(options){
   return await engine.chat.completions.create(options);
  }catch(error){
   if(isDisposedModelError(error)){
-   agentLog('Исходная ошибка GPU при генерации',describeGpuError(error));
-   // Не вызываем unload() на уже освобождённом объекте и не пытаемся
-   // немедленно создать новый WebGPU-контекст в Safari.
+   agentLog('Внутренняя ошибка WebLLM при генерации',describeGpuError(error));
+   // Object disposed указывает на недействительный внутренний объект WebLLM,
+   // но сам по себе не доказывает, что GPUDevice потерян.
    if(agentEngine===engine)agentEngine=null;
-   agentLog('Восстановление WebLLM отложено','Повреждённый экземпляр исключён из повторного использования; автоматическая очистка и повторная инициализация отключены до следующего ручного запуска.');
-   setAgentConnection('GPU-КОНТЕКСТ НЕДОСТУПЕН');
-   throw new Error('Локальный GPU-контекст WebLLM был освобождён во время генерации. Экземпляр модели отключён; автоматическая перезагрузка не выполнялась. Повтори запуск позже, когда Safari снова предоставит WebGPU-адаптер.');
+   const gpuDevices=findAgentGpuDevices(engine);
+   agentLog('Состояние GPU после ошибки','Доступные GPUDevice в повреждённом движке: '+(gpuDevices.length?gpuDevices.map(x=>x.path).join(', '):'не обнаружены')+'. Экземпляр WebLLM исключён из повторного использования.');
+   agentLog('Восстановление WebLLM отложено','Повреждённый экземпляр отключён без вызова unload/dispose. Новая инициализация не выполняется внутри аварийного цикла; следующий ручной запуск сначала проверит доступность WebGPU.');
+   setAgentConnection('ДВИЖОК WEBLLM ПОВРЕЖДЁН');
+   throw new Error('WebLLM сообщил Object disposed во время генерации. Повреждённый экземпляр отключён; автоматическая перезагрузка не выполнялась. Потеря самого GPUDevice отдельно не подтверждена. Следующий ручной запуск проверит доступность WebGPU.');
   }
   throw error;
  }
