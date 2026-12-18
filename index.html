@@ -868,6 +868,7 @@ $('#agentStart').onclick=async()=>{
  agentLog('Самостоятельная цель выбрана',goal+(selectedTask?' · задача из собственной памяти':' · цель выбрана по телеметрии'));
  agentLog('Цикл запущен',goal);
  agentLog('Состояние локального движка','Перед циклом: agentEngine='+(agentEngine?'сохранён':'отсутствует')+'; agentEnginePromise='+(agentEnginePromise?'активен':'отсутствует')+'; navigator.gpu='+(navigator.gpu?'доступен':'отсутствует')+'.');
+ let cycleCompleted=false;
  try{
   const engine=await loadLocalAgentModel();
   if(agentPaused)throw new Error('Работа приостановлена.');
