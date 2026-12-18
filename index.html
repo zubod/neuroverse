@@ -496,9 +496,8 @@ $('#labImprove').onclick=async()=>{
     break;
    }
    try{
-    const payload=parseStrictJsonObject(raw)||parseStrictJsonObject(extractJsonObjectText(raw));
-    if(!payload||typeof payload.recommendation!=='string')throw new Error('Ожидался JSON с одним строковым полем recommendation.');
-    const recommendation=payload.recommendation.trim().slice(0,180);
+    const recommendation=parseModelRecommendation(raw);
+    if(!recommendation)throw new Error('Модель не вернула пригодную текстовую рекомендацию (ни JSON recommendation, ни безопасный обычный текст).');
     if(recommendation.length<12)throw new Error('Рекомендация слишком короткая.');
     lastRecommendation=recommendation;
     const candidate=[
@@ -635,9 +634,8 @@ async function generateAutonomousWorkshopCode(goal,plan,memoryBrief){
    break;
   }
   try{
-   const payload=parseStrictJsonObject(lastRaw)||parseStrictJsonObject(extractJsonObjectText(lastRaw));
-   if(!payload||typeof payload.recommendation!=='string')throw new Error('Модель должна вернуть JSON с одним строковым полем recommendation.');
-   const recommendation=payload.recommendation.trim().slice(0,180);
+   const recommendation=parseModelRecommendation(lastRaw);
+   if(!recommendation)throw new Error('Модель не вернула пригодную текстовую рекомендацию (ни JSON recommendation, ни безопасный обычный текст).');
    if(recommendation.length<12)throw new Error('Рекомендация модели слишком короткая или пустая.');
    const code=[
     'export function assessImprovement(input = {}) {',
@@ -940,6 +938,22 @@ function hasDuplicateJsonKeys(source){
   return false;
  };
  try{const duplicate=value();ws();return duplicate||i!==source.length}catch{return false}
+}
+function parseModelRecommendation(raw){
+ const source=String(raw||'').trim();
+ if(!source)return '';
+ const direct=parseStrictJsonObject(source)||parseStrictJsonObject(extractJsonObjectText(source));
+ if(direct&&typeof direct.recommendation==='string'){
+  const value=direct.recommendation.replace(/\\s+/g,' ').trim();
+  if(value.length>=12)return value.slice(0,180);
+ }
+ const match=source.match(/["']?recommendation["']?\\s*:\\s*("(?:\\\\.|[^"\\\\])*")/i);
+ if(match){
+  try{const value=JSON.parse(match[1]).replace(/\\s+/g,' ').trim();if(value.length>=12)return value.slice(0,180)}catch{}
+ }
+ const plain=source.replace(/^\\x60{3}(?:json|text)?\\s*/i,'').replace(/\\s*\\x60{3}$/,'').replace(/^\\s*(?:recommendation|рекомендация)\\s*[:—-]\\s*/i,'').replace(/^["']|["']$/g,'').replace(/\\s+/g,' ').trim();
+ if(!plain||/\\b(?:function|const|let|var|import|export|class|return)\\b|[{};]\\s*(?:$|\\w)/i.test(plain))return '';
+ return plain.length>=12?plain.slice(0,180):'';
 }
 function parseStrictJsonObject(raw){
  const clean=String(raw||'').trim().replace(/^\x60{3}(?:json)?\s*/i,'').replace(/\s*\x60{3}$/,'').trim();
