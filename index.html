@@ -638,9 +638,16 @@ async function createLocalCompletion(options){
   catch(error){
    lastError=error;
    if(!isDisposedModelError(error)||attempt>0)throw error;
+   agentLog('Исходная ошибка GPU при генерации',describeGpuError(error));
    setAgentStatus('Обнаружена потеря GPU-устройства. Освобождаю ресурсы предыдущего движка перед восстановлением…');
-   try{if(typeof engine.unload==='function')await engine.unload()}
-   catch(cleanupError){agentLog('Предупреждение очистки GPU',describeGpuError(cleanupError))}
+   try{
+    if(typeof engine.unload==='function'){
+     await engine.unload();
+     agentLog('Очистка GPU завершена','engine.unload() завершился без ошибки.');
+    }else{
+     agentLog('Очистка GPU пропущена','У текущего экземпляра WebLLM нет метода unload().');
+    }
+   }catch(cleanupError){agentLog('Предупреждение очистки GPU',describeGpuError(cleanupError))}
    agentEngine=null;
    agentEnginePromise=null;
    await new Promise(resolve=>setTimeout(resolve,1800));
