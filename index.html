@@ -562,24 +562,51 @@ function setAgentConnection(t){$('#agentConnection').textContent=t;$('#integrate
 async function loadLocalAgentModel(){
  if(agentEngine)return agentEngine;
  if(agentEnginePromise)return agentEnginePromise;
- if(!navigator.gpu)throw new Error('На этом устройстве браузер не предоставляет WebGPU. Попробуй актуальный Chrome, Edge или Safari на совместимом устройстве.');
+ if(!navigator.gpu||typeof navigator.gpu.requestAdapter!=='function'){
+  throw new Error('WebGPU сейчас недоступен этой вкладке. Перезагрузи страницу и проверь Chrome; локальная модель и данные не удалены.');
+ }
  agentEnginePromise=(async()=>{
+  setAgentConnection('ПРОВЕРКА GPU');
+  setAgentStatus('Проверяю доступность графического адаптера перед загрузкой локальной модели…');
+  let adapter=null,adapterError=null;
+  try{adapter=await navigator.gpu.requestAdapter({powerPreference:'low-power'});}catch(e){adapterError=e;}
+  if(!adapter){
+   try{adapter=await navigator.gpu.requestAdapter({powerPreference:'high-performance'});}catch(e){adapterError=e;}
+  }
+  if(!adapter){
+   const detail=adapterError&&adapterError.message?' ('+String(adapterError.message).slice(0,180)+')':'';
+   throw new Error('Браузер видит WebGPU, но сейчас не может выделить совместимый GPU-адаптер.'+detail+' Закрой тяжёлые вкладки и приложения, полностью перезапусти Chrome и попробуй снова. Модель не переключалась на сервер и данные не удалены.');
+  }
   setAgentConnection('ЗАГРУЗКА МОДЕЛИ');
-  setAgentStatus('Подключаем бесплатный движок WebLLM…');
+  setAgentStatus('GPU доступен. Подключаю локальный движок WebLLM…');
   const webllm=await import('https://esm.run/@mlc-ai/web-llm');
   const modelId='Qwen2.5-0.5B-Instruct-q4f16_1-MLC';
-  const engine=await webllm.CreateMLCEngine(modelId,{
-   initProgressCallback:(p)=>{
-    const pct=typeof p.progress==='number'?Math.round(p.progress*100):0;
-    setAgentStatus((p.text||'Загрузка локальной модели…')+(pct?' · '+pct+'%':''));
+  let engine;
+  try{
+   engine=await webllm.CreateMLCEngine(modelId,{
+    initProgressCallback:(p)=>{
+     const pct=typeof p.progress==='number'?Math.round(p.progress*100):0;
+     setAgentStatus((p.text||'Загрузка локальной модели…')+(pct?' · '+pct+'%':''));
+    }
+   });
+  }catch(error){
+   const message=String(error&&error.message||error||'');
+   if(/compatible GPU|requestAdapter|GPUDevice|device/i.test(message)){
+    throw new Error('GPU-адаптер найден при проверке, но WebLLM не смог создать вычислительное устройство. Вероятно, графическая память занята или GPU-контекст браузера завис. Закрой другие тяжёлые вкладки, полностью закрой Chrome и открой NEUROVERSE заново. Подробность: '+message.slice(0,220));
    }
-  });
+   throw error;
+  }
   agentEngine=engine;
   setAgentConnection('ЛОКАЛЬНАЯ МОДЕЛЬ ГОТОВА');
-  agentLog('Локальная модель готова',modelId+' · вычисления выполняются на устройстве');
+  agentLog('Локальная модель готова',modelId+' · GPU доступен, вычисления выполняются на устройстве');
   return engine;
  })();
- try{return await agentEnginePromise}finally{agentEnginePromise=null}
+ try{return await agentEnginePromise}
+ catch(error){
+  agentEngine=null;
+  setAgentConnection('ТРЕБУЕТ ПРОВЕРКИ GPU');
+  throw error;
+ }finally{agentEnginePromise=null}
 }
 function isDisposedModelError(error){
  const message=String(error&&error.message||error||'');
