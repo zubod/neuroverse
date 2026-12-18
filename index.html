@@ -794,6 +794,35 @@ function parseAgentPlan(raw){
   artifact_content:String(candidate.artifact_content||candidate.summary||'').slice(0,5000)
  };
 }
+function cleanAgentTextLine(value){
+ return String(value||'').replace(/`{3}[^
+]*|`{3}/g,'').replace(/**/g,'').replace(/*/g,'').replace(/^s*(?:[-*•]+|d+[.)])s*/,'').replace(/s+/g,' ').trim();
+}
+function parseAgentPlanText(raw){
+ const lines=String(raw||'').replace(//g,'').split('
+').map(x=>x.trim()).filter(Boolean);
+ const starts=[];
+ for(let i=0;i<lines.length;i++){
+  const match=lines[i].match(/^s*(d{1,2})[.)]s+(.+)$/);
+  if(match)starts.push({index:i,title:cleanAgentTextLine(match[2])});
+ }
+ const tasks=[];
+ for(let n=0;n<starts.length&&tasks.length<3;n++){
+  const start=starts[n],end=starts[n+1]?.index??lines.length,title=start.title;
+  if(title.length<10||title.length>150)continue;
+  const body=lines.slice(start.index+1,end).map(cleanAgentTextLine).filter(x=>x.length>=12&&!/^d+[.)]?$/.test(x));
+  const detail=body.join(' ').slice(0,500);
+  const lastWord=(detail||title).split(/s+/).pop()?.toLowerCase().replace(/[.,:;!?…]+$/,'')||'';
+  if(['и','или','для','с','со','на','в','во','по','к','ко','о','об','от','из','у','а','но'].includes(lastWord))continue;
+  if(/(?:разработк|внезапн|реализац|создан|анализ)s+[а-яё]$/i.test(detail||title))continue;
+  if(!detail&&title.split(/s+/).length<3)continue;
+  tasks.push({title,detail:detail||title,priority:tasks.length===0?'high':'normal'});
+ }
+ if(!tasks.length)return null;
+ const content=lines.map(cleanAgentTextLine).filter(Boolean).join('
+').slice(0,3500);
+ return {summary:'Локальная модель вернула план обычным текстом. Извлечено полноценных задач: '+tasks.length+'.',tasks,artifact_title:'Текстовый план NEUROVERSE',artifact_content:content};
+}
 $('#agentPause').onclick=()=>{agentPaused=true;setAgentStatus('Пауза включена. Текущий расчёт модели может завершиться, но результат не будет добавлен в память.')};
 $('#agentStart').onclick=async()=>{
  if(agentBusy||labImproveBusy)return;
@@ -830,16 +859,22 @@ $('#agentStart').onclick=async()=>{
    plan=parseAgentPlan(raw);
   }
   if(!plan){
-   const excerpt=String(raw||'').trim().slice(0,900);
-   agentLog('План модели не прошёл проверку','Ответ не содержит извлекаемого JSON-объекта. Будет использован безопасный локальный план-заполнитель; исходный ответ: '+(excerpt||'[пустой ответ]'));
-   const plain=excerpt.replace(/^\x60{3}[\w-]*\s*/,'').replace(/\s*\x60{3}$/,'').trim();
-   const looksLikeCode=/\b(import|export|function|const|let|var|def|class|return|console\.|numpy|np\.)\b|\x60{3}/i.test(plain);
-   plan={
-    summary:looksLikeCode?'Модель вернула ответ не в формате плана; цикл продолжен с безопасным резервным анализом.':(plain||'Выполнен локальный анализ текущего состояния NEUROVERSE.'),
-    tasks:[],
-    artifact_title:'Резервный анализ NEUROVERSE',
-    artifact_content:looksLikeCode?'Исходный ответ модели не сохранён как план, поскольку он похож на код. Для продолжения использован безопасный локальный резервный план.':(plain||'План сформирован локальным резервным механизмом на основе доступной телеметрии.')
-   };
+   const excerpt=String(raw||'').trim().slice(0,1800);
+   const textPlan=parseAgentPlanText(raw);
+   if(textPlan){
+    plan=textPlan;
+    agentLog('План извлечён из текста','JSON не получен; безопасный разбор нумерованного ответа создал '+textPlan.tasks.length+' задачи. Неполные пункты и обрывки отброшены.');
+   }else{
+    agentLog('План модели не прошёл проверку','Ответ не содержит извлекаемого JSON и полноценных нумерованных задач. Используется резервный анализ; исходный ответ: '+(excerpt||'[пустой ответ]'));
+    const plain=excerpt.replace(/^\x60{3}[\w-]*\s*/,'').replace(/\s*\x60{3}$/,'').trim();
+    const looksLikeCode=/\b(import|export|function|const|let|var|def|class|return|console\.|numpy|np\.)\b|\x60{3}/i.test(plain);
+    plan={
+     summary:looksLikeCode?'Модель вернула ответ не в формате плана; цикл продолжен с безопасным резервным анализом.':(plain||'Выполнен локальный анализ текущего состояния NEUROVERSE.'),
+     tasks:[],
+     artifact_title:'Резервный анализ NEUROVERSE',
+     artifact_content:looksLikeCode?'Исходный ответ модели не сохранён как план, поскольку он похож на код. Для продолжения использован безопасный локальный резервный план.':(plain||'План сформирован локальным резервным механизмом на основе доступной телеметрии.')
+    };
+   }
   }
   const validateSignal=value=>{
    const signal=value&&value.neural_signal;
@@ -864,7 +899,7 @@ $('#agentStart').onclick=async()=>{
   if(signalError){
    agentLog('Сигнал модели не прошёл проверку','Ошибка: '+signalError+' · Ответ: '+String(signalRaw).slice(0,700));
    const signalRepair=await createLocalCompletion({messages:[
-    {role:'system',content:'Исправь формат. Верни только JSON-объект {"targets":[2,7,11],"intensity":0.55,"reason":"кратко"}. targets — ровно 3 уникальных целых числа 0–63; intensity — число 0.1–1; reason — строка. Никакого кода и текста вне JSON.'},
+    {role:'system',content:'Полностью сформируй заново один корректный JSON-объект и верни только его: {"targets":[2,7,11],"intensity":0.55,"reason":"кратко"}. Разрешены ровно три ключа: targets, intensity, reason. Каждый ключ должен встретиться ровно один раз. В предыдущем ответе был повторён ключ reason — оставь только одно поле reason и не дублируй никакие ключи. targets — ровно 3 уникальных целых числа 0–63; intensity — JSON-число 0.1–1.0; reason — короткая строка. Никакого Markdown, кода или текста вне JSON.'},
     {role:'user',content:'Предыдущий ответ отклонён: '+signalError+'. Сформируй новый короткий сигнал по телеметрии: '+JSON.stringify(signalNodes.map((n,i)=>({id:i,a:Number(n.a.toFixed(2))})))}
    ],temperature:0,max_tokens:100});
    if(agentPaused)throw new Error('Работа приостановлена. Результат не сохранён.');
