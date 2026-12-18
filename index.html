@@ -277,6 +277,14 @@ function endPointer(e){pointers.delete(e.pointerId);if(!pointers.size)drag=false
 $('#autoRotate').onclick=e=>{auto=!auto;e.currentTarget.textContent='Автовращение: '+(auto?'вкл.':'выкл.');e.currentTarget.classList.toggle('active',auto)};$('#resetView').onclick=()=>{rotY=0;rotX=-.12;zoom=4.2};$('#zoomIn').onclick=()=>zoom=Math.max(3,zoom-.35);$('#zoomOut').onclick=()=>zoom=Math.min(7,zoom+.35);
 window.addEventListener('resize',resizeGL);window.addEventListener('orientationchange',()=>setTimeout(resizeGL,250));
 const net=$('#network'),ctx=net.getContext('2d'),nodes=signalNodes,edges=signalEdges;$('#synapses').textContent=edges.length;let running=true,cycles=0;
+let networkMetricFrame=0,lastCoreSignal={targets:[],intensity:0,source:'none'};
+function updateNetworkMetrics(){
+ const mean=signalNodes.reduce((sum,n)=>sum+(Number(n.a)||0),0)/signalNodes.length;
+ const active=signalNodes.filter(n=>(Number(n.a)||0)>=.1).length;
+ $('#coreMeanActivity').textContent=mean.toFixed(3);
+ $('#coreActiveNeurons').textContent=String(active);
+ $('#coreSignalIntensity').textContent=lastCoreSignal.source==='none'?'—':lastCoreSignal.intensity.toFixed(2);
+}
 function drawNet(){
  let r=net.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);
  if(net.width!==Math.floor(r.width*d)||net.height!==Math.floor(r.height*d)){net.width=Math.floor(r.width*d);net.height=Math.floor(r.height*d)}
@@ -288,14 +296,6 @@ function drawNet(){
  nodes.forEach(n=>{if(running&&Date.now()>(n.aiHoldUntil||0))n.a*=.9985;let x=(.08+n.layer*.28)*r.width,y=(.08+n.slot/15*.84)*r.height;ctx.beginPath();ctx.arc(x,y,2.2+n.a*4,0,Math.PI*2);ctx.fillStyle=n.a>.25?'#eaffff':n.a>.06?'#9cecff':'#58718d';ctx.fill();});
  if(++networkMetricFrame%12===0)updateNetworkMetrics();
  requestAnimationFrame(drawNet);
-}
-let networkMetricFrame=0,lastCoreSignal={targets:[],intensity:0,source:'none'};
-function updateNetworkMetrics(){
- const mean=signalNodes.reduce((sum,n)=>sum+(Number(n.a)||0),0)/signalNodes.length;
- const active=signalNodes.filter(n=>(Number(n.a)||0)>=.1).length;
- $('#coreMeanActivity').textContent=mean.toFixed(3);
- $('#coreActiveNeurons').textContent=String(active);
- $('#coreSignalIntensity').textContent=lastCoreSignal.source==='none'?'—':lastCoreSignal.intensity.toFixed(2);
 }
 drawNet();
 function applyCoreSignal(signal={}){
