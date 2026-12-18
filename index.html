@@ -240,6 +240,7 @@ function agentCompletionStage(options){
 }
 const AGENT_GPU_COOLDOWN_MS=45000;
 let agentGpuRecoveryUntil=0,agentGpuRecoveryReason='';
+let agentModelRecoveryRequired=false,agentModelRecoveryReason='';
 function deferAgentGpuRecovery(reason,ms=AGENT_GPU_COOLDOWN_MS){agentGpuRecoveryUntil=Date.now()+ms;agentGpuRecoveryReason=String(reason||'WebGPU временно недоступен');}
 try{agentMemory={...agentMemory,...JSON.parse(localStorage.getItem(agentStoreKey)||'{}')}}catch{}
 if(!Array.isArray(agentMemory.tasks))agentMemory.tasks=[];
@@ -853,6 +854,8 @@ function watchAgentGpuDevice(engine){
    agentLog('GPU-устройство потеряно','device.lost получен от '+path+': '+detail);
    if(agentEngine===engine){
     agentEngine=null;
+    agentModelRecoveryRequired=true;
+    agentModelRecoveryReason='GPUDevice.lost: '+detail;
     deferAgentGpuRecovery('GPUDevice.lost: '+detail,60000);
     setAgentConnection('GPU-УСТРОЙСТВО ПОТЕРЯНО');
    }
@@ -860,9 +863,13 @@ function watchAgentGpuDevice(engine){
  });
 }
 async function loadLocalAgentModel(){
- if(agentEngine){
+ if(agentEngine&&!agentModelRecoveryRequired){
   agentLog('Повторное использование WebLLM','Сохранённый движок используется повторно; новая инициализация не требуется.');
   return agentEngine;
+ }
+ if(agentEngine&&agentModelRecoveryRequired){
+  agentLog('Повреждённый движок исключён','Предыдущий экземпляр WebLLM помечен как недействительный ('+agentModelRecoveryReason+'); он не будет повторно использован.');
+  agentEngine=null;
  }
  if(agentEnginePromise)return agentEnginePromise;
  if(Date.now()<agentGpuRecoveryUntil){
@@ -873,7 +880,11 @@ async function loadLocalAgentModel(){
   setAgentConnection('ПОДГОТОВКА WEBLLM');
   agentLog('Состояние движка перед загрузкой','agentEngine отсутствует; agentEnginePromise='+Boolean(agentEnginePromise)+'.');
   const gpuProbe=await probeLocalGpu('Перед инициализацией локальной модели');
-  if(!gpuProbe.available)throw new Error('Safari сейчас не предоставляет WebGPU-адаптер ('+gpuProbe.reason+'). Повторная загрузка модели без доступного адаптера не запускалась; попробуй позже.');
+  if(!gpuProbe.available){
+   agentModelRecoveryRequired=true;agentModelRecoveryReason='WebGPU-адаптер недоступен: '+gpuProbe.reason;
+   deferAgentGpuRecovery(agentModelRecoveryReason,15000);
+   throw new Error('Safari сейчас не предоставляет WebGPU-адаптер ('+gpuProbe.reason+'). Повторная загрузка модели отложена на 15 секунд; после этого можно повторить запуск.');
+  }
   setAgentStatus('WebGPU-адаптер доступен. Инициализирую локальную модель WebLLM…');
   const modelId='Qwen2.5-0.5B-Instruct-q4f16_1-MLC';
   let engine;
@@ -889,11 +900,14 @@ async function loadLocalAgentModel(){
    if(!engine)throw new Error('WebLLM не вернул экземпляр движка.');
   }catch(error){
    const detail=describeGpuError(error);
+   agentModelRecoveryRequired=true;agentModelRecoveryReason='Ошибка инициализации WebLLM: '+detail;
+   deferAgentGpuRecovery(agentModelRecoveryReason,15000);
    const afterFailure=await probeLocalGpu('Сразу после ошибки инициализации WebLLM');
    agentLog('Ошибка инициализации WebLLM','Инициализация выполнена один раз после предварительной проверки GPU. Адаптер после ошибки: '+(afterFailure.available?'доступен':'недоступен')+'. Ошибка: '+detail);
    throw new Error('Не удалось инициализировать локальную модель WebLLM. GPU после ошибки: '+(afterFailure.available?'адаптер доступен':'адаптер недоступен')+'. Подробности: '+detail);
   }
   agentEngine=engine;
+  agentModelRecoveryRequired=false;agentModelRecoveryReason='';agentGpuRecoveryUntil=0;agentGpuRecoveryReason='';
   watchAgentGpuDevice(engine);
   setAgentConnection('ЛОКАЛЬНАЯ МОДЕЛЬ ГОТОВА');
   agentLog('Локальная модель готова',modelId+' · движок сохранён для повторного использования; вычисления выполняются на устройстве.');
@@ -927,6 +941,8 @@ async function performLocalCompletion(options){
    // Object disposed указывает на недействительный внутренний объект WebLLM,
    // но сам по себе не доказывает, что GPUDevice потерян.
    if(agentEngine===engine)agentEngine=null;
+   agentModelRecoveryRequired=true;
+   agentModelRecoveryReason='WebLLM сообщил Object disposed; требуется новый экземпляр движка';
    deferAgentGpuRecovery('WebLLM сообщил Object disposed; экземпляр исключён из повторного использования',60000);
    const gpuDevices=findAgentGpuDevices(engine);
    agentLog('Состояние GPU после ошибки','Доступные GPUDevice в повреждённом движке: '+(gpuDevices.length?gpuDevices.map(x=>x.path).join(', '):'не обнаружены')+'. Экземпляр WebLLM исключён из повторного использования.');
@@ -1020,6 +1036,15 @@ function parseStrictJsonObject(raw){
 }
 async function attemptAgentSourceRepair(error){
  if(!agentAutoSession||agentAutoSession.repairBusy||agentAutoSession.repairAttempts>=1)return false;
+ if(Boolean(error&&error.agentFatalModelError)||isDisposedModelError(error)||Date.now()<agentGpuRecoveryUntil){
+  agentAutoSession.status='recovery-wait';
+  agentAutoSession.stage='ожидание восстановления локальной модели';
+  agentAutoSession.lastError=String(error&&error.message||error||agentGpuRecoveryReason||'Локальная модель временно недоступна').slice(0,500);
+  saveAgentAutoSession();
+  agentLog('Саморемонт отложен','Локальная модель недоступна или действует период восстановления. Повторный вызов Qwen сейчас не поможет; main не запрашивался и не изменялся.');
+  if(typeof setAgentStatus==='function')setAgentStatus('Локальная модель временно недоступна. Сохранённая автономная цель останется доступна для продолжения после восстановления WebGPU.');
+  return false;
+ }
  agentAutoSession.repairBusy=true;
  agentAutoSession.repairAttempts=(Number(agentAutoSession.repairAttempts)||0)+1;
  agentAutoSession.status='diagnosing';
@@ -1162,6 +1187,7 @@ function saveAgentAutoSession(){if(!agentAutoSession)return;agentAutoSession.upd
 function setAgentAutoStage(stage){agentCurrentStage=String(stage||'неизвестный этап').slice(0,100);if(agentAutoSession&&agentAutonomous){agentAutoSession.stage=agentCurrentStage;saveAgentAutoSession();}}
 function beginAgentAutoSession(){if(agentAutoSession){try{const history=JSON.parse(localStorage.getItem(agentAutoHistoryKey)||'[]');history.unshift({id:agentAutoSession.id,status:agentAutoSession.status,completedCycles:agentAutoSession.completedCycles,stage:agentAutoSession.stage,lastError:agentAutoSession.lastError,baseSha:agentAutoSession.baseSha,candidateSha:agentAutoSession.candidateSha,updatedAt:agentAutoSession.updatedAt});localStorage.setItem(agentAutoHistoryKey,JSON.stringify(history.slice(0,5)));}catch{}}agentAutoSession={version:1,id:'nv-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),status:'running',maxCycles:AGENT_AUTO_MAX_CYCLES,completedCycles:0,stage:'подготовка',goal:'',lastError:'',repairAttempts:0,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};agentAutoCycles=0;saveAgentAutoSession();}
 function markAgentAutoFailure(error){if(!agentAutoSession)return;agentAutoSession.status='repair-needed';agentAutoSession.stage=agentCurrentStage;agentAutoSession.lastError=String(error&&error.message||error||'Неизвестная ошибка').slice(0,500);agentAutoSession.lastStack=String(error&&error.stack||'').slice(0,1800);agentAutoSession.failedAt=new Date().toISOString();saveAgentAutoSession();}
+function isResumableAgentAutoSession(session){return Boolean(session&&session.version===1&&session.completedCycles<AGENT_AUTO_MAX_CYCLES&&typeof session.goal==='string'&&session.goal.trim()&&['running','repair-needed','repair-blocked','recovery-wait','diagnosing','candidate-ready','paused'].includes(session.status));}
 function chooseAutonomousGoal(userFocus){
  const pending=agentMemory.tasks.filter(t=>t&&t.status==='planned'&&!isAgentMetaTask(t)&&(Number(t.failedAttempts)||0)<3&&(!t.retryAfter||!Number.isFinite(Date.parse(t.retryAfter))||Date.parse(t.retryAfter)<=Date.now())).sort((a,b)=>(({high:0,normal:1,low:2}[a.priority]??1)+(Number(a.failedAttempts)||0)*1.5)-(({high:0,normal:1,low:2}[b.priority]??1)+(Number(b.failedAttempts)||0)*1.5));
  const mean=signalNodes.reduce((sum,n)=>sum+(Number(n.a)||0),0)/signalNodes.length;
@@ -1186,9 +1212,24 @@ function chooseAutonomousGoal(userFocus){
 $('#agentPause').onclick=()=>{agentAutonomous=false;if(agentAutoTimer){clearTimeout(agentAutoTimer);agentAutoTimer=null;}agentPaused=true;setAgentStatus('Автономная работа остановлена. Текущий расчёт завершится без сохранения результата, если он ещё не прошёл проверку.')};
 window.__nvStartAgent=async()=>{
  if(agentBusy||labImproveBusy)return;
- if(!agentAutonomous){agentAutonomous=true;if(!agentAutoSession||agentAutoSession.status!=='running'||agentAutoSession.completedCycles>=AGENT_AUTO_MAX_CYCLES)beginAgentAutoSession();else agentAutoCycles=agentAutoSession.completedCycles;}
- const {goal,selectedTask}=chooseAutonomousGoal($('#agentGoal').value.trim());
- if(agentAutoSession){agentAutoSession.goal=String(goal).slice(0,700);agentAutoSession.status='running';agentAutoSession.stage='запуск цикла';saveAgentAutoSession();}
+ const resumeExisting=isResumableAgentAutoSession(agentAutoSession);
+ if(!agentAutonomous){
+  agentAutonomous=true;
+  if(!resumeExisting)beginAgentAutoSession();
+  else{
+   agentAutoCycles=agentAutoSession.completedCycles;
+   agentAutoSession.status='running';
+   agentAutoSession.resumeCount=(Number(agentAutoSession.resumeCount)||0)+1;
+   agentAutoSession.resumedAt=new Date().toISOString();
+   saveAgentAutoSession();
+   agentLog('Автономная работа возобновлена','Продолжаю сохранённую цель и текущий незавершённый цикл '+(agentAutoCycles+1)+'/'+AGENT_AUTO_MAX_CYCLES+'. Текущий цикл будет безопасно повторён с этапа анализа; ранее сохранённые результаты остаются в памяти.');
+  }
+ }
+ const savedGoal=resumeExisting?String(agentAutoSession.goal||'').trim():'';
+ const savedTask=resumeExisting&&agentAutoSession.selectedTaskTitle?agentMemory.tasks.find(t=>t&&t.status==='planned'&&String(t.title||'')===agentAutoSession.selectedTaskTitle):null;
+ const selected=savedGoal?{goal:savedGoal,selectedTask:savedTask}:chooseAutonomousGoal($('#agentGoal').value.trim());
+ const goal=selected.goal,selectedTask=selected.selectedTask;
+ if(agentAutoSession){agentAutoSession.goal=String(goal).slice(0,700);agentAutoSession.selectedTaskTitle=selectedTask?String(selectedTask.title||'').slice(0,180):String(agentAutoSession.selectedTaskTitle||'');agentAutoSession.status='running';agentAutoSession.stage='запуск цикла';saveAgentAutoSession();}
  setAgentAutoStage('инициализация локальной модели');
  agentBusy=true;agentCycleCompletionCount=0;agentPaused=false;$('#agentStart').disabled=true;$('#labImprove').disabled=true;$('#labRun').disabled=true;setAgentConnection('ПОДГОТОВКА');setAgentStatus('NEURO CORE готовится к работе на этом устройстве…');
  agentLog('Самостоятельная цель выбрана',goal+(selectedTask?' · задача из собственной памяти':' · цель выбрана по телеметрии'));
