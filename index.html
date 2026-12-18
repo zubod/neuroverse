@@ -1409,7 +1409,6 @@ window.__nvStartAgent=async()=>{
   if(agentAutoSession&&cycleCompleted&&codeGenerationCompleted){agentAutoSession.completedCycles=Math.min(AGENT_AUTO_MAX_CYCLES,(Number(agentAutoSession.completedCycles)||0)+1);agentAutoSession.status=agentAutoSession.completedCycles>=AGENT_AUTO_MAX_CYCLES?'completed':'running';agentAutoSession.stage='между циклами';agentAutoSession.lastError='';agentAutoCycles=agentAutoSession.completedCycles;saveAgentAutoSession();}
   agentBusy=false;$('#agentStart').disabled=false;$('#labImprove').disabled=false;$('#labRun').disabled=false;$('#agentStart').blur();renderAgentMemory();
   if(agentAutonomous&&!agentPaused&&cycleCompleted&&codeGenerationCompleted){
-   agentAutoCycles++;
    if(agentAutoCycles<AGENT_AUTO_MAX_CYCLES){
     setAgentStatus('Цикл '+agentAutoCycles+' завершён. Агент оценивает обратную связь и выберет следующую собственную задачу через несколько секунд…');
     agentAutoTimer=setTimeout(()=>{agentAutoTimer=null;if(agentAutonomous&&!agentPaused)$('#agentStart').click();},4500);
