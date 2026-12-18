@@ -830,27 +830,30 @@ async function probeLocalGpu(reason){
 }
 const agentWatchedGpuDevices=new WeakSet();
 function findAgentGpuDevices(root){
- const found=[],seen=new WeakSet(),queue=[{value:root,path:'engine',depth:0}];
+ const found=[],seen=new Set(),queue=[{value:root,path:'engine',depth:0}];
  while(queue.length&&seen.size<180){
   const item=queue.shift(),value=item.value;
   if(!value||(typeof value!=='object'&&typeof value!=='function')||seen.has(value))continue;
   seen.add(value);
   try{
-   if(value.lost&&typeof value.lost.then==='function')found.push({device:value,path:item.path});
+   const lost=value.lost;
+   if(lost&&typeof lost.then==='function')found.push({device:value,path:item.path});
   }catch{}
   if(item.depth>=5)continue;
   let keys=[];
   try{keys=Object.keys(value).slice(0,45)}catch{}
-  keys.forEach(key=>{
-   if(/^(?:__proto__|prototype|constructor)$/i.test(key))return;
+  for(const key of keys){
+   if(/^(?:__proto__|prototype|constructor)$/i.test(key))continue;
    try{
     const descriptor=Object.getOwnPropertyDescriptor(value,key);
     if(descriptor&&Object.prototype.hasOwnProperty.call(descriptor,'value')){
      const child=descriptor.value;
-     if(child&&(typeof child==='object'||typeof child==='function'))queue.push({value:child,path:item.path+'.'+key,depth:item.depth+1});
+     if(child&&(typeof child==='object'||typeof child==='function')&&!seen.has(child)&&queue.length+seen.size<180){
+      queue.push({value:child,path:item.path+'.'+key,depth:item.depth+1});
+     }
     }
    }catch{}
-  });
+  }
  }
  return found;
 }
@@ -865,6 +868,7 @@ function watchAgentGpuDevice(engine){
    agentLog('GPU-устройство потеряно','device.lost получен от '+path+': '+detail);
    if(agentEngine===engine){
     agentEngine=null;
+    deferAgentGpuRecovery('GPUDevice.lost: '+detail,60000);
     setAgentConnection('GPU-УСТРОЙСТВО ПОТЕРЯНО');
    }
   }).catch(error=>agentLog('Ошибка наблюдения GPU',path+' · '+describeGpuError(error)));
@@ -918,8 +922,15 @@ async function loadLocalAgentModel(){
  }finally{agentEnginePromise=null}
 }
 function isDisposedModelError(error){
- const message=String(error&&error.message||error||'');
- return /object has already been disposed|disposed|device lost|device was lost|gpu.*destroyed|destroyed.*device/i.test(message);
+ const seen=new Set();
+ let current=error;
+ for(let depth=0;current&&depth<5&&!seen.has(current);depth++){
+  seen.add(current);
+  const message=String(current.message||current||'');
+  if(/object has already been disposed|disposed|device lost|device was lost|gpu.*destroyed|destroyed.*device/i.test(message))return true;
+  current=current.cause;
+ }
+ return false;
 }
 async function performLocalCompletion(options){
  const engine=await loadLocalAgentModel();
