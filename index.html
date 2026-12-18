@@ -664,10 +664,17 @@ async function createLocalCompletion(options){
  throw lastError||new Error('Не удалось восстановить локальную модель.');
 }
 function parseAgentPlan(raw){
- const clean=raw.replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'').trim();
- try{return JSON.parse(clean)}catch{}
- const a=clean.indexOf('{'),b=clean.lastIndexOf('}');
- if(a>=0&&b>a){try{return JSON.parse(clean.slice(a,b+1))}catch{}}
+ const clean=String(raw||'').replace(/^\x60{3}(?:json)?\s*/i,'').replace(/\s*\x60{3}$/,'').trim();
+ const candidates=[clean];
+ let start=-1,depth=0,inString=false,escaped=false;
+ for(let i=0;i<clean.length;i++){
+  const ch=clean[i];
+  if(inString){if(escaped)escaped=false;else if(ch==='\\')escaped=true;else if(ch==='"')inString=false;continue;}
+  if(ch==='"'){inString=true;continue;}
+  if(ch==='{'){if(depth===0)start=i;depth++;}
+  else if(ch==='}'&&depth>0){depth--;if(depth===0&&start>=0){candidates.push(clean.slice(start,i+1));start=-1;}}
+ }
+ for(const candidate of candidates){try{const value=JSON.parse(candidate);if(value&&typeof value==='object'&&!Array.isArray(value))return value;}catch{}}
  return {summary:clean,tasks:[],artifact_title:'Результат анализа NEURO CORE',artifact_content:clean};
 }
 $('#agentPause').onclick=()=>{agentPaused=true;setAgentStatus('Пауза включена. Текущий расчёт модели может завершиться, но результат не будет добавлен в память.')};
@@ -695,24 +702,46 @@ $('#agentStart').onclick=async()=>{
   let raw=completion.choices?.[0]?.message?.content||'';
   let plan=parseAgentPlan(raw);
   const validateSignal=value=>{
-   const s=value&&value.neural_signal;
-   if(!s||!Array.isArray(s.targets)||s.targets.length<3||s.targets.length>12||new Set(s.targets).size!==s.targets.length||s.targets.some(n=>!Number.isInteger(n)||n<0||n>=signalNodes.length)||typeof s.intensity!=='number'||!Number.isFinite(s.intensity)||s.intensity<0.1||s.intensity>1)return false;
-   return true;
+   const signal=value&&value.neural_signal;
+   if(!signal||typeof signal!=='object')return 'отсутствует объект neural_signal';
+   if(!Array.isArray(signal.targets))return 'targets должен быть массивом';
+   if(signal.targets.length<3||signal.targets.length>8)return 'targets должен содержать от 3 до 8 индексов';
+   if(new Set(signal.targets).size!==signal.targets.length)return 'targets содержит повторяющиеся индексы';
+   if(signal.targets.some(n=>!Number.isInteger(n)||n<0||n>=signalNodes.length))return 'каждый target должен быть целым числом от 0 до 63; строки и дроби запрещены';
+   if(typeof signal.intensity!=='number'||!Number.isFinite(signal.intensity)||signal.intensity<0.1||signal.intensity>1)return 'intensity должен быть JSON-числом от 0.1 до 1.0';
+   return '';
   };
-  if(!validateSignal(plan)){
-   setAgentStatus('Модель вернула неполный JSON. Запрашиваю исправленный структурированный ответ…');
+  let signalError=validateSignal(plan);
+  if(signalError){
+   setAgentStatus('Ответ не прошёл проверку ('+signalError+'). Запрашиваю исправление…');
+   const originalPlan=plan;
    const repair=await createLocalCompletion({
     messages:[
-     {role:'system',content:'Исправь JSON-ответ. Верни только один корректный JSON-объект. Обязательное поле neural_signal: {"targets":[0,1,2],"intensity":0.65,"reason":"..."}; targets — 3–8 уникальных целых чисел от 0 до 63, intensity — JSON-число от 0.1 до 1.0. Сохрани полезные summary, tasks и artifact из исходного ответа, если они есть. Никакого Markdown и текста вне JSON.'},
-     {role:'user',content:'Исходный ответ модели, который нужно исправить:\\n'+String(raw).slice(0,5000)+'\\n\\nЦель: '+goal+'\\nДоступны только индексы нейронов 0–63.'}
+     {role:'system',content:'Исправь ответ и верни ровно один JSON-объект без Markdown. Обязательное поле neural_signal: {"targets":[0,1,2],"intensity":0.65,"reason":"кратко"}. targets — массив из 3–8 уникальных целых JSON-чисел от 0 до 63. intensity — JSON-число от 0.1 до 1.0. Не заключай числа в кавычки. Сохрани summary, tasks, artifact_title и artifact_content из исходного ответа, если они есть. Никакого текста вне JSON.'},
+     {role:'user',content:'Ошибка схемы: '+signalError+'\n\nИсправь этот ответ:\n'+String(raw).slice(0,4200)+'\n\nЦель: '+goal+'\nДоступны индексы 0–63.'}
     ],
-    temperature:0.1,max_tokens:1000
+    temperature:0.1,max_tokens:1200
    });
    if(agentPaused)throw new Error('Работа приостановлена. Результат не сохранён.');
    raw=repair.choices?.[0]?.message?.content||'';
    plan=parseAgentPlan(raw);
+   signalError=validateSignal(plan);
+   if(signalError){
+    setAgentStatus('Полный ответ всё ещё некорректен ('+signalError+'). Запрашиваю отдельно сигнал сети…');
+    const signalOnly=await createLocalCompletion({
+     messages:[
+      {role:'system',content:'Верни только один JSON-объект строго такой формы: {"neural_signal":{"targets":[0,1,2],"intensity":0.65,"reason":"..."} }. targets — 3–8 уникальных целых JSON-чисел от 0 до 63. intensity — JSON-число от 0.1 до 1.0. Без Markdown, без дополнительных полей и без текста.'},
+      {role:'user',content:'Сформируй допустимый сигнал для программной сети из 64 нейронов. Выбери 3–8 разных индексов от 0 до 63. Предыдущая ошибка схемы: '+signalError+'\nТелеметрия: '+JSON.stringify({activity:signalNodes.map((n,i)=>({id:i,a:Number(n.a.toFixed(3))})),cycles})}
+     ],
+     temperature:0.05,max_tokens:350
+    });
+    if(agentPaused)throw new Error('Работа приостановлена. Результат не сохранён.');
+    const signalPlan=parseAgentPlan(signalOnly.choices?.[0]?.message?.content||'');
+    signalError=validateSignal(signalPlan);
+    if(!signalError)plan={...originalPlan,neural_signal:signalPlan.neural_signal};
+   }
   }
-  if(!validateSignal(plan))throw new Error('Локальная модель дважды вернула сигнал вне заданной схемы. Цикл не сохранён; повтори запуск.');
+  if(signalError)throw new Error('Модель не сформировала допустимый neural_signal после двух исправлений: '+signalError+'. Цикл не сохранён; повтори запуск.');
   const neuralSignal=plan.neural_signal;
   applyCoreSignal(neuralSignal);
   const meanAfterSignal=Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(3));
