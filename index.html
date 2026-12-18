@@ -955,6 +955,11 @@ $('#agentStart').onclick=async()=>{
   const meanAfterSignal=Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(3));
   const activityDelta=Number((meanAfterSignal-meanBeforeSignal).toFixed(3));
   agentMemory.signalHistory.push({cycle:agentMemory.cycles+1,targets:[...new Set(neuralSignal.targets)],intensity:Number(neuralSignal.intensity),meanBefore:meanBeforeSignal,meanActivity:meanAfterSignal,activityDelta,reason:String(neuralSignal.reason||'').slice(0,240),summary:String(plan.summary||'').slice(0,500),at:new Date().toISOString()});
+  if(selectedTask){
+   selectedTask.status='reviewed';
+   selectedTask.lastReviewedAt=new Date().toISOString();
+   agentLog('Собственная задача рассмотрена',String(selectedTask.title||'Задача')+' · результат сопоставлен с обратной связью сети; дальнейшая реализация не заявляется.');
+  }
   agentLog('Обратная связь NEURO CORE','Средняя активность: '+meanBeforeSignal.toFixed(3)+' → '+meanAfterSignal.toFixed(3)+' · изменение '+(activityDelta>=0?'+':'')+activityDelta.toFixed(3)+'.');
   agentMemory.signalHistory=agentMemory.signalHistory.slice(-30);
   const tasks=Array.isArray(plan.tasks)?plan.tasks.slice(0,3):[];
