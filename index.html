@@ -1161,21 +1161,26 @@ function isAgentMetaTask(task){
 function parseAgentPlanText(raw){
  const source=String(raw||'').replace(/\r/g,' ').replace(/\n/g,' ').replace(/\*\*/g,'').replace(/__/g,'').replace(/\s+/g,' ').trim();
  const matches=[...source.matchAll(/(?:^|\s)(\d{1,2})[.)]\s+([\s\S]*?)(?=(?:\s+\d{1,2}[.)]\s+)|$)/g)];
- const tasks=[];
+ const tasks=[],seen=new Set();
  for(const match of matches){
   if(tasks.length>=3)break;
-  const segment=String(match[2]||'').trim();
+  let segment=cleanAgentTextLine(String(match[2]||'').replace(/^[-•]\s*/, '').trim());
+  segment=segment.replace(/^(?:\*|_|«|")+|(?:\*|_|»|")+$/g,'').trim();
+  if(segment.length<18)continue;
   const split=segment.match(/^(.{8,150}?):\s*(?:[-–—]\s*)?([\s\S]*)$/);
-  if(!split)continue;
-  const title=cleanAgentTextLine(split[1]).replace(/[:;,.!?]+$/,'').trim();
-  const detail=cleanAgentTextLine(split[2]).slice(0,500);
-  if(title.length<10||title.length>140||detail.length<20||isAgentMetaTask({title,detail}))continue;
+  let title=cleanAgentTextLine(split?split[1]:segment).replace(/[:;,.!?]+$/,'').trim();
+  let detail=cleanAgentTextLine(split?split[2]:'Выполнить этот шаг в изолированной среде, зафиксировать измеримый результат и сравнить его с предыдущим циклом.').slice(0,500);
+  title=title.replace(/^(?:самостоятельно|учитывай собственную оценку надёжности и)s+/i,'').trim();
+  if(title.length<12||title.length>140||detail.length<20||isAgentMetaTask({title,detail}))continue;
+  const key=title.toLocaleLowerCase('ru-RU').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  if(!key||seen.has(key))continue;
+  seen.add(key);
   const lastWord=detail.split(/\s+/).pop()?.toLowerCase().replace(/[.,:;!?…]+$/,'')||'';
   if(['и','или','для','с','со','на','в','во','по','к','ко','о','об','от','из','у','а','но'].includes(lastWord))continue;
-  tasks.push({title,detail,priority:tasks.length===0?'high':'normal'});
+  tasks.push({title,detail,priority:tasks.length===0?'high':'normal',source:'model-text'});
  }
  if(!tasks.length)return null;
- return {summary:'Локальная модель вернула план обычным текстом. Извлечено полноценных задач: '+tasks.length+'.',tasks,artifact_title:'Текстовый план NEUROVERSE',artifact_content:source.slice(0,3500)};
+ return {summary:'Локальная модель вернула план обычным текстом. Извлечено проверяемых задач: '+tasks.length+'.',tasks,artifact_title:'Текстовый план NEUROVERSE',artifact_content:source.slice(0,3500)};
 }
 let agentAutonomous=false,agentAutoCycles=0,agentAutoTimer=null;
 const AGENT_AUTO_MAX_CYCLES=3;
