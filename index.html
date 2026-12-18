@@ -378,7 +378,7 @@ function recordAgentCycleOutcome(cycleCompleted,codeGenerationCompleted,reason='
  const outcome=cycleCompleted?(codeGenerationCompleted?'success':'partial'):'failed';
  model.observedCycles=(Number(model.observedCycles)||0)+1;
  if(outcome==='success'){model.successfulCycles=(Number(model.successfulCycles)||0)+1;model.consecutiveFailures=0;}
- else if(outcome==='partial'){model.partialCycles=(Number(model.partialCycles)||0)+1;model.consecutiveFailures=0;}
+ else if(outcome==='partial'){model.partialCycles=(Number(model.partialCycles)||0)+1;model.consecutiveFailures=(Number(model.consecutiveFailures)||0)+1;}
  else{model.failedCycles=(Number(model.failedCycles)||0)+1;model.consecutiveFailures=(Number(model.consecutiveFailures)||0)+1;}
  const learn=(key,passed)=>{const previous=Number(model.capabilities[key]);model.capabilities[key]=Math.max(0,Math.min(1,(Number.isFinite(previous)?previous:.2)*.85+(passed?1:0)*.15));};
  learn('planning',cycleCompleted);
@@ -392,8 +392,8 @@ function recordAgentCycleOutcome(cycleCompleted,codeGenerationCompleted,reason='
 }
 function agentSelfModelSummary(){
  const m=agentMemory.selfModel||agentSelfModelDefaults;
- const total=Math.max(1,Number(m.observedCycles)||0);
- return {observedCycles:Number(m.observedCycles)||0,successRate:Number(((Number(m.successfulCycles)||0)/total).toFixed(2)),consecutiveFailures:Number(m.consecutiveFailures)||0,lastOutcome:m.lastOutcome||'not-yet-evaluated',capabilities:m.capabilities||agentSelfModelDefaults.capabilities,recentOutcomes:(m.recentOutcomes||[]).slice(-3).map(x=>x.outcome)};
+ const observed=Number(m.observedCycles)||0;
+ return {observedCycles:observed,successRate:observed?Number(((Number(m.successfulCycles)||0)/observed).toFixed(2)):null,consecutiveFailures:Number(m.consecutiveFailures)||0,lastOutcome:m.lastOutcome||'not-yet-evaluated',capabilities:m.capabilities||agentSelfModelDefaults.capabilities,recentOutcomes:(m.recentOutcomes||[]).slice(-3).map(x=>x.outcome)};
 }
 function agentLog(title,detail){agentMemory.log.unshift({title,detail,at:new Date().toLocaleString('ru-RU')});agentMemory.log=agentMemory.log.slice(0,40);saveAgentMemory();renderAgentMemory()}
 function renderAgentMemory(){
@@ -1015,6 +1015,10 @@ function cleanAgentTextLine(value){
   .replace(/\s+/g,' ')
   .trim();
 }
+function isAgentMetaTask(task){
+ const text=String((task&&task.title)||'')+' '+String((task&&task.detail)||'');
+ return /(?:учитывай собственн|самооценк|оценк[уы] надёжност|серия сбоев|подряд неудач|успешных полных циклов|последний исход|необязательное направление пользователя|выбери диагностическ[ийое]+ эксперимент|повторяй прежнюю генерац)/i.test(text);
+}
 function parseAgentPlanText(raw){
  const lines=String(raw||'').replace(/\r/g,'').split('\n').map(x=>x.trim()).filter(Boolean);
  const starts=[];
@@ -1032,7 +1036,9 @@ function parseAgentPlanText(raw){
   if(['и','или','для','с','со','на','в','во','по','к','ко','о','об','от','из','у','а','но'].includes(lastWord))continue;
   if(/\b(?:разработк|внезапн|реализац|создан|анализ)[а-яё]*$/i.test(detail||title))continue;
   if(!detail&&title.split(/\s+/).length<3)continue;
-  tasks.push({title,detail:detail||title,priority:tasks.length===0?'high':'normal'});
+  const candidate={title,detail:detail||title,priority:tasks.length===0?'high':'normal'};
+  if(isAgentMetaTask(candidate))continue;
+  tasks.push(candidate);
  }
  if(!tasks.length)return null;
  const content=lines.map(cleanAgentTextLine).filter(Boolean).join('\n').slice(0,3500);
@@ -1041,7 +1047,7 @@ function parseAgentPlanText(raw){
 let agentAutonomous=false,agentAutoCycles=0,agentAutoTimer=null;
 const AGENT_AUTO_MAX_CYCLES=3;
 function chooseAutonomousGoal(userFocus){
- const pending=agentMemory.tasks.filter(t=>t&&t.status==='planned'&&(Number(t.failedAttempts)||0)<3&&(!t.retryAfter||!Number.isFinite(Date.parse(t.retryAfter))||Date.parse(t.retryAfter)<=Date.now())).sort((a,b)=>(({high:0,normal:1,low:2}[a.priority]??1)+(Number(a.failedAttempts)||0)*1.5)-(({high:0,normal:1,low:2}[b.priority]??1)+(Number(b.failedAttempts)||0)*1.5));
+ const pending=agentMemory.tasks.filter(t=>t&&t.status==='planned'&&!isAgentMetaTask(t)&&(Number(t.failedAttempts)||0)<3&&(!t.retryAfter||!Number.isFinite(Date.parse(t.retryAfter))||Date.parse(t.retryAfter)<=Date.now())).sort((a,b)=>(({high:0,normal:1,low:2}[a.priority]??1)+(Number(a.failedAttempts)||0)*1.5)-(({high:0,normal:1,low:2}[b.priority]??1)+(Number(b.failedAttempts)||0)*1.5));
  const mean=signalNodes.reduce((sum,n)=>sum+(Number(n.a)||0),0)/signalNodes.length;
  const active=signalNodes.filter(n=>(Number(n.a)||0)>=.1).length;
  const last=agentMemory.signalHistory[agentMemory.signalHistory.length-1];
@@ -1057,7 +1063,7 @@ function chooseAutonomousGoal(userFocus){
      : 'Самостоятельно оцени телеметрию, историю сигналов и результаты предыдущих циклов; выбери наиболее полезную следующую задачу NEUROVERSE.';
  if(last)goal+=' Учти обратную связь прошлого сигнала: средняя активность '+Number(last.meanActivity||0).toFixed(3)+', изменение '+Number(last.activityDelta||0).toFixed(3)+'.';
  const self=agentSelfModelSummary();
- goal+=' Учитывай собственную оценку надёжности: успешных полных циклов '+Math.round(self.successRate*100)+'%, подряд неудач '+self.consecutiveFailures+', последний исход '+self.lastOutcome+'. Если есть серия сбоев, сначала выбери диагностический эксперимент, а не повторяй прежнюю генерацию.';
+ goal+=' Учитывай собственную оценку надёжности: '+(self.successRate===null?'полных циклов пока недостаточно для оценки':('успешных полных циклов '+Math.round(self.successRate*100)+'%'))+', незавершённых/неудачных циклов подряд '+self.consecutiveFailures+', последний исход '+self.lastOutcome+'. Если есть серия сбоев, сначала выбери диагностический эксперимент, а не повторяй прежнюю генерацию.';
  if(userFocus)goal+=' Необязательное направление пользователя (не готовое задание): '+userFocus.slice(0,300)+'. Самостоятельно определи конкретную цель.';
  return {goal,selectedTask:selected};
 }
