@@ -1130,18 +1130,29 @@ window.__nvStartAgent=async()=>{
    {role:'user',content:'Цель сессии: '+String(goal).slice(0,500)+'\n\nКраткая телеметрия: '+JSON.stringify({neuronCount:signalNodes.length,connections:signalEdges.length,meanActivity:Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(3)),activeNodes:signalNodes.map((n,i)=>({id:i,a:Number(n.a.toFixed(2))})).filter(n=>n.a>0.15).sort((a,b)=>b.a-a.a).slice(0,8),cycles,region:document.querySelector("#regionBadge")?.textContent||"ОБЗОР"})+'\n\nКраткая память: '+JSON.stringify(memoryBrief)}
   ];
   agentLog('Размер контекста модели','План: '+agentMessages.reduce((sum,m)=>sum+String(m.content||'').length,0)+' символов; лимит ответа 420 токенов.');
-  const completion=await createLocalCompletion({messages:agentMessages,temperature:0.15,max_tokens:420});
-  if(agentPaused)throw new Error('Работа приостановлена. Результат не сохранён.');
-  let raw=completion.choices?.[0]?.message?.content||'';
-  let plan=parseAgentPlan(raw);
-  if(!plan){
-   agentLog('План модели не прошёл проверку','Ответ не является одним JSON-объектом или содержит повторяющиеся ключи. План не будет сохранён.');
-   const planRepair=await createLocalCompletion({messages:[
-    {role:'system',content:'Верни только один валидный JSON-объект без Markdown. Схема: {"summary":"...","tasks":[],"artifact_title":"...","artifact_content":"..."}. Не включай neural_signal. Не дублируй ключи. Не пиши код или текст вне JSON.'},
-    {role:'user',content:'Составь краткий план для цели: '+goal+'. Телеметрия: '+JSON.stringify({meanActivity:Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(3)),cycles,connections:signalEdges.length})}
-   ],temperature:0,max_tokens:320});
-   raw=planRepair.choices?.[0]?.message?.content||'';
+  let raw='',plan=null,modelUnavailable=false;
+  try{
+   const completion=await createLocalCompletion({messages:agentMessages,temperature:0.15,max_tokens:420});
+   raw=completion.choices?.[0]?.message?.content||'';
    plan=parseAgentPlan(raw);
+  }catch(modelError){
+   modelUnavailable=true;
+   agentLog('План модели недоступен','Локальный вывод остановлен: '+String(modelError&&modelError.message||modelError).slice(0,350)+' · дальнейшие обращения к модели в этом цикле пропускаются; будет использован анализ по телеметрии.');
+  }
+  if(agentPaused)throw new Error('Работа приостановлена. Результат не сохранён.');
+  if(!plan&&!modelUnavailable){
+   agentLog('План модели не прошёл проверку','Ответ не является одним JSON-объектом или содержит повторяющиеся ключи. Выполняется одна попытка исправления формата.');
+   try{
+    const planRepair=await createLocalCompletion({messages:[
+     {role:'system',content:'Верни только один валидный JSON-объект без Markdown. Схема: {"summary":"...","tasks":[],"artifact_title":"...","artifact_content":"..."}. Не включай neural_signal. Не дублируй ключи. Не пиши код или текст вне JSON.'},
+     {role:'user',content:'Составь краткий план для цели: '+goal+'. Телеметрия: '+JSON.stringify({meanActivity:Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(3)),cycles,connections:signalEdges.length})}
+    ],temperature:0,max_tokens:320});
+    raw=planRepair.choices?.[0]?.message?.content||'';
+    plan=parseAgentPlan(raw);
+   }catch(repairError){
+    modelUnavailable=true;
+    agentLog('Исправление плана остановлено','Локальная модель недоступна: '+String(repairError&&repairError.message||repairError).slice(0,300));
+   }
   }
   if(!plan){
    const excerpt=String(raw||'').trim().slice(0,1800);
@@ -1188,9 +1199,19 @@ window.__nvStartAgent=async()=>{
    {role:'system',content:'Ты формируешь только управляющий сигнал для программной сети из 64 узлов. Верни один JSON-объект и ничего больше: {"targets":[2,7,11],"intensity":0.55,"reason":"краткая причина"}. targets — ровно 3–5 уникальных целых чисел от 0 до 63. intensity — число от 0.1 до 1.0. reason — короткая строка. Запрещены Markdown, Python, код, дополнительные ключи и повторяющиеся ключи.'},
    {role:'user',content:'Выбери 3–5 узлов по краткой телеметрии. Средняя активность: '+Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(2))+'. Наиболее активные узлы: '+JSON.stringify(signalNodes.map((n,i)=>({id:i,a:Number(n.a.toFixed(2))})).filter(n=>n.a>0.1).sort((a,b)=>b.a-a.a).slice(0,10))+'. Число циклов: '+cycles+'. Верни только JSON-сигнал.'}
   ];
-  let signalCompletion=await createLocalCompletion({messages:signalMessages,temperature:0,max_tokens:100});
+  let signalRaw='';
+  if(!modelUnavailable){
+   try{
+    const signalCompletion=await createLocalCompletion({messages:signalMessages,temperature:0,max_tokens:100});
+    signalRaw=signalCompletion.choices?.[0]?.message?.content||'';
+   }catch(signalModelError){
+    modelUnavailable=true;
+    agentLog('Сигнал модели недоступен','Локальная генерация сигнала прекращена: '+String(signalModelError&&signalModelError.message||signalModelError).slice(0,300)+' · используется безопасный сигнал по телеметрии.');
+   }
+  }else{
+   agentLog('Сигнал модели пропущен','Движок уже признан недоступным в этом цикле; повторный вызов не выполняется.');
+  }
   if(agentPaused)throw new Error('Работа приостановлена. Результат не сохранён.');
-  let signalRaw=signalCompletion.choices?.[0]?.message?.content||'';
   let signalObject=parseStrictJsonObject(signalRaw);
   let signalError=signalObject?validateSignal({neural_signal:signalObject}):'ответ не является чистым JSON или содержит повторяющиеся ключи';
   if(signalError){
