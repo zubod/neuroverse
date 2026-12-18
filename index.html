@@ -588,27 +588,35 @@ async function loadLocalAgentModel(){
   setAgentStatus('Проверяю WebGPU и возможность создать вычислительное устройство…');
   const adapterAttempts=[];
   let adapter=null;
-  for(const options of [{powerPreference:'low-power'},{powerPreference:'high-performance'},undefined]){
+  // iOS Safari can temporarily return null while its GPU process is waking up
+  // or recovering. Retry with a short backoff instead of exhausting requests
+  // immediately with several preferences.
+  const adapterOptions=[
+   undefined,
+   {powerPreference:'low-power'},
+   undefined,
+   {powerPreference:'high-performance'},
+   undefined
+  ];
+  for(let i=0;i<adapterOptions.length;i++){
+   const options=adapterOptions[i];
+   if(i>0)await new Promise(resolve=>setTimeout(resolve,350*i));
    try{
     adapter=options?await navigator.gpu.requestAdapter(options):await navigator.gpu.requestAdapter();
-    adapterAttempts.push((options?.powerPreference||'default')+': '+(adapter?'adapter найден':'adapter=null'));
+    adapterAttempts.push((options?.powerPreference||'default')+' #'+(i+1)+': '+(adapter?'adapter найден':'adapter=null'));
    }catch(error){
-    adapterAttempts.push((options?.powerPreference||'default')+': '+describeGpuError(error).slice(0,420));
+    adapterAttempts.push((options?.powerPreference||'default')+' #'+(i+1)+': '+describeGpuError(error).slice(0,420));
    }
    if(adapter)break;
   }
-  let deviceProbe='не выполнен: адаптер не получен';
-  if(adapter){
-   try{
-    const probeDevice=await adapter.requestDevice();
-    deviceProbe='успешно; maxBufferSize='+String(probeDevice.limits?.maxBufferSize||'н/д')+
-     '; maxStorageBufferBindingSize='+String(probeDevice.limits?.maxStorageBufferBindingSize||'н/д');
-    probeDevice.destroy();
-   }catch(error){
-    deviceProbe='ОШИБКА: '+describeGpuError(error).slice(0,1000);
-   }
+  if(!adapter){
+   const detail='WebGPU requestAdapter вернул null после '+adapterOptions.length+' попыток ('+adapterAttempts.join(' || ')+'). Safari сейчас не предоставляет GPU-контекст этой вкладке. Закрой другие вкладки с 3D/WebGPU, перезагрузи страницу и повтори запуск. Локальная память и результаты не затронуты.';
+   agentLog('GPU временно недоступен',detail);
+   throw new Error(detail);
   }
-  agentLog('Диагностика WebGPU','Адаптер: '+(adapter?'получен':'не получен')+'; попытки: '+adapterAttempts.join(' || ')+'; requestDevice: '+deviceProbe);
+  // Do not call adapter.requestDevice() as a preflight: creating and destroying
+  // a throwaway device can compete with WebLLM for scarce iOS Safari GPU resources.
+  agentLog('Диагностика WebGPU','Адаптер получен после '+adapterAttempts.length+' попытки(ок): '+adapterAttempts.join(' || ')+'. Проверочный requestDevice пропущен — устройство создаст непосредственно WebLLM.');
   setAgentConnection('ЗАГРУЗКА МОДЕЛИ');
   setAgentStatus('Проверка WebGPU завершена. Запускаю локальный WebLLM; если он завершится ошибкой, сохраню подробности этапа.');
   const webllm=await import('https://esm.run/@mlc-ai/web-llm');
