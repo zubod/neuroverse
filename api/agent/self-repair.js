@@ -127,12 +127,21 @@ function applyPatches(source, patches) {
   }
   return output;
 }
+async function getBackup(path, headers) {
+  if (typeof path !== "string" || !path.startsWith(BACKUP_DIR + "/") || !/^[a-zA-Z0-9._/-]+\\.html$/.test(path) || path.includes("..")) {
+    throw new Error("Недопустимый путь резервной копии.");
+  }
+  const url = "https://api.github.com/repos/" + OWNER + "/" + REPO + "/contents/" + path + "?ref=" + TARGET_BRANCH;
+  const data = await githubJson(url, { headers });
+  const html = Buffer.from(data.content || "", "base64").toString("utf8");
+  validateHtml(html);
+  return { html, path, sha: data.sha };
+}
 export default async function handler(req, res) {
-  if (req.method !== "POST") {
-    res.setHeader("Allow", "POST");
+  if (!["GET", "POST"].includes(req.method)) {
+    res.setHeader("Allow", "GET, POST");
     return send(res, 405, { ok: false, error: "Method not allowed." });
   }
-  if (!sameOrigin(req)) return send(res, 403, { ok: false, error: "Origin rejected." });
   const authSecret = process.env.AGENT_PUBLISH_SECRET;
   const githubToken = process.env.GH_AUTO_PUBLISH_TOKEN;
   if (!authSecret || authSecret.length < 32 || !githubToken) {
@@ -140,34 +149,48 @@ export default async function handler(req, res) {
   }
   if (!isAuthenticated(req, authSecret)) return send(res, 401, { ok: false, error: "Authentication required." });
   try {
+    const headers = githubHeaders(githubToken);
+    if (req.method === "GET") {
+      const current = await getMainIndex(headers);
+      return send(res, 200, { ok: true, branch: TARGET_BRANCH, path: INDEX_PATH, sha: current.sha, source: current.html });
+    }
+    if (!sameOrigin(req)) return send(res, 403, { ok: false, error: "Origin rejected." });
     const body = req.body || {};
     if (typeof body.expectedSha !== "string" || !/^[a-f0-9]{40}$/i.test(body.expectedSha)) {
       return send(res, 400, { ok: false, error: "Требуется SHA исходного index.html для защиты от конкурентной записи." });
     }
-    const headers = githubHeaders(githubToken);
     const current = await getMainIndex(headers);
     if (current.sha !== body.expectedSha) {
       return send(res, 409, { ok: false, error: "Основной index.html изменился после чтения. Кандидат отклонён; обнови исходник и повтори цикл.", currentSha: current.sha });
     }
-    const candidate = applyPatches(current.html, body.patches);
+    let candidate;
+    let operation = "patch";
+    if (body.action === "restore") {
+      const backup = await getBackup(body.backupPath, headers);
+      candidate = backup.html;
+      operation = "restore";
+    } else {
+      candidate = applyPatches(current.html, body.patches);
+    }
     const validation = validateHtml(candidate);
     const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
     const backupPath = BACKUP_DIR + "/index-" + timestamp + "-" + current.sha.slice(0, 12) + ".html";
     const backup = await putFile(
       backupPath,
       current.html,
-      "NEUROVERSE: backup main index before verified self-repair",
+      "NEUROVERSE: backup main index before " + operation,
       headers
     );
     const saved = await putFile(
       INDEX_PATH,
       candidate,
-      "NEUROVERSE: apply verified self-repair to main",
+      operation === "restore" ? "NEUROVERSE: restore main index from verified backup" : "NEUROVERSE: apply verified self-repair to main",
       headers,
       current.sha
     );
     return send(res, 200, {
       ok: true,
+      operation,
       branch: TARGET_BRANCH,
       path: INDEX_PATH,
       commit: saved.commit && saved.commit.sha,
