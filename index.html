@@ -708,15 +708,17 @@ async function generateAutonomousWorkshopCode(goal,plan,memoryBrief){
  const selection=chooseWorkshopDirection(goal,plan,memoryBrief);
  const direction=selection.direction;
  const recent=Array.isArray(agentWorkshop.directionHistory)?agentWorkshop.directionHistory:[];
- const taskText=(Array.isArray(plan.tasks)?plan.tasks:[]).map(t=>String(t.title||'')+': '+String(t.detail||'')).join('\n').slice(0,900);
+ const taskText=(Array.isArray(plan.tasks)?plan.tasks:[]).map(t=>String(t.title||'')+': '+String(t.detail||'')).join('\n').slice(0,520);
  const system='Ты автономный JavaScript-разработчик NEUROVERSE. Напиши небольшой законченный JavaScript-модуль для направления: '+direction+'. Верни ТОЛЬКО исходный код JavaScript, без JSON, без Markdown, без тройных обратных кавычек и без пояснений. Первая строка строго: export function assessImprovement(input = {}) {. Единственный экспорт — эта функция. Она возвращает {status,checks,recommendation}. checks — ровно три объекта с name и boolean pass: goal-present, bounded-memory, safe-output. Для непустой строки input.goal и массива input.memory длиной до 100 status ready-for-review, иначе needs-work. safe-output проверяет сериализуемость результата и длину до 8192 символов. Добавь небольшую полезную доменную проверку для направления '+direction+'. Не используй import, fetch, XMLHttpRequest, WebSocket, document, window, localStorage, sessionStorage, eval, Function, globalThis, process, require, Worker, WebAssembly, таймеры, HTML/script-теги, сеть, DOM или хранилища. Не используй new Function. До 80 строк. Не добавляй других экспортов.';
- const user='Цель: '+String(goal).slice(0,260)+'\nКраткий анализ: '+String(plan.summary||'').slice(0,450)+'\nЗадачи: '+taskText+'\nНедавние результаты: '+JSON.stringify(memoryBrief.recentWorkshopResults||[]).slice(0,350)+'\nСоздай компактный, законченный и проверяемый модуль. Выводи только JavaScript-код.';
+ const user='Цель: '+String(goal).slice(0,200)+'\nАнализ: '+String(plan.summary||'').slice(0,300)+'\nЗадачи: '+taskText+'\nНедавние результаты: '+JSON.stringify(memoryBrief.recentWorkshopResults||[]).slice(0,180)+'\nСоздай компактный проверяемый модуль. Только JavaScript-код.';
  let lastError='',lastRaw='',accepted=null;
  for(let attempt=1;attempt<=3;attempt++){
-  const prompt=attempt===1?user:user+'\n\nПредыдущий ответ:\n'+lastRaw.slice(0,4200)+'\n\nИсправь исходник. Ошибка проверки: '+lastError+'. Верни только полный JavaScript-код, начиная с export function assessImprovement(input = {}) {';
+  const repairContext=lastRaw.slice(0,900);
+  const prompt=attempt===1?user:user+'\\n\\nФрагмент предыдущего ответа (не копируй его целиком):\\n'+repairContext+'\\n\\nОшибка проверки: '+lastError.slice(0,240)+'. Исправь её и верни полный компактный JavaScript-код, начиная с export function assessImprovement(input = {}) {';
+  agentLog('Размер запроса генерации кода','Попытка '+attempt+'/3 · '+(system.length+prompt.length)+' символов входного текста · предыдущий ответ ограничен 900 символами.');
   let result;
   try{
-   result=await createLocalCompletion({messages:[{role:'system',content:system},{role:'user',content:prompt}],temperature:attempt===1?0.1:0,max_tokens:850});
+   result=await createLocalCompletion({messages:[{role:'system',content:system},{role:'user',content:prompt}],temperature:attempt===1?0.1:0,max_tokens:650});
    lastRaw=String(result?.choices?.[0]?.message?.content||result?.text||'').trim();
   }catch(modelError){
    lastError=String(modelError&&modelError.message||modelError).slice(0,500);
