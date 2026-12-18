@@ -518,7 +518,7 @@ $('#labImprove').onclick=async()=>{
      '  result.status = result.checks.every(check => check.pass) ? "ready-for-review" : "needs-work";',
      '  return result;',
      '}'
-    ].join('\\n');
+    ].join('\n');
     validateCandidateForServer(candidate);
     const test=await runLabTest(candidate);
     if(!test.ok)throw new Error('Изолированная копия: '+test.message);
@@ -655,7 +655,7 @@ async function generateAutonomousWorkshopCode(goal,plan,memoryBrief){
     '  result.status = result.checks.every(check => check.pass) ? "ready-for-review" : "needs-work";',
     '  return result;',
     '}'
-   ].join('\\n');
+   ].join('\n');
    temporaryCopy=code;
    validateCandidateForServer(temporaryCopy);
    const test=await runLabTest(temporaryCopy);
