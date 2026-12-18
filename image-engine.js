@@ -83,7 +83,7 @@ function startMobileCooldown() {
       setStatus("Бесплатный лимит: следующая генерация будет доступна через " + remaining + " сек. Не закрывай страницу, пока загружается изображение.");
       setTimeout(tick, 1000);
     } else {
-      generateButton.disabled = false;
+      generateButton.disabled = generating;
       setStatus("Можно создавать следующее изображение. Бесплатный режим ограничен одним запросом примерно за 45 секунд на IP.");
     }
   };
@@ -134,7 +134,7 @@ async function loadModel() {
   setReady(false);
   setStatus("Проверяю совместимость видеокарты с моделью…", 3);
   try {
-    const { DiffusionPipeline, Generator } = await import("https://cdn.jsdelivr.net/npm/@huggingface/diffusers@0.0.1-preview.2");
+    const { DiffusionPipeline, Generator } = await import("https://cdn.jsdelivr.net/npm/@huggingface/diffusers@0.0.1-preview.1");
     const availability = await DiffusionPipeline.checkAvailability(MODEL_ID);
     if (!availability.ok) throw new Error(availability.reason || "Это устройство не поддерживает выбранную модель.");
     setStatus("Совместимость подтверждена. Загружаю модель; потребуется около 3,9 ГБ трафика…", 8);
