@@ -661,19 +661,34 @@ $('#agentStart').onclick=async()=>{
    recentSignals:agentMemory.signalHistory.slice(-5),
    previousCycles:agentMemory.cycles
   };
-  const completion=await createLocalCompletion({
-   messages:[
-    {role:'system',content:'Ты — вычислительное ядро NEUROVERSE, управляющее программной моделью нейронной сети из 64 узлов. Проанализируй телеметрию сети и верни только корректный JSON без Markdown по схеме: {"summary":"краткий итог анализа","tasks":[{"title":"задача","detail":"что сделать","priority":"high|normal|low"}],"artifact_title":"название результата","artifact_content":"план и выводы","neural_signal":{"targets":[0,1,2],"intensity":0.65,"reason":"краткое объяснение"}}. В neural_signal.targets укажи от 3 до 12 индексов нейронов от 0 до 63, которым следует передать импульс; intensity от 0.1 до 1.0. Сигнал должен быть осмысленным относительно телеметрии и цели. Это только безопасная визуальная симуляция: не заявляй о биологическом сознании. До 4 задач. Учитывай память и текущее состояние сети.'},
-    {role:'user',content:'Цель сессии: '+goal+'\n\nТелеметрия сети: '+JSON.stringify({neurons:signalNodes.map((n,i)=>({id:i,layer:n.layer,activity:Number(n.a.toFixed(3))})),connections:signalEdges.length,meanActivity:Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(3)),cycles,region:document.querySelector("#regionBadge")?.textContent||"ОБЗОР"})+'\n\nЛокальная память: '+JSON.stringify(memoryBrief)}
-   ],
-   temperature:0.35,
-   max_tokens:900
-  });
+  const agentMessages=[
+   {role:'system',content:'Ты — вычислительное ядро NEUROVERSE, управляющее программной моделью нейронной сети из 64 узлов. Верни ровно один JSON-объект без Markdown и пояснений по схеме: {"summary":"краткий итог анализа","tasks":[{"title":"задача","detail":"что сделать","priority":"high|normal|low"}],"artifact_title":"название результата","artifact_content":"план и выводы","neural_signal":{"targets":[0,1,2],"intensity":0.65,"reason":"краткое объяснение"}}. ОБЯЗАТЕЛЬНО включи neural_signal. targets — массив из 3–8 УНИКАЛЬНЫХ целых чисел от 0 до 63 включительно. intensity — JSON-число от 0.1 до 1.0 включительно. Не используй строки вместо чисел, null или дополнительные уровни вложенности. Сигнал осмысленно выбери по телеметрии. До 4 задач. Это безопасная визуальная симуляция, не заявляй о биологическом сознании. Учитывай память и текущее состояние сети.'},
+   {role:'user',content:'Цель сессии: '+goal+'\\n\\nТелеметрия сети: '+JSON.stringify({neurons:signalNodes.map((n,i)=>({id:i,layer:n.layer,activity:Number(n.a.toFixed(3))})),connections:signalEdges.length,meanActivity:Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(3)),cycles,region:document.querySelector("#regionBadge")?.textContent||"ОБЗОР"})+'\\n\\nЛокальная память: '+JSON.stringify(memoryBrief)}
+  ];
+  const completion=await createLocalCompletion({messages:agentMessages,temperature:0.2,max_tokens:1200,response_format:{type:'json_object'}});
   if(agentPaused)throw new Error('Работа приостановлена. Результат не сохранён.');
-  const raw=completion.choices?.[0]?.message?.content||'Модель не вернула текст.';
-  const plan=parseAgentPlan(raw);
+  let raw=completion.choices?.[0]?.message?.content||'';
+  let plan=parseAgentPlan(raw);
+  const validateSignal=value=>{
+   const s=value&&value.neural_signal;
+   if(!s||!Array.isArray(s.targets)||s.targets.length<3||s.targets.length>12||new Set(s.targets).size!==s.targets.length||s.targets.some(n=>!Number.isInteger(n)||n<0||n>=signalNodes.length)||typeof s.intensity!=='number'||!Number.isFinite(s.intensity)||s.intensity<0.1||s.intensity>1)return false;
+   return true;
+  };
+  if(!validateSignal(plan)){
+   setAgentStatus('Модель вернула неполный JSON. Запрашиваю исправленный структурированный ответ…');
+   const repair=await createLocalCompletion({
+    messages:[
+     {role:'system',content:'Исправь JSON-ответ. Верни только один корректный JSON-объект. Обязательное поле neural_signal: {"targets":[0,1,2],"intensity":0.65,"reason":"..."}; targets — 3–8 уникальных целых чисел от 0 до 63, intensity — JSON-число от 0.1 до 1.0. Сохрани полезные summary, tasks и artifact из исходного ответа, если они есть. Никакого Markdown и текста вне JSON.'},
+     {role:'user',content:'Исходный ответ модели, который нужно исправить:\\n'+String(raw).slice(0,5000)+'\\n\\nЦель: '+goal+'\\nДоступны только индексы нейронов 0–63.'}
+    ],
+    temperature:0.1,max_tokens:1000,response_format:{type:'json_object'}
+   });
+   if(agentPaused)throw new Error('Работа приостановлена. Результат не сохранён.');
+   raw=repair.choices?.[0]?.message?.content||'';
+   plan=parseAgentPlan(raw);
+  }
+  if(!validateSignal(plan))throw new Error('Локальная модель дважды вернула сигнал вне заданной схемы. Цикл не сохранён; повтори запуск.');
   const neuralSignal=plan.neural_signal;
-  if(!neuralSignal||!Array.isArray(neuralSignal.targets)||neuralSignal.targets.length<3||neuralSignal.targets.length>12||!Number.isFinite(Number(neuralSignal.intensity))||Number(neuralSignal.intensity)<.1||Number(neuralSignal.intensity)>1||neuralSignal.targets.some(n=>!Number.isInteger(n)||n<0||n>=signalNodes.length))throw new Error('Ответ ИИ не прошёл проверку: нужен neural_signal с 3–12 корректными нейронами и intensity от 0.1 до 1.0. Цикл не сохранён.');
   applyCoreSignal(neuralSignal);
   const meanAfterSignal=Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(3));
   agentMemory.signalHistory.push({cycle:agentMemory.cycles+1,targets:[...new Set(neuralSignal.targets)],intensity:Number(neuralSignal.intensity),meanActivity:meanAfterSignal,reason:String(neuralSignal.reason||'').slice(0,240),summary:String(plan.summary||'').slice(0,500),at:new Date().toISOString()});
