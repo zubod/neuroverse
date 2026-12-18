@@ -729,10 +729,39 @@ function parseStrictJsonObject(raw){
  if(!clean||hasDuplicateJsonKeys(clean))return null;
  try{const value=JSON.parse(clean);return value&&typeof value==='object'&&!Array.isArray(value)?value:null}catch{return null}
 }
+function extractJsonObjectText(raw){
+ const text=String(raw||'').trim();
+ if(!text)return '';
+ let start=-1,depth=0,inString=false,escaped=false;
+ for(let i=0;i<text.length;i++){
+  const ch=text[i];
+  if(start<0){if(ch==='{'){start=i;depth=1;}continue;}
+  if(inString){
+   if(escaped){escaped=false;continue;}
+   if(ch==='\\'){escaped=true;continue;}
+   if(ch==='"'){inString=false;continue;}
+   continue;
+  }
+  if(ch==='"'){inString=true;continue;}
+  if(ch==='{')depth++;
+  else if(ch==='}'){
+   depth--;
+   if(depth===0)return text.slice(start,i+1);
+  }
+ }
+ return '';
+}
 function parseAgentPlan(raw){
- const value=parseStrictJsonObject(raw);
- if(!value)return null;
- return value;
+ const direct=parseStrictJsonObject(raw);
+ const candidate=direct||parseStrictJsonObject(extractJsonObjectText(raw));
+ if(!candidate)return null;
+ if(typeof candidate.summary!=='string'&&!Array.isArray(candidate.tasks)&&typeof candidate.artifact_content!=='string')return null;
+ return {
+  summary:String(candidate.summary||'').slice(0,1200),
+  tasks:Array.isArray(candidate.tasks)?candidate.tasks.filter(t=>t&&typeof t==='object'&&!Array.isArray(t)).slice(0,4):[],
+  artifact_title:String(candidate.artifact_title||'Анализ NEUROVERSE').slice(0,180),
+  artifact_content:String(candidate.artifact_content||candidate.summary||'').slice(0,5000)
+ };
 }
 $('#agentPause').onclick=()=>{agentPaused=true;setAgentStatus('Пауза включена. Текущий расчёт модели может завершиться, но результат не будет добавлен в память.')};
 $('#agentStart').onclick=async()=>{
@@ -768,7 +797,18 @@ $('#agentStart').onclick=async()=>{
    raw=planRepair.choices?.[0]?.message?.content||'';
    plan=parseAgentPlan(raw);
   }
-  if(!plan)throw new Error('Локальная модель не сформировала корректный JSON-план. Ничего не сохранено.');
+  if(!plan){
+   const excerpt=String(raw||'').trim().slice(0,900);
+   agentLog('План модели не прошёл проверку','Ответ не содержит извлекаемого JSON-объекта. Будет использован безопасный локальный план-заполнитель; исходный ответ: '+(excerpt||'[пустой ответ]'));
+   const plain=excerpt.replace(/^\x60{3}[\w-]*\s*/,'').replace(/\s*\x60{3}$/,'').trim();
+   const looksLikeCode=/\b(import|export|function|const|let|var|def|class|return|console\.|numpy|np\.)\b|\x60{3}/i.test(plain);
+   plan={
+    summary:looksLikeCode?'Модель вернула ответ не в формате плана; цикл продолжен с безопасным резервным анализом.':(plain||'Выполнен локальный анализ текущего состояния NEUROVERSE.'),
+    tasks:[],
+    artifact_title:'Резервный анализ NEUROVERSE',
+    artifact_content:looksLikeCode?'Исходный ответ модели не сохранён как план, поскольку он похож на код. Для продолжения использован безопасный локальный резервный план.':(plain||'План сформирован локальным резервным механизмом на основе доступной телеметрии.')
+   };
+  }
   const validateSignal=value=>{
    const signal=value&&value.neural_signal;
    if(!signal||typeof signal!=='object'||Array.isArray(signal))return 'отсутствует объект neural_signal';
