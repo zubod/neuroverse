@@ -283,10 +283,9 @@ function drawNet(){
  ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,r.width,r.height);
  edges.forEach(e=>{let a=nodes[e.a],b=nodes[e.b],ax=(.08+a.layer*.28)*r.width,ay=(.08+a.slot/15*.84)*r.height,bx=(.08+b.layer*.28)*r.width,by=(.08+b.slot/15*.84)*r.height;
   ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.strokeStyle='rgba(100,211,235,'+(0.12+(e.w||.3)*.42)+')';ctx.lineWidth=.6+(e.w||.3)*1.5;ctx.stroke();
-  if(running){let t=(signalClock*e.speed+e.phase)%1,px=ax+(bx-ax)*t,py=ay+(by-ay)*t,g=ctx.createRadialGradient(px,py,0,px,py,7);g.addColorStop(0,'rgba(235,255,255,1)');g.addColorStop(1,'rgba(70,220,255,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(px,py,7,0,Math.PI*2);ctx.fill();}
+  if(running){let t=(signalClock*e.speed+e.phase)%1,px=ax+(bx-ax)*t,py=ay+(by-ay)*t,g=ctx.createRadialGradient(px,py,0,px,py,7);g.addColorStop(0,'rgba(235,255,255,1)');g.addColorStop(1,'rgba(70,220,255,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(px,py,7,0,Math.PI*2);ctx.fill();if(e.aiStrength>0.025){let at=(signalClock*(e.speed*1.35)+e.aiPhase)%1,sx=ax+(bx-ax)*at,sy=ay+(by-ay)*at,glow=ctx.createRadialGradient(sx,sy,0,sx,sy,13);glow.addColorStop(0,'rgba(255,255,255,1)');glow.addColorStop(.28,'rgba(73,255,190,.98)');glow.addColorStop(1,'rgba(73,255,190,0)');ctx.fillStyle=glow;ctx.beginPath();ctx.arc(sx,sy,13,0,Math.PI*2);ctx.fill();e.aiStrength*=.997;}}
  });
- nodes.forEach(n=>{if(running)n.a*=.94;let x=(.08+n.layer*.28)*r.width,y=(.08+n.slot/15*.84)*r.height;ctx.beginPath();ctx.arc(x,y,2.2+n.a*4,0,Math.PI*2);ctx.fillStyle=n.a>.25?'#b9fbff':'#58718d';ctx.fill();});
- if(running&&Math.random()<.22){nodes[Math.floor(Math.random()*16)].a=1;cycles++;$('#cycles').textContent=cycles}
+ nodes.forEach(n=>{if(running)n.a*=.995;let x=(.08+n.layer*.28)*r.width,y=(.08+n.slot/15*.84)*r.height;ctx.beginPath();ctx.arc(x,y,2.2+n.a*4,0,Math.PI*2);ctx.fillStyle=n.a>.25?'#eaffff':n.a>.06?'#9cecff':'#58718d';ctx.fill();});
  requestAnimationFrame(drawNet);
 }
 drawNet();
@@ -295,7 +294,7 @@ function applyCoreSignal(signal={}){
  const intensity=Math.max(.15,Math.min(1,Number(signal.intensity)||.7));
  const valid=[...new Set(targets.map(Number).filter(n=>Number.isInteger(n)&&n>=0&&n<signalNodes.length))].slice(0,16);
  valid.forEach(index=>{signalNodes[index].a=Math.max(signalNodes[index].a,intensity);signalNodes[index].phase=signalClock+Math.random()*.12});
- signalEdges.forEach(edge=>{if(valid.includes(edge.a)||valid.includes(edge.b))edge.w=Math.max(.08,Math.min(1,(edge.w||.3)*.82+intensity*.18))});
+ signalEdges.forEach(edge=>{if(valid.includes(edge.a)||valid.includes(edge.b)){edge.w=Math.max(.08,Math.min(1,(edge.w||.3)*.72+intensity*.28));edge.aiStrength=Math.max(edge.aiStrength||0,intensity);edge.aiPhase=signalClock+Math.random()*.18;}});
  signalBoost=Math.max(signalBoost,intensity); 
  const count=Number($('#integratedSignals').textContent||0)+1;
  $('#integratedSignals').textContent=count;
