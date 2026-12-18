@@ -1170,7 +1170,7 @@ function parseAgentPlanText(raw){
   const split=segment.match(/^(.{8,150}?):\s*(?:[-–—]\s*)?([\s\S]*)$/);
   let title=cleanAgentTextLine(split?split[1]:segment).replace(/[:;,.!?]+$/,'').trim();
   let detail=cleanAgentTextLine(split?split[2]:'Выполнить этот шаг в изолированной среде, зафиксировать измеримый результат и сравнить его с предыдущим циклом.').slice(0,500);
-  title=title.replace(/^(?:самостоятельно|учитывай собственную оценку надёжности и)s+/i,'').trim();
+  title=title.replace(/^(?:самостоятельно|учитывай собственную оценку надёжности и)\s+/i,'').trim();
   if(title.length<12||title.length>140||detail.length<20||isAgentMetaTask({title,detail}))continue;
   const key=title.toLocaleLowerCase('ru-RU').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
   if(!key||seen.has(key))continue;
