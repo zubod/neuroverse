@@ -161,7 +161,7 @@ for(let i=0;i<64;i++){
 for(let i=0;i<64;i++){
  const layer=Math.floor(i/16);
  if(layer<3){
-  for(let k=0;k<3;k++){
+  for(let k=0;k<4;k++){
    const targetLayer=layer+1;
    const targetSlot=(i*7+k*5+Math.floor(Math.random()*16))%16;
    const j=targetLayer*16+targetSlot;
