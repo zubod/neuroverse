@@ -3,46 +3,41 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#080d18"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEUROVERSE — мозг в 3D</title>
+<title>NEUROVERSE — автономная локальная система</title>
 <style>
 :root{color-scheme:dark;--bg:#080d18;--panel:#101a2b;--panel2:#0c1422;--line:#25364d;--cyan:#76e8f4;--violet:#a99aff;--muted:#91a2ba;--text:#eef5ff;--safe:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 50% 0%,#172b42 0,#080d18 55%);color:var(--text);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100dvh;padding-bottom:calc(76px + var(--safe))}
 button,input{font:inherit}button{color:inherit}.app{max-width:760px;margin:auto;padding:0 16px}.top{height:62px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10;background:#080d18dc;backdrop-filter:blur(18px);margin:0 -16px;padding:0 18px;border-bottom:1px solid #25364d88}.logo{font-size:15px;font-weight:900;letter-spacing:.18em}.logo span{color:var(--cyan)}.live{font-size:11px;color:#8ce5d2;display:flex;align-items:center;gap:7px}.dot{width:7px;height:7px;border-radius:50%;background:#56e3bb;box-shadow:0 0 12px #56e3bb}
 .hero{padding:20px 0 14px}.eyebrow{font-size:10px;letter-spacing:.2em;color:var(--cyan);text-transform:uppercase}.hero h1{font-size:clamp(28px,8vw,40px);line-height:1.04;margin:7px 0 8px;letter-spacing:-.04em}.hero p{color:var(--muted);font-size:13px;margin:0;max-width:520px}
-.card{background:linear-gradient(155deg,#121f32f5,#0d1625f7);border:1px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:0 16px 45px #0003;margin:14px 0}.model-card{position:relative}.model-head{display:flex;justify-content:space-between;align-items:center;padding:15px 16px 10px}.kicker{font-size:11px;font-weight:800;letter-spacing:.12em}.model-state{font-size:10px;color:#9be7e9}.viewport{height:min(56vh,430px);min-height:310px;position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 48%,#203a55 0,#101d30 48%,#0b1422 78%);touch-action:none}#brain3d{width:100%;height:100%;display:block;touch-action:none}#brainSignals{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}.fallback{display:none;position:absolute;inset:0;align-items:center;justify-content:center;text-align:center;padding:24px;color:var(--muted);font-size:13px}.fallback svg{width:min(90%,340px);height:auto}.viewport.failed .fallback{display:flex}.viewport.failed #brain3d{display:none}.model-caption{position:absolute;left:14px;right:14px;bottom:12px;display:flex;justify-content:space-between;gap:10px;pointer-events:none;color:#b8c8d8;font-size:10px;text-shadow:0 1px 5px #000}.toolrow{display:flex;gap:8px;padding:12px 14px;border-top:1px solid #26384e;overflow:auto}.pill,.action{border:1px solid #344b65;background:#14253a;border-radius:12px;padding:9px 12px;font-size:12px;white-space:nowrap;cursor:pointer}.pill.active,.action.primary{background:#123a49;border-color:#3e9bac;color:#bffaff}.regions{display:flex;gap:8px;padding:0 14px 14px;overflow:auto}.region{border:1px solid #30445e;border-radius:99px;background:#0d1929;color:#b9c9dc;padding:8px 12px;font-size:11px;white-space:nowrap}.region.active{border-color:var(--cyan);color:var(--cyan)}
+.card{background:linear-gradient(155deg,#121f32f5,#0d1625f7);border:1px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:0 16px 45px #0003;margin:14px 0}.pill,.action{border:1px solid #344b65;background:#14253a;border-radius:12px;padding:9px 12px;font-size:12px;white-space:nowrap;cursor:pointer}.action.primary{background:#123a49;border-color:#3e9bac;color:#bffaff}
 .section-title{display:flex;justify-content:space-between;align-items:center;padding:17px 17px 0}.section-title h2{font-size:16px;margin:0}.section-title span{font-size:10px;color:var(--muted)}.info{padding:12px 17px 17px}.info h3{margin:3px 0 6px;font-size:20px}.info p{margin:0;color:var(--muted);font-size:13px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}.stat{background:#0b1524;border:1px solid #24364b;border-radius:12px;padding:10px}.stat b{display:block;font-size:17px;color:#d9faff}.stat small{color:var(--muted);font-size:10px}
-.nav{position:fixed;z-index:20;bottom:0;left:0;right:0;padding:8px 8px calc(8px + var(--safe));background:#08101ded;border-top:1px solid #28394e;backdrop-filter:blur(20px);display:grid;grid-template-columns:repeat(5,1fr);gap:2px}.nav button{background:transparent;border:0;border-radius:12px;padding:7px 2px;color:#879ab3;font-size:10px;display:grid;justify-items:center;gap:3px}.nav button b{font-size:19px;font-weight:500}.nav button.active{color:var(--cyan);background:#14304488}
+.nav{position:fixed;z-index:20;bottom:0;left:0;right:0;padding:8px 8px calc(8px + var(--safe));background:#08101ded;border-top:1px solid #28394e;backdrop-filter:blur(20px);display:grid;grid-template-columns:repeat(4,1fr);gap:2px}.nav button{background:transparent;border:0;border-radius:12px;padding:7px 2px;color:#879ab3;font-size:10px;display:grid;justify-items:center;gap:3px}.nav button b{font-size:19px;font-weight:500}.nav button.active{color:var(--cyan);background:#14304488}
 .page{display:none}.page.active{display:block}.page-head{padding:20px 2px 4px}.page-head h2{font-size:27px;margin:4px 0}.page-head p{font-size:13px;color:var(--muted);margin:0}
-.chatlog{padding:15px;display:flex;flex-direction:column;gap:10px;min-height:220px;max-height:46vh;overflow:auto}.bubble{max-width:90%;padding:11px 13px;border-radius:15px;background:#17283d;font-size:13px}.bubble.user{align-self:flex-end;background:#164153}.compose{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}.compose input,.field{flex:1;min-width:0;background:#091321;border:1px solid #30445d;border-radius:12px;padding:11px;color:white;outline:none}.compose button{border:0;border-radius:12px;background:#155064;padding:0 15px;color:#d7fbff}
+.compose{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}.compose input,.field{flex:1;min-width:0;background:#091321;border:1px solid #30445d;border-radius:12px;padding:11px;color:white;outline:none}.compose button{border:0;border-radius:12px;background:#155064;padding:0 15px;color:#d7fbff}
+
 .sandbox-log-item{display:block}.sandbox-log-item b{display:block;color:#d9faff;margin-bottom:3px}.sandbox-log-item small{color:var(--muted)}.network{height:240px;width:100%;display:block;background:radial-gradient(ellipse,#142b43,#0a1422)}.network-controls{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 16px}.note{font-size:12px;color:var(--muted);padding:0 16px 16px}.list{padding:10px 16px 16px;display:grid;gap:8px}.item{background:#0b1524;border:1px solid #25384e;border-radius:12px;padding:12px;font-size:13px;display:flex;justify-content:space-between;gap:10px;align-items:center}.item small{display:block;color:var(--muted);font-size:11px}.item button{border:0;background:transparent;color:#ff9eae}
 .admin-box{padding:16px}.admin-box p{color:var(--muted);font-size:13px}.warning{border:1px solid #66532b;background:#2b2414;color:#f5d99a;padding:12px;border-radius:12px;font-size:12px}
 footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
-@media(min-width:700px){body{padding-bottom:30px}.app{padding:0 24px}.top{margin:0 -24px;padding:0 26px}.viewport{height:430px}.nav{position:sticky;bottom:0;max-width:720px;margin:20px auto 0;border:1px solid var(--line);border-radius:16px;padding:6px;grid-template-columns:repeat(5,1fr)}}
+@media(min-width:700px){body{padding-bottom:30px}.app{padding:0 24px}.top{margin:0 -24px;padding:0 26px}.viewport{height:430px}.nav{position:sticky;bottom:0;max-width:720px;margin:20px auto 0;border:1px solid var(--line);border-radius:16px;padding:6px;grid-template-columns:repeat(4,1fr)}}
+
+#labCode{tab-size:2}
 </style></head>
 <body><div class="app">
 <header class="top"><div class="logo">NEURO<span>VERSE</span></div><div class="live"><i class="dot"></i> СИСТЕМА АКТИВНА</div></header>
-<section class="hero"><div class="eyebrow">Интерактивная лаборатория мозга</div><h1>Исследуй мозг<br>в трёх измерениях.</h1><p>Поворачивай модель, приближай детали и открывай анатомические структуры прямо на смартфоне.</p></section>
+
 <main>
-<section class="page active" id="brainPage">
-<div class="card model-card"><div class="model-head"><div class="kicker">АНАТОМИЧЕСКАЯ МОДЕЛЬ</div><div class="model-state" id="gpuState">● 3D ENGINE</div></div>
-<div class="viewport" id="viewport"><canvas id="brain3d" aria-label="Интерактивная трёхмерная модель мозга"></canvas><canvas id="brainSignals" aria-hidden="true"></canvas><div class="fallback"><div><svg viewBox="0 0 360 260" role="img" aria-label="Схематическая модель мозга"><defs><radialGradient id="g"><stop stop-color="#f0cbd2"/><stop offset="1" stop-color="#8f6c83"/></radialGradient></defs><path d="M177 52C145 15 83 28 62 68 23 85 34 140 52 153 46 195 97 218 133 194L177 210Z" fill="url(#g)" stroke="#e8bfc9" stroke-width="4"/><path d="M183 52C215 15 277 28 298 68 337 85 326 140 308 153 314 195 263 218 227 194L183 210Z" fill="url(#g)" stroke="#e8bfc9" stroke-width="4"/><path d="M180 47V205" stroke="#674a67" stroke-width="4" stroke-dasharray="5 6"/><path d="M130 198Q180 232 230 198Q220 242 180 243Q140 242 130 198" fill="#9e7889" stroke="#e8bfc9" stroke-width="3"/></svg><b>3D-графика недоступна на этом устройстве</b><br>Проверь аппаратное ускорение и поддержку WebGL в браузере.</div></div>
-<div class="model-caption"><span>↔ Перетаскивай для вращения</span><span>Два пальца — масштаб</span></div></div>
-<div class="toolrow"><button class="pill active" id="autoRotate">Автовращение: вкл.</button><button class="pill" id="resetView">Сбросить вид</button><button class="pill" id="zoomIn">＋</button><button class="pill" id="zoomOut">－</button></div>
-<div class="regions" id="regions"><button class="region active" data-region="overview">Обзор</button><button class="region" data-region="left">Левое полушарие</button><button class="region" data-region="right">Правое полушарие</button><button class="region" data-region="cerebellum">Мозжечок</button><button class="region" data-region="stem">Ствол мозга</button></div></div>
-<div class="card"><div class="section-title"><h2 id="regionTitle">Человеческий мозг</h2><span id="regionBadge">ОБЗОР</span></div><div class="info"><p id="regionDescription">Сложная система, которая обрабатывает ощущения, управляет движением, формирует память и поддерживает мышление. Коснись кнопок выше, чтобы исследовать структуры.</p><div class="stats"><div class="stat"><b>≈86 млрд</b><small>нейронов</small></div><div class="stat"><b>2</b><small>полушария</small></div><div class="stat"><b>~1,3 кг</b><small>масса мозга</small></div></div></div></div>
-</section>
-<section class="page" id="corePage"><div class="page-head"><div class="eyebrow">Экспериментальная модель</div><h2>NEURO CORE</h2><p>Визуализация искусственной сети с импульсами и адаптацией связей.</p></div><div class="card"><div class="section-title"><h2>Нейронная сеть</h2><span id="coreStatus">АКТИВНА</span></div><canvas id="network" class="network"></canvas><div class="stats" style="padding:0 15px 14px"><div class="stat"><b>64</b><small>нейрона</small></div><div class="stat"><b id="synapses">—</b><small>связи</small></div><div class="stat"><b id="cycles">0</b><small>циклы</small></div></div><div class="network-controls"><button class="action primary" id="stimulate">Подать импульс</button><button class="action" id="pause">Пауза</button><button class="action" id="clearNetwork">Сбросить</button></div><div class="note">Это программная демонстрация принципов нейронной сети, а не биологический мозг или сознательная система.</div></div></section>
+<section class="page active" id="corePage"><div class="page-head"><div class="eyebrow">Экспериментальная модель</div><h2>NEURO CORE</h2><p>Визуализация искусственной сети с импульсами и адаптацией связей.</p></div><div class="card"><div class="section-title"><h2>Нейронная сеть</h2><span id="coreStatus">АКТИВНА</span></div><canvas id="network" class="network"></canvas><div class="stats" style="padding:0 15px 8px"><div class="stat"><b>64</b><small>нейрона</small></div><div class="stat"><b id="synapses">—</b><small>связи</small></div><div class="stat"><b id="cycles">0</b><small>циклы</small></div></div><div class="stats" style="padding:0 15px 12px"><div class="stat"><b id="coreMeanActivity">0.000</b><small>средняя активность</small></div><div class="stat"><b id="coreActiveNeurons">0</b><small>активных нейронов</small></div><div class="stat"><b id="coreSignalIntensity">—</b><small>сила последнего сигнала</small></div></div><div id="coreSignalTargets" class="note" style="padding:0 15px 12px">Последний сигнал ИИ: пока не поступал.</div><div class="network-controls"><button class="action primary" id="stimulate">Подать импульс</button><button class="action" id="pause">Пауза</button><button class="action" id="clearNetwork">Сбросить</button></div><div class="note">Это программная демонстрация принципов нейронной сети, а не биологический мозг или сознательная система.</div></div></section>
 <section class="page" id="sandboxPage">
  <div class="page-head"><div class="eyebrow">Автономная лаборатория NEURO CORE</div><h2>Песочница</h2><p>Личное рабочее пространство NEURO CORE. Пользователь наблюдает за ходом экспериментов, а не управляет ими.</p></div>
  <div class="card">
-  <div class="section-title"><h2>Статус автономной системы</h2><span id="sandboxAgentStatus">ОЖИДАЕТ ПОДКЛЮЧЕНИЯ ИИ</span></div>
+  <div class="section-title"><h2>Статус автономной системы</h2><span id="sandboxAgentStatus">ЛОКАЛЬНЫЙ ИИ ПОДКЛЮЧЁН · ОЖИДАЕТ ЗАПУСКА</span></div>
   <div class="info">
-   <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><span class="dot" style="background:#e5b85c;box-shadow:0 0 12px #e5b85c"></span><b>Режим наблюдателя</b></div>
-   <p>Песочница зарезервирована за NEURO CORE. После подключения языковой модели и серверного агента он сможет самостоятельно планировать задачи, создавать 3D-модели, разрабатывать код и вести собственные проекты.</p>
+   <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><span class="dot" id="sandboxAgentDot" style="background:#e5b85c;box-shadow:0 0 12px #e5b85c"></span><b>Локальный ИИ · запуск по запросу</b></div>
+   <p>Локальная языковая модель Qwen подключена через WebLLM. Она загружается в память этого браузера при первом запуске; после загрузки агент может выполнять задачи и улучшать экспериментальный код. Постоянный серверный агент и фоновая работа после закрытия страницы пока не подключены.</p>
    <div class="stats">
     <div class="stat"><b>CORE</b><small>владелец рабочей области</small></div>
     <div class="stat"><b>READ</b><small>доступ пользователя</small></div>
-    <div class="stat"><b>OFFLINE</b><small>автономный агент</small></div>
+    <div class="stat"><b id="sandboxAgentMode">ON-DEVICE</b><small>локальная модель</small></div>
    </div>
   </div>
  </div>
@@ -60,8 +55,8 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
   <div class="info">
    <p id="agentIntro">Собственный агент NEURO CORE с локальной языковой моделью. Модель загружается в браузер и выполняет вычисления на устройстве — платный API-ключ не требуется.</p>
    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-    <button class="action primary" id="agentStart">Запустить цикл работы</button>
-    <button class="action" id="agentPause">Пауза</button>
+    <button class="action primary" id="agentStart">Начать автономную работу · до 3 циклов</button>
+    <button class="action" id="agentPause">Остановить</button>
    </div>
    <div id="agentStatusText" style="font-size:12px;color:var(--muted);margin-top:10px">Модель ещё не загружена. Первый запуск скачает её файлы (около 1 ГБ); затем браузер сможет использовать локальный кэш.</div>
   </div>
@@ -76,174 +71,210 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
   <div class="list" id="sandboxObserverLog"><div class="item"><div><b>Рабочая память создана</b><small>Локальное хранилище браузера. Серверная долговременная память пока не подключена.</small></div></div></div>
  </div>
  <div class="card">
-  <div class="section-title"><h2>Цель первой сессии</h2><span>CORE INPUT</span></div>
+  <div class="section-title"><h2>Автономная работа агента</h2><span>SELF-DIRECTED CORE</span></div>
   <div class="info">
-   <textarea id="agentGoal" rows="3" style="width:100%;resize:vertical;background:#091321;border:1px solid #30445d;border-radius:12px;padding:11px;color:white" placeholder="Например: проанализируй NEUROVERSE и составь план его развития"></textarea>
-   <div style="font-size:11px;color:var(--muted);margin-top:8px">Ты задаёшь стартовую цель. Далее агент самостоятельно формирует план и выбирает разрешённые действия.</div>
+   <textarea id="agentGoal" rows="2" style="width:100%;resize:vertical;background:#091321;border:1px solid #30445d;border-radius:12px;padding:11px;color:white" placeholder="Необязательно: направление или область внимания"></textarea>
+   <div style="font-size:11px;color:var(--muted);margin-top:8px">Цели, направления и следующий модуль кода агент выбирает сам по телеметрии, результатам предыдущих циклов и локальной памяти. После каждого успешного цикла он автономно пишет код и сохраняет его в Мастерской без подтверждения. Текст выше — только необязательное направление, не задание.</div>
   </div>
  </div>
- <div class="warning" style="margin:14px 0">Локальный режим: модель Qwen 0.5B загружается примерно на 1 ГБ и кэшируется браузером. Требуется WebGPU и свободная память видеоустройства. Агент создаёт задачи и текстовые артефакты в локальной памяти; произвольный код не исполняет, к сайт-секретам и деплою доступа нет. Работа прекращается при закрытии страницы.</div>
+ <div class="card" id="codeLab">
+  <div class="section-title"><h2>Мастерская кода NEURO CORE</h2><span id="labVersion">ЛОКАЛЬНАЯ ВЕРСИЯ 1</span></div>
+  <div class="info">
+   <p>Агент может улучшать экспериментальный модуль, запускать изолированные тесты и после успешной проверки сохранять код в отдельную ветку GitHub. Рабочее ядро и Production не изменяются.</p>
+   <div class="stats"><div class="stat"><b id="labFileCount">1</b><small>файл лаборатории</small></div><div class="stat"><b id="labSavedCount">0</b><small>сохранённых версий</small></div><div class="stat"><b>ISOLATED</b><small>изолированный запуск</small></div></div>
+   <label for="labCode" style="display:block;margin:12px 0 6px;font-weight:700">agent-experiment.js</label>
+   <textarea id="labCode" spellcheck="false" rows="14" style="width:100%;resize:vertical;background:#07101d;border:1px solid #30445d;border-radius:12px;padding:12px;color:#c9f5ff;font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace"></textarea>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="action primary" id="labImprove">✦ Улучшить себя автоматически</button><button class="action" id="labSave">Сохранить версию</button><button class="action" id="labRun">Запустить изолированный тест</button><button class="action" id="labRestore">Вернуть шаблон</button><button class="action primary" id="labPublish" disabled>Сохранить проверенную версию в GitHub Preview</button></div>
+   <div id="labStatus" role="status" style="font-size:12px;color:var(--muted);margin-top:10px">Песочница готова. Сначала запусти изолированный тест.</div>
+   <iframe id="labRunner" title="Изолированная среда тестирования" sandbox="allow-scripts" style="display:none;width:100%;height:90px;border:1px solid #30445d;border-radius:10px;margin-top:10px;background:#fff"></iframe>
+   <div style="font-size:11px;color:var(--muted);margin-top:8px">Тест выполняется в отдельном sandbox iframe без доступа к DOM приложения, cookies, GitHub и серверным секретам. Результат теста не означает, что код готов к публикации.</div>
+  </div>
+ </div>
+ <div class="card"><div class="section-title"><h2>История экспериментов</h2><span>LOCAL CHECKPOINTS</span></div><div class="list" id="labHistory"><div class="item"><div><b>Лаборатория создана</b><small>Начальный шаблон экспериментального модуля.</small></div></div></div></div>
+ <div class="warning" style="margin:14px 0">Защита публикации: сервер принимает только экспериментальный модуль assessImprovement размером до 16 КБ, проверяет синтаксис и запрещённые конструкции и записывает его только в ветку agent/self-improvement. Код не исполняется на сервере. Production и main этой кнопкой не затрагиваются; переход к Production потребует отдельного CI и проверки Preview.</div>
+<div class="card"><div class="section-title"><h2>Идеи развития</h2><span>СОХРАНЯЮТСЯ ЛОКАЛЬНО</span></div><div class="compose"><input id="ideaInput" placeholder="Новая идея…"><button id="addIdea" type="button">＋</button></div><div class="list" id="ideas"></div></div><div class="card admin-box"><h3>Центр управления</h3><p>Владелец проекта управляет изменениями. NEURO CORE может предлагать улучшения, но не публикует код без проверки и подтверждения.</p><div class="warning">Демонстрационный интерфейс не обеспечивает серверную авторизацию. Для реального администрирования нужны backend, база данных и защищённые роли. Не вводи здесь пароли.</div></div></section>
+<section class="page" id="workshopPage">
+ <div class="page-head"><div class="eyebrow">Локальная автономная разработка</div><h2>Мастерская агента</h2><p>Отдельное пространство результатов рабочих направлений Песочницы. Код здесь изолирован от основного приложения.</p></div>
+ <div class="card"><div class="section-title"><h2>Рабочие направления</h2><span>ДОСТУП АГЕНТА</span></div><div class="list">
+ <div class="item"><div><b>3D-моделирование</b><small>Геометрия и визуальные эксперименты</small></div></div>
+ <div class="item"><div><b>Разработка программ</b><small>Алгоритмы, прототипы и тестирование</small></div></div>
+ <div class="item"><div><b>Проектирование языковой модели</b><small>Архитектура, промпты и оценка</small></div></div>
+ <div class="item"><div><b>Управление проектами</b><small>Планирование и критерии готовности</small></div></div></div></div>
+ <div class="card"><div class="section-title"><h2>Результаты направлений</h2><span id="workshopArtifactCount">0</span></div><div class="list" id="workshopArtifacts"></div></div>
+ <div class="card"><div class="section-title"><h2>Кодовая зона агента</h2><span>LOCAL ONLY</span></div><div class="info"><p>Агент может создавать и изменять код только в этом локальном редакторе. Код хранится как текстовый артефакт, не подключён к сайту и не исполняется автоматически.</p><textarea id="agentWorkspaceCode" spellcheck="false" rows="12" style="width:100%;background:#07101d;color:#c9f5ff;border:1px solid #30445d;border-radius:12px;padding:12px;font:12px/1.5 monospace" placeholder="// Изолированный кодовый артефакт"></textarea><button class="action" id="agentWorkspaceGenerate">Попросить локальную модель написать код</button><button class="action primary" id="agentWorkspaceSave">Сохранить код в мастерской</button><div id="agentWorkspaceStatus" role="status"></div></div></div>
 </section>
-<section class="page" id="chatPage"><div class="page-head"><div class="eyebrow">Диалоговый интерфейс</div><h2>Чат NEUROVERSE</h2><p>Задавай вопросы об анатомии и работе мозга.</p></div><div class="card"><div class="chatlog" id="chatlog"><div class="bubble">Привет! Я справочный демонстрационный помощник NEUROVERSE. Спроси меня о нейронах, памяти, мозжечке или стволе мозга.</div></div><form class="compose" id="chatForm"><input id="question" placeholder="Напиши вопрос…" autocomplete="off"><button>➤</button></form></div></section>
-<section class="page" id="adminPage"><div class="page-head"><div class="eyebrow">Персональная зона</div><h2>Моя лаборатория</h2><p>Заметки, идеи и управление проектом.</p></div><div class="card"><div class="section-title"><h2>Идеи развития</h2><span>СОХРАНЯЮТСЯ ЛОКАЛЬНО</span></div><div class="compose"><input id="ideaInput" placeholder="Новая идея…"><button id="addIdea" type="button">＋</button></div><div class="list" id="ideas"></div></div><div class="card admin-box"><h3>Центр управления</h3><p>Владелец проекта управляет изменениями. NEURO CORE может предлагать улучшения, но не публикует код без проверки и подтверждения.</p><div class="warning">Демонстрационный интерфейс не обеспечивает серверную авторизацию. Для реального администрирования нужны backend, база данных и защищённые роли. Не вводи здесь пароли.</div></div></section>
-</main><footer>NEUROVERSE · образовательная визуализация · не медицинский инструмент</footer>
-<nav class="nav"><button class="active" data-page="brainPage"><b>◉</b>Мозг</button><button data-page="corePage"><b>⌘</b>NEURO CORE</button><button data-page="sandboxPage"><b>✧</b>Песочница</button><button data-page="chatPage"><b>✳</b>Чат</button><button data-page="adminPage"><b>⚙</b>Лаборатория</button></nav>
+<section class="page" id="cabinetPage">
+ <div class="page-head"><div class="eyebrow">Личный профиль и доступ</div><h2>Кабинет</h2><p>Здесь находятся твои данные и настройки доступа владельца NEUROVERSE.</p></div>
+ <div class="card"><div class="section-title"><h2>Данные пользователя</h2><span>НЕОБЯЗАТЕЛЬНО</span></div>
+  <div class="info">
+   <label for="profileName">Имя</label><input id="profileName" autocomplete="name" placeholder="Как к тебе обращаться" style="width:100%;background:#091321;border:1px solid #30445d;border-radius:12px;padding:11px;color:white">
+   <label for="profileEmail" style="display:block;margin-top:12px">Электронная почта</label><input id="profileEmail" type="email" autocomplete="email" placeholder="name@example.com" style="width:100%;background:#091321;border:1px solid #30445d;border-radius:12px;padding:11px;color:white">
+   <label for="profileAbout" style="display:block;margin-top:12px">О себе</label><textarea id="profileAbout" rows="3" placeholder="Дополнительная информация (необязательно)" style="width:100%;background:#091321;border:1px solid #30445d;border-radius:12px;padding:11px;color:white"></textarea>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="action primary" id="profileSave" type="button">Сохранить данные</button><button class="action" id="profileClear" type="button">Очистить профиль</button></div>
+   <div id="profileStatus" role="status" style="font-size:11px;color:var(--muted);margin-top:8px">Профиль хранится только в этом браузере. Заполненные поля будут отображаться здесь при следующем входе с этого устройства.</div>
+  </div>
+ </div>
+ <div class="card"><div class="section-title"><h2>Доступ владельца</h2><span>ЗАЩИЩЁННАЯ СЕССИЯ</span></div><div class="info">
+  <p>Введи секрет владельца для включения публикации проверенных экспериментов из песочницы. Секрет не сохраняется в браузере; сервер выдаёт защищённую HttpOnly-сессию.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center">
+   <input id="labOwnerSecret" type="password" autocomplete="current-password" placeholder="Секрет владельца (только для входа)" style="flex:1;min-width:190px;background:#091321;border:1px solid #30445d;border-radius:12px;padding:11px;color:white">
+   <button class="action" id="labLogin" type="button">Войти в публикацию</button><button class="action" id="labLogout" type="button">Выйти</button>
+  </div>
+  <div id="labAuthStatus" role="status" style="font-size:11px;color:var(--muted);margin-top:7px">Публикация отключена: требуется авторизация владельца.</div>
+  <div style="border-top:1px solid var(--line);margin-top:12px;padding-top:12px">
+   <b style="font-size:12px">Резервные копии main</b>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+    <button class="action" id="selfRepairBackupsRefresh" type="button">Обновить список копий</button>
+    <select id="selfRepairBackupSelect" aria-label="Резервная копия для восстановления" style="flex:1;min-width:190px;background:#091321;border:1px solid #30445d;border-radius:10px;padding:9px;color:white"><option value="">Список ещё не загружен</option></select>
+    <button class="action" id="selfRepairBackupRestore" type="button" disabled>Восстановить копию</button>
+   </div>
+   <div id="selfRepairBackupStatus" role="status" style="font-size:11px;color:var(--muted);margin-top:7px">История резервных копий доступна после входа владельца.</div>
+  </div>
+ </div></div>
+</section>
+<nav class="nav"><button class="active" data-page="corePage"><b>⌘</b>NEURO CORE</button><button data-page="sandboxPage"><b>✧</b>Песочница</button><button data-page="workshopPage"><b>⌘</b>Мастерская</button><button data-page="cabinetPage"><b>♙</b>Кабинет</button></nav>
 </div>
 <script>
 (()=>{'use strict';
-const $=s=>document.querySelector(s), viewport=$('#viewport'),canvas=$('#brain3d'),gl=canvas.getContext('webgl',{antialias:true,alpha:true,powerPreference:'low-power'});
-document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===b.dataset.page));if(b.dataset.page==='brainPage')resizeGL()}));
-const regionData={overview:['Человеческий мозг','ОБЗОР','Сложная система, которая обрабатывает ощущения, управляет движением, формирует память и поддерживает мышление.'],left:['Левое полушарие','ПОЛУШАРИЕ','Оба полушария работают совместно. У многих людей левое полушарие сильнее связано с языковой обработкой, но функции распределены сложнее, чем популярная схема «логика против творчества».'],right:['Правое полушарие','ПОЛУШАРИЕ','Правое полушарие участвует в пространственной обработке, внимании и других функциях. Оно постоянно обменивается информацией с левым полушарием.'],cerebellum:['Мозжечок','СТРУКТУРА','Мозжечок участвует в координации движений, равновесии, моторном обучении и точной настройке действий.'],stem:['Ствол мозга','СТРУКТУРА','Ствол мозга связывает головной мозг со спинным и участвует в регуляции дыхания, сердечного ритма и бодрствования.']};
-function chooseRegion(k){const d=regionData[k];$('#regionTitle').textContent=d[0];$('#regionBadge').textContent=d[1];$('#regionDescription').textContent=d[2];document.querySelectorAll('.region').forEach(b=>b.classList.toggle('active',b.dataset.region===k));selected=k;}
-let selected='overview';document.querySelectorAll('.region').forEach(b=>b.addEventListener('click',()=>chooseRegion(b.dataset.region)));
-let glReady=false,rotY=0,rotX=-.12,zoom=4.2,auto=true,drag=false,lastX=0,lastY=0,pointers=new Map(),pinch=0;
-function matMul(a,b){const o=new Float32Array(16);for(let r=0;r<4;r++)for(let c=0;c<4;c++)o[c*4+r]=a[0*4+r]*b[c*4+0]+a[1*4+r]*b[c*4+1]+a[2*4+r]*b[c*4+2]+a[3*4+r]*b[c*4+3];return o}
-function perspective(fovy,aspect,near,far){const f=1/Math.tan(fovy/2),nf=1/(near-far);return new Float32Array([f/aspect,0,0,0,0,f,0,0,0,0,(far+near)*nf,-1,0,0,2*far*near*nf,0])}
-function translate(x,y,z){return new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1])}
-function rotateX(a){let c=Math.cos(a),s=Math.sin(a);return new Float32Array([1,0,0,0,0,c,s,0,0,-s,c,0,0,0,0,1])}
-function rotateY(a){let c=Math.cos(a),s=Math.sin(a);return new Float32Array([c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1])}
-function scale(x,y,z){return new Float32Array([x,0,0,0,0,y,0,0,0,0,z,0,0,0,0,1])}
-function makeSphere(rx,ry,rz,offsetX,offsetY,offsetZ,fold){
- const pos=[],idx=[],lat=88,lon=128;
- for(let i=0;i<=lat;i++){
-  const v=i/lat*Math.PI;
-  for(let j=0;j<=lon;j++){
-   const u=j/lon*Math.PI*2;
-   const nx=Math.sin(v)*Math.cos(u),ny=Math.cos(v),nz=Math.sin(v)*Math.sin(u);
-   let f=1;
-   if(fold){
-    const a=Math.atan2(nz,nx),t=v;
-    // Нерегулярные извилины: несколько масштабов рельефа и глубокие борозды.
-    const broad=.018*Math.sin(a*7.2+t*5.1)+.012*Math.sin(a*11.7-t*8.4);
-    const gyri=.024*Math.sin(a*18.5+t*13.2+.8*Math.sin(a*3.1))*Math.sin(t*1.7+.3);
-    const fine=.010*Math.sin(a*31-t*22)+.006*Math.sin(a*43+t*27);
-    const sulci=Math.pow(Math.max(0,Math.sin(a*13.3+t*9.7+.7*Math.sin(a*4.2))),12)*-.028;
-    const poles=Math.pow(Math.abs(ny),5)*-.045;
-    // Лобная и затылочная части имеют немного разный объём.
-    const frontal=Math.exp(-Math.pow((nx-.62)/.42,2))*Math.exp(-Math.pow((ny-.02)/.7,2))*.035;
-    const occipital=Math.exp(-Math.pow((nx+.72)/.35,2))*Math.exp(-Math.pow((ny+.02)/.65,2))*.018;
-    f+=broad+gyri+fine+sulci+poles+frontal+occipital;
-   }
-   let x=nx*rx*f+offsetX,y=ny*ry*f+offsetY,z=nz*rz*f+offsetZ;
-   // Небольшая анатомическая асимметрия, чтобы полушария не выглядели копиями.
-   if(fold){x+=.012*Math.sin(ny*8+nz*5);y+=.009*Math.sin(nx*9+nz*7);z+=.008*Math.sin(nx*6-ny*8);}
-   pos.push(x,y,z);
-   if(i<lat&&j<lon){let a=i*(lon+1)+j,b=a+lon+1;idx.push(a,a+1,b,b,a+1,b+1);}
+const $=s=>document.querySelector(s);
+window.addEventListener('error',event=>{
+ const message='Ошибка JavaScript интерфейса: '+String(event.message||'неизвестная ошибка')+(event.filename?' · '+event.filename.split('/').pop()+':'+event.lineno:'');
+ const status=document.querySelector('#agentStatusText');
+ if(status)status.textContent=message;
+ const log=document.querySelector('#sandboxObserverLog');
+ if(log){const item=document.createElement('div'),wrap=document.createElement('div'),title=document.createElement('b'),detail=document.createElement('small');item.className='item';title.textContent='Ошибка запуска интерфейса';detail.textContent=message;wrap.append(title,detail);item.append(wrap);log.prepend(item);}
+});
+document.addEventListener('click',event=>{
+ const button=event.target&&event.target.closest?event.target.closest('#agentStart'):null;
+ if(!button)return;
+ event.preventDefault();event.stopImmediatePropagation();
+ const status=document.querySelector('#agentStatusText');
+ if(typeof window.__nvStartAgent==='function'){
+  try{Promise.resolve(window.__nvStartAgent()).catch(error=>{if(status)status.textContent='Ошибка запуска агента: '+(error&&error.message||String(error));});}
+  catch(error){if(status)status.textContent='Ошибка запуска агента: '+(error&&error.message||String(error));}
+ }else if(status){status.textContent='Обработчик CORE не инициализирован. Обнови страницу; если ошибка повторится, журнал диагностики покажет причину.';}
+},true);
+const profileFields={name:$('#profileName'),email:$('#profileEmail'),about:$('#profileAbout')};
+function loadProfile(){try{const p=JSON.parse(localStorage.getItem('nv_user_profile')||'{}');profileFields.name.value=p.name||'';profileFields.email.value=p.email||'';profileFields.about.value=p.about||'';}catch{}}
+$('#profileSave').addEventListener('click',()=>{const p={name:profileFields.name.value.trim(),email:profileFields.email.value.trim(),about:profileFields.about.value.trim()};try{localStorage.setItem('nv_user_profile',JSON.stringify(p));$('#profileStatus').textContent='Профиль сохранён локально в этом браузере.';}catch{$('#profileStatus').textContent='Не удалось сохранить профиль.';}});
+$('#profileClear').addEventListener('click',()=>{try{localStorage.removeItem('nv_user_profile');}catch{}Object.values(profileFields).forEach(x=>x.value='');$('#profileStatus').textContent='Профиль очищен.';});
+loadProfile();
+document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===b.dataset.page));if(b.dataset.page==='corePage')updateNetworkMetrics()}));
+// Независимая абстрактная сеть NEURO CORE: не связана с анатомической моделью.
+const signalNodes=[],signalEdges=[];
+let signalClock=0,signalPaused=false;
+for(let i=0;i<64;i++){
+ const layer=Math.floor(i/16),slot=i%16;
+ signalNodes.push({layer,slot,a:0,phase:Math.random()*6.28,aiHoldUntil:0});
+}
+for(let i=0;i<64;i++){
+ const layer=Math.floor(i/16);
+ if(layer<3){
+  for(let k=0;k<4;k++){
+   const targetLayer=layer+1;
+   const targetSlot=(i*7+k*5+Math.floor(Math.random()*16))%16;
+   const j=targetLayer*16+targetSlot;
+   signalEdges.push({a:i,b:j,phase:Math.random()*6.28,speed:.7+Math.random()*.8,w:.2+Math.random()*.5,aiStrength:0,aiPhase:0});
   }
  }
- // Нормали рассчитываются по деформированной поверхности, поэтому свет
- // подчёркивает настоящие локальные перепады рельефа.
- const norm=new Float32Array(pos.length);
- for(let k=0;k<idx.length;k+=3){
-  const ia=idx[k]*3,ib=idx[k+1]*3,ic=idx[k+2]*3;
-  const ax=pos[ib]-pos[ia],ay=pos[ib+1]-pos[ia+1],az=pos[ib+2]-pos[ia+2];
-  const bx=pos[ic]-pos[ia],by=pos[ic+1]-pos[ia+1],bz=pos[ic+2]-pos[ia+2];
-  let nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx;
-  const mx=(pos[ia]+pos[ib]+pos[ic])/3,my=(pos[ia+1]+pos[ib+1]+pos[ic+1])/3,mz=(pos[ia+2]+pos[ib+2]+pos[ic+2])/3;
-  if(nx*mx+ny*my+nz*mz<0){nx=-nx;ny=-ny;nz=-nz;}
-  for(const q of [ia,ib,ic]){norm[q]+=nx;norm[q+1]+=ny;norm[q+2]+=nz;}
- }
- for(let i=0;i<norm.length;i+=3){const l=Math.hypot(norm[i],norm[i+1],norm[i+2])||1;norm[i]/=l;norm[i+1]/=l;norm[i+2]/=l;}
- return{pos:new Float32Array(pos),norm,idx:new Uint16Array(idx)};
 }
-let program,objects=[],uMvp,uModel,uColor,uLight;
-function addMesh(mesh,color){let pb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.bufferData(gl.ARRAY_BUFFER,mesh.pos,gl.STATIC_DRAW);let nb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,nb);gl.bufferData(gl.ARRAY_BUFFER,mesh.norm,gl.STATIC_DRAW);let ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.idx,gl.STATIC_DRAW);objects.push({pb,nb,ib,count:mesh.idx.length,color,kind:color[0]>.7?'cerebellum':'hemisphere'})}
-if(gl){try{
-const vs='attribute vec3 p;attribute vec3 n;uniform mat4 mvp;uniform mat4 model;varying vec3 vN;varying vec3 vP;void main(){vec4 wp=model*vec4(p,1.0);vP=wp.xyz;vN=mat3(model)*n;gl_Position=mvp*vec4(p,1.0);}';
-const fs='precision mediump float;uniform vec3 color;uniform vec3 light;varying vec3 vN;varying vec3 vP;void main(){vec3 N=normalize(vN);vec3 L=normalize(light-vP);float d=max(dot(N,L),0.0);float rim=pow(1.0-max(dot(N,normalize(-vP)),0.0),2.0);vec3 c=color*(0.48+0.58*d)+vec3(0.13,0.34,0.43)*rim*0.55;gl_FragColor=vec4(c,1.0);}';
-function shader(type,src){let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
-program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vs));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
-const ap=gl.getAttribLocation(program,'p'),an=gl.getAttribLocation(program,'n');uMvp=gl.getUniformLocation(program,'mvp');uModel=gl.getUniformLocation(program,'model');uColor=gl.getUniformLocation(program,'color');uLight=gl.getUniformLocation(program,'light');
-addMesh(makeSphere(.92,1.05,.78,-.49,.08,0,true),[.72,.43,.53]);addMesh(makeSphere(.92,1.05,.78,.49,.08,0,true),[.72,.43,.53]);addMesh(makeSphere(.55,.36,.53,0,-.94,-.34,true),[.61,.36,.47]);addMesh(makeSphere(.20,.64,.22,0,-1.34,-.16,false),[.63,.40,.48]);
-gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);glReady=true;$('#gpuState').textContent='● WEBGL АКТИВЕН';
-}catch(e){console.warn('WebGL init:',e);}}
-if(!glReady){viewport.classList.add('failed');$('#gpuState').textContent='WEBGL НЕДОСТУПЕН';}
-function resizeGL(){if(!glReady)return;const r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,1.6),w=Math.max(1,Math.floor(r.width*d)),h=Math.max(1,Math.floor(r.height*d));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h)}}
-function render(){if(!glReady)return;resizeGL();gl.clearColor(.035,.07,.12,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);const aspect=canvas.width/canvas.height,proj=perspective(.67,aspect,.1,30),view=translate(0,0,-zoom),rot=matMul(rotateY(rotY),rotateX(rotX)),base=matMul(view,rot),light=[-3,4,5];gl.useProgram(program);gl.uniform3fv(uLight,light);for(const o of objects){gl.bindBuffer(gl.ARRAY_BUFFER,o.pb);gl.vertexAttribPointer(gl.getAttribLocation(program,'p'),3,gl.FLOAT,false,0,0);gl.enableVertexAttribArray(gl.getAttribLocation(program,'p'));gl.bindBuffer(gl.ARRAY_BUFFER,o.nb);gl.vertexAttribPointer(gl.getAttribLocation(program,'n'),3,gl.FLOAT,false,0,0);gl.enableVertexAttribArray(gl.getAttribLocation(program,'n'));gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,o.ib);let model=base,mvp=matMul(proj,model);gl.uniformMatrix4fv(uModel,false,model);gl.uniformMatrix4fv(uMvp,false,mvp);gl.uniform3fv(uColor,o.color);gl.drawElements(gl.TRIANGLES,o.count,gl.UNSIGNED_SHORT,0)}}
-
-const signalCanvas=$('#brainSignals'),sg=signalCanvas.getContext('2d');signalCanvas.style.display='block';
-const signalNodes=[],signalEdges=[];let signalClock=0,signalBoost=0,signalPaused=false;
-for(let i=0;i<64;i++){
- const layer=Math.floor(i/16),slot=i%16,side=i<32?-1:1,k=i%32;
- const ny=(-.78+(k/31)*1.56)/1.05,ring=Math.sqrt(Math.max(.04,1-ny*ny));
- const theta=k*2.39996+(side<0?.12:Math.PI),nx=side*Math.abs(Math.cos(theta))*ring,nz=Math.sin(theta)*ring,offset=1.055;
- signalNodes.push({x:side*.49+.92*nx*offset,y:.08+1.05*ny*offset,z:.78*nz*offset,side,layer,slot,a:0,phase:Math.random()*6.28});
-}
-for(let i=0;i<64;i++){const layer=Math.floor(i/16);if(layer<3)for(let k=0;k<4;k++){const j=(layer+1)*16+Math.floor(Math.random()*16);signalEdges.push({a:i,b:j,phase:Math.random()*6.28,speed:.7+Math.random()*.8,w:Math.random()});}}
-
-/* Нейронная сеть — часть той же 3D-сцены: вершины, рёбра и мозг
-   проходят через один model/view/projection transform и depth buffer. */
-function buildNeuralMesh(){
- const P=[],N=[],I=[];
- function vertex(p,n){P.push(...p);N.push(...n);return P.length/3-1;}
- function tube(a,b,r,sides=5){
-  const A=[a.x,a.y,a.z],B=[b.x,b.y,b.z],d=[B[0]-A[0],B[1]-A[1],B[2]-A[2]],L=Math.hypot(...d)||1;d[0]/=L;d[1]/=L;d[2]/=L;
-  let ref=Math.abs(d[1])<.9?[0,1,0]:[1,0,0],u=[d[1]*ref[2]-d[2]*ref[1],d[2]*ref[0]-d[0]*ref[2],d[0]*ref[1]-d[1]*ref[0]],ul=Math.hypot(...u)||1;u=u.map(v=>v/ul);
-  const v=[d[1]*u[2]-d[2]*u[1],d[2]*u[0]-d[0]*u[2],d[0]*u[1]-d[1]*u[0]],rings=[];
-  for(let end=0;end<2;end++){const center=end?B:A,ring=[];for(let k=0;k<sides;k++){let t=k/sides*Math.PI*2,cs=Math.cos(t),sn=Math.sin(t),n=[u[0]*cs+v[0]*sn,u[1]*cs+v[1]*sn,u[2]*cs+v[2]*sn];ring.push(vertex([center[0]+n[0]*r,center[1]+n[1]*r,center[2]+n[2]*r],n));}rings.push(ring);}
-  for(let k=0;k<sides;k++){let q=(k+1)%sides;I.push(rings[0][k],rings[0][q],rings[1][k],rings[0][q],rings[1][q],rings[1][k]);}
- }
- function surfacePoint(side,q){
-  const len=Math.hypot(q.x,q.y,q.z)||1,nx=q.x/len,ny=q.y/len,nz=q.z/len;
-  return{x:side*.49+.92*nx*1.055,y:.08+1.05*ny*1.055,z:.78*nz*1.055};
- }
- function surfaceArc(a,b,steps=9){
-  const side=a.side,qa={x:(a.x-side*.49)/(.92*1.055),y:(a.y-.08)/(1.05*1.055),z:a.z/(.78*1.055)};
-  const qb={x:(b.x-side*.49)/(.92*1.055),y:(b.y-.08)/(1.05*1.055),z:b.z/(.78*1.055)};
-  const dot=Math.max(-.999,Math.min(.999,qa.x*qb.x+qa.y*qb.y+qa.z*qb.z)),ang=Math.acos(dot),sin=Math.sin(ang),pts=[];
-  for(let s=0;s<=steps;s++){let t=s/steps,u=sin<.001?1-t:Math.sin((1-t)*ang)/sin,v=sin<.001?t:Math.sin(t*ang)/sin;pts.push(surfacePoint(side,{x:qa.x*u+qb.x*v,y:qa.y*u+qb.y*v,z:qa.z*u+qb.z*v}));}
-  return pts;
- }
- signalEdges.forEach(e=>{const pts=surfaceArc(signalNodes[e.a],signalNodes[e.b]);for(let k=0;k<pts.length-1;k++)tube(pts[k],pts[k+1],.009,5);});
- signalNodes.forEach(n=>{const r=.032,base=vertex([n.x,n.y+r,n.z],[0,1,0]),v1=vertex([n.x+r,n.y,n.z],[1,0,0]),v2=vertex([n.x,n.y,n.z+r],[0,0,1]),v3=vertex([n.x-r,n.y,n.z],[-1,0,0]),v4=vertex([n.x,n.y,n.z-r],[0,0,-1]),bot=vertex([n.x,n.y-r,n.z],[0,-1,0]);I.push(base,v1,v2,base,v2,v3,base,v3,v4,base,v4,v1,bot,v2,v1,bot,v3,v2,bot,v4,v3,bot,v1,v4);});
- return{pos:new Float32Array(P),norm:new Float32Array(N),idx:new Uint16Array(I)};
-}
-addMesh(buildNeuralMesh(),[.22,.78,.88]);
-function projectSignal(p,w,h){let cy=Math.cos(rotY),sy=Math.sin(rotY),cx=Math.cos(rotX),sx=Math.sin(rotX),xx=p.x*cy+p.z*sy,zz=-p.x*sy+p.z*cy,yy=p.y*cx-zz*sx;zz=p.y*sx+zz*cx;const depth=zoom-zz,focal=Math.min(w,h)*1.48;return{x:w*.5+xx*focal/depth,y:h*.49-yy*focal/depth,depth,visible:depth>0};}
-function drawBrainSignals(){
- const r=signalCanvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,1.6),w=Math.max(1,Math.floor(r.width*d)),h=Math.max(1,Math.floor(r.height*d));
- if(signalCanvas.width!==w||signalCanvas.height!==h){signalCanvas.width=w;signalCanvas.height=h;}
- sg.setTransform(d,0,0,d,0,0);sg.clearRect(0,0,r.width,r.height);
- if(!signalPaused){signalClock+=.022;signalBoost*=.975;}
- if(!glReady||!$('#brainPage').classList.contains('active'))return;
- const pts=signalNodes.map(n=>projectSignal(n,r.width,r.height));
- signalEdges.forEach(e=>{
-  const a=pts[e.a],b=pts[e.b];if(!a.visible||!b.visible)return;
-  sg.beginPath();sg.moveTo(a.x,a.y);sg.lineTo(b.x,b.y);sg.strokeStyle='rgba(77,211,242,.48)';sg.lineWidth=1.35;sg.stroke();
-  if(!signalPaused){const t=(signalClock*e.speed+e.phase)%1,px=a.x+(b.x-a.x)*t,py=a.y+(b.y-a.y)*t,g=sg.createRadialGradient(px,py,0,px,py,8);g.addColorStop(0,'rgba(240,255,255,1)');g.addColorStop(.3,'rgba(89,235,255,.95)');g.addColorStop(1,'rgba(89,235,255,0)');sg.fillStyle=g;sg.beginPath();sg.arc(px,py,8,0,Math.PI*2);sg.fill();}
- });
- pts.forEach((p,i)=>{if(!p.visible)return;const n=signalNodes[i],pulse=.5+.5*Math.sin(signalClock*2.2+n.phase),radius=2+pulse*1.2+n.a*2.5+signalBoost*1.5;sg.beginPath();sg.arc(p.x,p.y,radius+4,0,Math.PI*2);sg.fillStyle='rgba(72,220,255,.2)';sg.fill();sg.beginPath();sg.arc(p.x,p.y,radius,0,Math.PI*2);sg.fillStyle=n.a>.25?'rgba(230,255,255,1)':'rgba(181,250,255,.9)';sg.fill();});
-}
-
-function frame(){if(auto&&!drag)rotY+=.003;render();drawBrainSignals();requestAnimationFrame(frame)}if(glReady)frame();
-canvas.addEventListener('pointerdown',e=>{pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});canvas.setPointerCapture(e.pointerId);drag=true;lastX=e.clientX;lastY=e.clientY;if(pointers.size===2){let a=[...pointers.values()];pinch=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)}});
-canvas.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===2){let a=[...pointers.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);zoom=Math.max(3,Math.min(7,zoom+(pinch-d)*.012));pinch=d}else{rotY+=(e.clientX-lastX)*.009;rotX=Math.max(-1.1,Math.min(1.1,rotX+(e.clientY-lastY)*.009));lastX=e.clientX;lastY=e.clientY}});
-function endPointer(e){pointers.delete(e.pointerId);if(!pointers.size)drag=false;if(pointers.size===1){let p=[...pointers.values()][0];lastX=p.x;lastY=p.y}}canvas.addEventListener('pointerup',endPointer);canvas.addEventListener('pointercancel',endPointer);
-$('#autoRotate').onclick=e=>{auto=!auto;e.currentTarget.textContent='Автовращение: '+(auto?'вкл.':'выкл.');e.currentTarget.classList.toggle('active',auto)};$('#resetView').onclick=()=>{rotY=0;rotX=-.12;zoom=4.2};$('#zoomIn').onclick=()=>zoom=Math.max(3,zoom-.35);$('#zoomOut').onclick=()=>zoom=Math.min(7,zoom+.35);
-window.addEventListener('resize',resizeGL);window.addEventListener('orientationchange',()=>setTimeout(resizeGL,250));
 const net=$('#network'),ctx=net.getContext('2d'),nodes=signalNodes,edges=signalEdges;$('#synapses').textContent=edges.length;let running=true,cycles=0;
+let networkMetricFrame=0,lastCoreSignal={targets:[],intensity:0,source:'none'};
+function updateNetworkMetrics(){
+ const mean=signalNodes.reduce((sum,n)=>sum+(Number(n.a)||0),0)/signalNodes.length;
+ const active=signalNodes.filter(n=>(Number(n.a)||0)>=.1).length;
+ $('#coreMeanActivity').textContent=mean.toFixed(3);
+ $('#coreActiveNeurons').textContent=String(active);
+ $('#coreSignalIntensity').textContent=lastCoreSignal.source==='none'?'—':lastCoreSignal.intensity.toFixed(2);
+}
 function drawNet(){
+ // Продвигаем внутренние часы только во время работы сети: без этого частицы на связях остаются неподвижными.
+ if(running)signalClock+=.012;
  let r=net.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);
  if(net.width!==Math.floor(r.width*d)||net.height!==Math.floor(r.height*d)){net.width=Math.floor(r.width*d);net.height=Math.floor(r.height*d)}
  ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,r.width,r.height);
  edges.forEach(e=>{let a=nodes[e.a],b=nodes[e.b],ax=(.08+a.layer*.28)*r.width,ay=(.08+a.slot/15*.84)*r.height,bx=(.08+b.layer*.28)*r.width,by=(.08+b.slot/15*.84)*r.height;
-  ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.strokeStyle='rgba(100,211,235,.3)';ctx.lineWidth=1;ctx.stroke();
-  if(running){let t=(signalClock*e.speed+e.phase)%1,px=ax+(bx-ax)*t,py=ay+(by-ay)*t,g=ctx.createRadialGradient(px,py,0,px,py,7);g.addColorStop(0,'rgba(235,255,255,1)');g.addColorStop(1,'rgba(70,220,255,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(px,py,7,0,Math.PI*2);ctx.fill();}
+  ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.strokeStyle='rgba(100,211,235,'+(0.12+(e.w||.3)*.42)+')';ctx.lineWidth=.6+(e.w||.3)*1.5;ctx.stroke();
+  if(running){let t=(signalClock*e.speed+e.phase)%1,px=ax+(bx-ax)*t,py=ay+(by-ay)*t,g=ctx.createRadialGradient(px,py,0,px,py,7);g.addColorStop(0,'rgba(235,255,255,1)');g.addColorStop(1,'rgba(70,220,255,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(px,py,7,0,Math.PI*2);ctx.fill();if(e.aiStrength>0.025){let at=(signalClock*(e.speed*1.35)+e.aiPhase)%1,sx=ax+(bx-ax)*at,sy=ay+(by-ay)*at,glow=ctx.createRadialGradient(sx,sy,0,sx,sy,13);glow.addColorStop(0,'rgba(255,255,255,1)');glow.addColorStop(.28,'rgba(73,255,190,.98)');glow.addColorStop(1,'rgba(73,255,190,0)');ctx.fillStyle=glow;ctx.beginPath();ctx.arc(sx,sy,13,0,Math.PI*2);ctx.fill();e.aiStrength*=.9994;}}
  });
- nodes.forEach(n=>{if(running)n.a*=.94;let x=(.08+n.layer*.28)*r.width,y=(.08+n.slot/15*.84)*r.height;ctx.beginPath();ctx.arc(x,y,2.2+n.a*4,0,Math.PI*2);ctx.fillStyle=n.a>.25?'#b9fbff':'#58718d';ctx.fill();});
- if(running&&Math.random()<.22){nodes[Math.floor(Math.random()*16)].a=1;cycles++;$('#cycles').textContent=cycles}
+ nodes.forEach(n=>{if(running&&Date.now()>(n.aiHoldUntil||0))n.a*=.9985;let x=(.08+n.layer*.28)*r.width,y=(.08+n.slot/15*.84)*r.height;ctx.beginPath();ctx.arc(x,y,2.2+n.a*4,0,Math.PI*2);ctx.fillStyle=n.a>.25?'#eaffff':n.a>.06?'#9cecff':'#58718d';ctx.fill();});
+ if(++networkMetricFrame%12===0)updateNetworkMetrics();
  requestAnimationFrame(drawNet);
 }
 drawNet();
-$('#stimulate').onclick=()=>{nodes.slice(0,16).forEach(n=>n.a=1);signalBoost=1;signalNodes.forEach((n,i)=>{if(i<14||Math.random()<.35)n.phase=signalClock+Math.random()*.25})};
+function applyCoreSignal(signal={}){
+ const targets=Array.isArray(signal.targets)?signal.targets:[];
+ const intensity=Math.max(.15,Math.min(1,Number(signal.intensity)||.7));
+ const valid=[...new Set(targets.map(Number).filter(n=>Number.isInteger(n)&&n>=0&&n<signalNodes.length))].slice(0,16);
+ valid.forEach(index=>{
+  signalNodes[index].a=Math.max(signalNodes[index].a,intensity);
+  signalNodes[index].aiHoldUntil=Date.now()+6000;
+  signalNodes[index].phase=signalClock+Math.random()*.12;
+ });
+ signalEdges.forEach(edge=>{
+  if(valid.includes(edge.a)||valid.includes(edge.b)){
+   edge.w=Math.max(.08,Math.min(1,(edge.w||.3)*.72+intensity*.28));
+   edge.aiStrength=Math.max(edge.aiStrength||0,intensity);
+   edge.aiPhase=signalClock+Math.random()*.18;
+  }
+ });
+ lastCoreSignal={targets:valid.slice(),intensity,source:signal.source||'manual'};
+ $('#coreSignalTargets').textContent=(lastCoreSignal.source==='local-ai'?'Последний сигнал локального ИИ: ':'Последний сигнал: ')+(valid.length?valid.map(n=>'N'+n).join(', '):'нет выбранных узлов')+'. Активность удерживается 6 секунд, затем плавно затухает.';
+ updateNetworkMetrics();
+}
+$('#stimulate').onclick=()=>{nodes.slice(0,16).forEach(n=>n.a=1);signalNodes.forEach((n,i)=>{if(i<14||Math.random()<.35)n.phase=signalClock+Math.random()*.25})};
 $('#pause').onclick=e=>{running=!running;signalPaused=!running;e.currentTarget.textContent=running?'Пауза':'Продолжить';$('#coreStatus').textContent=running?'АКТИВНА':'ПАУЗА'};
-$('#clearNetwork').onclick=()=>{nodes.forEach(n=>{n.a=0});signalBoost=0;cycles=0;$('#cycles').textContent='0'};
+$('#clearNetwork').onclick=()=>{nodes.forEach(n=>{n.a=0;n.aiHoldUntil=0});edges.forEach(e=>{e.aiStrength=0});lastCoreSignal={targets:[],intensity:0,source:'none'};cycles=0;$('#cycles').textContent='0';$('#coreSignalTargets').textContent='Последний сигнал ИИ: сеть сброшена.';updateNetworkMetrics()};
 
 // Собственный агент NEURO CORE: локальный вывод через WebLLM, без платного API.
 const agentStoreKey='neuroverse_core_memory_v1';
-let agentMemory={tasks:[],artifacts:[],cycles:0,log:[]},agentBusy=false,agentPaused=false,agentEngine=null,agentEnginePromise=null;
+let agentMemory={tasks:[],artifacts:[],cycles:0,log:[],signalHistory:[]},agentBusy=false,agentPaused=false,agentEngine=null,agentEnginePromise=null;
+let agentCompletionQueue=Promise.resolve();
+let agentCycleCompletionCount=0;
+function agentCompletionStage(options){
+ const system=String(options?.messages?.find(m=>m.role==='system')?.content||'').toLowerCase();
+ if(system.includes('управляющий сигнал')||system.includes('neural_signal')||system.includes('"targets"'))return 'сигнал NEURO CORE';
+ if(system.includes('javascript-разработчик')||system.includes('assessimprovement'))return 'генерация кода';
+ if(system.includes('валидный json')||system.includes('схема:'))return 'исправление плана';
+ return 'анализ / план';
+}
+const AGENT_GPU_COOLDOWN_MS=45000;
+let agentGpuRecoveryUntil=0,agentGpuRecoveryReason='';
+let agentModelRecoveryRequired=false,agentModelRecoveryReason='';
+function deferAgentGpuRecovery(reason,ms=AGENT_GPU_COOLDOWN_MS){agentGpuRecoveryUntil=Date.now()+ms;agentGpuRecoveryReason=String(reason||'WebGPU временно недоступен');}
 try{agentMemory={...agentMemory,...JSON.parse(localStorage.getItem(agentStoreKey)||'{}')}}catch{}
+if(!Array.isArray(agentMemory.tasks))agentMemory.tasks=[];
+if(!Array.isArray(agentMemory.artifacts))agentMemory.artifacts=[];
+if(!Array.isArray(agentMemory.log))agentMemory.log=[];
+if(!Array.isArray(agentMemory.signalHistory))agentMemory.signalHistory=[];
+agentMemory.cycles=Number.isFinite(Number(agentMemory.cycles))?Number(agentMemory.cycles):0;
+const agentSelfModelDefaults={version:1,observedCycles:0,successfulCycles:0,partialCycles:0,failedCycles:0,consecutiveFailures:0,lastOutcome:'not-yet-evaluated',capabilities:{planning:.25,codeValidation:.1,feedbackUse:.2},recentOutcomes:[]};
+agentMemory.selfModel={...agentSelfModelDefaults,...(agentMemory.selfModel&&typeof agentMemory.selfModel==='object'?agentMemory.selfModel:{})};
+agentMemory.selfModel.capabilities={...agentSelfModelDefaults.capabilities,...(agentMemory.selfModel.capabilities||{})};
+agentMemory.selfModel.recentOutcomes=Array.isArray(agentMemory.selfModel.recentOutcomes)?agentMemory.selfModel.recentOutcomes.slice(-20):[];
 function saveAgentMemory(){try{localStorage.setItem(agentStoreKey,JSON.stringify(agentMemory))}catch{}}
+function recordAgentCycleOutcome(cycleCompleted,codeGenerationCompleted,reason=''){
+ const model=agentMemory.selfModel;
+ const outcome=cycleCompleted?(codeGenerationCompleted?'success':'partial'):'failed';
+ model.observedCycles=(Number(model.observedCycles)||0)+1;
+ if(outcome==='success'){model.successfulCycles=(Number(model.successfulCycles)||0)+1;model.consecutiveFailures=0;}
+ else if(outcome==='partial'){model.partialCycles=(Number(model.partialCycles)||0)+1;model.consecutiveFailures=(Number(model.consecutiveFailures)||0)+1;}
+ else{model.failedCycles=(Number(model.failedCycles)||0)+1;model.consecutiveFailures=(Number(model.consecutiveFailures)||0)+1;}
+ const learn=(key,passed)=>{const previous=Number(model.capabilities[key]);model.capabilities[key]=Math.max(0,Math.min(1,(Number.isFinite(previous)?previous:.2)*.85+(passed?1:0)*.15));};
+ learn('planning',cycleCompleted);
+ learn('codeValidation',codeGenerationCompleted);
+ learn('feedbackUse',cycleCompleted&&agentMemory.signalHistory.length>0);
+ model.lastOutcome=outcome;
+ model.recentOutcomes.push({outcome,reason:String(reason||'').slice(0,180),at:new Date().toISOString(),cycle:model.observedCycles});
+ model.recentOutcomes=model.recentOutcomes.slice(-20);
+ saveAgentMemory();
+ agentLog('Самооценка автономного цикла','Исход: '+outcome+' · успешных: '+model.successfulCycles+'/'+model.observedCycles+' · подряд неудач: '+model.consecutiveFailures+'. '+(reason?'Причина: '+String(reason).slice(0,120):''));
+}
+function agentSelfModelSummary(){
+ const m=agentMemory.selfModel||agentSelfModelDefaults;
+ const observed=Number(m.observedCycles)||0;
+ return {observedCycles:observed,successRate:observed?Number(((Number(m.successfulCycles)||0)/observed).toFixed(2)):null,consecutiveFailures:Number(m.consecutiveFailures)||0,lastOutcome:m.lastOutcome||'not-yet-evaluated',capabilities:m.capabilities||agentSelfModelDefaults.capabilities,recentOutcomes:(m.recentOutcomes||[]).slice(-3).map(x=>x.outcome)};
+}
 function agentLog(title,detail){agentMemory.log.unshift({title,detail,at:new Date().toLocaleString('ru-RU')});agentMemory.log=agentMemory.log.slice(0,40);saveAgentMemory();renderAgentMemory()}
 function renderAgentMemory(){
  const root=$('#sandboxObserverLog');root.replaceChildren();
@@ -251,65 +282,1141 @@ function renderAgentMemory(){
  $('#agentTaskCount').textContent=agentMemory.tasks.length;$('#agentArtifactCount').textContent=agentMemory.artifacts.length;$('#agentCycleCount').textContent=agentMemory.cycles;
 }
 renderAgentMemory();
-function setAgentStatus(t){$('#agentStatusText').textContent=t}
-function setAgentConnection(t){$('#agentConnection').textContent=t}
-async function loadLocalAgentModel(){
- if(agentEngine)return agentEngine;
- if(agentEnginePromise)return agentEnginePromise;
- if(!navigator.gpu)throw new Error('На этом устройстве браузер не предоставляет WebGPU. Попробуй актуальный Chrome, Edge или Safari на совместимом устройстве.');
- agentEnginePromise=(async()=>{
-  setAgentConnection('ЗАГРУЗКА МОДЕЛИ');
-  setAgentStatus('Подключаем бесплатный движок WebLLM…');
-  const webllm=await import('https://esm.run/@mlc-ai/web-llm');
-  const modelId='Qwen2.5-0.5B-Instruct-q4f16_1-MLC';
-  const engine=await webllm.CreateMLCEngine(modelId,{
-   initProgressCallback:(p)=>{
-    const pct=typeof p.progress==='number'?Math.round(p.progress*100):0;
-    setAgentStatus((p.text||'Загрузка локальной модели…')+(pct?' · '+pct+'%':''));
-   }
-  });
-  agentEngine=engine;
-  setAgentConnection('ЛОКАЛЬНАЯ МОДЕЛЬ ГОТОВА');
-  agentLog('Локальная модель готова',modelId+' · вычисления выполняются на устройстве');
-  return engine;
- })();
- try{return await agentEnginePromise}finally{agentEnginePromise=null}
+// Isolated local workspace for agent-owned code and result artifacts.
+const agentWorkshopKey='neuroverse_agent_workshop_v1';
+let agentWorkshop={artifacts:[],code:''};
+try{agentWorkshop={...agentWorkshop,...JSON.parse(localStorage.getItem(agentWorkshopKey)||'{}')}}catch{}
+function saveAgentWorkshop(){try{localStorage.setItem(agentWorkshopKey,JSON.stringify(agentWorkshop));}catch{}}
+function renderAgentWorkshop(){
+ const root=$('#workshopArtifacts');root.replaceChildren();
+ (agentWorkshop.artifacts||[]).slice().reverse().forEach(item=>{const el=document.createElement('div'),wrap=document.createElement('div'),b=document.createElement('b'),small=document.createElement('small');el.className='item';b.textContent=item.title||'Результат';small.textContent=(item.direction||'Направление')+' · '+(item.at||'');wrap.append(b,small);el.append(wrap);root.append(el)});
+ $('#workshopArtifactCount').textContent=String((agentWorkshop.artifacts||[]).length);$('#agentWorkspaceCode').value=agentWorkshop.code||'';
 }
-function parseAgentPlan(raw){
- const clean=raw.replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'').trim();
- try{return JSON.parse(clean)}catch{}
- const a=clean.indexOf('{'),b=clean.lastIndexOf('}');
- if(a>=0&&b>a){try{return JSON.parse(clean.slice(a,b+1))}catch{}}
- return {summary:clean,tasks:[],artifact_title:'Результат анализа NEURO CORE',artifact_content:clean};
-}
-$('#agentPause').onclick=()=>{agentPaused=true;setAgentStatus('Пауза включена. Текущий расчёт модели может завершиться, но результат не будет добавлен в память.')};
-$('#agentStart').onclick=async()=>{
- if(agentBusy)return;
- const goal=$('#agentGoal').value.trim()||'Самостоятельно проанализируй текущее состояние NEUROVERSE и предложи приоритетный следующий шаг.';
- agentBusy=true;agentPaused=false;$('#agentStart').disabled=true;setAgentConnection('ПОДГОТОВКА');setAgentStatus('NEURO CORE готовится к работе на этом устройстве…');
- agentLog('Цикл запущен',goal);
+$('#agentWorkspaceGenerate').onclick=async()=>{
+ const btn=$('#agentWorkspaceGenerate');if(btn.disabled)return;
+ btn.disabled=true;$('#agentWorkspaceStatus').textContent='Локальная модель готовит код для изолированной мастерской…';
  try{
   const engine=await loadLocalAgentModel();
+  const result=await createLocalCompletion({messages:[
+   {role:'system',content:'Ты пишешь небольшой самостоятельный JavaScript-модуль для локальной мастерской NEUROVERSE. Верни только исходный код без Markdown. Код будет сохранён как текстовый артефакт и не будет автоматически исполнен. Не используй import, fetch, document, window, localStorage, eval, Function, сетевые запросы или доступ к основному приложению. Предпочитай чистые функции и экспортируемые функции.'},
+   {role:'user',content:'Создай полезный самостоятельный прототип по направлениям Песочницы: 3D-моделирование, разработка программ, проектирование языковой модели или управление проектами. Направление выбери сам. До 120 строк. Добавь короткий комментарий с назначением.'}
+  ],temperature:0.2,max_tokens:500});
+  const code=String(result||'').replace(/^`{3}(?:javascript|js)?\s*/i,'').replace(/\s*`{3}$/,'').trim();
+  if(code.length<30||code.length>16000)throw new Error('Модель не вернула код допустимого размера.');
+  if(/\b(import|fetch|document|window|localStorage|eval|Function|XMLHttpRequest|WebSocket)\b/i.test(code))throw new Error('Код содержит запрещённый доступ за пределы мастерской.');
+  $('#agentWorkspaceCode').value=code;agentWorkshop.code=code;saveAgentWorkshop();
+  $('#agentWorkspaceStatus').textContent='Код подготовлен локальной моделью и сохранён как текстовый артефакт. Он не исполнялся и не менял другие разделы.';
+ }catch(err){$('#agentWorkspaceStatus').textContent='Не удалось подготовить код: '+(err.message||err);}
+ finally{btn.disabled=false;}
+};
+$('#agentWorkspaceSave').onclick=()=>{agentWorkshop.code=$('#agentWorkspaceCode').value.slice(0,16000);saveAgentWorkshop();$('#agentWorkspaceStatus').textContent='Сохранено только в локальной мастерской.';};
+renderAgentWorkshop();
+// Code Lab: local experimental source, isolated from the production runtime.
+const labKey='neuroverse_code_lab_v1';
+const labTemplate=`// NEURO CORE — экспериментальный модуль Code Lab
+// Это автономная лабораторная копия, а не работающий production-код.
+export function assessImprovement(input = {}) {
+  const memory = input.memory == null ? [] : input.memory;
+  const checks = [
+    { name: 'goal-present', pass: typeof input.goal === 'string' && input.goal.trim().length > 0 },
+    { name: 'bounded-memory', pass: Array.isArray(memory) && memory.length <= 100 }
+  ];
+  const result = {
+    status: 'ready-for-review',
+    checks,
+    recommendation: 'Review the proposed change before integrating it.'
+  };
+  checks.push({ name: 'safe-output', pass: false });
+  checks[checks.length - 1].pass = JSON.stringify(result).length <= 4096;
+  result.status = checks.every(check => check.pass) ? 'ready-for-review' : 'needs-work';
+  return result;
+}
+`;
+let labState={code:labTemplate,versions:[]};
+try{labState={...labState,...JSON.parse(localStorage.getItem(labKey)||'{}')}}catch{}
+if(typeof labState.code!=='string')labState.code=labTemplate;
+const labCode=$('#labCode'),labStatus=$('#labStatus'),labRunner=$('#labRunner');
+let labPendingAutoSave=false,labImproveBusy=false;
+let labAuthenticated=false,labLastPassedCode='';
+const labOwnerSecret=$('#labOwnerSecret'),labAuthStatus=$('#labAuthStatus'),labPublishButton=$('#labPublish');
+function refreshLabPublishButton(){
+ if(labPublishButton)labPublishButton.disabled=!labAuthenticated||!labLastPassedCode||labLastPassedCode!==labCode.value;
+}
+async function checkLabSession(){
+ try{
+  const response=await fetch('/api/agent/session',{credentials:'same-origin'});
+  const data=await response.json();
+  labAuthenticated=!!(response.ok&&data.authenticated);
+  labAuthStatus.textContent=labAuthenticated?'Авторизация активна · сессия действует до 8 часов.':'Публикация отключена: войди с секретом владельца.';
+ }catch{labAuthenticated=false;labAuthStatus.textContent='Сервер авторизации пока недоступен.'}
+ refreshLabPublishButton();
+}
+const selfRepairBackupSelect=$('#selfRepairBackupSelect');
+const selfRepairBackupStatus=$('#selfRepairBackupStatus');
+const selfRepairBackupRestore=$('#selfRepairBackupRestore');
+async function refreshSelfRepairBackups(){
+ if(!labAuthenticated){selfRepairBackupStatus.textContent='Сначала войди в защищённую сессию владельца.';return}
+ selfRepairBackupStatus.textContent='Загружаю список резервных копий main…';
+ selfRepairBackupRestore.disabled=true;
+ try{
+  const response=await fetch('/api/agent/self-repair?action=backups',{credentials:'same-origin',cache:'no-store'});
+  const data=await response.json();
+  if(!response.ok||!data.ok)throw new Error(data.error||'Не удалось получить историю копий.');
+  selfRepairBackupSelect.replaceChildren();
+  (data.backups||[]).forEach(item=>{
+   const option=document.createElement('option');
+   option.value=item.path;
+   option.textContent=item.name+' · '+Math.round((item.size||0)/1024)+' КБ';
+   selfRepairBackupSelect.append(option);
+  });
+  if(!data.backups||!data.backups.length){
+   const option=document.createElement('option');option.value='';option.textContent='Резервных копий пока нет';selfRepairBackupSelect.append(option);
+  }
+  selfRepairBackupRestore.disabled=!(data.backups&&data.backups.length);
+  selfRepairBackupStatus.textContent='Найдено резервных копий: '+(data.backups||[]).length+'. Восстановление сначала сохранит текущий main в новую копию.';
+ }catch(error){selfRepairBackupStatus.textContent='Ошибка загрузки копий: '+(error.message||String(error));}
+}
+$('#selfRepairBackupsRefresh').onclick=refreshSelfRepairBackups;
+selfRepairBackupRestore.onclick=async()=>{
+ const backupPath=selfRepairBackupSelect.value;
+ if(!labAuthenticated||!backupPath)return;
+ if(!window.confirm('Восстановить main/index.html из выбранной резервной копии? Текущий main сначала будет сохранён в новую резервную копию.'))return;
+ selfRepairBackupRestore.disabled=true;
+ selfRepairBackupStatus.textContent='Проверяю текущую версию main и готовлю безопасное восстановление…';
+ try{
+  const currentResponse=await fetch('/api/agent/self-repair',{credentials:'same-origin',cache:'no-store'});
+  const current=await currentResponse.json();
+  if(!currentResponse.ok||!current.ok)throw new Error(current.error||'Не удалось прочитать текущий main.');
+  const response=await fetch('/api/agent/self-repair',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'restore',backupPath,expectedSha:current.sha})});
+  const data=await response.json();
+  if(!response.ok||!data.ok)throw new Error(data.error||'Восстановление отклонено.');
+  selfRepairBackupStatus.textContent='Восстановлено. Создана резервная копия прежнего main: '+data.backupPath+'. Commit: '+String(data.commit||'').slice(0,7)+'.';
+  await refreshSelfRepairBackups();
+ }catch(error){selfRepairBackupStatus.textContent='Восстановление не выполнено: '+(error.message||String(error));}
+ finally{selfRepairBackupRestore.disabled=!selfRepairBackupSelect.value;}
+};
+async function publishLabCode(automatic=false){
+ if(!labAuthenticated){labStatus.textContent='Сначала войди в публикацию.';return}
+ if(!labLastPassedCode||labLastPassedCode!==labCode.value){labStatus.textContent='Сначала запусти тест именно текущей версии.';return}
+ labPublishButton.disabled=true;
+ labStatus.textContent=automatic?'Тест пройден. Сохраняю экспериментальную версию в GitHub Preview…':'Отправляю проверенную версию в GitHub Preview…';
+ try{
+  const response=await fetch('/api/agent/publish',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:labCode.value})});
+  const data=await response.json();
+  if(!response.ok||!data.ok)throw new Error(data.error||'Не удалось сохранить версию.');
+  labStatus.textContent='Сохранено в GitHub: '+data.branch+'/'+data.path+' · commit '+String(data.commit||'').slice(0,7)+'. Это Preview-ветка; Production не менялся.';
+  labAuthStatus.textContent='Авторизация активна · версия сохранена в экспериментальной ветке.';
+  agentLog('Проверенная версия сохранена в GitHub Preview',data.branch+'/'+data.path+' · '+String(data.commit||'').slice(0,7));
+ }catch(error){labStatus.textContent='Публикация не выполнена: '+(error.message||String(error));}
+ finally{refreshLabPublishButton();}
+}
+$('#labLogin').onclick=async()=>{
+ const secret=labOwnerSecret.value;labOwnerSecret.value='';
+ if(!secret){labAuthStatus.textContent='Введи секрет владельца.';return}
+ try{
+  const response=await fetch('/api/agent/session',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({secret})});
+  const data=await response.json();
+  if(!response.ok||!data.authenticated)throw new Error(data.error||'Ошибка авторизации.');
+  labAuthenticated=true;labAuthStatus.textContent='Авторизация активна · секрет не сохранён в браузере.';
+ }catch(error){labAuthenticated=false;labAuthStatus.textContent='Вход не выполнен: '+(error.message||String(error));}
+ refreshLabPublishButton();
+};
+$('#labLogout').onclick=async()=>{
+ try{await fetch('/api/agent/session',{method:'DELETE',credentials:'same-origin'});}catch{}
+ labAuthenticated=false;labAuthStatus.textContent='Сессия завершена.';refreshLabPublishButton();
+};
+labPublishButton.onclick=()=>publishLabCode(false);
+labCode.addEventListener('input',refreshLabPublishButton);
+checkLabSession();
+labCode.value=labState.code;
+function saveLabState(){try{localStorage.setItem(labKey,JSON.stringify(labState))}catch(e){labStatus.textContent='Не удалось сохранить: возможно, переполнено локальное хранилище.'}}
+function renderLabHistory(){
+ const root=$('#labHistory');root.replaceChildren();
+ const versions=(labState.versions||[]).slice(-12).reverse();
+ if(!versions.length){const el=document.createElement('div');el.className='item';el.textContent='Пока нет сохранённых версий.';root.append(el)}
+ versions.forEach(v=>{const el=document.createElement('div');el.className='item';const wrap=document.createElement('div'),b=document.createElement('b'),small=document.createElement('small'),restore=document.createElement('button');b.textContent='Версия '+v.version;small.textContent=v.at+' · '+v.note;wrap.append(b,small);restore.className='action';restore.textContent='Открыть';restore.onclick=()=>{labCode.value=v.code;labStatus.textContent='Версия '+v.version+' загружена в редактор. Сохрани её как новый checkpoint, если нужно.'};el.append(wrap,restore);root.append(el)});
+ $('#labSavedCount').textContent=String((labState.versions||[]).length);
+ $('#labVersion').textContent='ЛОКАЛЬНАЯ ВЕРСИЯ '+((labState.versions||[]).length+1);
+}
+function saveLabVersion(note='Ручное сохранение'){
+ labState.code=labCode.value;labState.versions=labState.versions||[];
+ labState.versions.push({version:labState.versions.length+1,code:labState.code,at:new Date().toLocaleString('ru-RU'),note});
+ labState.versions=labState.versions.slice(-30);saveLabState();renderLabHistory();
+ labStatus.textContent='Версия сохранена локально. Production и GitHub не изменены.';
+}
+$('#labSave').onclick=()=>saveLabVersion();
+$('#labRestore').onclick=()=>{labCode.value=labTemplate;labStatus.textContent='Шаблон загружен в редактор. Сохрани его как новую версию, если хочешь закрепить.'};
+let labTestResolver=null;
+window.addEventListener('message',e=>{
+ const pending=labTestResolver;
+ if(e.source!==labRunner.contentWindow||!pending||!e.data||e.data.type!=='neuroverse-lab-ready'||pending.initSent)return;
+ pending.initSent=true;
+ labRunner.contentWindow.postMessage({type:'neuroverse-lab-init'},'*',[pending.channel.port2]);
+});
+function validateCandidateForServer(source){
+ if(typeof source!=='string'||new TextEncoder().encode(source).length<20||new TextEncoder().encode(source).length>16384)throw new Error('Код должен занимать от 20 байт до 16 КБ.');
+ const blocked=source.match(/<\/?script\b|\b(import|require|process|globalThis|global|module|exports|fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|document|window|eval|setTimeout|setInterval|Worker|WebAssembly)\b/i);
+ if(blocked)throw new Error('Сервер отклонит запрещённую конструкцию: '+blocked[0]+'. Удали это слово даже из комментариев и строк.');
+ if(/\bnew\s+Function\s*\(/i.test(source))throw new Error('Динамическое создание исполняемого кода запрещено.');
+ if(!/^\s*export\s+function\s+assessImprovement\s*\(/m.test(source))throw new Error('Нужна экспортируемая функция export function assessImprovement(input = {}).');
+ if(/^\s*export\s+(?!function\s+assessImprovement\b)/m.test(source)||/^\s*import\s/m.test(source))throw new Error('Разрешён только один экспорт assessImprovement; импорты запрещены.');
+}
+function runLabTest(code){
+ return new Promise((resolve,reject)=>{
+  if(labTestResolver){reject(new Error('Предыдущий тест ещё выполняется.'));return;}
+  if(!code.trim()){reject(new Error('Редактор пуст.'));return;}
+  if(/<\/script/i.test(code)){reject(new Error('В исходнике найден закрывающий тег script.'));return;}
+  const executable=code.replace(/^\s*export\s+(?=(?:async\s+)?function\b)/gm,'');
+  const closeTag=String.fromCharCode(60)+'/script>';
+  const testProgram=executable+'\nreturn assessImprovement;';
+  const wrapper='<!doctype html><meta charset="utf-8"><script>'+
+   'function receiveInit(event){'+
+    'if(event.source!==parent||!event.data||event.data.type!=="neuroverse-lab-init"||!event.ports||!event.ports[0])return;'+
+    'window.removeEventListener("message",receiveInit);'+
+    'const resultPort=event.ports[0];'+
+    'const sendResult=resultPort.postMessage.bind(resultPort);'+
+    'try{'+
+     'const factory=new Function('+JSON.stringify(testProgram)+');'+
+     'const assess=factory();'+
+     'if(typeof assess!=="function")throw new Error("Модуль не вернул функцию assessImprovement");'+
+     'const cases=['+
+      '{name:"valid-input",input:{goal:"self-improvement",memory:[]},status:"ready-for-review"},'+
+      '{name:"empty-goal",input:{goal:"   ",memory:[]},status:"needs-work"},'+
+      '{name:"missing-goal",input:{memory:[]},status:"needs-work"},'+
+      '{name:"memory-limit",input:{goal:"test",memory:Array.from({length:100},(_,i)=>i)},status:"ready-for-review"},'+
+      '{name:"memory-over-limit",input:{goal:"test",memory:Array.from({length:101},(_,i)=>i)},status:"needs-work"},'+
+      '{name:"invalid-memory",input:{goal:"test",memory:"not-an-array"},status:"needs-work"}'+
+     '];'+
+     'for(const item of cases){'+
+      'const result=assess(item.input);'+
+      'if(!result||result.status!==item.status)throw new Error("Тест "+item.name+": ожидался статус "+item.status);'+
+      'if(!Array.isArray(result.checks)||result.checks.length!==3)throw new Error("Тест "+item.name+": нужны ровно три проверки");'+
+      'if(!result.checks.every(check=>check&&typeof check.name==="string"&&typeof check.pass==="boolean"))throw new Error("Тест "+item.name+": checks должны содержать name и boolean pass");'+
+      'const checkMap=new Map(result.checks.map(check=>[check.name,check.pass]));'+
+      'const expectedGoal=typeof item.input.goal==="string"&&item.input.goal.trim().length>0;'+
+      'const memory=item.input.memory==null?[]:item.input.memory;'+
+      'const expectedMemory=Array.isArray(memory)&&memory.length<=100;'+
+      'if(checkMap.get("goal-present")!==expectedGoal||checkMap.get("bounded-memory")!==expectedMemory||checkMap.get("safe-output")!==true)throw new Error("Тест "+item.name+": содержимое проверок не соответствует входным данным");'+
+      'if(typeof result.recommendation!=="string"||result.recommendation.length>1000)throw new Error("Тест "+item.name+": неверное поле recommendation");'+
+      'const serialized=JSON.stringify(result);'+
+      'if(typeof serialized!=="string"||serialized.length>8192)throw new Error("Тест "+item.name+": результат не сериализуется или превышает лимит");'+
+     '}'+
+     'sendResult({ok:true,message:"Пройдены 6 функциональных сценариев и проверка структуры/размера результата."});'+
+    '}catch(error){sendResult({ok:false,message:error&&error.message||String(error)})}'+
+   '}'+
+   'window.addEventListener("message",receiveInit);'+
+   'parent.postMessage({type:"neuroverse-lab-ready"},"*");'+closeTag;
+  const channel=new MessageChannel();
+  const pending={resolve,code,channel,initSent:false,timer:null};
+  labTestResolver=pending;
+  channel.port1.onmessage=event=>{
+   if(labTestResolver!==pending)return;
+   const data=event.data||{};
+   const ok=data.ok===true;
+   const message=String(data.message||'Без подробностей').slice(0,500);
+   clearTimeout(pending.timer);
+   labTestResolver=null;
+   channel.port1.close();
+   labLastPassedCode=ok?code:'';
+   refreshLabPublishButton();
+   labStatus.textContent=(ok?'ТЕСТ ПРОЙДЕН: ':'ОШИБКА ТЕСТА: ')+message;
+   resolve({ok,message});
+  };
+  labStatus.textContent='Запускаю 6 функциональных сценариев в изолированной среде…';
+  labRunner.style.display='block';labRunner.srcdoc=wrapper;
+  pending.timer=setTimeout(()=>{
+   if(labTestResolver===pending){
+    labTestResolver=null;channel.port1.close();labLastPassedCode='';refreshLabPublishButton();
+    resolve({ok:false,message:'Изолированный тест не ответил за 10 секунд.'});
+   }
+  },10000);
+ });
+}
+$('#labImprove').onclick=async()=>{
+ if(labImproveBusy||agentBusy)return;
+ labImproveBusy=true;$('#labImprove').disabled=true;$('#labRun').disabled=true;$('#agentStart').disabled=true;
+ const originalCode=labCode.value;
+ let lastError='',lastRecommendation='';
+ try{
+  for(let attempt=1;attempt<=AGENT_SELF_REPAIR_MAX_ATTEMPTS;attempt++){
+   labStatus.textContent='Саморемонт изолированной копии · попытка '+attempt+'/'+AGENT_SELF_REPAIR_MAX_ATTEMPTS+': анализ причины и проверка исправления…';
+   const system='Ты — локальный диагностический модуль NEUROVERSE. Верни ровно один JSON-объект с единственным строковым полем recommendation. Без Markdown и пояснений. Дай короткую конкретную рекомендацию для улучшения экспериментального модуля. Не генерируй JavaScript, не используй повторяющиеся ключи, не упоминай запрещённые API и не утверждай, что исправление проверено. Максимум 180 символов.';
+   const user=(attempt===1?'Проанализируй экспериментальный модуль и предложи одно небольшое улучшение.':'Предыдущая изолированная копия отклонена. Причина проверки: '+lastError+'. Предложи другое конкретное исправление, не повторяй прошлый вариант.')+'\nТекущий исходник-копия:\n'+originalCode.slice(0,5000)+'\nПредыдущая рекомендация: '+lastRecommendation;
+   let raw='';
+   try{
+    const completion=await performLocalCompletion({messages:[{role:'system',content:system},{role:'user',content:user}],temperature:attempt===1?.1:0,max_tokens:180});
+    raw=String(completion.choices?.[0]?.message?.content||'').trim();
+   }catch(modelError){
+    lastError=String(modelError&&modelError.message||modelError).slice(0,350);
+    agentLog('Саморемонт остановлен','Локальная модель недоступна на попытке '+attempt+'/'+AGENT_SELF_REPAIR_MAX_ATTEMPTS+': '+lastError);
+    break;
+   }
+   try{
+    const recommendation=parseModelRecommendation(raw);
+    if(!recommendation)throw new Error('Модель не вернула пригодную текстовую рекомендацию (ни JSON recommendation, ни безопасный обычный текст).');
+    if(recommendation.length<12)throw new Error('Рекомендация слишком короткая.');
+    lastRecommendation=recommendation;
+    const candidate=[
+     'export function assessImprovement(input = {}) {',
+     '  const goalValid = typeof input.goal === "string" && input.goal.trim().length > 0;',
+     '  const memory = input.memory == null ? [] : input.memory;',
+     '  const memoryValid = Array.isArray(memory) && memory.length <= 100;',
+     '  const result = {',
+     '    status: "needs-work",',
+     '    checks: [',
+     '      { name: "goal-present", pass: goalValid },',
+     '      { name: "bounded-memory", pass: memoryValid },',
+     '      { name: "safe-output", pass: false }',
+     '    ],',
+     '    recommendation: '+JSON.stringify(recommendation),
+     '  };',
+     '  result.checks[2].pass = JSON.stringify(result).length <= 8192;',
+     '  result.status = result.checks.every(check => check.pass) ? "ready-for-review" : "needs-work";',
+     '  return result;',
+     '}'
+    ].join('\n');
+    validateCandidateForServer(candidate);
+    const test=await runLabTest(candidate);
+    if(!test.ok)throw new Error('Изолированная копия: '+test.message);
+    labCode.value=candidate;labLastPassedCode=candidate;refreshLabPublishButton();
+    if(labAuthenticated){
+     labStatus.textContent='Копия прошла тесты. Сохраняю проверенную версию в экспериментальную ветку…';
+     await publishLabCode(true);
+     if(/Публикация не выполнена:/.test(labStatus.textContent))throw new Error(labStatus.textContent.replace('Публикация не выполнена: ',''));
+    }
+    saveLabVersion('Саморемонт · попытка '+attempt+' · 6 тестов пройдены');
+    agentLog('Саморемонт завершён','Локальная рекомендация встроена в шаблон; копия прошла 6 функциональных сценариев.');
+    labStatus.textContent='Готово: изолированная копия прошла 6 тестов. Рекомендация локальной модели сохранена'+(labAuthenticated?' в ветку Preview.':'.');
+    return;
+   }catch(error){
+    lastError=String(error&&error.message||error).slice(0,350);
+    labCode.value=originalCode;
+    agentLog('Автоцикл обнаружил ошибку','Саморемонт копии · попытка '+attempt+'/'+AGENT_SELF_REPAIR_MAX_ATTEMPTS+': '+lastError);
+   }
+  }
+  throw new Error('Изолированная копия не прошла проверку за '+AGENT_SELF_REPAIR_MAX_ATTEMPTS+' попыток. Основной модуль сохранён. Последняя причина: '+(lastError||'модель не вернула проверяемую рекомендацию'));
+ }catch(error){
+  labLastPassedCode='';refreshLabPublishButton();
+  labStatus.textContent='Автоцикл остановлен: '+(error.message||String(error));
+  agentLog('Автоцикл остановлен',error.message||String(error));
+ }finally{
+  labImproveBusy=false;$('#labImprove').disabled=false;$('#labRun').disabled=false;$('#agentStart').disabled=false;
+ }
+};
+$('#labRun').onclick=async()=>{
+ labLastPassedCode='';refreshLabPublishButton();
+ try{
+  const result=await runLabTest(labCode.value);
+  if(!result.ok)labStatus.textContent='ОШИБКА ТЕСТА: '+result.message;
+ }catch(error){labStatus.textContent='Тест не запущен: '+(error.message||String(error));}
+};
+renderLabHistory();
+
+function chooseWorkshopDirection(goal,plan,memoryBrief){
+ const directions=[
+  {name:'3D-моделирование',terms:['3d','модель','геометр','меш','сетка','вершин','полигон','сцен','рендер','анимац','объект','визуализац']},
+  {name:'Разработка программ',terms:['код','программ','функц','ошибк','тест','javascript','алгоритм','интерфейс','модул','производительн','отлад']},
+  {name:'Проектирование языковой модели',terms:['языков','модель','llm','токен','промпт','контекст','обучен','инференс','генерац','qwen','нейросет','архитектур']},
+  {name:'Управление проектами',terms:['проект','задач','приоритет','план','этап','ресурс','прогресс','срок','зависим','результат','метрик']}
+ ];
+ const taskText=(Array.isArray(plan.tasks)?plan.tasks:[]).map(t=>String(t.title||'')+' '+String(t.detail||'')).join(' ');
+ const context=(String(goal||'')+' '+String(plan.summary||'')+' '+taskText).toLocaleLowerCase('ru-RU');
+ const recent=Array.isArray(agentWorkshop.directionHistory)?agentWorkshop.directionHistory:[];
+ const recentNames=recent.slice(-3).map(x=>typeof x==='string'?x:x.direction).filter(Boolean);
+ const scores=directions.map((d,index)=>{
+  const hits=d.terms.reduce((n,term)=>n+(context.includes(term)?1:0),0);
+  const recency=recentNames.slice(-3).reduce((n,name,i)=>n+(name===d.name?(i===2?5:i===1?3:2):0),0);
+  const lastDirection=agentWorkshop.lastDirection===d.name?3:0;
+  const historyCount=recentNames.filter(name=>name===d.name).length;
+  const taskBoost=hits?Math.min(10,hits*2):0;
+  const signalDelta=Number(agentMemory.signalHistory.slice(-1)[0]?.activityDelta||0);
+  const telemetryBoost=d.name==='Разработка программ'&&Math.abs(signalDelta)>.08?1:0;
+  return {name:d.name,score:taskBoost-recency-lastDirection-historyCount*1.5+telemetryBoost+((agentMemory.cycles+index)%4)*.01,hits};
+ });
+ scores.sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name,'ru'));
+ const chosen=scores[0];
+ return {direction:chosen.name,scores,reason:'Смысловое совпадение с текущей задачей: '+chosen.hits+' маркера(ов); учтены последние направления и история'};
+}
+function extractWorkshopCode(raw){
+ let text=String(raw||'').trim();
+ if(!text)return '';
+ const parsed=parseStrictJsonObject(text)||parseStrictJsonObject(extractJsonObjectText(text));
+ if(parsed&&typeof parsed.code==='string')text=parsed.code.trim();
+ const marker='export function assessImprovement';
+ const index=text.indexOf(marker);
+ if(index<0)return text.replace(/^\\s*\\x60{3}[^\\n]*\\n?/,'').replace(/\\n?\\s*\\x60{3}\\s*$/,'').trim();
+ text=text.slice(index);
+ // Выделяем одну функцию: модель может добавить Markdown-ограждение или пояснение после кода.
+ let depth=0,started=false,parenDepth=0,quote='',escaped=false,lineComment=false,blockComment=false;
+ for(let i=0;i<text.length;i++){
+  const ch=text[i],next=text[i+1];
+  if(lineComment){if(ch==='\\n')lineComment=false;continue;}
+  if(blockComment){if(ch==='*'&&next==='/'){blockComment=false;i++;}continue;}
+  if(quote){
+   if(escaped){escaped=false;continue;}
+   if(ch==='\\\\'){escaped=true;continue;}
+   if(ch===quote)quote='';
+   continue;
+  }
+  if(ch==='/'&&next==='/'){lineComment=true;i++;continue;}
+  if(ch==='/'&&next==='*'){blockComment=true;i++;continue;}
+  if(ch==='"'||ch==="'"||ch==='\\x60'){quote=ch;continue;}
+  if(ch==='('){parenDepth++;continue;}
+  if(ch===')'){parenDepth=Math.max(0,parenDepth-1);continue;}
+  if(ch==='{'&&parenDepth===0){depth++;started=true;continue;}
+  if(ch==='}'&&started){depth--;if(depth===0)return text.slice(0,i+1).trim();}
+ }
+ return text.replace(/\\s*\\x60{3}\\s*$/,'').trim();
+}
+const AGENT_SELF_REPAIR_MAX_ATTEMPTS=5;
+async function generateAutonomousWorkshopCode(goal,plan,memoryBrief){
+ const selection=chooseWorkshopDirection(goal,plan,memoryBrief);
+ const direction=selection.direction;
+ const recent=Array.isArray(agentWorkshop.directionHistory)?agentWorkshop.directionHistory:[];
+ const taskText=(Array.isArray(plan&&plan.tasks)?plan.tasks:[]).map(task=>String(task&&task.title||'')+' '+String(task&&task.detail||'')).join(' ').slice(0,900);
+ const system='Ты создаёшь короткую рекомендацию для модуля NEUROVERSE. Верни ровно один JSON-объект с единственным строковым полем recommendation. Без Markdown и пояснений. Значение — конкретный, безопасный и применимый следующий шаг по направлению '+direction+'. Не повторяй входные данные. Максимум 180 символов. Не добавляй другие ключи.';
+ const user='Цель: '+String(goal).slice(0,140)+'\\nАнализ: '+String(plan.summary||'').slice(0,160)+'\\nЗадачи: '+taskText+'\\nСформулируй одну полезную рекомендацию для направления '+direction+'.';
+ let lastError='',lastRaw='',accepted=null,temporaryCopy='',attemptsUsed=0,modelUnavailable=false;
+ for(let attempt=1;attempt<=AGENT_SELF_REPAIR_MAX_ATTEMPTS;attempt++){
+  attemptsUsed=attempt;
+  const prompt=attempt===1?user:'Предыдущая изолированная копия отклонена. Диагностика: '+lastError.slice(0,220)+'. Проанализируй причину и предложи другую конкретную рекомендацию в том же JSON-формате. Не возвращай JavaScript и не добавляй ключи. Предыдущая копия не является основной версией.';
+  agentLog('Размер запроса генерации кода','Саморемонт · попытка '+attempt+'/'+AGENT_SELF_REPAIR_MAX_ATTEMPTS+' · '+(system.length+prompt.length)+' символов входного текста · лимит генерации 1100 токенов.');
+  let result;
+  try{
+   result=await createLocalCompletion({messages:[{role:'system',content:system},{role:'user',content:prompt}],temperature:attempt===1?0.1:0,max_tokens:180});
+   lastRaw=String(result?.choices?.[0]?.message?.content||result?.text||'').trim();
+  }catch(modelError){
+   lastError=String(modelError&&modelError.message||modelError).slice(0,500);
+   modelUnavailable=Boolean(modelError&&modelError.agentFatalModelError)||isDisposedModelError(modelError);
+   agentLog('Генерация модели остановлена','Саморемонт копии · выполнено '+attemptsUsed+'/'+AGENT_SELF_REPAIR_MAX_ATTEMPTS+' попыток · '+lastError+' · дальнейшие обращения к WebLLM прекращены; будет проверен локальный резервный каркас.');
+   break;
+  }
+  try{
+   const recommendation=parseModelRecommendation(lastRaw);
+   if(!recommendation)throw new Error('Модель не вернула пригодную текстовую рекомендацию (ни JSON recommendation, ни безопасный обычный текст).');
+   if(recommendation.length<12)throw new Error('Рекомендация модели слишком короткая или пустая.');
+   const code=[
+    'export function assessImprovement(input = {}) {',
+    '  const goalValid = typeof input.goal === "string" && input.goal.trim().length > 0;',
+    '  const memory = input.memory == null ? [] : input.memory;',
+    '  const memoryValid = Array.isArray(memory) && memory.length <= 100;',
+    '  const result = {',
+    '    status: "needs-work",',
+    '    checks: [',
+    '      { name: "goal-present", pass: goalValid },',
+    '      { name: "bounded-memory", pass: memoryValid },',
+    '      { name: "safe-output", pass: false }',
+    '    ],',
+    '    recommendation: '+JSON.stringify(recommendation),
+    '  };',
+    '  result.checks[2].pass = JSON.stringify(result).length <= 8192;',
+    '  result.status = result.checks.every(check => check.pass) ? "ready-for-review" : "needs-work";',
+    '  return result;',
+    '}'
+   ].join('\n');
+   temporaryCopy=code;
+   validateCandidateForServer(temporaryCopy);
+   const test=await runLabTest(temporaryCopy);
+   if(!test.ok)throw new Error('Изолированные функциональные тесты: '+test.message);
+   accepted={title:direction+' — модуль на основе рекомендации локальной модели',code:temporaryCopy,source:'model-assisted-template'};
+   agentLog('Модельная рекомендация встроена в проверяемый модуль',direction+' · '+test.message+' · исполняемая структура собрана из локального проверенного шаблона.');
+   break;
+  }catch(error){
+   lastError=String(error&&error.message||error).slice(0,500);
+   agentLog('Кандидат кода отклонён','Саморемонт копии · попытка '+attempt+'/'+AGENT_SELF_REPAIR_MAX_ATTEMPTS+' · '+lastError);
+  }
+ }
+ if(!accepted){
+  const fallbackCode='// Проверяемый локальный каркас NEUROVERSE для направления: '+direction+'\n'+
+   'export function assessImprovement(input = {}) {\n'+
+   '  const goalValid = typeof input.goal === "string" && input.goal.trim().length > 0;\n'+
+   '  const memory = input.memory == null ? [] : input.memory;\n'+
+   '  const memoryValid = Array.isArray(memory) && memory.length <= 100;\n'+
+   '  const result = {\n'+
+   '    status: "needs-work",\n'+
+   '    checks: [\n'+
+   '      { name: "goal-present", pass: goalValid },\n'+
+   '      { name: "bounded-memory", pass: memoryValid },\n'+
+   '      { name: "safe-output", pass: false }\n'+
+   '    ],\n'+
+   '    recommendation: '+JSON.stringify('Проверь цель и ограничение памяти перед интеграцией: '+direction)+ '\n'+
+   '  };\n'+
+   '  result.checks[2].pass = JSON.stringify(result).length <= 8192;\n'+
+   '  result.status = result.checks.every(check => check.pass) ? "ready-for-review" : "needs-work";\n'+
+   '  return result;\n'+
+   '}\n';
+  const fallbackTest=await runLabTest(fallbackCode);
+  if(!fallbackTest.ok)throw new Error('Модель не прошла проверку за '+AGENT_SELF_REPAIR_MAX_ATTEMPTS+' попыток; безопасный резервный каркас тоже отклонён: '+fallbackTest.message+'. Последняя ошибка модели: '+lastError);
+  accepted={title:direction+' — проверяемый резервный каркас',code:fallbackCode,source:'deterministic-fallback'};
+  agentLog('Резервный каркас создан',(modelUnavailable?'Локальная модель стала недоступна после '+attemptsUsed+' из '+AGENT_SELF_REPAIR_MAX_ATTEMPTS+' попыток. ':'Модель не прошла '+attemptsUsed+' из '+AGENT_SELF_REPAIR_MAX_ATTEMPTS+' проверок. ')+'Создан детерминированный шаблон, который отдельно прошёл все изолированные тесты; это не код, написанный моделью.');
+ }
+ const title=accepted.title,code=accepted.code,now=new Date().toISOString();
+ agentWorkshop.code=code;
+ agentWorkshop.lastDirection=direction;
+ agentWorkshop.lastCodeTitle=title;
+ agentWorkshop.codeUpdatedAt=now;
+ agentWorkshop.codeVersions=Array.isArray(agentWorkshop.codeVersions)?agentWorkshop.codeVersions:[];
+ agentWorkshop.codeVersions.push({title,direction,code,at:now,testStatus:'passed'});
+ agentWorkshop.codeVersions=agentWorkshop.codeVersions.slice(-20);
+ agentWorkshop.directionHistory=Array.isArray(agentWorkshop.directionHistory)?agentWorkshop.directionHistory:[];
+ agentWorkshop.directionHistory.push({direction,title,at:now,testStatus:'passed'});
+ agentWorkshop.directionHistory=agentWorkshop.directionHistory.slice(-20);
+ agentWorkshop.artifacts=Array.isArray(agentWorkshop.artifacts)?agentWorkshop.artifacts:[];
+ agentWorkshop.artifacts.push({title,direction,content:(accepted.source==='deterministic-fallback'?'Детерминированный резервный каркас; модель не предоставила пригодную рекомендацию.':'Рекомендация создана локальной моделью; исполняемая структура собрана приложением из проверенного шаблона.')+' Изолированные функциональные тесты пройдены. Код сохранён в Мастерской; основное приложение не изменялось.\n\n'+code,at:new Date().toLocaleString('ru-RU')});
+ agentWorkshop.artifacts=agentWorkshop.artifacts.slice(-60);
+ saveAgentWorkshop();renderAgentWorkshop();
+ $('#labStatus').textContent='Автономный модуль прошёл изолированные функциональные тесты и сохранён в Мастерской. Публикация в GitHub не выполнялась.';
+ agentLog(accepted.source==='deterministic-fallback'?'Агент сохранил проверяемый резервный каркас':'Агент собрал проверяемый модуль с рекомендацией локальной модели',direction+' · '+title+' · изолированные тесты пройдены; '+(accepted.source==='deterministic-fallback'?'использован детерминированный резерв, не генерация модели. ':'')+'сохранено в Мастерской.');
+ return {direction,title,code,testStatus:'passed',source:accepted.source||'model'};
+}
+function setAgentStatus(message){
+ const node=$('#agentStatusText');
+ if(node)node.textContent=String(message??'');
+}
+function setAgentConnection(t){const value=String(t??'');const ready=/ГОТОВА|ГОТОВ|АКТИВНА/.test(value);const connection=$('#agentConnection');if(connection)connection.textContent=value;const legacyIndicator=$('#integratedAI');if(legacyIndicator)legacyIndicator.textContent=ready?'ON':'…';const status=$('#sandboxAgentStatus');const dot=$('#sandboxAgentDot');if(status){status.textContent=value;status.style.color=ready?'#8de3b0':/ЗАГРУЗКА|ПОДГОТОВКА/.test(value)?'#e5b85c':'var(--muted)'}if(dot){dot.style.background=ready?'#65d995':'#e5b85c';dot.style.boxShadow='0 0 12px '+dot.style.background}}
+function describeGpuError(error){
+ const seen=new Set();
+ const parts=[];
+ let current=error;
+ for(let depth=0;current&&depth<4&&!seen.has(current);depth++){
+  seen.add(current);
+  const name=String(current.name||'Error');
+  const message=String(current.message||current||'');
+  parts.push((depth?'cause: ':'')+name+': '+message);
+  if(current.stack&&depth===0)parts.push('stack: '+String(current.stack).slice(0,1800));
+  current=current.cause;
+ }
+ return parts.join(' | ').slice(0,2600);
+}
+async function probeLocalGpu(reason){
+ const checkedAt=new Date().toISOString();
+ if(!navigator.gpu){
+  deferAgentGpuRecovery('navigator.gpu отсутствует');
+  agentLog('Диагностика WebGPU',reason+' · navigator.gpu отсутствует в этом контексте.');
+  return {available:false,reason:'navigator.gpu отсутствует'};
+ }
+ try{
+  const adapter=await navigator.gpu.requestAdapter();
+  if(!adapter){
+   deferAgentGpuRecovery('requestAdapter() вернул null');
+   agentLog('Диагностика WebGPU',reason+' · requestAdapter() вернул null: Safari сейчас не предоставляет GPU-адаптер.');
+   return {available:false,reason:'requestAdapter() вернул null'};
+  }
+  agentGpuRecoveryUntil=0;agentGpuRecoveryReason='';
+  const featureCount=adapter.features?adapter.features.size:0;
+  const maxBuffer=adapter.limits&&adapter.limits.maxBufferSize||'недоступно';
+  agentLog('Диагностика WebGPU',reason+' · адаптер доступен; features='+featureCount+'; maxBufferSize='+maxBuffer+'; '+checkedAt);
+  return {available:true,reason:'адаптер доступен'};
+ }catch(error){
+  const detail=describeGpuError(error);
+  deferAgentGpuRecovery(detail);
+  agentLog('Диагностика WebGPU',reason+' · requestAdapter() завершился ошибкой: '+detail);
+  return {available:false,reason:detail};
+ }
+}
+const agentWatchedGpuDevices=new WeakSet();
+function findAgentGpuDevices(root){
+ const found=[],seen=new Set(),queue=[{value:root,path:'engine',depth:0}];
+ while(queue.length&&seen.size<180){
+  const item=queue.shift(),value=item.value;
+  if(!value||(typeof value!=='object'&&typeof value!=='function')||seen.has(value))continue;
+  seen.add(value);
+  try{
+   const lost=value.lost;
+   if(lost&&typeof lost.then==='function')found.push({device:value,path:item.path});
+  }catch{}
+  if(item.depth>=5)continue;
+  let keys=[];
+  try{keys=Object.keys(value).slice(0,45)}catch{}
+  for(const key of keys){
+   if(/^(?:__proto__|prototype|constructor)$/i.test(key))continue;
+   try{
+    const descriptor=Object.getOwnPropertyDescriptor(value,key);
+    if(descriptor&&Object.prototype.hasOwnProperty.call(descriptor,'value')){
+     const child=descriptor.value;
+     if(child&&(typeof child==='object'||typeof child==='function')&&!seen.has(child)&&queue.length+seen.size<180){
+      queue.push({value:child,path:item.path+'.'+key,depth:item.depth+1});
+     }
+    }
+   }catch{}
+  }
+ }
+ return found;
+}
+function watchAgentGpuDevice(engine){
+ const devices=findAgentGpuDevices(engine);
+ agentLog('Диагностика GPU-устройства',devices.length?'Обнаружено GPUDevice: '+devices.map(x=>x.path).join(', '):'GPUDevice не обнаружен среди доступных полей WebLLM; внутреннее устройство может быть скрыто библиотекой.');
+ devices.forEach(({device,path})=>{
+  if(agentWatchedGpuDevices.has(device))return;
+  agentWatchedGpuDevices.add(device);
+  device.lost.then(info=>{
+   const detail=info&&info.message?info.message:JSON.stringify(info||{});
+   agentLog('GPU-устройство потеряно','device.lost получен от '+path+': '+detail);
+   if(agentEngine===engine){
+    agentEngine=null;
+    agentModelRecoveryRequired=true;
+    agentModelRecoveryReason='GPUDevice.lost: '+detail;
+    deferAgentGpuRecovery('GPUDevice.lost: '+detail,60000);
+    setAgentConnection('GPU-УСТРОЙСТВО ПОТЕРЯНО');
+   }
+  }).catch(error=>agentLog('Ошибка наблюдения GPU',path+' · '+describeGpuError(error)));
+ });
+}
+async function loadLocalAgentModel(){
+ if(agentEngine&&!agentModelRecoveryRequired){
+  agentLog('Повторное использование WebLLM','Сохранённый движок используется повторно; новая инициализация не требуется.');
+  return agentEngine;
+ }
+ if(agentEngine&&agentModelRecoveryRequired){
+  agentLog('Повреждённый движок исключён','Предыдущий экземпляр WebLLM помечен как недействительный ('+agentModelRecoveryReason+'); он не будет повторно использован.');
+  agentEngine=null;
+ }
+ if(agentEnginePromise)return agentEnginePromise;
+ if(Date.now()<agentGpuRecoveryUntil){
+  const seconds=Math.max(1,Math.ceil((agentGpuRecoveryUntil-Date.now())/1000));
+  throw new Error('Повторная инициализация WebGPU временно отложена на '+seconds+' с. Причина: '+agentGpuRecoveryReason+'. Подожди и запусти агента вручную позже.');
+ }
+ agentEnginePromise=(async()=>{
+  setAgentConnection('ПОДГОТОВКА WEBLLM');
+  agentLog('Состояние движка перед загрузкой','agentEngine отсутствует; agentEnginePromise='+Boolean(agentEnginePromise)+'.');
+  const gpuProbe=await probeLocalGpu('Перед инициализацией локальной модели');
+  if(!gpuProbe.available){
+   agentModelRecoveryRequired=true;agentModelRecoveryReason='WebGPU-адаптер недоступен: '+gpuProbe.reason;
+   deferAgentGpuRecovery(agentModelRecoveryReason,15000);
+   throw new Error('Safari сейчас не предоставляет WebGPU-адаптер ('+gpuProbe.reason+'). Повторная загрузка модели отложена на 15 секунд; после этого можно повторить запуск.');
+  }
+  setAgentStatus('WebGPU-адаптер доступен. Инициализирую локальную модель WebLLM…');
+  const modelId='Qwen2.5-0.5B-Instruct-q4f16_1-MLC';
+  let engine;
+  try{
+   const webllm=await import('https://esm.run/@mlc-ai/web-llm@0.2.89');
+   agentLog('Версия WebLLM','@mlc-ai/web-llm 0.2.89 · версия закреплена для воспроизводимой диагностики.');
+   engine=await webllm.CreateMLCEngine(modelId,{
+    initProgressCallback:(p)=>{
+     const pct=typeof p.progress==='number'?Math.round(p.progress*100):0;
+     setAgentStatus((p.text||'Загрузка локальной модели…')+(pct?' · '+pct+'%':''));
+    }
+   });
+   if(!engine)throw new Error('WebLLM не вернул экземпляр движка.');
+  }catch(error){
+   const detail=describeGpuError(error);
+   agentModelRecoveryRequired=true;agentModelRecoveryReason='Ошибка инициализации WebLLM: '+detail;
+   deferAgentGpuRecovery(agentModelRecoveryReason,15000);
+   const afterFailure=await probeLocalGpu('Сразу после ошибки инициализации WebLLM');
+   agentLog('Ошибка инициализации WebLLM','Инициализация выполнена один раз после предварительной проверки GPU. Адаптер после ошибки: '+(afterFailure.available?'доступен':'недоступен')+'. Ошибка: '+detail);
+   throw new Error('Не удалось инициализировать локальную модель WebLLM. GPU после ошибки: '+(afterFailure.available?'адаптер доступен':'адаптер недоступен')+'. Подробности: '+detail);
+  }
+  agentEngine=engine;
+  agentModelRecoveryRequired=false;agentModelRecoveryReason='';agentGpuRecoveryUntil=0;agentGpuRecoveryReason='';
+  watchAgentGpuDevice(engine);
+  setAgentConnection('ЛОКАЛЬНАЯ МОДЕЛЬ ГОТОВА');
+  agentLog('Локальная модель готова',modelId+' · движок сохранён для повторного использования; вычисления выполняются на устройстве.');
+  return engine;
+ })();
+ try{return await agentEnginePromise}
+ catch(error){
+  agentEngine=null;
+  setAgentConnection('ТРЕБУЕТ ПРОВЕРКИ GPU');
+  throw error;
+ }finally{agentEnginePromise=null}
+}
+function isDisposedModelError(error){
+ const seen=new Set();
+ let current=error;
+ for(let depth=0;current&&depth<5&&!seen.has(current);depth++){
+  seen.add(current);
+  const message=String(current.message||current||'');
+  if(/object has already been disposed|disposed|device lost|device was lost|gpu.*destroyed|destroyed.*device/i.test(message))return true;
+  current=current.cause;
+ }
+ return false;
+}
+async function performLocalCompletion(options){
+ const engine=await loadLocalAgentModel();
+ try{
+  return await engine.chat.completions.create(options);
+ }catch(error){
+  if(isDisposedModelError(error)){
+   agentLog('Внутренняя ошибка WebLLM при генерации',describeGpuError(error));
+   // Object disposed указывает на недействительный внутренний объект WebLLM,
+   // но сам по себе не доказывает, что GPUDevice потерян.
+   if(agentEngine===engine)agentEngine=null;
+   agentModelRecoveryRequired=true;
+   agentModelRecoveryReason='WebLLM сообщил Object disposed; требуется новый экземпляр движка';
+   deferAgentGpuRecovery('WebLLM сообщил Object disposed; экземпляр исключён из повторного использования',60000);
+   const gpuDevices=findAgentGpuDevices(engine);
+   agentLog('Состояние GPU после ошибки','Доступные GPUDevice в повреждённом движке: '+(gpuDevices.length?gpuDevices.map(x=>x.path).join(', '):'не обнаружены')+'. Экземпляр WebLLM исключён из повторного использования.');
+   agentLog('Восстановление WebLLM отложено','Повреждённый экземпляр отключён без unload/dispose. Все дальнейшие обращения к модели в этом цикле прекращены; следующий ручной запуск сначала проверит WebGPU.');
+   setAgentConnection('ДВИЖОК WEBLLM ПОВРЕЖДЁН');
+   const fatal=new Error('WebLLM сообщил Object disposed. Текущий цикл генерации немедленно остановлен; повреждённый движок исключён без unload/dispose. Потеря GPUDevice отдельно не подтверждена. Следующий ручной запуск выполнит новую проверку WebGPU.');
+   fatal.agentFatalModelError=true;
+   throw fatal;
+  }
+  throw error;
+ }
+}
+function createLocalCompletion(options){
+ // Единственная последовательная очередь для всех вызовов модели.
+ const run=async()=>{
+  const requestNumber=++agentCycleCompletionCount;
+  const stage=agentCompletionStage(options);
+  setAgentAutoStage(stage);
+  agentLog('Обращение к локальной модели','#'+requestNumber+' · '+stage+' · запрос выполняется последовательно.');
+  try{
+   const result=await performLocalCompletion(options);
+   agentLog('Ответ локальной модели','#'+requestNumber+' · '+stage+' · ответ получен.');
+   return result;
+  }catch(error){
+   agentLog('Ошибка обращения к локальной модели','#'+requestNumber+' · '+stage+' · '+String(error&&error.message||error).slice(0,240));
+   throw error;
+  }
+ };
+ const result=agentCompletionQueue.then(run,run);
+ agentCompletionQueue=result.then(()=>undefined,()=>undefined);
+ return result;
+}
+function hasDuplicateJsonKeys(source){
+ let i=0;
+ const ws=()=>{while(/\s/.test(source[i]||''))i++};
+ const stringToken=()=>{
+  const start=i++;
+  while(i<source.length){
+   if(source[i]==='\\'){i+=2;continue;}
+   if(source[i++]==='"')return JSON.parse(source.slice(start,i));
+  }
+  throw new Error('Незакрытая JSON-строка');
+ };
+ const value=()=>{
+  ws();
+  if(source[i]==='{'){
+   i++;ws();const keys=new Set();
+   if(source[i]==='}'){i++;return false;}
+   while(i<source.length){
+    ws();if(source[i]!=='"')throw new Error('Ожидался ключ объекта');
+    const key=stringToken();if(keys.has(key))return true;keys.add(key);
+    ws();if(source[i++]!==':')throw new Error('Ожидалось двоеточие');
+    if(value())return true;ws();
+    if(source[i]==='}'){i++;return false;}
+    if(source[i++]!==',')throw new Error('Ожидалась запятая');
+   }
+   throw new Error('Незакрытый объект');
+  }
+  if(source[i]==='['){
+   i++;ws();if(source[i]===']'){i++;return false;}
+   while(i<source.length){if(value())return true;ws();if(source[i]===']'){i++;return false;}if(source[i++]!==',')throw new Error('Ожидалась запятая массива');}
+   throw new Error('Незакрытый массив');
+  }
+  if(source[i]==='"'){stringToken();return false;}
+  const start=i;while(i<source.length&&!/[\s,\]}]/.test(source[i]))i++;
+  if(i===start)throw new Error('Неожиданный токен JSON');
+  return false;
+ };
+ try{const duplicate=value();ws();return duplicate||i!==source.length}catch{return false}
+}
+function parseModelRecommendation(raw){
+ const source=String(raw||'').trim();
+ if(!source)return '';
+ const direct=parseStrictJsonObject(source)||parseStrictJsonObject(extractJsonObjectText(source));
+ if(direct&&typeof direct.recommendation==='string'){
+  const value=direct.recommendation.replace(/\\s+/g,' ').trim();
+  if(value.length>=12)return value.slice(0,180);
+ }
+ const match=source.match(/["']?recommendation["']?\\s*:\\s*("(?:\\\\.|[^"\\\\])*")/i);
+ if(match){
+  try{const value=JSON.parse(match[1]).replace(/\\s+/g,' ').trim();if(value.length>=12)return value.slice(0,180)}catch{}
+ }
+ const plain=source.replace(/^\\x60{3}(?:json|text)?\\s*/i,'').replace(/\\s*\\x60{3}$/,'').replace(/^\\s*(?:recommendation|рекомендация)\\s*[:—-]\\s*/i,'').replace(/^["']|["']$/g,'').replace(/\\s+/g,' ').trim();
+ if(!plain||/\\b(?:function|const|let|var|import|export|class|return)\\b|[{};]\\s*(?:$|\\w)/i.test(plain))return '';
+ return plain.length>=12?plain.slice(0,180):'';
+}
+function parseStrictJsonObject(raw){
+ const clean=String(raw||'').trim().replace(/^\x60{3}(?:json)?\s*/i,'').replace(/\s*\x60{3}$/,'').trim();
+ if(!clean||hasDuplicateJsonKeys(clean))return null;
+ try{const value=JSON.parse(clean);return value&&typeof value==='object'&&!Array.isArray(value)?value:null}catch{return null}
+}
+async function attemptAgentSourceRepair(error){
+ if(!agentAutoSession||agentAutoSession.repairBusy||agentAutoSession.repairAttempts>=1)return false;
+ if(Boolean(error&&error.agentFatalModelError)||isDisposedModelError(error)||Date.now()<agentGpuRecoveryUntil){
+  agentAutoSession.status='recovery-wait';
+  agentAutoSession.stage='ожидание восстановления локальной модели';
+  agentAutoSession.lastError=String(error&&error.message||error||agentGpuRecoveryReason||'Локальная модель временно недоступна').slice(0,500);
+  saveAgentAutoSession();
+  agentLog('Саморемонт отложен','Локальная модель недоступна или действует период восстановления. Повторный вызов Qwen сейчас не поможет; main не запрашивался и не изменялся.');
+  if(typeof setAgentStatus==='function')setAgentStatus('Локальная модель временно недоступна. Сохранённая автономная цель останется доступна для продолжения после восстановления WebGPU.');
+  return false;
+ }
+ agentAutoSession.repairBusy=true;
+ agentAutoSession.repairAttempts=(Number(agentAutoSession.repairAttempts)||0)+1;
+ agentAutoSession.status='diagnosing';
+ agentAutoSession.stage='диагностика исходного кода';
+ saveAgentAutoSession();
+ agentLog('Автоматический саморемонт запущен','Получаю текущий main и готовлю локальную диагностику. Изменения пока не публикуются.');
+ try{
+  if(!labAuthenticated&&typeof checkLabSession==='function')await checkLabSession();
+  if(!labAuthenticated)throw new Error('Нет авторизованной сессии владельца. Исходный main недоступен для саморемонта.');
+  const sourceResponse=await fetch('/api/agent/self-repair',{credentials:'same-origin',cache:'no-store'});
+  const sourceData=await sourceResponse.json();
+  if(!sourceResponse.ok||!sourceData.ok||typeof sourceData.source!=='string'||!sourceData.sha)throw new Error(sourceData.error||'Не удалось получить исходный код main.');
+  const source=sourceData.source;
+  const stack=String(error&&error.stack||agentAutoSession.lastStack||'');
+  const locationMatch=stack.match(/(?:index(?:\.html)?|neuroverse[^\s:]*):(\d+):(\d+)/i);
+  let context='';
+  if(locationMatch){
+   const lineNo=Number(locationMatch[1]),column=Number(locationMatch[2]);
+   const rows=source.split('\n');
+   if(lineNo>0&&lineNo<=rows.length){
+    const row=rows[lineNo-1]||'';
+    const center=Math.max(0,Math.min(row.length,column-1));
+    context='Фрагмент исходника около позиции ошибки (строка '+lineNo+', столбец '+column+'):\n'+row.slice(Math.max(0,center-1800),Math.min(row.length,center+1800));
+   }
+  }
+  if(!context){
+   const key=/gpu|webllm|disposed|device lost|модель/i.test(String(error&&error.message||error))?'async function performLocalCompletion':'window.__nvStartAgent';
+   const at=source.indexOf(key);
+   if(at>=0)context='Фрагмент исходника функции '+key+':\n'+source.slice(Math.max(0,at-700),Math.min(source.length,at+4200));
+  }
+  if(!context)throw new Error('Не удалось локализовать участок исходника по стеку ошибки.');
+  const system='Ты анализируешь исходный код NEUROVERSE для узкого исправления ошибки. Верни только JSON-объект формата {"patches":[{"search":"точная уникальная подстрока исходника","replace":"исправленная подстрока"}]}. Допустим ровно 1 патч. search должен дословно встречаться в предоставленном фрагменте один раз; replace должен быть минимальным. Не меняй архитектуру, не удаляй функции, не добавляй сетевые API, облачные модели, секреты или новые зависимости. Если достоверное исправление невозможно, верни {"patches":[]} .';
+  const user='Ошибка: '+String(error&&error.message||error||'неизвестная ошибка').slice(0,500)+'\nЭтап: '+String(agentAutoSession.stage||agentCurrentStage)+'\nСтек: '+stack.slice(0,900)+'\nSHA main: '+sourceData.sha+'\n'+context+'\nПредложи минимальный безопасный точечный патч. Поле search должно быть точным фрагментом из контекста.';
+  const completion=await createLocalCompletion({messages:[{role:'system',content:system},{role:'user',content:user}],temperature:0,max_tokens:650});
+  const raw=String(completion?.choices?.[0]?.message?.content||completion?.text||'');
+  const parsed=parseStrictJsonObject(raw)||parseStrictJsonObject(extractJsonObjectText(raw));
+  if(!parsed||!Array.isArray(parsed.patches)||parsed.patches.length!==1)throw new Error('Локальная модель не предложила ровно один проверяемый патч.');
+  const patch=parsed.patches[0];
+  if(!patch||typeof patch.search!=='string'||typeof patch.replace!=='string'||patch.search.length<24||patch.search.length>1800||patch.replace.length>2200)throw new Error('Патч не прошёл ограничения размера или структуры.');
+  if(source.split(patch.search).length!==2)throw new Error('Фрагмент search не встречается в main ровно один раз.');
+  if(/AGENT_PUBLISH_SECRET|GH_AUTO_PUBLISH_TOKEN|nv_agent_session/i.test(patch.search+' '+patch.replace))throw new Error('Патч затрагивает защищённые данные.');
+  const validationResponse=await fetch('/api/agent/self-repair',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'validate',patches:[patch]})});
+  const validation=await validationResponse.json();
+  if(!validationResponse.ok||!validation.ok||!validation.candidateSha)throw new Error(validation.error||'Сервер отклонил предварительную проверку патча.');
+  agentAutoSession.status='candidate-ready';
+  agentAutoSession.stage='патч прошёл предварительную проверку';
+  agentAutoSession.candidateSha=validation.candidateSha;
+  agentAutoSession.baseSha=sourceData.sha;
+  agentAutoSession.patchPreview={search:patch.search,replace:patch.replace};
+  agentAutoSession.validation=validation.validation||null;
+  agentAutoSession.lastError='';
+  saveAgentAutoSession();
+  agentLog('Патч прошёл предварительную проверку','Кандидат '+validation.candidateSha.slice(0,12)+' · main не изменён · требуется изолированный runtime-тест.');
+  if(typeof setAgentStatus==='function')setAgentStatus('Саморемонт подготовил проверенный по структуре кандидат. Main пока не изменён: ожидается изолированный runtime-тест.');
+  return true;
+ }catch(repairError){
+  agentAutoSession.status='repair-blocked';
+  agentAutoSession.stage='саморемонт остановлен';
+  agentAutoSession.lastError=String(repairError&&repairError.message||repairError||'Ошибка саморемонта').slice(0,500);
+  saveAgentAutoSession();
+  agentLog('Автоматический саморемонт остановлен',agentAutoSession.lastError);
+  if(typeof setAgentStatus==='function')setAgentStatus('Саморемонт остановлен без изменения main: '+agentAutoSession.lastError);
+  return false;
+ }finally{
+  if(agentAutoSession){agentAutoSession.repairBusy=false;saveAgentAutoSession();}
+ }
+}
+function extractJsonObjectText(raw){
+ const text=String(raw||'').trim();
+ if(!text)return '';
+ let start=-1,depth=0,inString=false,escaped=false;
+ for(let i=0;i<text.length;i++){
+  const ch=text[i];
+  if(start<0){if(ch==='{'){start=i;depth=1;}continue;}
+  if(inString){
+   if(escaped){escaped=false;continue;}
+   if(ch==='\\'){escaped=true;continue;}
+   if(ch==='"'){inString=false;continue;}
+   continue;
+  }
+  if(ch==='"'){inString=true;continue;}
+  if(ch==='{')depth++;
+  else if(ch==='}'){
+   depth--;
+   if(depth===0)return text.slice(start,i+1);
+  }
+ }
+ return '';
+}
+function parseAgentPlan(raw){
+ const direct=parseStrictJsonObject(raw);
+ const candidate=direct||parseStrictJsonObject(extractJsonObjectText(raw));
+ if(!candidate)return null;
+ if(typeof candidate.summary!=='string'&&!Array.isArray(candidate.tasks)&&typeof candidate.artifact_content!=='string')return null;
+ return {
+  summary:String(candidate.summary||'').slice(0,1200),
+  tasks:Array.isArray(candidate.tasks)?candidate.tasks.filter(t=>t&&typeof t==='object'&&!Array.isArray(t)).slice(0,4):[],
+  artifact_title:String(candidate.artifact_title||'Анализ NEUROVERSE').slice(0,180),
+  artifact_content:String(candidate.artifact_content||candidate.summary||'').slice(0,5000)
+ };
+}
+function cleanAgentTextLine(value){
+ return String(value||'')
+  .replace(/\*\*/g,'')
+  .replace(/__/g,'')
+  .replace(/^\s*(?:[-*•]+|\d+[.)])\s*/,'')
+  .replace(/\s+/g,' ')
+  .trim();
+}
+function isAgentMetaTask(task){
+ const text=String((task&&task.title)||'')+' '+String((task&&task.detail)||'');
+ return /(?:учитывай собственн|самооценк|оценк[уы] надёжност|серия сбоев|подряд неудач|успешных полных циклов|последний исход|необязательное направление пользователя|выбери диагностическ[ийое]+ эксперимент|повторяй прежнюю генерац)/i.test(text);
+}
+function parseAgentPlanText(raw){
+ const source=String(raw||'').replace(/\r/g,' ').replace(/\n/g,' ').replace(/\*\*/g,'').replace(/__/g,'').replace(/\s+/g,' ').trim();
+ const matches=[...source.matchAll(/(?:^|\s)(\d{1,2})[.)]\s+([\s\S]*?)(?=(?:\s+\d{1,2}[.)]\s+)|$)/g)];
+ const tasks=[];
+ for(const match of matches){
+  if(tasks.length>=3)break;
+  const segment=String(match[2]||'').trim();
+  const split=segment.match(/^(.{8,150}?):\s*(?:[-–—]\s*)?([\s\S]*)$/);
+  if(!split)continue;
+  const title=cleanAgentTextLine(split[1]).replace(/[:;,.!?]+$/,'').trim();
+  const detail=cleanAgentTextLine(split[2]).slice(0,500);
+  if(title.length<10||title.length>140||detail.length<20||isAgentMetaTask({title,detail}))continue;
+  const lastWord=detail.split(/\s+/).pop()?.toLowerCase().replace(/[.,:;!?…]+$/,'')||'';
+  if(['и','или','для','с','со','на','в','во','по','к','ко','о','об','от','из','у','а','но'].includes(lastWord))continue;
+  tasks.push({title,detail,priority:tasks.length===0?'high':'normal'});
+ }
+ if(!tasks.length)return null;
+ return {summary:'Локальная модель вернула план обычным текстом. Извлечено полноценных задач: '+tasks.length+'.',tasks,artifact_title:'Текстовый план NEUROVERSE',artifact_content:source.slice(0,3500)};
+}
+let agentAutonomous=false,agentAutoCycles=0,agentAutoTimer=null;
+const AGENT_AUTO_MAX_CYCLES=3;
+const agentAutoSessionKey='neuroverse_autonomous_session_v1';
+const agentAutoHistoryKey='neuroverse_autonomous_history_v1';
+let agentAutoSession=null,agentCurrentStage='ожидание';
+try{const saved=JSON.parse(localStorage.getItem(agentAutoSessionKey)||'null');if(saved&&saved.version===1&&typeof saved.id==='string'&&Number.isInteger(saved.completedCycles)&&saved.completedCycles>=0&&saved.completedCycles<=AGENT_AUTO_MAX_CYCLES)agentAutoSession=saved;}catch{}
+function saveAgentAutoSession(){if(!agentAutoSession)return;agentAutoSession.updatedAt=new Date().toISOString();try{localStorage.setItem(agentAutoSessionKey,JSON.stringify(agentAutoSession));}catch(error){agentLog('Не удалось сохранить состояние серии',String(error&&error.message||error).slice(0,180));}}
+function setAgentAutoStage(stage){agentCurrentStage=String(stage||'неизвестный этап').slice(0,100);if(agentAutoSession&&agentAutonomous){agentAutoSession.stage=agentCurrentStage;saveAgentAutoSession();}}
+function beginAgentAutoSession(){if(agentAutoSession){try{const history=JSON.parse(localStorage.getItem(agentAutoHistoryKey)||'[]');history.unshift({id:agentAutoSession.id,status:agentAutoSession.status,completedCycles:agentAutoSession.completedCycles,stage:agentAutoSession.stage,lastError:agentAutoSession.lastError,baseSha:agentAutoSession.baseSha,candidateSha:agentAutoSession.candidateSha,updatedAt:agentAutoSession.updatedAt});localStorage.setItem(agentAutoHistoryKey,JSON.stringify(history.slice(0,5)));}catch{}}agentAutoSession={version:1,id:'nv-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),status:'running',maxCycles:AGENT_AUTO_MAX_CYCLES,completedCycles:0,stage:'подготовка',goal:'',lastError:'',repairAttempts:0,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};agentAutoCycles=0;saveAgentAutoSession();}
+function markAgentAutoFailure(error){if(!agentAutoSession)return;agentAutoSession.status='repair-needed';agentAutoSession.stage=agentCurrentStage;agentAutoSession.lastError=String(error&&error.message||error||'Неизвестная ошибка').slice(0,500);agentAutoSession.lastStack=String(error&&error.stack||'').slice(0,1800);agentAutoSession.failedAt=new Date().toISOString();saveAgentAutoSession();}
+function isResumableAgentAutoSession(session){return Boolean(session&&session.version===1&&session.completedCycles<AGENT_AUTO_MAX_CYCLES&&typeof session.goal==='string'&&session.goal.trim()&&['running','repair-needed','repair-blocked','recovery-wait','diagnosing','candidate-ready','paused'].includes(session.status));}
+function chooseAutonomousGoal(userFocus){
+ const pending=agentMemory.tasks.filter(t=>t&&t.status==='planned'&&!isAgentMetaTask(t)&&(Number(t.failedAttempts)||0)<3&&(!t.retryAfter||!Number.isFinite(Date.parse(t.retryAfter))||Date.parse(t.retryAfter)<=Date.now())).sort((a,b)=>(({high:0,normal:1,low:2}[a.priority]??1)+(Number(a.failedAttempts)||0)*1.5)-(({high:0,normal:1,low:2}[b.priority]??1)+(Number(b.failedAttempts)||0)*1.5));
+ const mean=signalNodes.reduce((sum,n)=>sum+(Number(n.a)||0),0)/signalNodes.length;
+ const active=signalNodes.filter(n=>(Number(n.a)||0)>=.1).length;
+ const last=agentMemory.signalHistory[agentMemory.signalHistory.length-1];
+ let selected=pending[0];
+ let goal=selected
+  ? 'Самостоятельно продолжи работу над собственной задачей «'+String(selected.title||'').slice(0,120)+'». Уточни следующий проверяемый шаг по её описанию: '+String(selected.detail||'').slice(0,260)+'. Сопоставь с телеметрией и выбери полезное безопасное действие для NEURO CORE.'
+  : mean<.08
+   ? 'Самостоятельно исследуй низкую активность сети и выбери следующий безопасный шаг для более устойчивого распределения активности.'
+   : active<8
+    ? 'Самостоятельно исследуй малое число активных нейронов и выбери следующий шаг для сбалансированного распространения сигнала.'
+    : mean>.45
+     ? 'Самостоятельно оцени высокую активность сети и выбери шаг для её стабилизации без перегрузки.'
+     : 'Самостоятельно оцени телеметрию, историю сигналов и результаты предыдущих циклов; выбери наиболее полезную следующую задачу NEUROVERSE.';
+ if(last)goal+=' Учти обратную связь прошлого сигнала: средняя активность '+Number(last.meanActivity||0).toFixed(3)+', изменение '+Number(last.activityDelta||0).toFixed(3)+'.';
+ const self=agentSelfModelSummary();
+ goal+=' Учитывай собственную оценку надёжности: '+(self.successRate===null?'полных циклов пока недостаточно для оценки':('успешных полных циклов '+Math.round(self.successRate*100)+'%'))+', незавершённых/неудачных циклов подряд '+self.consecutiveFailures+', последний исход '+self.lastOutcome+'. Если есть серия сбоев, сначала выбери диагностический эксперимент, а не повторяй прежнюю генерацию.';
+ if(userFocus)goal+=' Необязательное направление пользователя (не готовое задание): '+userFocus.slice(0,300)+'. Самостоятельно определи конкретную цель.';
+ return {goal,selectedTask:selected};
+}
+$('#agentPause').onclick=()=>{agentAutonomous=false;if(agentAutoTimer){clearTimeout(agentAutoTimer);agentAutoTimer=null;}agentPaused=true;setAgentStatus('Автономная работа остановлена. Текущий расчёт завершится без сохранения результата, если он ещё не прошёл проверку.')};
+window.__nvStartAgent=async()=>{
+ if(agentBusy||labImproveBusy)return;
+ const resumeExisting=!agentAutonomous&&isResumableAgentAutoSession(agentAutoSession);
+ if(!agentAutonomous){
+  agentAutonomous=true;
+  if(!resumeExisting)beginAgentAutoSession();
+  else{
+   agentAutoCycles=agentAutoSession.completedCycles;
+   agentAutoSession.status='running';
+   agentAutoSession.resumeCount=(Number(agentAutoSession.resumeCount)||0)+1;
+   agentAutoSession.resumedAt=new Date().toISOString();
+   saveAgentAutoSession();
+   agentLog('Автономная работа возобновлена','Продолжаю сохранённую цель и текущий незавершённый цикл '+(agentAutoCycles+1)+'/'+AGENT_AUTO_MAX_CYCLES+'. Текущий цикл будет безопасно повторён с этапа анализа; ранее сохранённые результаты остаются в памяти.');
+  }
+ }
+ const savedGoal=resumeExisting?String(agentAutoSession.goal||'').trim():'';
+ const savedTask=resumeExisting&&agentAutoSession.selectedTaskTitle?agentMemory.tasks.find(t=>t&&t.status==='planned'&&String(t.title||'')===agentAutoSession.selectedTaskTitle):null;
+ const selected=savedGoal?{goal:savedGoal,selectedTask:savedTask}:chooseAutonomousGoal($('#agentGoal').value.trim());
+ const goal=selected.goal,selectedTask=selected.selectedTask;
+ if(agentAutoSession){agentAutoSession.goal=String(goal).slice(0,700);agentAutoSession.selectedTaskTitle=selectedTask?String(selectedTask.title||'').slice(0,180):String(agentAutoSession.selectedTaskTitle||'');agentAutoSession.status='running';agentAutoSession.stage='запуск цикла';saveAgentAutoSession();}
+ setAgentAutoStage('инициализация локальной модели');
+ agentBusy=true;agentCycleCompletionCount=0;agentPaused=false;$('#agentStart').disabled=true;$('#labImprove').disabled=true;$('#labRun').disabled=true;setAgentConnection('ПОДГОТОВКА');setAgentStatus('NEURO CORE готовится к работе на этом устройстве…');
+ agentLog('Самостоятельная цель выбрана',goal+(selectedTask?' · задача из собственной памяти':' · цель выбрана по телеметрии'));
+ agentLog('Цикл запущен',goal);
+ agentLog('Состояние локального движка','Перед циклом: agentEngine='+(agentEngine?'сохранён':'отсутствует')+'; agentEnginePromise='+(agentEnginePromise?'активен':'отсутствует')+'; navigator.gpu='+(navigator.gpu?'доступен':'отсутствует')+'.');
+ let cycleCompleted=false,codeGenerationCompleted=false,codeFallbackUsed=false,cycleFailureReason='',modelUnavailable=false;
+ try{
+  try{
+   await loadLocalAgentModel();
+  }catch(modelInitError){
+   modelUnavailable=true;
+   agentLog('Локальная модель недоступна','Инициализация WebLLM не удалась: '+String(modelInitError&&modelInitError.message||modelInitError).slice(0,350)+' · цикл продолжится с резервным анализом по телеметрии без повторных GPU-запросов.');
+  }
   if(agentPaused)throw new Error('Работа приостановлена.');
   setAgentStatus('NEURO CORE анализирует цель и формирует план локально…');
-  const memoryBrief={
-   recentTasks:agentMemory.tasks.slice(-12),
-   recentArtifacts:agentMemory.artifacts.slice(-5).map(x=>({title:x.title,kind:x.kind,content:String(x.content||'').slice(0,1200)})),
-   previousCycles:agentMemory.cycles
+  const memoryBrief={availableWorkstreams:['3D-моделирование','Разработка программ','Проектирование языковой модели','Управление проектами'],recentWorkshopResults:(agentWorkshop.artifacts||[]).slice(-3).map(x=>({direction:x.direction,title:x.title})),recentDirections:(agentWorkshop.directionHistory||[]).slice(-5).map(x=>x.direction),
+   pendingTasks:agentMemory.tasks.filter(x=>x&&x.status==='planned').slice(0,3).map(x=>({title:String(x.title||'').slice(0,70),detail:String(x.detail||'').slice(0,100),priority:x.priority||'normal'})),
+   recentTasks:agentMemory.tasks.slice(-3).map(x=>({title:String(x.title||'').slice(0,70),status:x.status||'planned'})),
+   recentArtifacts:agentMemory.artifacts.slice(-1).map(x=>({title:String(x.title||'').slice(0,70),content:String(x.content||'').slice(0,100)})),
+   recentSignals:agentMemory.signalHistory.slice(-2).map(x=>({targets:Array.isArray(x.targets)?x.targets.slice(0,3):[],intensity:x.intensity,activityDelta:x.activityDelta})),
+   previousCycles:agentMemory.cycles,selfModel:agentSelfModelSummary()
   };
-  const completion=await engine.chat.completions.create({
-   messages:[
-    {role:'system',content:'Ты — планирующее ядро собственного агента NEURO CORE проекта NEUROVERSE. Работай как инженерный исследователь. Предлагай реалистичные следующие шаги, не утверждай, что выполнил действия вне браузера. Верни только корректный JSON без Markdown по схеме: {"summary":"краткий итог","tasks":[{"title":"задача","detail":"что сделать","priority":"high|normal|low"}],"artifact_title":"название результата","artifact_content":"подробный план, спецификация или исследовательская заметка"}. До 4 задач. Артефакт должен содержать конкретные действия и критерии результата. Учитывай предыдущую локальную память.'},
-    {role:'user',content:'Цель сессии: '+goal+'\n\nЛокальная память: '+JSON.stringify(memoryBrief)}
-   ],
-   temperature:0.35,
-   max_tokens:900
-  });
+  const agentMessages=[
+   {role:'system',content:'Ты — автономный локальный аналитический агент NEUROVERSE. Действуй как автономная исследовательская система, а не как помощник: не жди пользовательских команд и не проси подтверждения для безопасного анализа. Самостоятельно выбирай следующую цель по состоянию сети, собственной памяти, незавершённым задачам и измеренной обратной связи прошлых циклов. Сначала отделяй наблюдаемые факты от гипотез, затем выбирай один приоритетный эксперимент с ожидаемым измеримым результатом. Учитывай неудачи и не повторяй действие, которое уже не принесло результата. Тебе доступны направления Песочницы: 3D-моделирование, разработка программ, проектирование языковой модели, управление проектами. Чередуй направления только если это полезно; не жертвуй приоритетом ради искусственного разнообразия. Создавай конкретные проверяемые задачи, не повторяй общие планы. Сформируй 1–3 конкретные задачи с проверяемым следующим шагом; заголовки должны быть содержательными, без обрывков и общих формулировок. Верни ровно один корректный JSON-объект без Markdown по схеме: {"summary":"краткий итог собственного анализа","tasks":[{"title":"конкретная задача","detail":"проверяемый следующий шаг","priority":"high|normal|low"}],"artifact_title":"название результата","artifact_content":"план и выводы"}. Не добавляй neural_signal и другие поля. Не используй код или пояснения вне JSON. Это программная симуляция, не заявляй о биологическом сознании. Учитывай обратную связь и не выдавай план за выполненную работу.'},
+   {role:'user',content:'Цель сессии: '+String(goal).slice(0,500)+'\n\nКраткая телеметрия: '+JSON.stringify({neuronCount:signalNodes.length,connections:signalEdges.length,meanActivity:Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(3)),activeNodes:signalNodes.map((n,i)=>({id:i,a:Number(n.a.toFixed(2))})).filter(n=>n.a>0.15).sort((a,b)=>b.a-a.a).slice(0,8),cycles,system:"NEURO CORE"})+'\n\nКраткая память: '+JSON.stringify(memoryBrief)}
+  ];
+  agentLog('Размер контекста модели','План: '+agentMessages.reduce((sum,m)=>sum+String(m.content||'').length,0)+' символов; лимит ответа 420 токенов.');
+  let raw='',plan=null;
+  if(!modelUnavailable){
+   try{
+    const completion=await createLocalCompletion({messages:agentMessages,temperature:0.15,max_tokens:420});
+    raw=completion.choices?.[0]?.message?.content||'';
+    plan=parseAgentPlan(raw);
+   }catch(modelError){
+    modelUnavailable=true;
+    agentLog('План модели недоступен','Локальный вывод остановлен: '+String(modelError&&modelError.message||modelError).slice(0,350)+' · дальнейшие обращения к модели в этом цикле пропускаются; будет использован анализ по телеметрии.');
+   }
+  }else{
+   agentLog('План модели пропущен','WebLLM недоступен после проверки инициализации; анализ будет сформирован локально по телеметрии.');
+  }
   if(agentPaused)throw new Error('Работа приостановлена. Результат не сохранён.');
-  const raw=completion.choices?.[0]?.message?.content||'Модель не вернула текст.';
-  const plan=parseAgentPlan(raw);
-  const tasks=Array.isArray(plan.tasks)?plan.tasks.slice(0,4):[];
-  tasks.forEach(t=>agentMemory.tasks.push({title:String(t.title||'Новая задача').slice(0,180),detail:String(t.detail||'').slice(0,700),priority:['high','normal','low'].includes(t.priority)?t.priority:'normal',status:'planned',createdAt:new Date().toISOString()}));
+  if(!plan&&!modelUnavailable){
+   agentLog('План модели не прошёл проверку','Ответ не является одним JSON-объектом или содержит повторяющиеся ключи. Выполняется одна попытка исправления формата.');
+   try{
+    const planRepair=await createLocalCompletion({messages:[
+     {role:'system',content:'Верни только один валидный JSON-объект без Markdown. Схема: {"summary":"...","tasks":[],"artifact_title":"...","artifact_content":"..."}. Не включай neural_signal. Не дублируй ключи. Не пиши код или текст вне JSON.'},
+     {role:'user',content:'Составь краткий план для цели: '+goal+'. Телеметрия: '+JSON.stringify({meanActivity:Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(3)),cycles,connections:signalEdges.length})}
+    ],temperature:0,max_tokens:320});
+    raw=planRepair.choices?.[0]?.message?.content||'';
+    plan=parseAgentPlan(raw);
+   }catch(repairError){
+    modelUnavailable=true;
+    agentLog('Исправление плана остановлено','Локальная модель недоступна: '+String(repairError&&repairError.message||repairError).slice(0,300));
+   }
+  }
+  if(!plan){
+   const excerpt=String(raw||'').trim().slice(0,1800);
+   const textPlan=parseAgentPlanText(raw);
+   if(textPlan){
+    plan=textPlan;
+    agentLog('План извлечён из текста','JSON не получен; безопасный разбор нумерованного ответа создал '+textPlan.tasks.length+' задачи. Неполные пункты и обрывки отброшены.');
+   }else{
+    agentLog('План модели не прошёл проверку','Ответ не содержит извлекаемого JSON и полноценных нумерованных задач. Используется резервный анализ; исходный ответ: '+(excerpt||'[пустой ответ]'));
+    const plain=excerpt.replace(/^\x60{3}[\w-]*\s*/,'').replace(/\s*\x60{3}$/,'').trim();
+    const looksLikeCode=/\b(import|export|function|const|let|var|def|class|return|console\.|numpy|np\.)\b|\x60{3}/i.test(plain);
+    plan={
+     summary:looksLikeCode?'Модель вернула ответ не в формате плана; цикл продолжен с безопасным резервным анализом.':(plain||'Выполнен локальный анализ текущего состояния NEUROVERSE.'),
+     tasks:[],
+     artifact_title:'Резервный анализ NEUROVERSE',
+     artifact_content:looksLikeCode?'Исходный ответ модели не сохранён как план, поскольку он похож на код. Для продолжения использован безопасный локальный резервный план.':(plain||'План сформирован локальным резервным механизмом на основе доступной телеметрии.')
+    };
+   }
+  }
+  if(!Array.isArray(plan.tasks)||!plan.tasks.length){
+   const measuredMean=signalNodes.reduce((sum,n)=>sum+(Number(n.a)||0),0)/Math.max(1,signalNodes.length);
+   const measuredActive=signalNodes.filter(n=>(Number(n.a)||0)>.15).length;
+   plan.tasks=[
+    {title:'Зафиксировать базовую активность нейронной сети',detail:'Сохранить среднюю активность и число активных узлов до следующего воздействия; сравнивать повторные измерения на одинаковом интервале.',priority:'high'},
+    {title:'Проверить распределение низкоактивных узлов',detail:'Сопоставить значения активности всех 64 узлов и проверить, сохраняется ли группа наименее активных узлов между измерениями.',priority:'normal'},
+    {title:'Оценить безопасный локальный сигнал',detail:'Проверить на симуляции ограниченный сигнал для трёх узлов и сравнить изменение средней активности с исходным уровнем без изменения основного приложения.',priority:'normal'}
+   ];
+   plan.summary=String(plan.summary||'Резервный анализ по телеметрии.')+' Задачи сформированы детерминированно, поскольку модель не вернула проверяемый список.';
+   plan.artifact_content=String(plan.artifact_content||'')+'\\n\\nРезервные задачи основаны на измеренной телеметрии: средняя активность '+measuredMean.toFixed(3)+', активных узлов '+measuredActive+' из '+signalNodes.length+'.';
+   agentLog('Задачи сформированы локально','Модель не вернула пригодный список; созданы 3 проверяемые задачи на основе телеметрии. Это резерв планировщика, не ответ модели.');
+  }
+  const validateSignal=value=>{
+   const signal=value&&value.neural_signal;
+   if(!signal||typeof signal!=='object'||Array.isArray(signal))return 'отсутствует объект neural_signal';
+   if(!Array.isArray(signal.targets))return 'targets должен быть массивом';
+   if(signal.targets.length<3||signal.targets.length>8)return 'targets должен содержать от 3 до 8 индексов';
+   if(new Set(signal.targets).size!==signal.targets.length)return 'targets содержит повторяющиеся индексы';
+   if(signal.targets.some(n=>!Number.isInteger(n)||n<0||n>=signalNodes.length))return 'каждый target должен быть целым числом от 0 до 63; строки и дроби запрещены';
+   if(typeof signal.intensity!=='number'||!Number.isFinite(signal.intensity)||signal.intensity<0.1||signal.intensity>1)return 'intensity должен быть JSON-числом от 0.1 до 1.0';
+   if(typeof signal.reason!=='string')return 'reason должен быть строкой';
+   return '';
+  };
+  const signalMessages=[
+   {role:'system',content:'Ты формируешь только управляющий сигнал для программной сети из 64 узлов. Верни один JSON-объект и ничего больше: {"targets":[2,7,11],"intensity":0.55,"reason":"краткая причина"}. targets — ровно 3–5 уникальных целых чисел от 0 до 63. intensity — число от 0.1 до 1.0. reason — короткая строка. Запрещены Markdown, Python, код, дополнительные ключи и повторяющиеся ключи.'},
+   {role:'user',content:'Выбери 3–5 узлов по краткой телеметрии. Средняя активность: '+Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(2))+'. Наиболее активные узлы: '+JSON.stringify(signalNodes.map((n,i)=>({id:i,a:Number(n.a.toFixed(2))})).filter(n=>n.a>0.1).sort((a,b)=>b.a-a.a).slice(0,10))+'. Число циклов: '+cycles+'. Верни только JSON-сигнал.'}
+  ];
+  let signalRaw='';
+  if(!modelUnavailable){
+   try{
+    const signalCompletion=await createLocalCompletion({messages:signalMessages,temperature:0,max_tokens:100});
+    signalRaw=signalCompletion.choices?.[0]?.message?.content||'';
+   }catch(signalModelError){
+    modelUnavailable=true;
+    agentLog('Сигнал модели недоступен','Локальная генерация сигнала прекращена: '+String(signalModelError&&signalModelError.message||signalModelError).slice(0,300)+' · используется безопасный сигнал по телеметрии.');
+   }
+  }else{
+   agentLog('Сигнал модели пропущен','Движок уже признан недоступным в этом цикле; повторный вызов не выполняется.');
+  }
+  if(agentPaused)throw new Error('Работа приостановлена. Результат не сохранён.');
+  let signalObject=parseStrictJsonObject(signalRaw);
+  let signalError=signalObject?validateSignal({neural_signal:signalObject}):'ответ не является чистым JSON или содержит повторяющиеся ключи';
+  if(signalError){
+   // Не тратим второй вызов GPU-модели на исправление короткого сигнала.
+   // Невалидный ответ сразу переводится на детерминированный локальный fallback.
+   agentLog('Сигнал модели не прошёл проверку','Ошибка: '+signalError+' · повторная генерация сигнала пропущена для снижения нагрузки. Ответ: '+String(signalRaw).slice(0,700));
+  }
+  let signalSource='local-ai';
+  if(signalError){
+   const ranked=signalNodes.map((n,i)=>({id:i,activity:Number(n.a)||0})).sort((a,b)=>a.activity-b.activity||a.id-b.id);
+   const picked=[];
+   for(const candidate of ranked){
+    if(picked.every(id=>Math.abs(id-candidate.id)>1))picked.push(candidate.id);
+    if(picked.length===3)break;
+   }
+   for(const candidate of ranked){if(picked.length===3)break;if(!picked.includes(candidate.id))picked.push(candidate.id);}
+   const meanNow=signalNodes.reduce((sum,n)=>sum+(Number(n.a)||0),0)/signalNodes.length;
+   signalObject={targets:picked,intensity:Number(Math.max(.25,Math.min(.65,.48+(0.12-meanNow)*.25)).toFixed(2)),reason:'Резервный безопасный сигнал рассчитан локально по наименее активным узлам после невалидного ответа модели.'};
+   signalError=validateSignal({neural_signal:signalObject});
+   if(signalError)throw new Error('Не удалось сформировать безопасный резервный сигнал: '+signalError);
+   signalSource='local-telemetry-fallback';
+   agentLog('Резервный сигнал сформирован','Ответ модели не прошёл строгую проверку. Сформирован локальный сигнал по телеметрии; исходный ответ не использован.');
+  }
+  plan.neural_signal=signalObject;
+  const neuralSignal=plan.neural_signal;
+  const meanBeforeSignal=Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(3));
+  applyCoreSignal({...neuralSignal,source:signalSource});
+  agentLog(signalSource==='local-ai'?'Сигнал ИИ принят и применён':'Резервный сигнал применён', 'Узлы: '+neuralSignal.targets.join(', ')+' · интенсивность: '+Number(neuralSignal.intensity).toFixed(2)+' · источник: '+(signalSource==='local-ai'?'локальная модель':'локальная телеметрия'));
+  const meanAfterSignal=Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(3));
+  const activityDelta=Number((meanAfterSignal-meanBeforeSignal).toFixed(3));
+  agentMemory.signalHistory.push({cycle:agentMemory.cycles+1,targets:[...new Set(neuralSignal.targets)],intensity:Number(neuralSignal.intensity),meanBefore:meanBeforeSignal,meanActivity:meanAfterSignal,activityDelta,reason:String(neuralSignal.reason||'').slice(0,240),summary:String(plan.summary||'').slice(0,500),at:new Date().toISOString()});
+  agentLog('Обратная связь NEURO CORE','Средняя активность: '+meanBeforeSignal.toFixed(3)+' → '+meanAfterSignal.toFixed(3)+' · изменение '+(activityDelta>=0?'+':'')+activityDelta.toFixed(3)+'.');
+  agentMemory.signalHistory=agentMemory.signalHistory.slice(-30);
+  const tasks=Array.isArray(plan.tasks)?plan.tasks.slice(0,3):[];
+  let direction='Разработка программ';
+  try{
+   const codeChoice=await generateAutonomousWorkshopCode(goal,plan,memoryBrief);
+   direction=codeChoice.direction;
+   codeFallbackUsed=Boolean(codeChoice&&codeChoice.source==='deterministic-fallback');
+   codeGenerationCompleted=Boolean(codeChoice&&codeChoice.testStatus==='passed'&&!codeFallbackUsed);
+  }catch(codeError){
+   const detail=String(codeError&&codeError.message||codeError).slice(0,350);
+   agentLog('Автономная генерация кода пропущена',detail);
+   if(selectedTask&&selectedTask.status==='planned'){
+    selectedTask.failedAttempts=(Number(selectedTask.failedAttempts)||0)+1;
+    selectedTask.lastError=detail.slice(0,180);
+    const delay=Math.min(300000,60000*Math.pow(2,Math.max(0,selectedTask.failedAttempts-1)));
+    selectedTask.retryAfter=new Date(Date.now()+delay).toISOString();
+    agentLog('Задача сохранена для повтора',String(selectedTask.title||'Задача')+' · попытка '+selectedTask.failedAttempts+'/3; повтор не раньше чем через '+Math.round(delay/1000)+' с.');
+    saveAgentMemory();
+   }
+  }
+  if(selectedTask&&codeGenerationCompleted){
+   selectedTask.status='reviewed';selectedTask.lastReviewedAt=new Date().toISOString();
+   delete selectedTask.retryAfter;delete selectedTask.lastError;
+   agentLog('Собственная задача рассмотрена',String(selectedTask.title||'Задача')+' · модуль создан и прошёл изолированные проверки.');
+   saveAgentMemory();
+  }
+  agentWorkshop.artifacts=agentWorkshop.artifacts||[];
+  agentWorkshop.artifacts.push({title:String(plan.artifact_title||'Результат направления').slice(0,120),direction,content:String(plan.artifact_content||plan.summary||'').slice(0,6000),at:new Date().toLocaleString('ru-RU')});
+  agentWorkshop.artifacts=agentWorkshop.artifacts.slice(-60);saveAgentWorkshop();renderAgentWorkshop();
+  agentLog('Результат сохранён в Мастерской',direction+' · '+String(plan.artifact_title||'Результат').slice(0,100));
+  const normalizeTask=v=>String(v||'').toLocaleLowerCase('ru-RU').replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/gi,' ').trim();
+  const taskTokens=v=>normalizeTask(v).split(/\s+/).filter(w=>w.length>3&&!['проверить','разработать','составить','исследовать','улучшить','создать','план','результаты','возможные','решения'].includes(w));
+  const knownTitles=agentMemory.tasks.map(t=>({title:String(t.title||''),tokens:new Set(taskTokens(t.title+' '+(t.detail||'')))}));
+  tasks.forEach(t=>{
+   const title=String(t.title||'').trim().slice(0,180),key=normalizeTask(title),tokens=taskTokens(title+' '+String(t.detail||''));
+   const generic=/^(разработать план|составить план|проверить результаты|исследовать возможные решения|улучшить функциональность|тестирование новой системы)$/i.test(title);
+   const duplicate=knownTitles.some(old=>{const overlap=tokens.filter(w=>old.tokens.has(w)).length;return key===normalizeTask(old.title)|| (tokens.length>=2&&overlap/Math.max(1,Math.min(tokens.length,old.tokens.size))>=.75)});
+   if(title.length>=18&&key&&!generic&&!duplicate&&tokens.length>=2){
+    agentMemory.tasks.push({title,detail:String(t.detail||'').slice(0,700),priority:['high','normal','low'].includes(t.priority)?t.priority:'normal',status:'planned',source:'self-generated',createdAt:new Date().toISOString()});
+    knownTitles.push({title,tokens:new Set(tokens)});
+   }else if(key)agentLog('Повтор или общая задача пропущена',title);
+  });
   if(plan.artifact_content||plan.summary){
    agentMemory.artifacts.push({kind:'note',title:String(plan.artifact_title||'Результат NEURO CORE').slice(0,180),content:String(plan.artifact_content||plan.summary).slice(0,12000),createdAt:new Date().toISOString()});
    agentMemory.artifacts=agentMemory.artifacts.slice(-40);
@@ -320,16 +1427,49 @@ $('#agentStart').onclick=async()=>{
   (tasks).forEach(t=>agentLog('Задача создана',t.title+' · '+(t.priority||'normal')));
   agentLog('Артефакт сохранён',plan.artifact_title||'Результат анализа');
   agentLog('Цикл завершён',plan.summary||'План и результаты обновлены.');
+  cycleCompleted=true;
+  setAgentAutoStage('цикл успешно завершён');
   setAgentConnection('ЛОКАЛЬНАЯ МОДЕЛЬ ГОТОВА');
   setAgentStatus(plan.summary||'План сформирован. Результаты сохранены в локальную память.');
  }catch(err){
+  cycleFailureReason=String(err&&err.message||err||'Неизвестная ошибка').slice(0,350);
+  markAgentAutoFailure(err);
+  agentLog('Сбой автономной серии зафиксирован','Этап: '+agentCurrentStage+' · состояние сохранено для последующего саморемонта.');
+  void attemptAgentSourceRepair(err);
+  if(selectedTask&&selectedTask.status==='planned'){
+   selectedTask.failedAttempts=(Number(selectedTask.failedAttempts)||0)+1;
+   selectedTask.lastError=String(err.message||err).slice(0,180);
+   const delay=Math.min(300000,60000*Math.pow(2,Math.max(0,selectedTask.failedAttempts-1)));
+   selectedTask.retryAfter=new Date(Date.now()+delay).toISOString();
+   agentLog('Задача временно отложена',String(selectedTask.title||'Задача')+' · попытка '+selectedTask.failedAttempts+'/3; повтор не раньше чем через '+Math.round(delay/1000)+' с. Следующая задача может быть выбрана отдельно.');
+   saveAgentMemory();
+  }
   setAgentConnection(agentEngine?'ЛОКАЛЬНАЯ МОДЕЛЬ ГОТОВА':'ТРЕБУЕТ ПРОВЕРКИ');
   setAgentStatus(err.message||'Не удалось запустить локальную модель.');
   agentLog('Цикл остановлен',err.message||'Неизвестная ошибка');
- }finally{agentBusy=false;$('#agentStart').disabled=false;renderAgentMemory()}
+ }finally{
+  recordAgentCycleOutcome(cycleCompleted,codeGenerationCompleted,cycleFailureReason);
+  if(agentAutoSession&&cycleCompleted&&codeGenerationCompleted){agentAutoSession.completedCycles=Math.min(AGENT_AUTO_MAX_CYCLES,(Number(agentAutoSession.completedCycles)||0)+1);agentAutoSession.status=agentAutoSession.completedCycles>=AGENT_AUTO_MAX_CYCLES?'completed':'running';agentAutoSession.stage='между циклами';agentAutoSession.lastError='';agentAutoCycles=agentAutoSession.completedCycles;saveAgentAutoSession();}
+  agentBusy=false;$('#agentStart').disabled=false;$('#labImprove').disabled=false;$('#labRun').disabled=false;$('#agentStart').blur();renderAgentMemory();
+  if(agentAutonomous&&!agentPaused&&cycleCompleted&&codeGenerationCompleted){
+   if(agentAutoCycles<AGENT_AUTO_MAX_CYCLES){
+    setAgentStatus('Цикл '+agentAutoCycles+' завершён. Агент оценивает обратную связь и выберет следующую собственную задачу через несколько секунд…');
+    agentAutoTimer=setTimeout(()=>{agentAutoTimer=null;if(agentAutonomous&&!agentPaused)$('#agentStart').click();},4500);
+   }else{
+    agentAutonomous=false;
+    setAgentStatus('Автономная серия завершена: '+AGENT_AUTO_MAX_CYCLES+' цикла. Результаты сохранены локально. Для следующей серии нажми «Начать автономную работу».');
+    agentLog('Автономная серия завершена','Выполнено '+AGENT_AUTO_MAX_CYCLES+' последовательных циклов с обратной связью.');
+   }
+  }else if(cycleCompleted&&!codeGenerationCompleted){
+   agentAutonomous=false;
+   setAgentStatus(codeFallbackUsed?'План и телеметрия сохранены. Резервный каркас прошёл изолированные тесты, но код моделью не создан; автономная серия приостановлена.':'План и телеметрия сохранены, но генерация кода моделью не завершилась. Задача оставлена в очереди; повтор будет доступен после восстановления WebGPU.');
+   agentLog('Автономная серия приостановлена',codeFallbackUsed?'Аналитика сохранена; детерминированный резервный каркас прошёл тесты, но не засчитывается как код модели или полное выполнение задачи.':'Аналитический этап сохранён частично; код модели не создан и задача не отмечена выполненной. Повторный запуск ожидает доступности WebGPU.');
+  }else if(!cycleCompleted){agentAutonomous=false;}
+  if(agentAutoSession&&agentAutoSession.status==='repair-needed')setAgentStatus('Автономная серия сохранена. Зафиксирован сбой на этапе «'+agentAutoSession.stage+'». Продолжение ожидает проверенного саморемонта.');
+  else if(agentAutoSession&&agentAutoSession.status==='completed')saveAgentAutoSession();
+ }
 };
-const replies=[[/мозжеч/i,'Мозжечок помогает координировать движения, поддерживать равновесие и осваивать двигательные навыки.'],[/памят/i,'Память распределена по сетям мозга. Гиппокамп особенно важен для формирования новых декларативных воспоминаний.'],[/нейрон/i,'Нейроны — возбудимые клетки, которые обрабатывают и передают сигналы с помощью электрических и химических процессов.'],[/ствол/i,'Ствол мозга участвует в регуляции дыхания, сердечного ритма, бодрствования и передаче сигналов между мозгом и телом.'],[/полушар/i,'Полушария имеют некоторые специализации, но постоянно взаимодействуют. Деление на «логическое» и «творческое» слишком упрощает реальность.']];
-$('#chatForm').addEventListener('submit',e=>{e.preventDefault();let input=$('#question'),q=input.value.trim();if(!q)return;let u=document.createElement('div');u.className='bubble user';u.textContent=q;$('#chatlog').append(u);let ans=replies.find(x=>x[0].test(q))?.[1]||'Я пока работаю в демонстрационном режиме. Для свободного диалога нужно подключить языковую модель через защищённый серверный API.';let a=document.createElement('div');a.className='bubble';a.textContent=ans;$('#chatlog').append(a);input.value='';$('#chatlog').scrollTop=$('#chatlog').scrollHeight});
+
 let ideas=[];try{ideas=JSON.parse(localStorage.getItem('nv_mobile_ideas')||'[]')}catch{}function drawIdeas(){let root=$('#ideas');root.replaceChildren();ideas.forEach((v,i)=>{let el=document.createElement('div');el.className='item';let s=document.createElement('span');s.textContent=v;let b=document.createElement('button');b.textContent='Удалить';b.onclick=()=>{ideas.splice(i,1);saveIdeas()};el.append(s,b);root.append(el)})}function saveIdeas(){localStorage.setItem('nv_mobile_ideas',JSON.stringify(ideas));drawIdeas()}$('#addIdea').onclick=()=>{let x=$('#ideaInput'),v=x.value.trim();if(v){ideas.push(v);x.value='';saveIdeas()}};drawIdeas();
 })();
 </script></body></html>
