@@ -571,77 +571,8 @@ function runLabTest(code){
   },10000);
  });
 }
-$('#labImprove').onclick=async()=>{
- if(labImproveBusy||agentBusy)return;
- labImproveBusy=true;$('#labImprove').disabled=true;$('#labRun').disabled=true;$('#agentStart').disabled=true;
- const originalCode=labCode.value;
- let lastError='',lastRecommendation='';
- try{
-  for(let attempt=1;attempt<=AGENT_SELF_REPAIR_MAX_ATTEMPTS;attempt++){
-   labStatus.textContent='Саморемонт изолированной копии · попытка '+attempt+'/'+AGENT_SELF_REPAIR_MAX_ATTEMPTS+': анализ причины и проверка исправления…';
-   const system='Ты — локальный диагностический модуль NEUROVERSE. Верни ровно один JSON-объект с единственным строковым полем recommendation. Без Markdown и пояснений. Дай короткую конкретную рекомендацию для улучшения экспериментального модуля. Не генерируй JavaScript, не используй повторяющиеся ключи, не упоминай запрещённые API и не утверждай, что исправление проверено. Максимум 180 символов.';
-   const user=(attempt===1?'Проанализируй экспериментальный модуль и предложи одно небольшое улучшение.':'Предыдущая изолированная копия отклонена. Причина проверки: '+lastError+'. Предложи другое конкретное исправление, не повторяй прошлый вариант.')+'\nТекущий исходник-копия:\n'+originalCode.slice(0,5000)+'\nПредыдущая рекомендация: '+lastRecommendation;
-   let raw='';
-   try{
-    const completion=await performLocalCompletion({messages:[{role:'system',content:system},{role:'user',content:user}],temperature:attempt===1?.1:0,max_tokens:180});
-    raw=String(completion.choices?.[0]?.message?.content||'').trim();
-   }catch(modelError){
-    lastError=String(modelError&&modelError.message||modelError).slice(0,350);
-    agentLog('Саморемонт остановлен','Локальная модель недоступна на попытке '+attempt+'/'+AGENT_SELF_REPAIR_MAX_ATTEMPTS+': '+lastError);
-    break;
-   }
-   try{
-    const recommendation=parseModelRecommendation(raw);
-    if(!recommendation)throw new Error('Модель не вернула пригодную текстовую рекомендацию (ни JSON recommendation, ни безопасный обычный текст).');
-    if(recommendation.length<12)throw new Error('Рекомендация слишком короткая.');
-    lastRecommendation=recommendation;
-    const candidate=[
-     'export function assessImprovement(input = {}) {',
-     '  const goalValid = typeof input.goal === "string" && input.goal.trim().length > 0;',
-     '  const memory = input.memory == null ? [] : input.memory;',
-     '  const memoryValid = Array.isArray(memory) && memory.length <= 100;',
-     '  const result = {',
-     '    status: "needs-work",',
-     '    checks: [',
-     '      { name: "goal-present", pass: goalValid },',
-     '      { name: "bounded-memory", pass: memoryValid },',
-     '      { name: "safe-output", pass: false }',
-     '    ],',
-     '    recommendation: '+JSON.stringify(recommendation),
-     '  };',
-     '  result.checks[2].pass = JSON.stringify(result).length <= 8192;',
-     '  result.status = result.checks.every(check => check.pass) ? "ready-for-review" : "needs-work";',
-     '  return result;',
-     '}'
-    ].join('\n');
-    validateCandidateForServer(candidate);
-    const test=await runLabTest(candidate);
-    if(!test.ok)throw new Error('Изолированная копия: '+test.message);
-    labCode.value=candidate;labLastPassedCode=candidate;refreshLabPublishButton();
-    if(labAuthenticated){
-     labStatus.textContent='Копия прошла тесты. Сохраняю проверенную версию в экспериментальную ветку…';
-     await publishLabCode(true);
-     if(/Публикация не выполнена:/.test(labStatus.textContent))throw new Error(labStatus.textContent.replace('Публикация не выполнена: ',''));
-    }
-    saveLabVersion('Саморемонт · попытка '+attempt+' · 6 тестов пройдены');
-    agentLog('Саморемонт завершён','Локальная рекомендация встроена в шаблон; копия прошла 6 функциональных сценариев.');
-    labStatus.textContent='Готово: изолированная копия прошла 6 тестов. Рекомендация локальной модели сохранена'+(labAuthenticated?' в ветку Preview.':'.');
-    return;
-   }catch(error){
-    lastError=String(error&&error.message||error).slice(0,350);
-    labCode.value=originalCode;
-    agentLog('Автоцикл обнаружил ошибку','Саморемонт копии · попытка '+attempt+'/'+AGENT_SELF_REPAIR_MAX_ATTEMPTS+': '+lastError);
-   }
-  }
-  throw new Error('Изолированная копия не прошла проверку за '+AGENT_SELF_REPAIR_MAX_ATTEMPTS+' попыток. Основной модуль сохранён. Последняя причина: '+(lastError||'модель не вернула проверяемую рекомендацию'));
- }catch(error){
-  labLastPassedCode='';refreshLabPublishButton();
-  labStatus.textContent='Автоцикл остановлен: '+(error.message||String(error));
-  agentLog('Автоцикл остановлен',error.message||String(error));
- }finally{
-  labImproveBusy=false;$('#labImprove').disabled=false;$('#labRun').disabled=false;$('#agentStart').disabled=false;
- }
-};
+// The removed standalone self-improvement button is intentionally not bound. Recovery is part of the unified CORE cycle.
+
 $('#labRun').onclick=async()=>{
  labLastPassedCode='';refreshLabPublishButton();
  try{
@@ -1275,7 +1206,7 @@ window.__nvStartAgent=async()=>{
  const goal=selected.goal,selectedTask=selected.selectedTask;
  if(agentAutoSession){agentAutoSession.goal=String(goal).slice(0,700);agentAutoSession.selectedTaskTitle=selectedTask?String(selectedTask.title||'').slice(0,180):String(agentAutoSession.selectedTaskTitle||'');agentAutoSession.status='running';agentAutoSession.stage='запуск цикла';saveAgentAutoSession();}
  setAgentAutoStage('инициализация локальной модели');
- agentBusy=true;agentCycleCompletionCount=0;agentPaused=false;$('#agentStart').disabled=true;$('#labImprove').disabled=true;$('#labRun').disabled=true;setAgentConnection('ПОДГОТОВКА');setAgentStatus('NEURO CORE готовится к работе на этом устройстве…');
+ agentBusy=true;agentCycleCompletionCount=0;agentPaused=false;const unifiedStartControl=$('#agentStart');if(unifiedStartControl)unifiedStartControl.disabled=true;const labRunControl=$('#labRun');if(labRunControl)labRunControl.disabled=true;setAgentConnection('ПОДГОТОВКА');setAgentStatus('NEURO CORE готовится к работе на этом устройстве…');
  agentLog('Самостоятельная цель выбрана',goal+(selectedTask?' · задача из собственной памяти':' · цель выбрана по телеметрии'));
  agentLog('Цикл запущен',goal);
  agentLog('Состояние локального движка','Перед циклом: agentEngine='+(agentEngine?'сохранён':'отсутствует')+'; agentEnginePromise='+(agentEnginePromise?'активен':'отсутствует')+'; navigator.gpu='+(navigator.gpu?'доступен':'отсутствует')+'.');
@@ -1497,7 +1428,7 @@ window.__nvStartAgent=async()=>{
  }finally{
   recordAgentCycleOutcome(cycleCompleted,codeGenerationCompleted,cycleFailureReason);
   if(agentAutoSession&&cycleCompleted&&codeGenerationCompleted){agentAutoSession.completedCycles=Math.min(AGENT_AUTO_MAX_CYCLES,(Number(agentAutoSession.completedCycles)||0)+1);agentAutoSession.status=agentAutoSession.completedCycles>=AGENT_AUTO_MAX_CYCLES?'completed':'running';agentAutoSession.stage='между циклами';agentAutoSession.lastError='';agentAutoCycles=agentAutoSession.completedCycles;saveAgentAutoSession();}
-  agentBusy=false;$('#agentStart').disabled=false;$('#labImprove').disabled=false;$('#labRun').disabled=false;$('#agentStart').blur();renderAgentMemory();
+  agentBusy=false;const unifiedStartControl=$('#agentStart');if(unifiedStartControl){unifiedStartControl.disabled=false;unifiedStartControl.blur();}const labRunControl=$('#labRun');if(labRunControl)labRunControl.disabled=false;renderAgentMemory();
   if(agentAutonomous&&!agentPaused&&cycleCompleted&&codeGenerationCompleted){
    if(agentAutoCycles<AGENT_AUTO_MAX_CYCLES){
     setAgentStatus('Цикл '+agentAutoCycles+' завершён. Агент оценивает обратную связь и выберет следующую собственную задачу через несколько секунд…');
