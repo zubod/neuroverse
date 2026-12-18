@@ -543,7 +543,7 @@ $('#labImprove').onclick=async()=>{
    const user=(attempt===1?'Проанализируй экспериментальный модуль и предложи одно небольшое улучшение.':'Предыдущая изолированная копия отклонена. Причина проверки: '+lastError+'. Предложи другое конкретное исправление, не повторяй прошлый вариант.')+'\nТекущий исходник-копия:\n'+originalCode.slice(0,5000)+'\nПредыдущая рекомендация: '+lastRecommendation;
    let raw='';
    try{
-    const completion=await createLocalCompletion({messages:[{role:'system',content:system},{role:'user',content:user}],temperature:attempt===1?.1:0,max_tokens:180});
+    const completion=await performLocalCompletion({messages:[{role:'system',content:system},{role:'user',content:user}],temperature:attempt===1?.1:0,max_tokens:180});
     raw=String(completion.choices?.[0]?.message?.content||'').trim();
    }catch(modelError){
     lastError=String(modelError&&modelError.message||modelError).slice(0,350);
