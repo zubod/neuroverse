@@ -97,7 +97,7 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
  <div class="card" id="codeLab">
   <div class="section-title"><h2>Мастерская кода NEURO CORE</h2><span id="labVersion">ЛОКАЛЬНАЯ ВЕРСИЯ 1</span></div>
   <div class="info">
-   <p>Агент может улучшать экспериментальный модуль, запускать изолированные тесты и после успешной проверки сохранять его в отдельную ветку GitHub. Автоматический ремонт основного index.html пока ограничен подготовкой и предварительной проверкой патча: main не изменяется и автономная серия не возобновляется автоматически. Рабочее ядро и Production не изменяются.</p>
+   <p>Агент может улучшать экспериментальный модуль, запускать изолированные тесты и после успешной проверки сохранять его в отдельную ветку GitHub. При ошибке CORE классифицирует причину, сохраняет состояние, готовит точечный патч и проверяет его структуру; при сбое WebLLM выдерживает паузу, повторно проверяет WebGPU и продолжает оставшиеся циклы. Автоматическая публикация патча в main отключена: основной код защищён. Рабочее ядро и Production не изменяются.</p>
    <div class="stats"><div class="stat"><b id="labFileCount">1</b><small>файл лаборатории</small></div><div class="stat"><b id="labSavedCount">0</b><small>сохранённых версий</small></div><div class="stat"><b>ISOLATED</b><small>изолированный запуск</small></div></div>
    <label for="labCode" style="display:block;margin:12px 0 6px;font-weight:700">agent-experiment.js</label>
    <textarea id="labCode" spellcheck="false" rows="14" style="width:100%;resize:vertical;background:#07101d;border:1px solid #30445d;border-radius:12px;padding:12px;color:#c9f5ff;font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace"></textarea>
