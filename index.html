@@ -650,13 +650,14 @@ async function generateAutonomousWorkshopCode(goal,plan,memoryBrief){
  const system='Ты автономный инженер NEUROVERSE. Направление уже выбрано по текущей задаче и истории: '+direction+'. Не меняй его. Создай небольшой проверяемый JavaScript-модуль для этого направления. Верни ровно один JSON-объект без Markdown: {"direction":"'+direction+'","title":"название модуля","code":"полный исходник JavaScript"}. Код обязан содержать ровно один экспорт: export function assessImprovement(input = {}) { ... }. Функция должна возвращать объект {status,checks,recommendation}. checks — ровно три объекта с name и boolean pass: goal-present, bounded-memory, safe-output. Для непустой строки input.goal и массива input.memory длиной до 100 status должен быть ready-for-review; иначе needs-work. safe-output должен подтверждать сериализуемый результат размером до 8192 символов. Код должен быть полезным по выбранному направлению: включи осмысленные доменные проверки/рекомендации, сохранив обязательный контракт. Не используй import, fetch, XMLHttpRequest, WebSocket, document, window, localStorage, sessionStorage, eval, Function, globalThis, process, require, Worker, WebAssembly, таймеры, HTML/script-теги или доступ к сети/DOM/хранилищу. Не используй new Function. До 100 строк. Не добавляй других экспортов. Не спрашивай подтверждения.';
  const user='Цель: '+String(goal).slice(0,350)+'\nИтог анализа: '+String(plan.summary||'').slice(0,700)+'\nЗадачи: '+taskText+'\nРезультаты: '+JSON.stringify(memoryBrief.recentWorkshopResults||[]).slice(0,700)+'\nИстория направлений: '+JSON.stringify(recent.slice(-5))+'\nОбоснование выбора: '+selection.reason+'. Создай модуль именно для направления '+direction+'.';
  const readOutput=result=>String(result?.choices?.[0]?.message?.content||result?.text||'').trim();
- let lastError='';let accepted=null;
+ let lastError='';let lastRaw='';let accepted=null;
  for(let attempt=1;attempt<=3;attempt++){
   const messages=[
    {role:'system',content:system},
-   {role:'user',content:attempt===1?user:user+'\n\nИсправь предыдущий исходник. Ошибка проверки: '+lastError+'. Верни полный объект JSON с тем же направлением и полным исправленным кодом.'}
+   {role:'user',content:attempt===1?user:user+'\n\nПредыдущий ответ модели:\n'+lastRaw.slice(0,6500)+'\n\nИсправь его. Ошибка проверки: '+lastError+'. Верни полный объект JSON с тем же направлением и полным исправленным кодом. Не сокращай код и обязательно укажи непустое название title.'}
   ];
   let raw=readOutput(await createLocalCompletion({messages,temperature:attempt===1?0.15:0,max_tokens:1050}));
+  lastRaw=raw;
   let obj=parseStrictJsonObject(raw)||parseStrictJsonObject(extractJsonObjectText(raw));
   if(!obj||typeof obj.code!=='string'){
    const repair=await createLocalCompletion({messages:[
@@ -668,9 +669,12 @@ async function generateAutonomousWorkshopCode(goal,plan,memoryBrief){
   try{
    if(!obj||typeof obj.code!=='string')throw new Error('Модель не вернула полный JSON с исходником.');
    if(String(obj.direction||'').trim()!==direction)throw new Error('Модель выбрала другое направление; ожидается '+direction+'.');
-   const title=String(obj.title||'').trim().slice(0,120);
+   const suppliedTitle=String(obj.title||'').trim();
+   const title=(suppliedTitle.length>=5?suppliedTitle:direction+' — модуль улучшения').slice(0,120);
    const code=String(obj.code||'').replace(/^\s*\x60{3}(?:javascript|js)?\s*/i,'').replace(/\s*\x60{3}\s*$/,'').trim();
-   if(title.length<5||code.length<40||code.length>12000)throw new Error('Название или размер исходника не прошли проверку.');
+   if(code.length<40)throw new Error('Исходник слишком короткий: '+code.length+' символов; требуется не менее 40. Модель должна вернуть полную функцию assessImprovement.');
+   if(code.length>12000)throw new Error('Исходник слишком большой: '+code.length+' символов; допустимо не более 12000. Сократи реализацию, сохранив контракт.');
+   if(!title||title.length<5)throw new Error('Не удалось сформировать название модуля.');
    validateCandidateForServer(code);
    const test=await runLabTest(code);
    if(!test.ok)throw new Error('Изолированные функциональные тесты: '+test.message);
