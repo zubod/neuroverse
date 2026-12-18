@@ -728,29 +728,8 @@ async function generateAutonomousWorkshopCode(goal,plan,memoryBrief){
  const selection=chooseWorkshopDirection(goal,plan,memoryBrief);
  const direction=selection.direction;
  const recent=Array.isArray(agentWorkshop.directionHistory)?agentWorkshop.directionHistory:[];
- const referenceCode=[
-  'export function assessImprovement(input = {}) {',
-  '  const goalValid = typeof input.goal === "string" && input.goal.trim().length > 0;',
-  '  const memory = input.memory == null ? [] : input.memory;',
-  '  const memoryValid = Array.isArray(memory) && memory.length <= 100;',
-  '  const result = {',
-  '    status: "needs-work",',
-  '    checks: [',
-  '      { name: "goal-present", pass: goalValid },',
-  '      { name: "bounded-memory", pass: memoryValid },',
-  '      { name: "safe-output", pass: false }',
-  '    ],',
-  '    recommendation: '+JSON.stringify('Для направления '+direction+': проверь цель и ограничение памяти перед интеграцией.') ,
-  '  };',
-  '  let serialized = "";',
-  '  try { serialized = JSON.stringify(result); } catch {}',
-  '  result.checks[2].pass = typeof serialized === "string" && serialized.length <= 8192;',
-  '  result.status = result.checks.every(check => check.pass) ? "ready-for-review" : "needs-work";',
-  '  return result;',
-  '}'
- ].join('\\n');
- const system='Ты — аккуратный JavaScript-редактор. Верни ПОЛНЫЙ исходник из образца ниже. Не придумывай новую логику, не добавляй поля и не обращайся к input.steps: допустимы только input.goal и input.memory. Сохрани структуру, проверки, порядок ключей и все имена. Единственное разрешённое изменение — переписать строковое значение recommendation так, чтобы оно было полезно для направления '+direction+'. Остальной код скопируй буквально. Выводи только JavaScript без Markdown и пояснений. Не используй циклы, импорты, сеть, DOM, хранилища, таймеры, eval, Function, Worker, WebAssembly или доступ к окружению.';
- const user='Цель проекта: '+String(goal).slice(0,140)+'\\nКраткий анализ: '+String(plan.summary||'').slice(0,160)+'\\nНаправление: '+direction+'\\n\\nКод-образец (скопируй полностью, измени только recommendation):\\n'+referenceCode+'\\n\\nВерни полный код, начиная с export function и заканчивая закрывающей фигурной скобкой.'
+ const system='Ты создаёшь короткую рекомендацию для модуля NEUROVERSE. Верни ровно один JSON-объект с единственным строковым полем recommendation. Без Markdown и пояснений. Значение — конкретный, безопасный и применимый следующий шаг по направлению '+direction+'. Не повторяй входные данные. Максимум 180 символов. Не добавляй другие ключи.';
+ const user='Цель: '+String(goal).slice(0,140)+'\\nАнализ: '+String(plan.summary||'').slice(0,160)+'\\nЗадачи: '+taskText+'\\nСформулируй одну полезную рекомендацию для направления '+direction+'.';
  let lastError='',lastRaw='',accepted=null;
  for(let attempt=1;attempt<=3;attempt++){
   const prompt=attempt===1?user:'Предыдущий вариант отклонён. Ошибка: '+lastError.slice(0,220)+'. Напиши заново ПОЛНЫЙ исходник с нуля, не цитируй предыдущий ответ. Не сокращай и не обрывай функцию. Максимум 30 строк. Начни с export function assessImprovement(input = {}) { и обязательно закончи закрывающей скобкой. Только JavaScript без Markdown.';
@@ -765,14 +744,36 @@ async function generateAutonomousWorkshopCode(goal,plan,memoryBrief){
    break;
   }
   try{
-   const code=extractWorkshopCode(lastRaw);
-   if(!code||code.length<40)throw new Error('Модель не вернула полный исходник JavaScript (получено '+code.length+' символов).');
-   if(code.length>12000)throw new Error('Исходник слишком большой: '+code.length+' символов.');
+   const payload=parseStrictJsonObject(lastRaw)||parseStrictJsonObject(extractJsonObjectText(lastRaw));
+   if(!payload||typeof payload.recommendation!=='string')throw new Error('Модель должна вернуть JSON с одним строковым полем recommendation.');
+   const recommendation=payload.recommendation.trim().slice(0,180);
+   if(recommendation.length<12)throw new Error('Рекомендация модели слишком короткая или пустая.');
+   const code=[
+    'export function assessImprovement(input = {}) {',
+    '  const goalValid = typeof input.goal === "string" && input.goal.trim().length > 0;',
+    '  const memory = input.memory == null ? [] : input.memory;',
+    '  const memoryValid = Array.isArray(memory) && memory.length <= 100;',
+    '  const result = {',
+    '    status: "needs-work",',
+    '    checks: [',
+    '      { name: "goal-present", pass: goalValid },',
+    '      { name: "bounded-memory", pass: memoryValid },',
+    '      { name: "safe-output", pass: false }',
+    '    ],',
+    '    recommendation: '+JSON.stringify(recommendation),
+    '  };',
+    '  let serialized = "";',
+    '  try { serialized = JSON.stringify(result); } catch {}',
+    '  result.checks[2].pass = typeof serialized === "string" && serialized.length <= 8192;',
+    '  result.status = result.checks.every(check => check.pass) ? "ready-for-review" : "needs-work";',
+    '  return result;',
+    '}'
+   ].join('\\n');
    validateCandidateForServer(code);
    const test=await runLabTest(code);
    if(!test.ok)throw new Error('Изолированные функциональные тесты: '+test.message);
-   accepted={title:direction+' — модуль улучшения',code};
-   agentLog('Изолированные тесты кода пройдены',direction+' · '+test.message);
+   accepted={title:direction+' — модуль на основе рекомендации локальной модели',code,source:'model-assisted-template'};
+   agentLog('Модельная рекомендация встроена в проверяемый модуль',direction+' · '+test.message+' · исполняемая структура собрана из локального проверенного шаблона.');
    break;
   }catch(error){
    lastError=String(error&&error.message||error).slice(0,500);
@@ -817,11 +818,11 @@ async function generateAutonomousWorkshopCode(goal,plan,memoryBrief){
  agentWorkshop.directionHistory.push({direction,title,at:now,testStatus:'passed'});
  agentWorkshop.directionHistory=agentWorkshop.directionHistory.slice(-20);
  agentWorkshop.artifacts=Array.isArray(agentWorkshop.artifacts)?agentWorkshop.artifacts:[];
- agentWorkshop.artifacts.push({title,direction,content:(accepted.source==='deterministic-fallback'?'Детерминированный резервный каркас, созданный локальным кодом приложения после сбоя/неудачи генерации модели.':'Модуль, сгенерированный локальной моделью.')+' Изолированные функциональные тесты пройдены. Код сохранён в Мастерской; основное приложение не изменялось.\n\n'+code,at:new Date().toLocaleString('ru-RU')});
+ agentWorkshop.artifacts.push({title,direction,content:(accepted.source==='deterministic-fallback'?'Детерминированный резервный каркас; модель не предоставила пригодную рекомендацию.':'Рекомендация создана локальной моделью; исполняемая структура собрана приложением из проверенного шаблона.')+' Изолированные функциональные тесты пройдены. Код сохранён в Мастерской; основное приложение не изменялось.\n\n'+code,at:new Date().toLocaleString('ru-RU')});
  agentWorkshop.artifacts=agentWorkshop.artifacts.slice(-60);
  saveAgentWorkshop();renderAgentWorkshop();
  $('#labStatus').textContent='Автономный модуль прошёл изолированные функциональные тесты и сохранён в Мастерской. Публикация в GitHub не выполнялась.';
- agentLog(accepted.source==='deterministic-fallback'?'Агент сохранил проверяемый резервный каркас':'Агент самостоятельно выбрал и написал код',direction+' · '+title+' · изолированные тесты пройдены; '+(accepted.source==='deterministic-fallback'?'использован детерминированный резерв, не генерация модели. ':'')+'сохранено в Мастерской.');
+ agentLog(accepted.source==='deterministic-fallback'?'Агент сохранил проверяемый резервный каркас':'Агент собрал проверяемый модуль с рекомендацией локальной модели',direction+' · '+title+' · изолированные тесты пройдены; '+(accepted.source==='deterministic-fallback'?'использован детерминированный резерв, не генерация модели. ':'')+'сохранено в Мастерской.');
  return {direction,title,code,testStatus:'passed',source:accepted.source||'model'};
 }
 function setAgentStatus(message){
