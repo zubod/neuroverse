@@ -151,6 +151,17 @@ export default async function handler(req, res) {
   try {
     const headers = githubHeaders(githubToken);
     if (req.method === "GET") {
+      const action = req.query && req.query.action;
+      if (action === "backups") {
+        const url = "https://api.github.com/repos/" + OWNER + "/" + REPO + "/contents/" + BACKUP_DIR + "?ref=" + TARGET_BRANCH;
+        const entries = await githubJson(url, { headers });
+        const backups = Array.isArray(entries) ? entries
+          .filter(item => item && item.type === "file" && typeof item.path === "string" && item.path.startsWith(BACKUP_DIR + "/") && /^[a-zA-Z0-9._/-]+\\.html$/.test(item.path) && !item.path.includes(".."))
+          .map(item => ({ path: item.path, name: item.name, size: item.size, sha: item.sha }))
+          .sort((a, b) => b.name.localeCompare(a.name))
+          .slice(0, 100) : [];
+        return send(res, 200, { ok: true, branch: TARGET_BRANCH, backups });
+      }
       const current = await getMainIndex(headers);
       return send(res, 200, { ok: true, branch: TARGET_BRANCH, path: INDEX_PATH, sha: current.sha, source: current.html });
     }
