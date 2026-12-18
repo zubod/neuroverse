@@ -781,7 +781,7 @@ async function generateAutonomousWorkshopCode(goal,plan,memoryBrief){
  saveAgentWorkshop();renderAgentWorkshop();
  $('#labStatus').textContent='Автономный модуль прошёл изолированные функциональные тесты и сохранён в Мастерской. Публикация в GitHub не выполнялась.';
  agentLog(accepted.source==='deterministic-fallback'?'Агент сохранил проверяемый резервный каркас':'Агент самостоятельно выбрал и написал код',direction+' · '+title+' · изолированные тесты пройдены; '+(accepted.source==='deterministic-fallback'?'использован детерминированный резерв, не генерация модели. ':'')+'сохранено в Мастерской.');
- return {direction,title,code,testStatus:'passed'};
+ return {direction,title,code,testStatus:'passed',source:accepted.source||'model'};
 }
 function setAgentStatus(message){
  const node=$('#agentStatusText');
@@ -1113,9 +1113,14 @@ window.__nvStartAgent=async()=>{
  agentLog('Самостоятельная цель выбрана',goal+(selectedTask?' · задача из собственной памяти':' · цель выбрана по телеметрии'));
  agentLog('Цикл запущен',goal);
  agentLog('Состояние локального движка','Перед циклом: agentEngine='+(agentEngine?'сохранён':'отсутствует')+'; agentEnginePromise='+(agentEnginePromise?'активен':'отсутствует')+'; navigator.gpu='+(navigator.gpu?'доступен':'отсутствует')+'.');
- let cycleCompleted=false,codeGenerationCompleted=false,cycleFailureReason='';
+ let cycleCompleted=false,codeGenerationCompleted=false,codeFallbackUsed=false,cycleFailureReason='',modelUnavailable=false;
  try{
-  const engine=await loadLocalAgentModel();
+  try{
+   await loadLocalAgentModel();
+  }catch(modelInitError){
+   modelUnavailable=true;
+   agentLog('Локальная модель недоступна','Инициализация WebLLM не удалась: '+String(modelInitError&&modelInitError.message||modelInitError).slice(0,350)+' · цикл продолжится с резервным анализом по телеметрии без повторных GPU-запросов.');
+  }
   if(agentPaused)throw new Error('Работа приостановлена.');
   setAgentStatus('NEURO CORE анализирует цель и формирует план локально…');
   const memoryBrief={availableWorkstreams:['3D-моделирование','Разработка программ','Проектирование языковой модели','Управление проектами'],recentWorkshopResults:(agentWorkshop.artifacts||[]).slice(-3).map(x=>({direction:x.direction,title:x.title})),recentDirections:(agentWorkshop.directionHistory||[]).slice(-5).map(x=>x.direction),
@@ -1130,14 +1135,18 @@ window.__nvStartAgent=async()=>{
    {role:'user',content:'Цель сессии: '+String(goal).slice(0,500)+'\n\nКраткая телеметрия: '+JSON.stringify({neuronCount:signalNodes.length,connections:signalEdges.length,meanActivity:Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(3)),activeNodes:signalNodes.map((n,i)=>({id:i,a:Number(n.a.toFixed(2))})).filter(n=>n.a>0.15).sort((a,b)=>b.a-a.a).slice(0,8),cycles,region:document.querySelector("#regionBadge")?.textContent||"ОБЗОР"})+'\n\nКраткая память: '+JSON.stringify(memoryBrief)}
   ];
   agentLog('Размер контекста модели','План: '+agentMessages.reduce((sum,m)=>sum+String(m.content||'').length,0)+' символов; лимит ответа 420 токенов.');
-  let raw='',plan=null,modelUnavailable=false;
-  try{
-   const completion=await createLocalCompletion({messages:agentMessages,temperature:0.15,max_tokens:420});
-   raw=completion.choices?.[0]?.message?.content||'';
-   plan=parseAgentPlan(raw);
-  }catch(modelError){
-   modelUnavailable=true;
-   agentLog('План модели недоступен','Локальный вывод остановлен: '+String(modelError&&modelError.message||modelError).slice(0,350)+' · дальнейшие обращения к модели в этом цикле пропускаются; будет использован анализ по телеметрии.');
+  let raw='',plan=null;
+  if(!modelUnavailable){
+   try{
+    const completion=await createLocalCompletion({messages:agentMessages,temperature:0.15,max_tokens:420});
+    raw=completion.choices?.[0]?.message?.content||'';
+    plan=parseAgentPlan(raw);
+   }catch(modelError){
+    modelUnavailable=true;
+    agentLog('План модели недоступен','Локальный вывод остановлен: '+String(modelError&&modelError.message||modelError).slice(0,350)+' · дальнейшие обращения к модели в этом цикле пропускаются; будет использован анализ по телеметрии.');
+   }
+  }else{
+   agentLog('План модели пропущен','WebLLM недоступен после проверки инициализации; анализ будет сформирован локально по телеметрии.');
   }
   if(agentPaused)throw new Error('Работа приостановлена. Результат не сохранён.');
   if(!plan&&!modelUnavailable){
@@ -1250,7 +1259,8 @@ window.__nvStartAgent=async()=>{
   try{
    const codeChoice=await generateAutonomousWorkshopCode(goal,plan,memoryBrief);
    direction=codeChoice.direction;
-   codeGenerationCompleted=Boolean(codeChoice&&codeChoice.testStatus==='passed');
+   codeFallbackUsed=Boolean(codeChoice&&codeChoice.source==='deterministic-fallback');
+   codeGenerationCompleted=Boolean(codeChoice&&codeChoice.testStatus==='passed'&&!codeFallbackUsed);
   }catch(codeError){
    const detail=String(codeError&&codeError.message||codeError).slice(0,350);
    agentLog('Автономная генерация кода пропущена',detail);
@@ -1326,8 +1336,8 @@ window.__nvStartAgent=async()=>{
    }
   }else if(cycleCompleted&&!codeGenerationCompleted){
    agentAutonomous=false;
-   setAgentStatus('План и телеметрия сохранены, но генерация и проверка кода не завершились. Задача оставлена в очереди; повтор будет доступен после восстановления WebGPU.');
-   agentLog('Автономная серия приостановлена','Аналитический этап сохранён частично; код не создан и задача не отмечена выполненной. Повторный запуск ожидает доступности WebGPU.');
+   setAgentStatus(codeFallbackUsed?'План и телеметрия сохранены. Резервный каркас прошёл изолированные тесты, но код моделью не создан; автономная серия приостановлена.':'План и телеметрия сохранены, но генерация кода моделью не завершилась. Задача оставлена в очереди; повтор будет доступен после восстановления WebGPU.');
+   agentLog('Автономная серия приостановлена',codeFallbackUsed?'Аналитика сохранена; детерминированный резервный каркас прошёл тесты, но не засчитывается как код модели или полное выполнение задачи.':'Аналитический этап сохранён частично; код модели не создан и задача не отмечена выполненной. Повторный запуск ожидает доступности WebGPU.');
   }else if(!cycleCompleted){agentAutonomous=false;}
  }
 };
