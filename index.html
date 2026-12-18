@@ -587,16 +587,32 @@ async function loadLocalAgentModel(){
   let engine;
   try{
    const webllm=await import('https://esm.run/@mlc-ai/web-llm');
-   engine=await webllm.CreateMLCEngine(modelId,{
-    initProgressCallback:(p)=>{
-     const pct=typeof p.progress==='number'?Math.round(p.progress*100):0;
-     setAgentStatus((p.text||'Загрузка локальной модели…')+(pct?' · '+pct+'%':''));
+   let lastInitError;
+   for(let initAttempt=1;initAttempt<=3;initAttempt++){
+    try{
+     engine=await webllm.CreateMLCEngine(modelId,{
+      initProgressCallback:(p)=>{
+       const pct=typeof p.progress==='number'?Math.round(p.progress*100):0;
+       setAgentStatus((p.text||'Загрузка локальной модели…')+(pct?' · '+pct+'%':''));
+      }
+     });
+     lastInitError=null;
+     break;
+    }catch(error){
+     lastInitError=error;
+     const detail=describeGpuError(error);
+     const transientGpu=/compatible GPU|WebGPU|adapter|null/i.test(detail);
+     agentLog('Повторная инициализация WebLLM','Попытка '+initAttempt+'/3 завершилась ошибкой: '+detail);
+     if(!transientGpu||initAttempt===3)throw error;
+     setAgentStatus('Safari временно не выдал GPU-адаптер. Ожидаю освобождения GPU перед повтором '+(initAttempt+1)+'/3…');
+     await new Promise(resolve=>setTimeout(resolve,1500*initAttempt));
     }
-   });
+   }
+   if(!engine)throw lastInitError||new Error('WebLLM не вернул движок после трёх попыток.');
   }catch(error){
    const detail=describeGpuError(error);
-   agentLog('Ошибка инициализации WebLLM','Отдельный requestAdapter не вызывался; WebLLM самостоятельно управлял получением адаптера и созданием устройства. Ошибка: '+detail);
-   throw new Error('WebLLM не смог повторно инициализировать локальную модель. Отдельная проверка GPU пропущена, чтобы не блокировать восстановление Safari. Подробная ошибка: '+detail);
+   agentLog('Ошибка инициализации WebLLM','WebLLM трижды самостоятельно запросил GPU без отдельного requestAdapter. Ошибка: '+detail);
+   throw new Error('WebLLM не смог восстановить локальную модель после трёх попыток с паузами. Подробная ошибка: '+detail);
   }
   agentEngine=engine;
   setAgentConnection('ЛОКАЛЬНАЯ МОДЕЛЬ ГОТОВА');
@@ -622,8 +638,12 @@ async function createLocalCompletion(options){
   catch(error){
    lastError=error;
    if(!isDisposedModelError(error)||attempt>0)throw error;
+   setAgentStatus('Обнаружена потеря GPU-устройства. Освобождаю ресурсы предыдущего движка перед восстановлением…');
+   try{if(typeof engine.unload==='function')await engine.unload()}
+   catch(cleanupError){agentLog('Предупреждение очистки GPU',describeGpuError(cleanupError))}
    agentEngine=null;
    agentEnginePromise=null;
+   await new Promise(resolve=>setTimeout(resolve,1800));
    setAgentConnection('ПЕРЕЗАПУСК ЛОКАЛЬНОЙ МОДЕЛИ');
    setAgentStatus('GPU-контекст был освобождён. Перезагружаю локальную модель и повторяю запрос…');
    agentLog('Перезапуск локальной модели','Обнаружен освобождённый GPU-контекст; выполняется повторная загрузка.');
