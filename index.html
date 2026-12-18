@@ -100,7 +100,7 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
  <div class="item"><div><b>Разработка программ</b><small>Алгоритмы, прототипы и тестирование</small></div></div>
  <div class="item"><div><b>Проектирование языковой модели</b><small>Архитектура, промпты и оценка</small></div></div>
  <div class="item"><div><b>Управление проектами</b><small>Планирование и критерии готовности</small></div></div></div></div>
- <div class="card" id="workshopCharacterCard"><div class="section-title"><h2>Андроид · интерактивная 3D-модель</h2><span>ПРОТОТИП</span></div><div class="character-stage" id="characterStage"><div class="character-loading" id="characterLoading">Подготовка 3D-сцены…</div><canvas id="characterCanvas" aria-label="Интерактивная 3D-модель взрослой девушки-андроида"></canvas></div><div class="character-controls"><button class="action" id="characterRotate">Вращение: вкл.</button><button class="action" id="characterReset">Сбросить вид</button><button class="action" id="characterZoomIn">Приблизить</button><button class="action" id="characterZoomOut">Отдалить</button></div><p class="note">Взрослый персонаж с человеческим телом, одной роботизированной рукой и одной роботизированной стопой. Перетаскивай для вращения, используй жесты для масштабирования. Процедурный 3D-прототип — основа для дальнейшей детализации.</p></div><div class="card"><div class="section-title"><h2>Результаты направлений</h2><span id="workshopArtifactCount">0</span></div><div class="list" id="workshopArtifacts"></div></div>
+ <div class="card" id="workshopCharacterCard"><div class="section-title"><h2>Андроид · интерактивная 3D-модель</h2><span>V2 · 100 ПРОХОДОВ</span></div><div class="character-stage" id="characterStage"><div class="character-loading" id="characterLoading">Подготовка 3D-сцены…</div><canvas id="characterCanvas" aria-label="Интерактивная 3D-модель взрослой девушки-андроида"></canvas></div><div class="character-controls"><button class="action" id="characterRotate">Вращение: вкл.</button><button class="action" id="characterReset">Сбросить вид</button><button class="action" id="characterZoomIn">Приблизить</button><button class="action" id="characterZoomOut">Отдалить</button></div><p class="note">Взрослый персонаж с человеческим телом, одной роботизированной рукой и одной роботизированной стопой. Перетаскивай для вращения, используй жесты для масштабирования. Обновлённая процедурная 3D-модель: детализированы лицо, волосы, швы костюма, суставы роботизированной руки и панели роботизированной стопы. Перетаскивай для вращения, используй жесты для масштабирования.</p></div><div class="card"><div class="section-title"><h2>Результаты направлений</h2><span id="workshopArtifactCount">0</span></div><div class="list" id="workshopArtifacts"></div></div>
  <div class="card"><div class="section-title"><h2>Кодовая зона агента</h2><span>LOCAL ONLY</span></div><div class="info"><p>Агент может создавать и изменять код только в этом локальном редакторе. Код хранится как текстовый артефакт, не подключён к сайту и не исполняется автоматически.</p><textarea id="agentWorkspaceCode" spellcheck="false" rows="12" style="width:100%;background:#07101d;color:#c9f5ff;border:1px solid #30445d;border-radius:12px;padding:12px;font:12px/1.5 monospace" placeholder="// Изолированный кодовый артефакт"></textarea><button class="action" id="agentWorkspaceGenerate">Попросить локальную модель написать код</button><button class="action primary" id="agentWorkspaceSave">Сохранить код в мастерской</button><div id="agentWorkspaceStatus" role="status"></div></div></div>
 </section>
 <section class="page" id="cabinetPage">
@@ -1487,58 +1487,157 @@ async function initWorkshopCharacter(){
   try{
    const T=await import('https://esm.sh/three@0.180.0');
    const scene=new T.Scene();scene.background=new T.Color(0x0b1727);
-   const camera=new T.PerspectiveCamera(32,1,.1,100);camera.position.set(0,.35,8.5);
-   const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'});
-   renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;
-   scene.add(new T.HemisphereLight(0xc9e7ff,0x263044,2.1));
-   const key=new T.DirectionalLight(0xffe6d2,3);key.position.set(3,5,5);scene.add(key);
-   const rim=new T.DirectionalLight(0x63dff5,2.5);rim.position.set(-4,2,-3);scene.add(rim);
+   const camera=new T.PerspectiveCamera(31,1,.1,80);camera.position.set(0,.25,7.7);camera.lookAt(0,.18,0);
+   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'low-power'});
+   renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.outputColorSpace=T.SRGBColorSpace;
+   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
+   scene.add(new T.HemisphereLight(0xc9e7ff,0x263044,2.0));
+   const key=new T.DirectionalLight(0xffe6d2,3.0);key.position.set(3,5,5);scene.add(key);
+   const fill=new T.DirectionalLight(0x8aaeff,1.25);fill.position.set(-4,1,3);scene.add(fill);
+   const rim=new T.DirectionalLight(0x63dff5,2.3);rim.position.set(-4,2,-3);scene.add(rim);
    const root=new T.Group();scene.add(root);
-   const mat=(color,metalness=0,roughness=.45,emissive=0)=>new T.MeshStandardMaterial({color,metalness,roughness,emissive,emissiveIntensity:.3});
-   const skin=mat(0xe5b79e,0,.46),skin2=mat(0xf0c7ae,0,.4),suit=mat(0x172b42,.45,.3),cyan=mat(0x65d9e8,.7,.22,0x092a35),steel=mat(0xaebdca,.85,.23),dark=mat(0x25394d,.8,.28),gold=mat(0xd9a96b,.8,.22),hair=mat(0x241b29,0,.32),eye=mat(0x6bbbc7,.2,.18);
-   const mesh=(g,m,p=[0,0,0],s=null)=>{const o=new T.Mesh(g,m);o.position.set(...p);if(s)o.scale.set(...s);root.add(o);return o};
-   const ball=(m,p,s)=>mesh(new T.SphereGeometry(1,28,20),m,p,s);
-   const limb=(m,a,b,r1,r2=r1)=>{const A=new T.Vector3(...a),B=new T.Vector3(...b),d=B.clone().sub(A);const o=mesh(new T.CylinderGeometry(r2,r1,d.length(),18),m,A.clone().add(B).multiplyScalar(.5).toArray());o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());ball(m,a,[r1,r1,r1]);ball(m,b,[r2,r2,r2]);return o};
-   const lathe=(pts,m,p)=>mesh(new T.LatheGeometry(pts.map(v=>new T.Vector2(v[0],v[1])),48),m,p);
-   // Adult human silhouette, fitted torso, pelvis, neck and head.
-   lathe([[.25,0],[.34,.12],[.39,.28],[.31,.48],[.27,.68],[.34,.88],[.48,1.05],[.45,1.18],[.25,1.26],[.16,1.34]],skin,[0,0,0]);
-   ball(skin,[0,.08,0],[.39,.25,.24]);ball(skin,[0,1.04,0],[.49,.22,.25]);
-   limb(skin,[0,1.23,0],[0,1.52,0],.13,.105);ball(skin2,[0,1.88,0],[.235,.32,.205]);ball(skin,[0,1.73,.02],[.18,.19,.17]);
-   ball(skin2,[-.245,1.88,0],[.045,.085,.045]);ball(skin2,[.245,1.88,0],[.045,.085,.045]);
-   limb(skin,[0,1.88,.19],[0,1.79,.235],.027,.018);ball(mat(0x9e5266),[0,1.735,.205],[.075,.022,.025]);
-   for(const s of [-1,1]){ball(eye,[s*.09,1.91,.176],[.047,.027,.02]);ball(hair,[s*.09,1.955,.177],[.055,.012,.014]);}
-   ball(hair,[0,2.08,-.015],[.25,.19,.23]);
-   for(let i=0;i<9;i++){let x=-.22+i*.055;limb(hair,[x,2.12,-.015],[x*.88,1.58,-.12-Math.abs(x)*.25],.035,.018);}
-   // Human right arm and hand.
-   ball(skin,[-.49,1.16,0],[.19,.17,.19]);limb(skin,[-.55,1.13,0],[-.72,.76,.015],.105,.078);limb(skin,[-.72,.76,.015],[-.77,.38,.04],.078,.055);ball(skin,[-.77,.32,.04],[.07,.11,.045]);
-   for(let i=0;i<5;i++)limb(skin,[-.81+i*.025,.29,.05],[-.83+i*.03,.16,.08],.018,.012);
-   // Single robotic left arm: shoulder, plated segments, rotary elbow, articulated fingers.
-   ball(dark,[.5,1.16,0],[.19,.17,.19]);limb(steel,[.55,1.13,0],[.72,.78,.015],.105,.082);ball(gold,[.72,.78,.015],[.095,.095,.095]);limb(dark,[.72,.78,.015],[.78,.42,.04],.083,.062);limb(steel,[.72,.69,.07],[.79,.49,.07],.045,.045);ball(dark,[.79,.39,.04],[.075,.09,.07]);ball(steel,[.8,.29,.055],[.075,.095,.055]);
-   for(let i=0;i<5;i++){let x=.75+i*.027;limb(steel,[x,.28,.07],[x+.01,.17,.09],.018,.013);ball(gold,[x,.22,.085],[.014,.014,.014]);}
-   // Minimal, opaque technical bodysuit; no nudity.
-   lathe([[.29,.08],[.34,.18],[.31,.34],[.27,.5],[.25,.66],[.3,.82],[.39,.99],[.37,1.08],[.2,1.18]],suit,[0,.02,.012]);
-   limb(cyan,[-.31,.93,.12],[-.2,.56,.25],.012);limb(cyan,[.31,.93,.12],[.2,.56,.25],.012);ball(cyan,[0,.98,.255],[.055,.075,.025]);
-   // Human right leg and one robotic left foot.
-   limb(skin,[-.2,.02,0],[-.22,-.62,.015],.16,.115);ball(skin,[-.22,-.62,.015],[.12,.13,.12]);limb(skin,[-.22,-.62,.015],[-.23,-1.25,.02],.11,.075);ball(skin,[-.23,-1.29,.04],[.085,.1,.09]);ball(skin,[-.23,-1.38,.13],[.12,.055,.22]);
-   limb(skin,[.2,.02,0],[.22,-.62,.015],.16,.115);ball(skin,[.22,-.62,.015],[.12,.13,.12]);limb(skin,[.22,-.62,.015],[.23,-1.24,.02],.11,.075);
-   ball(dark,[.23,-1.28,.03],[.1,.12,.1]);limb(steel,[.23,-1.3,.02],[.24,-1.42,.09],.09,.075);ball(steel,[.24,-1.45,.18],[.11,.065,.22]);ball(dark,[.24,-1.45,.29],[.09,.035,.08]);
-   for(let i=0;i<4;i++)limb(steel,[.17+i*.045,-1.46,.31],[.16+i*.045,-1.47,.42],.018,.012);
-   ball(cyan,[.24,-1.34,.11],[.025,.025,.025]);
-   limb(cyan,[-.31,.22,.02],[.31,.22,.02],.012);ball(suit,[0,1.28,0],[.18,.08,.17]);
-   const base=mesh(new T.CylinderGeometry(1.05,1.12,.08,48),mat(0x14283b,.6,.35),[0,-1.62,0]);const ring=mesh(new T.TorusGeometry(.92,.012,8,72),cyan,[0,-1.56,0]);ring.rotation.x=Math.PI/2;
-   // Drag to orbit, pinch and buttons to zoom.
+   const mat=(color,metalness=0,roughness=.42,emissive=0,emissiveIntensity=.22)=>new T.MeshStandardMaterial({color,metalness,roughness,emissive,emissiveIntensity});
+   const skin=mat(0xe4b49b,0,.48),skinHi=mat(0xf0c6ad,0,.42),skinShade=mat(0xc98e7e,0,.62);
+   const suit=mat(0x172b42,.42,.3),suitHi=mat(0x29465e,.55,.26),cyan=mat(0x65d9e8,.72,.2,0x092a35,.45);
+   const steel=mat(0xb9c8d2,.88,.22),steelHi=mat(0xe0e8ed,.82,.2),dark=mat(0x25394d,.78,.28),gold=mat(0xd9a96b,.82,.2);
+   const hair=mat(0x241b29,.12,.34),hairHi=mat(0x51364c,.18,.3),eye=mat(0x65b9c5,.35,.17),white=mat(0xf4eee7,.08,.2),pupil=mat(0x17212b,.12,.16),lip=mat(0x9d5265,.05,.38);
+   const mesh=(g,m,p=[0,0,0],s=null)=>{const o=new T.Mesh(g,m);o.position.set(...p);if(s)o.scale.set(...s);root.add(o);return o;};
+   const ball=(m,p,s,w=40,h=28)=>mesh(new T.SphereGeometry(1,w,h),m,p,s);
+   const limb=(m,a,b,r1,r2=r1,radial=20)=>{
+    const A=new T.Vector3(...a),B=new T.Vector3(...b),d=B.clone().sub(A),L=d.length();
+    const o=mesh(new T.CylinderGeometry(r2,r1,L,radial,1),m,A.clone().add(B).multiplyScalar(.5).toArray());
+    o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());
+    ball(m,a,[r1,r1,r1],20,14);ball(m,b,[r2,r2,r2],20,14);return o;
+   };
+   const lathe=(pts,m,p=[0,0,0],segments=72)=>mesh(new T.LatheGeometry(pts.map(v=>new T.Vector2(v[0],v[1])),segments),m,p);
+   const tube=(pts,r,m,segments=40)=>{const curve=new T.CatmullRomCurve3(pts.map(v=>new T.Vector3(...v)));return mesh(new T.TubeGeometry(curve,segments,r,8,false),m);};
+   const torus=(r,t,m,p,rotX=Math.PI/2)=>{const o=mesh(new T.TorusGeometry(r,t,10,64),m,p);o.rotation.x=rotX;return o;};
+   // Silhouette: narrow waist, shaped hips, defined shoulders and a long neck.
+   lathe([[.20,0],[.30,.08],[.36,.18],[.34,.31],[.29,.43],[.255,.57],[.28,.72],[.34,.86],[.43,1.00],[.47,1.12],[.42,1.23],[.29,1.30],[.16,1.37]],skin,[0,0,0],88);
+   ball(skin,[0,.09,0],[.37,.23,.235],48,32);
+   ball(skin,[0,1.03,0],[.46,.22,.245],48,32);
+   ball(skin,[0,1.16,.005],[.37,.16,.22],48,32);
+   limb(skin,[0,1.22,0],[0,1.53,0],.125,.105,28);
+   // Head, jaw and ears.
+   ball(skinHi,[0,1.88,0],[.232,.315,.205],56,40);
+   ball(skin,[0,1.735,.02],[.176,.18,.17],48,32);
+   for(const s of [-1,1]){
+    ball(skinHi,[s*.238,1.88,0],[.045,.082,.043],28,20);
+    ball(skinShade,[s*.242,1.88,.028],[.018,.044,.012],20,14);
+    ball(skinHi,[s*.078,1.91,.176],[.056,.036,.027],36,24);
+    ball(white,[s*.078,1.91,.195],[.042,.027,.014],36,24);
+    ball(eye,[s*.078,1.91,.207],[.019,.021,.009],28,20);
+    ball(pupil,[s*.078,1.91,.214],[.009,.014,.006],24,16);
+    ball(white,[s*.071,1.92,.219],[.004,.005,.003],16,12);
+    tube([[s*.125,1.955,.18],[s*.08,1.972,.199],[s*.035,1.965,.185]],.009,hair,18);
+    tube([[s*.12,1.882,.197],[s*.08,1.873,.204],[s*.04,1.882,.197]],.003,skinShade,16);
+    for(let j=0;j<3;j++){const x=s*(.052+j*.018);tube([[x,1.93,.208],[x-s*.007,1.943,.212]],.002,hair,8);}
+    ball(skinShade,[s*.072,1.81,.16],[.036,.016,.012],24,16);
+    ball(skinHi,[s*.07,1.66,.15],[.018,.012,.012],20,14);
+   }
+   // Nose bridge, tip, nostrils, lips and chin shaping.
+   limb(skinHi,[0,1.91,.19],[0,1.81,.235],.022,.018,16);
+   ball(skinHi,[0,1.805,.237],[.028,.022,.022],24,16);
+   for(const s of [-1,1])ball(skinShade,[s*.012,1.795,.25],[.006,.003,.003],16,10);
+   ball(lip,[0,1.735,.205],[.062,.018,.022],32,20);
+   ball(skinHi,[0,1.715,.204],[.05,.012,.017],32,20);
+   ball(skin,[0,1.69,.16],[.072,.035,.035],28,18);
+   // Hair cap and flowing locks.
+   ball(hair,[0,2.075,-.018],[.25,.19,.23],56,36);
+   ball(hair,[0,1.83,-.105],[.225,.29,.12],48,32);
+   for(let s of [-1,1]){
+    for(let j=0;j<7;j++){
+     const x=s*(.16+j*.012);
+     tube([[s*.08,2.12,-.02],[s*.19,2.03,-.01],[x,1.86,-.02],[s*(.19+j*.008),1.63,-.07],[s*(.17+j*.009),1.48,-.10]],.018-(j*.0007),j%2?hairHi:hair,44);
+    }
+   }
+   for(let j=0;j<9;j++){
+    const x=-.22+j*.055;
+    tube([[x,2.16,.02],[x*.85,2.09,.16],[x*.78,1.99,.19]],.012,hairHi,20);
+   }
+   // Human arm and detailed hand on the right side of the character.
+   ball(skin,[-.45,1.16,0],[.17,.16,.17]);
+   limb(skin,[-.52,1.13,0],[-.68,.78,.012],.095,.075);
+   ball(skin,[-.68,.78,.012],[.078,.078,.078]);
+   limb(skin,[-.68,.78,.012],[-.73,.42,.035],.074,.052);
+   ball(skin,[-.74,.34,.045],[.064,.09,.045]);
+   for(let i=0;i<4;i++){const x=-.785+i*.026;limb(skin,[x,.30,.05],[x-.006,.18,.075],.014,.009,12);ball(skinHi,[x-.006,.18,.075],[.009,.012,.009],14,10);}
+   limb(skin,[-.79,.34,.05],[-.83,.25,.09],.018,.011,12);
+   // Single robotic arm with shoulder cap, plated upper arm, elbow and articulated fingers.
+   ball(dark,[.46,1.16,0],[.17,.16,.17]);
+   ball(gold,[.49,1.22,.02],[.12,.12,.12]);
+   limb(steel,[.53,1.12,0],[.68,.79,.015],.095,.078);
+   ball(gold,[.68,.79,.015],[.09,.09,.09]);
+   torus(.079,.012,steelHi,[.68,.79,.018],0);
+   limb(dark,[.68,.79,.015],[.75,.43,.035],.078,.058);
+   limb(steelHi,[.65,.70,.065],[.73,.49,.07],.034,.034,16);
+   ball(dark,[.76,.39,.04],[.07,.085,.065]);
+   ball(steel,[.77,.29,.055],[.066,.085,.052]);
+   for(let i=0;i<4;i++){
+    const x=.72+i*.026;
+    limb(steel,[x,.27,.07],[x+.008,.18,.09],.015,.011,12);
+    ball(gold,[x+.008,.22,.085],[.012,.012,.012],16,10);
+   }
+   limb(steel,[.72,.30,.07],[.68,.23,.11],.018,.012,12);
+   for(const z of [1.29,1.20,1.07,.98])ball(gold,[.60-(1.29-z)*.12,.02,z],[.009,.009,.009],14,10);
+   // Opaque technical bodysuit with tailored panels and a fitted waist.
+   lathe([[.285,.08],[.33,.16],[.31,.30],[.27,.46],[.245,.61],[.27,.76],[.33,.9],[.40,1.0],[.39,1.10],[.24,1.18],[.18,1.21]],suit,[0,.02,.012],88);
+   lathe([[.285,.08],[.33,.16],[.31,.30],[.27,.46],[.245,.61]],suitHi,[0,.02,.012],88);
+   for(const s of [-1,1]){
+    tube([[s*.30,.92,.16],[s*.22,.72,.21],[s*.18,.55,.22]],.008,cyan,24);
+    tube([[s*.28,.36,.19],[s*.26,.22,.18],[s*.25,.12,.15]],.004,suitHi,20);
+    tube([[s*.08,1.15,.20],[s*.18,1.08,.18],[s*.29,1.02,.13]],.004,steel,20);
+   }
+   ball(cyan,[0,.98,.245],[.045,.06,.018],32,20);
+   ball(dark,[0,.98,.263],[.023,.031,.009],24,16);
+   torus(.058,.006,cyan,[0,.98,.245],0);
+   // Human legs with sculpted joints and one robotic foot only.
+   limb(skin,[-.19,.04,0],[-.205,-.60,.01],.145,.112,28);
+   ball(skin,[-.205,-.60,.01],[.115,.12,.115]);
+   limb(skin,[-.205,-.60,.01],[-.22,-1.23,.02],.108,.073,24);
+   ball(skin,[-.22,-1.28,.04],[.08,.09,.085]);
+   ball(skin,[-.22,-1.38,.13],[.11,.05,.20]);
+   limb(skin,[.19,.04,0],[.205,-.60,.01],.145,.112,28);
+   ball(skin,[.205,-.60,.01],[.115,.12,.115]);
+   limb(skin,[.205,-.60,.01],[.22,-1.23,.02],.108,.073,24);
+   ball(dark,[.22,-1.28,.03],[.095,.11,.095]);
+   limb(steel,[.22,-1.29,.02],[.23,-1.42,.09],.085,.07,24);
+   ball(steel,[.23,-1.45,.18],[.105,.06,.205]);
+   ball(dark,[.23,-1.45,.29],[.085,.03,.075]);
+   for(let i=0;i<4;i++){
+    const x=.16+i*.045;
+    limb(steel,[x,-1.46,.30],[x-.005,-1.47,.40],.015,.011,12);
+    ball(gold,[x-.005,-1.47,.34],[.009,.009,.009],14,10);
+   }
+   torus(.088,.009,steelHi,[.22,-1.33,.03],0);
+   ball(cyan,[.22,-1.34,.11],[.022,.022,.022],20,14);
+   // Additional mechanical panel seams and sole details.
+   for(let i=0;i<3;i++)tube([[.18+i*.025,-1.405,.22],[.18+i*.025,-1.43,.30],[.18+i*.025,-1.45,.36]],.003,steelHi,16);
+   for(let i=0;i<4;i++)ball(gold,[.50,.95+i*.045,.015],[.008,.008,.008],12,8);
+   // Display plinth and restrained luminous ring.
+   mesh(new T.CylinderGeometry(1.05,1.12,.08,64),mat(0x14283b,.62,.34),[0,-1.62,0]);
+   torus(.92,.012,cyan,[0,-1.56,0]);
+   // Orbit controls: drag, pinch, and explicit zoom buttons.
    let drag=false,lx=0,ly=0,pointers=new Map(),pinch=0;
    canvas.addEventListener('pointerdown',e=>{drag=true;lx=e.clientX;ly=e.clientY;canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});});
-   canvas.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;let p=pointers.get(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size>1){let a=[...pointers.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinch)camera.position.z=Math.max(4.5,Math.min(12,camera.position.z+(pinch-d)*.018));pinch=d;return;}if(drag){root.rotation.y+=(e.clientX-lx)*.009;root.rotation.x=Math.max(-.25,Math.min(.25,root.rotation.x+(e.clientY-ly)*.004));lx=e.clientX;ly=e.clientY;}});
+   canvas.addEventListener('pointermove',e=>{
+    if(!pointers.has(e.pointerId))return;
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pointers.size>1){const a=[...pointers.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinch)camera.position.z=Math.max(4.5,Math.min(11,camera.position.z+(pinch-d)*.018));pinch=d;return;}
+    if(drag){root.rotation.y+=(e.clientX-lx)*.009;root.rotation.x=Math.max(-.22,Math.min(.22,root.rotation.x+(e.clientY-ly)*.004));lx=e.clientX;ly=e.clientY;}
+   });
    const up=e=>{pointers.delete(e.pointerId);if(!pointers.size){drag=false;pinch=0;}};canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
-   const resize=()=>{let w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();};new ResizeObserver(resize).observe(stage);resize();
-   let raf=0;const animate=()=>{raf=requestAnimationFrame(animate);if(workshop3dRotate&&!drag)root.rotation.y+=.002;renderer.render(scene,camera);};animate();
+   const resize=()=>{const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();};
+   if(typeof ResizeObserver!=='undefined')new ResizeObserver(resize).observe(stage);resize();
+   let raf=0,disposed=false;
+   const animate=()=>{if(disposed)return;raf=requestAnimationFrame(animate);if(workshop3dRotate&&!drag)root.rotation.y+=.0015;renderer.render(scene,camera);};
+   animate();
    document.getElementById('characterRotate').onclick=()=>{workshop3dRotate=!workshop3dRotate;document.getElementById('characterRotate').textContent='Вращение: '+(workshop3dRotate?'вкл.':'выкл.');};
-   document.getElementById('characterReset').onclick=()=>{root.rotation.set(0,0,0);camera.position.set(0,.35,8.5);};
-   document.getElementById('characterZoomIn').onclick=()=>camera.position.z=Math.max(4.5,camera.position.z-.6);
-   document.getElementById('characterZoomOut').onclick=()=>camera.position.z=Math.min(12,camera.position.z+.6);
-   document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelAnimationFrame(raf);else animate();});
-   canvas.dataset.ready='1';loading?.remove();
+   document.getElementById('characterReset').onclick=()=>{root.rotation.set(0,0,0);camera.position.set(0,.25,7.7);camera.lookAt(0,.18,0);};
+   document.getElementById('characterZoomIn').onclick=()=>camera.position.z=Math.max(4.5,camera.position.z-.55);
+   document.getElementById('characterZoomOut').onclick=()=>camera.position.z=Math.min(11,camera.position.z+.55);
+   document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(raf);}else if(!disposed)animate();});
+   canvas.dataset.ready='1';if(loading)loading.remove();
   }catch(e){if(loading)loading.textContent='3D-сцена не загрузилась: '+String(e.message||e).slice(0,140);console.error(e);workshop3dPromise=null;}
  })();return workshop3dPromise;
 }
