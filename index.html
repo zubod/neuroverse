@@ -311,8 +311,13 @@ $('#clearNetwork').onclick=()=>{nodes.forEach(n=>{n.a=0});signalBoost=0;cycles=0
 
 // Собственный агент NEURO CORE: локальный вывод через WebLLM, без платного API.
 const agentStoreKey='neuroverse_core_memory_v1';
-let agentMemory={tasks:[],artifacts:[],cycles:0,log:[]},agentBusy=false,agentPaused=false,agentEngine=null,agentEnginePromise=null;
+let agentMemory={tasks:[],artifacts:[],cycles:0,log:[],signalHistory:[]},agentBusy=false,agentPaused=false,agentEngine=null,agentEnginePromise=null;
 try{agentMemory={...agentMemory,...JSON.parse(localStorage.getItem(agentStoreKey)||'{}')}}catch{}
+if(!Array.isArray(agentMemory.tasks))agentMemory.tasks=[];
+if(!Array.isArray(agentMemory.artifacts))agentMemory.artifacts=[];
+if(!Array.isArray(agentMemory.log))agentMemory.log=[];
+if(!Array.isArray(agentMemory.signalHistory))agentMemory.signalHistory=[];
+agentMemory.cycles=Number.isFinite(Number(agentMemory.cycles))?Number(agentMemory.cycles):0;
 function saveAgentMemory(){try{localStorage.setItem(agentStoreKey,JSON.stringify(agentMemory))}catch{}}
 function agentLog(title,detail){agentMemory.log.unshift({title,detail,at:new Date().toLocaleString('ru-RU')});agentMemory.log=agentMemory.log.slice(0,40);saveAgentMemory();renderAgentMemory()}
 function renderAgentMemory(){
@@ -652,6 +657,7 @@ $('#agentStart').onclick=async()=>{
   const memoryBrief={
    recentTasks:agentMemory.tasks.slice(-12),
    recentArtifacts:agentMemory.artifacts.slice(-5).map(x=>({title:x.title,kind:x.kind,content:String(x.content||'').slice(0,1200)})),
+   recentSignals:agentMemory.signalHistory.slice(-5),
    previousCycles:agentMemory.cycles
   };
   const completion=await createLocalCompletion({
@@ -665,8 +671,12 @@ $('#agentStart').onclick=async()=>{
   if(agentPaused)throw new Error('Работа приостановлена. Результат не сохранён.');
   const raw=completion.choices?.[0]?.message?.content||'Модель не вернула текст.';
   const plan=parseAgentPlan(raw);
-  if(plan.neural_signal&&Array.isArray(plan.neural_signal.targets))applyCoreSignal(plan.neural_signal);
-  else applyCoreSignal({targets:Array.from({length:6},(_,i)=>Math.floor(Math.random()*64)),intensity:.45,reason:'ИИ завершил анализ; применён резервный сигнал активации.'});
+  const neuralSignal=plan.neural_signal;
+  if(!neuralSignal||!Array.isArray(neuralSignal.targets)||neuralSignal.targets.length<3||neuralSignal.targets.length>12||!Number.isFinite(Number(neuralSignal.intensity))||Number(neuralSignal.intensity)<.1||Number(neuralSignal.intensity)>1||neuralSignal.targets.some(n=>!Number.isInteger(n)||n<0||n>=signalNodes.length))throw new Error('Ответ ИИ не прошёл проверку: нужен neural_signal с 3–12 корректными нейронами и intensity от 0.1 до 1.0. Цикл не сохранён.');
+  applyCoreSignal(neuralSignal);
+  const meanAfterSignal=Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(3));
+  agentMemory.signalHistory.push({cycle:agentMemory.cycles+1,targets:[...new Set(neuralSignal.targets)],intensity:Number(neuralSignal.intensity),meanActivity:meanAfterSignal,reason:String(neuralSignal.reason||'').slice(0,240),summary:String(plan.summary||'').slice(0,500),at:new Date().toISOString()});
+  agentMemory.signalHistory=agentMemory.signalHistory.slice(-30);
   const tasks=Array.isArray(plan.tasks)?plan.tasks.slice(0,4):[];
   tasks.forEach(t=>agentMemory.tasks.push({title:String(t.title||'Новая задача').slice(0,180),detail:String(t.detail||'').slice(0,700),priority:['high','normal','low'].includes(t.priority)?t.priority:'normal',status:'planned',createdAt:new Date().toISOString()}));
   if(plan.artifact_content||plan.summary){
