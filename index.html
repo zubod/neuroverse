@@ -665,7 +665,7 @@ $('#agentStart').onclick=async()=>{
    {role:'system',content:'Ты — вычислительное ядро NEUROVERSE, управляющее программной моделью нейронной сети из 64 узлов. Верни ровно один JSON-объект без Markdown и пояснений по схеме: {"summary":"краткий итог анализа","tasks":[{"title":"задача","detail":"что сделать","priority":"high|normal|low"}],"artifact_title":"название результата","artifact_content":"план и выводы","neural_signal":{"targets":[0,1,2],"intensity":0.65,"reason":"краткое объяснение"}}. ОБЯЗАТЕЛЬНО включи neural_signal. targets — массив из 3–8 УНИКАЛЬНЫХ целых чисел от 0 до 63 включительно. intensity — JSON-число от 0.1 до 1.0 включительно. Не используй строки вместо чисел, null или дополнительные уровни вложенности. Сигнал осмысленно выбери по телеметрии. До 4 задач. Это безопасная визуальная симуляция, не заявляй о биологическом сознании. Учитывай память и текущее состояние сети.'},
    {role:'user',content:'Цель сессии: '+goal+'\\n\\nТелеметрия сети: '+JSON.stringify({neurons:signalNodes.map((n,i)=>({id:i,layer:n.layer,activity:Number(n.a.toFixed(3))})),connections:signalEdges.length,meanActivity:Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(3)),cycles,region:document.querySelector("#regionBadge")?.textContent||"ОБЗОР"})+'\\n\\nЛокальная память: '+JSON.stringify(memoryBrief)}
   ];
-  const completion=await createLocalCompletion({messages:agentMessages,temperature:0.2,max_tokens:1200,response_format:{type:'json_object'}});
+  const completion=await createLocalCompletion({messages:agentMessages,temperature:0.2,max_tokens:1200});
   if(agentPaused)throw new Error('Работа приостановлена. Результат не сохранён.');
   let raw=completion.choices?.[0]?.message?.content||'';
   let plan=parseAgentPlan(raw);
@@ -681,7 +681,7 @@ $('#agentStart').onclick=async()=>{
      {role:'system',content:'Исправь JSON-ответ. Верни только один корректный JSON-объект. Обязательное поле neural_signal: {"targets":[0,1,2],"intensity":0.65,"reason":"..."}; targets — 3–8 уникальных целых чисел от 0 до 63, intensity — JSON-число от 0.1 до 1.0. Сохрани полезные summary, tasks и artifact из исходного ответа, если они есть. Никакого Markdown и текста вне JSON.'},
      {role:'user',content:'Исходный ответ модели, который нужно исправить:\\n'+String(raw).slice(0,5000)+'\\n\\nЦель: '+goal+'\\nДоступны только индексы нейронов 0–63.'}
     ],
-    temperature:0.1,max_tokens:1000,response_format:{type:'json_object'}
+    temperature:0.1,max_tokens:1000
    });
    if(agentPaused)throw new Error('Работа приостановлена. Результат не сохранён.');
    raw=repair.choices?.[0]?.message?.content||'';
