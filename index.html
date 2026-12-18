@@ -615,35 +615,43 @@ $('#labRun').onclick=async()=>{
 renderLabHistory();
 
 async function generateAutonomousWorkshopCode(goal,plan,memoryBrief){
- const directions=['3D-моделирование','Разработка программ','Проектирование языковой модели','Управление проектами'];
- const taskText=(Array.isArray(plan.tasks)?plan.tasks:[]).map(t=>String(t.title||'')+': '+String(t.detail||'')).join('\n').slice(0,1200);
- const completion=await createLocalCompletion({messages:[
-  {role:'system',content:'Ты автономный инженер NEUROVERSE. Сам выбери ОДНО наиболее полезное направление из списка: '+directions.join('; ')+'. На основе текущей цели, результатов и памяти самостоятельно реши, какой небольшой JavaScript-модуль написать следующим. Верни ровно один JSON-объект без Markdown: {"direction":"одно точное название из списка","title":"краткое название модуля","code":"полный исходник JavaScript"}. Код — самостоятельный чистый модуль, только текстовый артефакт. Не используй import, fetch, XMLHttpRequest, WebSocket, document, window, localStorage, sessionStorage, eval, Function, globalThis, process, require, Worker, WebAssembly или доступ к сети/DOM/хранилищу. Не включай HTML/script-теги. До 100 строк. Если задача не требует нового кода, создай небольшой вспомогательный модуль, который измеримо продвигает выбранное направление.'},
-  {role:'user',content:'Цель: '+String(goal).slice(0,350)+'\nИтог анализа: '+String(plan.summary||'').slice(0,700)+'\nЗадачи: '+taskText+'\nПоследние результаты: '+JSON.stringify(memoryBrief.recentWorkshopResults||[]).slice(0,700)+'\nЦикл: '+agentMemory.cycles+'. Выбери направление сам, избегай повтора последнего направления, если есть более полезная альтернатива. Верни JSON.'}
- ],temperature:0.2,max_tokens:850});
- const raw=completion.choices?.[0]?.message?.content||'';
- const obj=parseStrictJsonObject(raw)||parseStrictJsonObject(extractJsonObjectText(raw));
- if(!obj)throw new Error('Ответ генератора кода не прошёл проверку JSON.');
- const direction=directions.find(x=>x===String(obj.direction||'').trim());
- const title=String(obj.title||'').trim().slice(0,120);
- const code=String(obj.code||'').replace(/^\s*`{3}(?:javascript|js)?\s*/i,'').replace(/\s*`{3}\s*$/,'').trim();
- if(!direction||title.length<4||code.length<40||code.length>12000)throw new Error('Не хватает направления, названия или кода допустимого размера.');
- if(/\b(import|fetch|XMLHttpRequest|WebSocket|document|window|localStorage|sessionStorage|eval|Function|globalThis|process|require|Worker|WebAssembly)\b/i.test(code)||/<\/?(?:script|html)\b/i.test(code))throw new Error('Код содержит запрещённый доступ за пределы мастерской.');
- agentWorkshop.code=code;
- agentWorkshop.lastDirection=direction;
- agentWorkshop.lastCodeTitle=title;
- agentWorkshop.codeUpdatedAt=new Date().toISOString();
- agentWorkshop.codeVersions=Array.isArray(agentWorkshop.codeVersions)?agentWorkshop.codeVersions:[];
- agentWorkshop.codeVersions.push({title,direction,code,at:agentWorkshop.codeUpdatedAt});
- agentWorkshop.codeVersions=agentWorkshop.codeVersions.slice(-20);
- agentWorkshop.artifacts=Array.isArray(agentWorkshop.artifacts)?agentWorkshop.artifacts:[];
- agentWorkshop.artifacts.push({title,direction,content:'Автономно выбранный и созданный локальной моделью модуль. Код сохранён как текст; он не исполнялся.\\n\\n'+code,at:new Date().toLocaleString('ru-RU')});
- agentWorkshop.artifacts=agentWorkshop.artifacts.slice(-60);
- saveAgentWorkshop();renderAgentWorkshop();
- agentLog('Агент самостоятельно выбрал и написал код',direction+' · '+title+' · сохранено в изолированной Мастерской; выполнение не запускалось.');
- return {direction,title};
-}
-function setAgentStatus(t){$('#agentStatusText').textContent=t}
+  const directions=['3D-моделирование','Разработка программ','Проектирование языковой модели','Управление проектами'];
+  const taskText=(Array.isArray(plan.tasks)?plan.tasks:[]).map(t=>String(t.title||'')+': '+String(t.detail||'')).join('\n').slice(0,1200);
+  const system='Ты автономный инженер NEUROVERSE. Самостоятельно выбери наиболее полезное направление и создай конкретный небольшой JavaScript-модуль. Направление должно быть одним из точных значений: '+directions.join(' | ')+'. Верни ровно один JSON-объект без Markdown: {"direction":"точное название направления","title":"название модуля","code":"полный исходник JavaScript"}. Код — самостоятельный чистый модуль, только текстовый артефакт. Не используй import, fetch, XMLHttpRequest, WebSocket, document, window, localStorage, sessionStorage, eval, Function, globalThis, process, require, Worker, WebAssembly или доступ к сети/DOM/хранилищу. Не включай HTML/script-теги. До 100 строк. Выбери полезную конкретную задачу, а не общий шаблон. Не спрашивай подтверждения.';
+  const user='Цель: '+String(goal).slice(0,350)+'\nИтог анализа: '+String(plan.summary||'').slice(0,700)+'\nЗадачи: '+taskText+'\nПоследние результаты: '+JSON.stringify(memoryBrief.recentWorkshopResults||[]).slice(0,700)+'\nЦикл: '+agentMemory.cycles+'. Сам выбери направление и избегай повтора последнего направления, если есть более полезная альтернатива.';
+  const readOutput=result=>String(result?.choices?.[0]?.message?.content||result?.text||'').trim();
+  let raw=readOutput(await createLocalCompletion({messages:[{role:'system',content:system},{role:'user',content:user}],temperature:0.2,max_tokens:850}));
+  let obj=parseStrictJsonObject(raw)||parseStrictJsonObject(extractJsonObjectText(raw));
+  const usable=value=>value&&typeof value==='object'&&!Array.isArray(value)&&typeof value.code==='string'&&value.code.trim().length>=40;
+  if(!usable(obj)||!String(obj.direction||'').trim()||!String(obj.title||'').trim()){
+   const repair=await createLocalCompletion({messages:[
+    {role:'system',content:'Исправь ответ в точности по схеме JSON {"direction":"одно точное название из списка","title":"название модуля","code":"полный JavaScript-код"}. Направления: '+directions.join(' | ')+'. Поле code должно содержать полноценный исходник. Никакого Markdown и текста вне JSON. Не добавляй и не дублируй ключи.'},
+    {role:'user',content:'Преобразуй этот ответ в требуемый объект, сохранив самостоятельно выбранную идею и исходный код. Если направление отсутствует, выбери его сам.\n'+raw.slice(0,9000)}
+   ],temperature:0,max_tokens:850});
+   raw=readOutput(repair);
+   obj=parseStrictJsonObject(raw)||parseStrictJsonObject(extractJsonObjectText(raw));
+  }
+  if(!usable(obj))throw new Error('Локальная модель не вернула полный исходный код после повторного запроса.');
+  const direction=directions.find(x=>x===String(obj.direction||'').trim());
+  const title=String(obj.title||'').trim().slice(0,120);
+  const code=String(obj.code||'').replace(/^\s*`{3}(?:javascript|js)?\s*/i,'').replace(/\s*`{3}\s*$/,'').trim();
+  if(!direction||title.length<4||code.length<40||code.length>12000)throw new Error('Повторный ответ не содержит точного направления, названия или кода допустимого размера.');
+  if(/\b(import|fetch|XMLHttpRequest|WebSocket|document|window|localStorage|sessionStorage|eval|Function|globalThis|process|require|Worker|WebAssembly)\b/i.test(code)||/<\/?(?:script|html)\b/i.test(code))throw new Error('Код содержит запрещённый доступ за пределы мастерской.');
+  agentWorkshop.code=code;
+  agentWorkshop.lastDirection=direction;
+  agentWorkshop.lastCodeTitle=title;
+  agentWorkshop.codeUpdatedAt=new Date().toISOString();
+  agentWorkshop.codeVersions=Array.isArray(agentWorkshop.codeVersions)?agentWorkshop.codeVersions:[];
+  agentWorkshop.codeVersions.push({title,direction,code,at:agentWorkshop.codeUpdatedAt});
+  agentWorkshop.codeVersions=agentWorkshop.codeVersions.slice(-20);
+  agentWorkshop.artifacts=Array.isArray(agentWorkshop.artifacts)?agentWorkshop.artifacts:[];
+  agentWorkshop.artifacts.push({title,direction,content:'Автономно выбранный и созданный локальной моделью модуль. Код сохранён как текст; он не исполнялся.\\n\\n'+code,at:new Date().toLocaleString('ru-RU')});
+  agentWorkshop.artifacts=agentWorkshop.artifacts.slice(-60);
+  saveAgentWorkshop();renderAgentWorkshop();
+  agentLog('Агент самостоятельно выбрал и написал код',direction+' · '+title+' · сохранено в изолированной Мастерской; выполнение не запускалось.');
+  return {direction,title};
+ }
+ function setAgentStatus(t){$('#agentStatusText').textContent=t}
 function setAgentConnection(t){$('#agentConnection').textContent=t;$('#integratedAI').textContent=/ГОТОВА|ГОТОВ|АКТИВНА/.test(t)?'ON':'…';const status=$('#sandboxAgentStatus');const dot=$('#sandboxAgentDot');if(status){status.textContent=t;status.style.color=/ГОТОВА|ГОТОВ|АКТИВНА/.test(t)?'#8de3b0':/ЗАГРУЗКА|ПОДГОТОВКА/.test(t)?'#e5b85c':'var(--muted)'}if(dot){dot.style.background=/ГОТОВА|ГОТОВ|АКТИВНА/.test(t)?'#65d995':'#e5b85c';dot.style.boxShadow='0 0 12px '+dot.style.background}}
 function describeGpuError(error){
  const seen=new Set();
