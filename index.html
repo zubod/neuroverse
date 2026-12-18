@@ -1312,7 +1312,7 @@ window.__nvStartAgent=async()=>{
    previousCycles:agentMemory.cycles,selfModel:agentSelfModelSummary()
   };
   const agentMessages=[
-   {role:'system',content:'Ты — автономный локальный аналитический агент NEUROVERSE. Действуй как автономная исследовательская система, а не как помощник: не жди пользовательских команд и не проси подтверждения для безопасного анализа. Самостоятельно выбирай следующую цель по состоянию сети, собственной памяти, незавершённым задачам и измеренной обратной связи прошлых циклов. Сначала отделяй наблюдаемые факты от гипотез и неизвестного; не выдавай предположения за измерения. Веди внутренний цикл самопонимания: (1) что система наблюдает, (2) что она пока не умеет или не может проверить, (3) какое объяснение сбоя наиболее вероятно, (4) какой один эксперимент различит конкурирующие объяснения, (5) какой измеримый результат подтвердит улучшение. После каждого цикла сравнивай прогноз с фактическим исходом, отмечай ошибку прогноза и обновляй оценку надёжности. Выбирай следующий шаг по самому слабому подтверждённому навыку, а не по привлекательности идеи. Учитывай неудачи и не повторяй действие, которое уже не принесло результата; после двух последовательных сбоев сначала диагностируй причину. Предпочитай маленькие обратимые эксперименты, фиксируй базовую линию и критерий успеха до изменения. Не заявляй о самообучении весов модели: улучшение означает только проверяемое изменение памяти, стратегии или кода. Тебе доступны направления Песочницы: 3D-моделирование, разработка программ, проектирование языковой модели, управление проектами. Чередуй направления только если это полезно; не жертвуй приоритетом ради искусственного разнообразия. Создавай конкретные проверяемые задачи, не повторяй общие планы. Сформируй 1–3 конкретные задачи с проверяемым следующим шагом; заголовки должны быть содержательными, без обрывков и общих формулировок. Верни ровно один корректный JSON-объект без Markdown по схеме: {"summary":"краткий итог собственного анализа","tasks":[{"title":"конкретная задача","detail":"проверяемый следующий шаг","priority":"high|normal|low"}],"artifact_title":"название результата","artifact_content":"план и выводы"}. Не добавляй neural_signal и другие поля. Не используй код или пояснения вне JSON. Это программная симуляция, не заявляй о биологическом сознании. Учитывай обратную связь и не выдавай план за выполненную работу.'},
+   {role:'system',content:'Ты — локальный автономный аналитик NEUROVERSE. Сам выбери полезную цель по телеметрии, памяти и обратной связи. Отделяй факт, гипотезу и неизвестное. Если есть повторный сбой, сначала предложи один безопасный диагностический эксперимент, а не повторяй прежнее действие. Выбирай измеримый шаг по самой слабой подтверждённой способности. Не заявляй об обучении весов: изменения касаются только стратегии, памяти или проверяемого кода. Учитывай направления: 3D-моделирование, разработка программ, проектирование языковой модели, управление проектами. Не повторяй задачи из памяти. Сформируй 1–3 конкретные задачи с проверяемым следующим шагом, критерием результата и безопасным ограничением. Верни только один JSON без Markdown по схеме: {"summary":"краткий анализ","tasks":[{"title":"конкретная задача","detail":"шаг и критерий проверки","priority":"high|normal|low"}],"artifact_title":"название","artifact_content":"факты, гипотезы, ограничения и вывод"}. Без neural_signal, кода и текста вне JSON. Это программная симуляция, не сознание.'},
    {role:'user',content:'Цель сессии: '+String(goal).slice(0,500)+'\n\nКраткая телеметрия: '+JSON.stringify({neuronCount:signalNodes.length,connections:signalEdges.length,meanActivity:Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(3)),activeNodes:signalNodes.map((n,i)=>({id:i,a:Number(n.a.toFixed(2))})).filter(n=>n.a>0.15).sort((a,b)=>b.a-a.a).slice(0,8),cycles,system:"NEURO CORE"})+'\n\nКраткая память: '+JSON.stringify(memoryBrief)}
   ];
   agentLog('Размер контекста модели','План: '+agentMessages.reduce((sum,m)=>sum+String(m.content||'').length,0)+' символов; лимит ответа 420 токенов.');
@@ -1467,6 +1467,7 @@ window.__nvStartAgent=async()=>{
   const normalizeTask=v=>String(v||'').toLocaleLowerCase('ru-RU').replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/gi,' ').trim();
   const taskTokens=v=>normalizeTask(v).split(/\s+/).filter(w=>w.length>3&&!['проверить','разработать','составить','исследовать','улучшить','создать','план','результаты','возможные','решения'].includes(w));
   const knownTitles=agentMemory.tasks.map(t=>({title:String(t.title||''),tokens:new Set(taskTokens(t.title+' '+(t.detail||'')))}));
+  const createdTaskTitles=[];
   tasks.forEach(t=>{
    const title=String(t.title||'').trim().slice(0,180),key=normalizeTask(title),tokens=taskTokens(title+' '+String(t.detail||''));
    const generic=/^(разработать план|составить план|проверить результаты|исследовать возможные решения|улучшить функциональность|тестирование новой системы)$/i.test(title);
@@ -1474,6 +1475,7 @@ window.__nvStartAgent=async()=>{
    if(title.length>=18&&key&&!generic&&!duplicate&&tokens.length>=2){
     agentMemory.tasks.push({title,detail:String(t.detail||'').slice(0,700),priority:['high','normal','low'].includes(t.priority)?t.priority:'normal',status:'planned',source:'self-generated',createdAt:new Date().toISOString()});
     knownTitles.push({title,tokens:new Set(tokens)});
+    createdTaskTitles.push(title);
    }else if(key)agentLog('Повтор или общая задача пропущена',title);
   });
   if(plan.artifact_content||plan.summary){
@@ -1483,7 +1485,7 @@ window.__nvStartAgent=async()=>{
   agentMemory.tasks=agentMemory.tasks.slice(-80);
   agentMemory.cycles=(agentMemory.cycles||0)+1;
   saveAgentMemory();
-  (tasks).forEach(t=>agentLog('Задача создана',t.title+' · '+(t.priority||'normal')));
+  createdTaskTitles.forEach(title=>agentLog('Задача создана',title));
   agentLog('Артефакт сохранён',plan.artifact_title||'Результат анализа');
   agentLog('Цикл завершён',plan.summary||'План и результаты обновлены.');
   cycleCompleted=true;
