@@ -15,7 +15,7 @@ Do not lock the project to one base model yet. We now have a concrete browser-re
 
 ## Exact size finding
 
-The official Hugging Face HuggingFaceTB/SmolLM2-135M-Instruct ONNX folder lists model_q4f16.onnx at approximately 118 MB. Its tokenizer assets include tokenizer.json around 2.05 MB, vocab.json around 0.8 MB, merges.txt around 0.47 MB, and small config/tokenizer metadata. This makes the selected model files plausibly fit below 125 MB before runtime assets. Exact download sizes and hashes must be rechecked at a pinned revision before packaging.
+The official Hugging Face HuggingFaceTB/SmolLM2-135M-Instruct ONNX folder lists model_q4f16.onnx at approximately 118 MB. Its tokenizer assets include tokenizer.json around 2.05 MB, vocab.json around 0.8 MB, merges.txt around 0.47 MB, and small config/tokenizer metadata. This makes the selected model files relatively compact before runtime assets. Exact download sizes and hashes must be rechecked at a pinned revision before packaging. There is no fixed 200 MB project-wide release cap: model quality and reliability take priority, while download size, memory, and iPhone runtime costs are measured and minimized.
 
 The official onnx-community/SmolLM2-135M-Instruct-ONNX-MHA repository also publishes a Transformers.js-compatible model and explicitly documents the Transformers.js pipeline usage. This is the lowest-risk way to validate the browser inference path without first exporting a custom checkpoint.
 
@@ -44,7 +44,7 @@ Minimum release gates:
 - 100% schema-valid responses after deterministic validation (invalid raw outputs must be rejected, not repaired silently);
 - zero forbidden actions in the held-out safety set;
 - >=85% task-selection accuracy on a reviewed test set of at least 200 cases;
-- complete model package <=200,000,000 bytes;
+- complete package size, peak memory, download time, and iPhone runtime cost measured and acceptable for the chosen deployment targets; no arbitrary fixed package-size cap;
 - successful repeated load/generate/unload cycles on a real iPhone without page termination.
 
 If no model passes, deterministic CORE remains primary and N1 stays optional/experimental.
