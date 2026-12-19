@@ -216,6 +216,8 @@ function updateNetworkMetrics(){
  $('#coreActiveNeurons').textContent=String(active);
  $('#coreSignalIntensity').textContent=lastCoreSignal.source==='none'?'—':lastCoreSignal.intensity.toFixed(2);
 }
+let networkFrameId=0;
+function scheduleNetworkFrame(){if(networkFrameId||document.hidden)return;networkFrameId=requestAnimationFrame(()=>{networkFrameId=0;drawNet();});}
 function drawNet(){
  // Продвигаем внутренние часы только во время работы сети: без этого частицы на связях остаются неподвижными.
  if(running)signalClock+=.012;
@@ -228,9 +230,11 @@ function drawNet(){
  });
  nodes.forEach(n=>{if(running&&Date.now()>(n.aiHoldUntil||0))n.a*=.9985;let x=(.08+n.layer*.28)*r.width,y=(.08+n.slot/15*.84)*r.height;ctx.beginPath();ctx.arc(x,y,2.2+n.a*4,0,Math.PI*2);ctx.fillStyle=n.a>.25?'#eaffff':n.a>.06?'#9cecff':'#58718d';ctx.fill();});
  if(++networkMetricFrame%12===0)updateNetworkMetrics();
- requestAnimationFrame(drawNet);
+ scheduleNetworkFrame();
 }
 drawNet();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){networkFrameId=0;drawNet();}});
+window.addEventListener('resize',()=>{if(!document.hidden)drawNet();});
 function applyCoreSignal(signal={}){
  const targets=Array.isArray(signal.targets)?signal.targets:[];
  const intensity=Math.max(.15,Math.min(1,Number(signal.intensity)||.7));
@@ -926,8 +930,9 @@ async function loadLocalAgentModel(){
  }
  if(agentEnginePromise)return agentEnginePromise;
  if(Date.now()<agentGpuRecoveryUntil){
-  const seconds=Math.max(1,Math.ceil((agentGpuRecoveryUntil-Date.now())/1000));
-  throw new Error('Повторная инициализация WebGPU временно отложена на '+seconds+' с. Причина: '+agentGpuRecoveryReason+'. Подожди и запусти агента вручную позже.');
+  const waitMs=agentModelRecoveryRequired&&/Object disposed/i.test(agentModelRecoveryReason)?Math.min(9000,Math.max(0,agentGpuRecoveryUntil-Date.now())):0;
+  if(waitMs){agentLog('Автовосстановление WebLLM','Повреждённый экземпляр исключён. Ожидаю завершения cooldown '+Math.ceil(waitMs/1000)+' с, затем выполню новый независимый probe WebGPU.');await new Promise(resolve=>setTimeout(resolve,waitMs));}
+  if(Date.now()<agentGpuRecoveryUntil){const seconds=Math.max(1,Math.ceil((agentGpuRecoveryUntil-Date.now())/1000));throw new Error('Повторная инициализация WebGPU отложена на '+seconds+' с. Причина: '+agentGpuRecoveryReason+'.');}
  }
  agentEnginePromise=(async()=>{
   setAgentConnection('ПОДГОТОВКА WEBLLM');
@@ -997,7 +1002,7 @@ async function performLocalCompletion(options){
    agentModelRecoveryRequired=true;
    agentModelRecoveryReason='WebLLM сообщил Object disposed; требуется новый экземпляр движка';
    if(agentAutoSession){agentAutoSession.status='recovery-wait';agentAutoSession.stage='диагностика повреждённого WebLLM';agentAutoSession.lastError=agentModelRecoveryReason;agentAutoSession.recoveryCount=(Number(agentAutoSession.recoveryCount)||0)+1;saveAgentAutoSession();}
-   deferAgentGpuRecovery('WebLLM сообщил Object disposed; экземпляр исключён из повторного использования',60000);
+   deferAgentGpuRecovery('WebLLM сообщил Object disposed; экземпляр исключён из повторного использования',8000);
    const gpuDevices=findAgentGpuDevices(engine);
    agentLog('Состояние GPU после ошибки','Доступные GPUDevice в повреждённом движке: '+(gpuDevices.length?gpuDevices.map(x=>x.path).join(', '):'не обнаружены')+'. Экземпляр WebLLM исключён из повторного использования.');
    agentLog('Восстановление WebLLM отложено','Повреждённый экземпляр отключён без unload/dispose. Все дальнейшие обращения к модели в этом цикле прекращены; следующий ручной запуск сначала проверит WebGPU.');
@@ -1089,14 +1094,16 @@ function parseStrictJsonObject(raw){
  try{const value=JSON.parse(clean);return value&&typeof value==='object'&&!Array.isArray(value)?value:null}catch{return null}
 }
 async function attemptAgentSourceRepair(error){
- if(!agentAutoSession||agentAutoSession.repairBusy||agentAutoSession.repairAttempts>=1)return false;
+ if(!agentAutoSession||agentAutoSession.repairBusy||agentAutoSession.repairAttempts>=AGENT_SELF_REPAIR_MAX_ATTEMPTS)return false;
  if(Boolean(error&&error.agentFatalModelError)||isDisposedModelError(error)||Date.now()<agentGpuRecoveryUntil){
   agentAutoSession.status='recovery-wait';
-  agentAutoSession.stage='ожидание восстановления локальной модели';
+  agentAutoSession.stage='восстановление WebLLM без повторного использования движка';
   agentAutoSession.lastError=String(error&&error.message||error||agentGpuRecoveryReason||'Локальная модель временно недоступна').slice(0,500);
+  agentAutoSession.recoveryCount=(Number(agentAutoSession.recoveryCount)||0)+1;
+  agentAutoSession.lastRecoveryAt=new Date().toISOString();
   saveAgentAutoSession();
-  agentLog('Саморемонт отложен','Локальная модель недоступна или действует период восстановления. Повторный вызов Qwen сейчас не поможет; main не запрашивался и не изменялся.');
-  if(typeof setAgentStatus==='function')setAgentStatus('Локальная модель временно недоступна. Сохранённая автономная цель останется доступна для продолжения после восстановления WebGPU.');
+  agentLog('Саморемонт runtime','Повреждённый WebLLM исключён. Исходный код не переписывается по ошибке GPU; в следующем цикле будет отдельная проверка адаптера и создание нового экземпляра.');
+  if(typeof setAgentStatus==='function')setAgentStatus('Повреждённый движок исключён. CORE сохранит цель и попробует восстановить WebLLM в следующем цикле после проверки WebGPU.');
   return false;
  }
  agentAutoSession.repairBusy=true;
