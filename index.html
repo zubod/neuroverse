@@ -1712,10 +1712,12 @@ window.__nvStartAgent=async()=>{
    agentLog('Собственная задача рассмотрена',String(selectedTask.title||'Задача')+' · модуль создан и прошёл изолированные проверки.');
    saveAgentMemory();
   }
-  agentWorkshop.artifacts=agentWorkshop.artifacts||[];
-  agentWorkshop.artifacts.push({title:String(plan.artifact_title||'Результат направления').slice(0,120),direction,content:String(plan.artifact_content||plan.summary||'').slice(0,6000),at:new Date().toLocaleString('ru-RU')});
-  agentWorkshop.artifacts=agentWorkshop.artifacts.slice(-60);saveAgentWorkshop();renderAgentWorkshop();
-  agentLog('Результат сохранён в Мастерской',direction+' · '+String(plan.artifact_title||'Результат').slice(0,100));
+  if(direction!=='3D-моделирование'){
+   agentWorkshop.artifacts=agentWorkshop.artifacts||[];
+   agentWorkshop.artifacts.push({title:String(plan.artifact_title||'Результат направления').slice(0,120),direction,content:String(plan.artifact_content||plan.summary||'').slice(0,6000),at:new Date().toLocaleString('ru-RU')});
+   agentWorkshop.artifacts=agentWorkshop.artifacts.slice(-60);saveAgentWorkshop();renderAgentWorkshop();
+   agentLog('Результат сохранён в Мастерской',direction+' · '+String(plan.artifact_title||'Результат').slice(0,100));
+  }
   const normalizeTask=v=>String(v||'').toLocaleLowerCase('ru-RU').replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/gi,' ').trim();
   const taskTokens=v=>normalizeTask(v).split(/\s+/).filter(w=>w.length>3&&!['проверить','разработать','составить','исследовать','улучшить','создать','план','результаты','возможные','решения'].includes(w));
   const knownTitles=agentMemory.tasks.map(t=>({title:String(t.title||''),tokens:new Set(taskTokens(t.title+' '+(t.detail||'')))}));
