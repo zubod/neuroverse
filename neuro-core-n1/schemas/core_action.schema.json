@@ -25,7 +25,7 @@
     "expected": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["metric", "direction"],
+      "required": ["metric", "direction", "target"],
       "properties": {
         "metric": { "type": "string", "enum": ["activity_mean", "active_nodes", "plant_count", "alive_count", "task_success_rate", "runtime_health"] },
         "direction": { "type": "string", "enum": ["increase", "decrease", "stabilize", "observe"] },
