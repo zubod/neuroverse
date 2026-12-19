@@ -212,7 +212,7 @@ function ecoFresh(){
  for(let i=0;i<15;i++){let x,y,tries=0;do{x=Math.floor(er(1,31));y=Math.floor(er(1,31));tries++;}while((ecoWater(x,y)||world.creatures.some(c=>Math.round(c.x)===x&&Math.round(c.y)===y))&&tries<300);world.creatures.push(ecoMakeCreature('life-'+(i+1),x,y,dnaNew(),1,i===0?'core':'wild'));}
  // Расчёт запаса: 15 организмов × ~0.0045 единицы биомассы/такт ≈ 0.0675;
  // 300 растений × ~0.000665 прироста/такт ≈ 0.200 — покрывает расчётный спрос 40 существ (~0.180/такт) с небольшим резервом.
- let placed=0,tries=0;while(placed<300&&tries++<12000){const x=Math.floor(er(0,EW)),y=Math.floor(er(0,EH));if(ecoFreeCell(x,y)){world.plants.push(ecoMakePlant('flora-'+world.nextPlantId++,x,y));placed++;}}
+ let placed=0,tries=0;while(placed<300&&tries++<12000){const x=Math.floor(er(0,EW)),y=Math.floor(er(0,EH));if(ecoFreeCell(x,y)){world.plants.push(ecoMakePlant('flora-'+world.nextPlantId++,x,y,dnaNew()));placed++;}}
  world.coreCreatureId='life-1';return world;
 }
 function ecoPersist(){try{localStorage.setItem(EKEY,JSON.stringify(ecoWorld));}catch{}}
