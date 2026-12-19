@@ -1599,6 +1599,7 @@ window.__nvStartAgent=async()=>{
  agentLog('Цикл запущен',goal);
  agentLog('Состояние локального движка','Перед циклом: agentEngine='+(agentEngine?'сохранён':'отсутствует')+'; agentEnginePromise='+(agentEnginePromise?'активен':'отсутствует')+'; navigator.gpu='+(navigator.gpu?'доступен':'отсутствует')+'.');
  let cycleCompleted=false,codeGenerationCompleted=false,codeFallbackUsed=false,cycleSignalModelAccepted=false,cyclePlanningModelAccepted=false,cycleNoveltyVerified=false,cycleFeedbackMeasured=false,cycleFeedbackUseful=false,cycleFailureReason='',modelUnavailable=false;
+ let tasks=[]; // Общая область видимости: результат плана также читается в finally для оценки качества.
  try{
   try{
    await loadLocalAgentModel();
@@ -1751,7 +1752,7 @@ window.__nvStartAgent=async()=>{
   agentMemory.signalHistory.push({cycle:agentMemory.cycles+1,targets:[...new Set(neuralSignal.targets)],proposedTargets:modelProposedTargets,appliedTargets:[...new Set(neuralSignal.targets)],controllerRotated,controllerTransform:controllerRotated?'diversity-rotation':'none',intensity:Number(neuralSignal.intensity),source:appliedSignalSource,modelSource:signalSource,modelAccepted:cycleSignalModelAccepted,meanBefore:meanBeforeSignal,meanActivity:meanAfterSignal,activityDelta,reason:String(neuralSignal.reason||'').slice(0,240),summary:String(plan.summary||'').slice(0,500),at:new Date().toISOString()});
   agentLog('Обратная связь NEURO CORE','Средняя активность: '+meanBeforeSignal.toFixed(3)+' → '+meanAfterSignal.toFixed(3)+' · изменение '+(activityDelta>=0?'+':'')+activityDelta.toFixed(3)+'.');
   agentMemory.signalHistory=agentMemory.signalHistory.slice(-30);
-  const tasks=Array.isArray(plan.tasks)?plan.tasks.slice(0,3):[];
+  tasks=Array.isArray(plan.tasks)?plan.tasks.slice(0,3):[];
   cycleNoveltyVerified=tasks.some(isAgentTaskNovel);
   if(!cycleNoveltyVerified)agentLog('Новизна не подтверждена','План повторяет недавние задачи. Такой цикл не будет засчитан как полный успех; повторные задачи не добавляются в память.');
   let direction='Разработка программ';
