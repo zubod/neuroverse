@@ -1728,7 +1728,7 @@ window.__nvStartAgent=async()=>{
   }
   if(agentPaused)throw new Error('Работа приостановлена. Результат не сохранён.');
   if(!plan&&!modelUnavailable&&String(raw||'').trim()){
-   agentLog('План модели не прошёл проверку',(!String(raw||'').trim()?'пустой ответ':(/\b(import|export|function|const|class)\b/i.test(raw)?'вместо плана получен код':(/\b(tasks|summary)\b/i.test(raw)?'JSON или схема плана неполны':'нет JSON и нумерованного списка'))+' · одна попытка исправления формата.');
+   agentLog('План модели не прошёл проверку',(!String(raw||'').trim()?'пустой ответ':(/\b(import|export|function|const|class)\b/i.test(raw)?'вместо плана получен код':(/\b(tasks|summary)\b/i.test(raw)?'JSON или схема плана неполны':'нет JSON и нумерованного списка'))) +' · одна попытка исправления формата.');
    try{
     const planRepair=await createLocalCompletion({messages:[
      {role:'system',content:'Верни только один валидный JSON-объект без Markdown. Схема: {"summary":"...","tasks":[],"artifact_title":"...","artifact_content":"..."}. Не включай neural_signal. Не дублируй ключи. Не пиши код или текст вне JSON.'},
@@ -1946,7 +1946,7 @@ window.__nvStartAgent=async()=>{
   if(repairReady){
    agentLog('Саморемонт подготовил кандидата','Патч проверен по структуре HTML/JavaScript и сохранён как кандидат. Основной код не перезаписан автоматически: для изменения main требуется отдельное подтверждение владельца.');
   }
-  if(selectedTask&&selectedTask.status==='planned'){
+  if(selectedTask&&['planned','running','partial'].includes(selectedTask.status)){
    selectedTask.failedAttempts=(Number(selectedTask.failedAttempts)||0)+1;
    selectedTask.lastError=String(err.message||err).slice(0,180);
    const delay=Math.min(300000,60000*Math.pow(2,Math.max(0,selectedTask.failedAttempts-1)));
