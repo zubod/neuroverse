@@ -13,10 +13,14 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
+      - name: Configure SHA-256 Git object format
+        run: git config --global init.defaultObjectFormat sha256
       - name: Checkout
         uses: actions/checkout@v4
         with:
           ref: feature/neuro-core-n1
+      - name: Verify repository object format
+        run: test "$(git rev-parse --show-object-format)" = "sha256"
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
