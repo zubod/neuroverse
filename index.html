@@ -223,7 +223,7 @@ function ecoSampleHabitat(kind,used=[]){
  return {x:Math.floor(er(0,EW)),y:Math.floor(er(0,EH))};
 }
 function ecoFresh(){
- const world={version:4,tick:0,generation:1,nextId:16,nextPlantId:1,nextSeedId:1,births:0,deaths:0,terrain:Array.from({length:EW},()=>Array(EH).fill(0)),water:{x:15,y:15,w:2,h:3},creatures:[],plants:[],seeds:[],densityZones:ecoMakeDensityZones()};
+ const world={version:5,tick:0,generation:1,nextId:16,nextPlantId:1,nextSeedId:1,births:0,deaths:0,terrain:Array.from({length:EW},()=>Array(EH).fill(0)),water:{x:15,y:15,w:2,h:3},creatures:[],plants:[],seeds:[],densityZones:ecoMakeDensityZones()};
  ecoWorld=world;
  for(let i=0;i<15;i++){const pos=ecoSampleHabitat('creatures',world.creatures);world.creatures.push(ecoMakeCreature('life-'+(i+1),pos.x,pos.y,dnaNew(),1,i===0?'core':'wild'));}
  // Стартовая флора формирует несколько природных зон разной плотности, а не равномерную сетку.
@@ -231,7 +231,7 @@ function ecoFresh(){
  world.coreCreatureId='life-1';return world;
 }
 function ecoPersist(){try{localStorage.setItem(EKEY,JSON.stringify(ecoWorld));}catch{}}
-function ecoRestore(){try{const s=JSON.parse(localStorage.getItem(EKEY)||'null');if(s&&[2,3,4].includes(s.version)&&s.terrain?.length===EW&&Array.isArray(s.creatures)&&Array.isArray(s.plants)){s.creatures=s.creatures.map(c=>({...c,genes:ecoGenes(c.dna),thirst:Number.isFinite(c.thirst)?c.thirst:0,controller:c.controller||'wild'}));s.plants=s.plants.map(p=>({...p,genes:plantGenes(p.dna)}));s.seeds=Array.isArray(s.seeds)?s.seeds:[];s.water=s.water||{x:15,y:15,w:2,h:3};if(!s.coreCreatureId||!s.creatures.some(c=>c.id===s.coreCreatureId&&c.alive)){const c=s.creatures.find(v=>v.alive);if(c){c.controller='core';s.coreCreatureId=c.id;}}if(s.version<4){s.densityZones=ecoMakeDensityZones();ecoWorld=s;const oldPlants=s.plants.slice();s.plants=[];oldPlants.forEach(p=>{const pos=ecoSampleHabitat('plants',s.plants);p.x=pos.x;p.y=pos.y;s.plants.push(p);});const living=s.creatures.filter(c=>c.alive),occupied=[];living.forEach(c=>{const pos=ecoSampleHabitat('creatures',occupied);c.x=pos.x;c.y=pos.y;occupied.push(c);});s.version=4;try{localStorage.setItem(EKEY,JSON.stringify(s));}catch{}}else if(!s.densityZones)s.densityZones=ecoMakeDensityZones();return s;}}catch{}return ecoFresh();}
+function ecoRestore(){try{const s=JSON.parse(localStorage.getItem(EKEY)||'null');if(s&&[2,3,4,5].includes(s.version)&&s.terrain?.length===EW&&Array.isArray(s.creatures)&&Array.isArray(s.plants)){s.creatures=s.creatures.map(c=>({...c,genes:ecoGenes(c.dna),thirst:Number.isFinite(c.thirst)?c.thirst:0,controller:c.controller||'wild'}));s.plants=s.plants.map(p=>({...p,genes:plantGenes(p.dna)}));s.seeds=Array.isArray(s.seeds)?s.seeds:[];s.water=s.water||{x:15,y:15,w:2,h:3};if(!s.coreCreatureId||!s.creatures.some(c=>c.id===s.coreCreatureId&&c.alive)){const c=s.creatures.find(v=>v.alive);if(c){c.controller='core';s.coreCreatureId=c.id;}}if(s.version<5){s.densityZones=ecoMakeDensityZones();ecoWorld=s;const oldPlants=s.plants.slice(),used=[];s.plants=[];oldPlants.forEach(p=>{const pos=ecoSampleHabitat('plants',used);p.x=pos.x;p.y=pos.y;used.push(p);s.plants.push(p);});const living=s.creatures.filter(c=>c.alive),occupied=[];living.forEach(c=>{const pos=ecoSampleHabitat('creatures',occupied);c.x=pos.x;c.y=pos.y;occupied.push(c);});s.version=5;try{localStorage.setItem(EKEY,JSON.stringify(s));}catch{}}else if(!s.densityZones)s.densityZones=ecoMakeDensityZones();return s;}}catch{}return ecoFresh();}
 function ecoDist(a,b){return Math.abs(a.x-b.x)+Math.abs(a.y-b.y);}
 function ecoNearest(list,c){return list.reduce((best,p)=>!best||ecoDist(c,p)<ecoDist(c,best)?p:best,null);}
 function ecoMutate(d,rate=.018){const b=['A','C','G','T'];return [...d].map(ch=>Math.random()<rate?b[Math.floor(Math.random()*4)]:ch).join('');}
@@ -242,11 +242,33 @@ function ecoWaterTarget(c){const w=ecoWorld.water,cells=[];for(let x=w.x;x<w.x+w
 function ecoPlantTarget(c){const candidates=ecoWorld.plants.filter(p=>p.biomass>.12&&p.genes.toxicity<c.genes.tolerance+.38);return candidates.reduce((best,p)=>{const distance=ecoDist(c,{x:p.x+.5,y:p.y+.5}),nearby=ecoWorld.creatures.filter(o=>o!==c&&o.alive&&ecoDist(o,{x:p.x+.5,y:p.y+.5})<2.2).length,score=distance+nearby*1.35;return !best||score<best.score?{plant:p,score}:best;},null)?.plant||null;}
 function ecoAdjacentToPlant(c,p){return !!p&&ecoDist(c,{x:p.x+.5,y:p.y+.5})<=.72;}
 function ecoAdjacentToWater(c){const w=ecoWorld.water;for(let x=w.x;x<w.x+w.w;x++)for(let y=w.y;y<w.y+w.h;y++)if(ecoDist(c,{x:x+.5,y:y+.5})<=.72)return true;return false;}
-function ecoSeedAt(p){if(ecoWorld.seeds.length>=500)return;const dx=Math.round(er(-4,4)),dy=Math.round(er(-4,4));ecoWorld.seeds.push({id:'seed-'+ecoWorld.nextSeedId++,x:ec(Math.round(p.x)+dx,0,EW-1),y:ec(Math.round(p.y)+dy,0,EH-1),dna:ecoMutate(p.dna,.025),age:0,viability:er(.7,1)});}
-function ecoPlantCycle(){const newborn=[];for(const p of ecoWorld.plants){p.age++;p.biomass=ec(p.biomass+p.genes.growth*.00095*p.genes.resilience,0,1);if(p.age>90&&p.age%125===0&&p.biomass>.76&&ecoWorld.plants.length+newborn.length<420){p.biomass-=.13;ecoSeedAt(p);}}
- ecoWorld.seeds=ecoWorld.seeds.filter(seed=>{seed.age++;if(seed.age<35||Math.random()>.055*seed.viability||ecoWorld.plants.length+newborn.length>=340)return true;if(ecoWater(seed.x,seed.y)||ecoWorld.plants.some(p=>Math.round(p.x)===seed.x&&Math.round(p.y)===seed.y))return seed.age<240;newborn.push(ecoMakePlant('flora-'+ecoWorld.nextPlantId++,seed.x,seed.y,seed.dna,er(.12,.28)));return false;});
- if(ecoWorld.tick%70===0&&ecoWorld.plants.length<300){const pos=ecoSampleHabitat('plants',ecoWorld.plants);if(ecoFreeCell(pos.x,pos.y))newborn.push(ecoMakePlant('flora-'+ecoWorld.nextPlantId++,pos.x,pos.y,dnaNew(),.25));}
- ecoWorld.plants.push(...newborn);ecoWorld.plants=ecoWorld.plants.filter(p=>p.biomass>.025);
+function ecoSeedAt(p){
+ if(ecoWorld.seeds.length>=500)return;
+ const counts=Array.from({length:16},()=>0);ecoWorld.plants.forEach(q=>{const tx=Math.min(3,Math.floor(q.x/EW*4)),ty=Math.min(3,Math.floor(q.y/EH*4));counts[ty*4+tx]++;});
+ const average=ecoWorld.plants.length/16;let best=null,bestScore=-Infinity;
+ for(let i=0;i<36;i++){const angle=Math.random()*Math.PI*2,distance=er(3.5,12),x=ec(Math.round(p.x+Math.cos(angle)*distance),0,EW-1),y=ec(Math.round(p.y+Math.sin(angle)*distance),0,EH-1);
+  if(ecoWater(x,y)||ecoWorld.plants.some(q=>Math.hypot(q.x-x,q.y-y)<2.1)||ecoWorld.seeds.some(q=>Math.hypot(q.x-x,q.y-y)<1.2))continue;
+  const tx=Math.min(3,Math.floor(x/EW*4)),ty=Math.min(3,Math.floor(y/EH*4)),score=(average-counts[ty*4+tx])*1.8+Math.random();if(score>bestScore){bestScore=score;best={x,y};}
+ }
+ if(!best)return;ecoWorld.seeds.push({id:'seed-'+ecoWorld.nextSeedId++,x:best.x,y:best.y,dna:ecoMutate(p.dna,.025),age:0,viability:er(.7,1)});
+}
+function ecoBalancePlants(){
+ const tiles=4,counts=Array.from({length:16},()=>0),groups=Array.from({length:16},()=>[]);
+ ecoWorld.plants.forEach(p=>{const tx=Math.min(3,Math.floor(p.x/EW*tiles)),ty=Math.min(3,Math.floor(p.y/EH*tiles)),i=ty*tiles+tx;counts[i]++;groups[i].push(p);});
+ const average=ecoWorld.plants.length/16;if(average<1)return;
+ const high=counts.map((n,i)=>({n,i})).filter(x=>x.n>average*1.5).sort((a,b)=>b.n-a.n),low=counts.map((n,i)=>({n,i})).filter(x=>x.n<average*.62).sort((a,b)=>a.n-b.n);
+ if(!high.length||!low.length)return;
+ for(let moved=0;moved<3&&high.length&&low.length;moved++){
+  const source=high[0],target=low[0],plant=groups[source.i].pop();if(!plant)break;const tx=target.i%tiles,ty=Math.floor(target.i/tiles),used=ecoWorld.plants.filter(p=>p!==plant);let spot=null;
+  for(let n=0;n<100;n++){const x=Math.floor(er(tx*EW/tiles,(tx+1)*EW/tiles)),y=Math.floor(er(ty*EH/tiles,(ty+1)*EH/tiles));if(!ecoWater(x,y)&&!used.some(p=>Math.hypot(p.x-x,p.y-y)<1.4)){spot={x,y};break;}}
+  if(!spot){groups[source.i].push(plant);break;}plant.x=spot.x;plant.y=spot.y;source.n--;target.n++;if(source.n<=average*1.5)high.shift();if(target.n>=average*.62)low.shift();
+ }
+}
+function ecoPlantCycle(){
+ const newborn=[];for(const p of ecoWorld.plants){p.age++;p.biomass=ec(p.biomass+p.genes.growth*.00095*p.genes.resilience,0,1);if(p.age>90&&p.age%125===0&&p.biomass>.76&&ecoWorld.plants.length+newborn.length<420){p.biomass-=.13;ecoSeedAt(p);}}
+ ecoWorld.seeds=ecoWorld.seeds.filter(seed=>{seed.age++;if(seed.age<35||Math.random()>.045*seed.viability||ecoWorld.plants.length+newborn.length>=340)return true;const occupied=ecoWorld.plants.some(p=>Math.hypot(p.x-seed.x,p.y-seed.y)<1.65),nearWater=ecoWater(seed.x,seed.y);if(nearWater||occupied)return seed.age<240;newborn.push(ecoMakePlant('flora-'+ecoWorld.nextPlantId++,seed.x,seed.y,seed.dna,er(.12,.28)));return false;});
+ if(ecoWorld.tick%70===0&&ecoWorld.plants.length<340){const pos=ecoSampleHabitat('plants',ecoWorld.plants);if(ecoFreeCell(pos.x,pos.y))newborn.push(ecoMakePlant('flora-'+ecoWorld.nextPlantId++,pos.x,pos.y,dnaNew(),.25));}
+ ecoWorld.plants.push(...newborn);ecoWorld.plants=ecoWorld.plants.filter(p=>p.biomass>.025);if(ecoWorld.tick%120===0)ecoBalancePlants();
 }
 function ecoRespawnCore(dead){const living=ecoWorld.creatures.filter(c=>c.alive&&c.id!==dead.id);const parents=living.filter(c=>c.age>c.genes.maturity&&c.energy>35).sort((a,b)=>b.genes.fertility-a.genes.fertility);const mom=parents.find(c=>c.sex==='♀'),dad=parents.find(c=>c.sex==='♂'&&c!==mom);const dna=mom&&dad?ecoInherit(mom.dna,dad.dna):ecoMutate(dead.dna,.08);let x=2,y=2,tries=0;do{x=Math.floor(er(0,EW));y=Math.floor(er(0,EH));tries++;}while((ecoWater(x,y)||ecoWorld.creatures.some(c=>c.alive&&ecoDist(c,{x:x+.5,y:y+.5})<1.2))&&tries<500);const child=ecoMakeCreature('life-'+ecoWorld.nextId++,x,y,dna,Math.max(1,...living.map(c=>c.generation))+1,'core');child.hunger=18;child.thirst=18;child.energy=92;ecoWorld.creatures.push(child);ecoWorld.coreCreatureId=child.id;ecoWorld.generation=Math.max(ecoWorld.generation,child.generation);ecoWorld.births++;ecoSelectedId=child.id;}
 function ecoMate(c){const partner=ecoNearest(ecoWorld.creatures.filter(o=>o!==c&&o.alive&&o.sex!==c.sex&&o.age>o.genes.maturity&&o.energy>58&&o.hunger<46&&o.thirst<52&&o.mateCooldown===0),c);if(!partner||c.age<=c.genes.maturity||c.energy<66||c.hunger>36||c.thirst>42||c.mateCooldown>0||ecoDist(c,partner)>.62||ecoWorld.creatures.filter(o=>o.alive).length>=40)return false;if(Math.random()>(c.genes.fertility+partner.genes.fertility)*.18)return false;const childDna=ecoInherit(c.sex==='♀'?c.dna:partner.dna,c.sex==='♂'?c.dna:partner.dna);const child=ecoMakeCreature('life-'+ecoWorld.nextId++,ec(Math.round((c.x+partner.x)/2+er(-1,1)),0,EW-1),ec(Math.round((c.y+partner.y)/2+er(-1,1)),0,EH-1),childDna,Math.max(c.generation,partner.generation)+1);child.hunger=24;child.thirst=24;ecoWorld.creatures.push(child);c.energy-=24;partner.energy-=24;c.mateCooldown=partner.mateCooldown=230;c.lastAction=partner.lastAction='размножение · ДНК 50/50';ecoWorld.births++;ecoWorld.generation=Math.max(ecoWorld.generation,child.generation);return true;}
@@ -411,6 +433,33 @@ function agentCompletionStage(options){
  return 'анализ / план';
 }
 const AGENT_GPU_COOLDOWN_MS=60000,AGENT_GPU_MAX_COOLDOWN_MS=600000;
+
+let agentCpuPipeline=null,agentCpuPipelinePromise=null,agentInferenceBackend='webllm',agentCpuLoadError='';
+async function loadLocalCpuAgentModel(){
+ if(agentCpuPipeline)return agentCpuPipeline;if(agentCpuPipelinePromise)return agentCpuPipelinePromise;
+ agentCpuPipelinePromise=(async()=>{
+  setAgentConnection('ЛОКАЛЬНАЯ МОДЕЛЬ · CPU/WASM');setAgentStatus('WebGPU недоступен. Загружаю локальный CPU/WASM-движок и квантованную модель…');
+  agentLog('Резервный локальный движок','Запускается Transformers.js через WebAssembly CPU. Генерация остаётся на устройстве; платный API не используется. Первый запуск может скачать файлы модели и занять время.');
+  try{
+   const transformers=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
+   const pipe=await transformers.pipeline('text-generation','onnx-community/Qwen2.5-0.5B-Instruct',{device:'wasm',dtype:'q4',progress_callback:p=>{if(p&&typeof p.progress==='number')setAgentStatus('Загрузка локальной CPU-модели… '+Math.round(p.progress*100)+'%');}});
+   if(typeof pipe!=='function')throw new Error('Transformers.js не создал text-generation pipeline.');
+   agentCpuPipeline=pipe;agentInferenceBackend='transformers-wasm';agentModelRecoveryRequired=false;agentModelRecoveryReason='';
+   setAgentConnection('ЛОКАЛЬНАЯ МОДЕЛЬ ГОТОВА · CPU/WASM');agentLog('Локальная CPU-модель готова','onnx-community/Qwen2.5-0.5B-Instruct · Transformers.js 3.7.2 · WASM q4 · вычисления локально на устройстве.');return pipe;
+  }catch(error){agentCpuLoadError=describeGpuError(error);agentModelRecoveryRequired=true;agentModelRecoveryReason='WebGPU недоступен; CPU/WASM runtime также не загрузился: '+agentCpuLoadError;setAgentConnection('ЛОКАЛЬНАЯ МОДЕЛЬ НЕДОСТУПНА');agentLog('Ошибка CPU/WASM runtime',agentCpuLoadError);throw new Error(agentModelRecoveryReason);}
+ })();
+ try{return await agentCpuPipelinePromise}finally{agentCpuPipelinePromise=null}
+}
+async function runLocalCpuCompletion(options){
+ const pipe=await loadLocalCpuAgentModel(),messages=Array.isArray(options&&options.messages)?options.messages:[];
+ const output=await pipe(messages,{max_new_tokens:Math.min(900,Math.max(64,Number(options&&options.max_tokens)||320)),do_sample:Number(options&&options.temperature)>.01,temperature:Math.max(.05,Number(options&&options.temperature)||.2),return_full_text:false});
+ const item=Array.isArray(output)?output[0]:output;let content='';
+ if(item&&Array.isArray(item.generated_text)){const last=item.generated_text.filter(x=>x&&x.role==='assistant').slice(-1)[0];content=last&&last.content||'';}
+ else if(item&&typeof item.generated_text==='string')content=item.generated_text;else if(item&&typeof item.text==='string')content=item.text;
+ if(!String(content).trim())throw new Error('CPU/WASM-модель вернула пустой ответ.');
+ return {choices:[{message:{role:'assistant',content:String(content).trim()}}],usage:null,backend:'transformers-wasm'};
+}
+
 let agentGpuRecoveryUntil=0,agentGpuRecoveryReason='',agentGpuNullStreak=0,agentGpuAdapterBlocked=false,agentGpuLastProbeAt='',agentGpuLastProbeDetails=[];
 let agentModelRecoveryRequired=false,agentModelRecoveryReason='';
 function deferAgentGpuRecovery(reason,ms=AGENT_GPU_COOLDOWN_MS){agentGpuRecoveryUntil=Math.max(agentGpuRecoveryUntil,Date.now()+Math.max(1000,Number(ms)||AGENT_GPU_COOLDOWN_MS));agentGpuRecoveryReason=String(reason||'WebGPU временно недоступен');}
@@ -439,7 +488,7 @@ if(!Array.isArray(agentMemory.operations))agentMemory.operations=[];
 agentMemory.operations.forEach(op=>{if(op&&op.status==='running'){op.status='interrupted';op.finishedAt=op.finishedAt||new Date().toISOString();op.failure=op.failure||'Страница была перезагружена или вкладка потеряла выполнение.';}});
 // Миграция зависших попыток: незавершённые попытки переводятся в partial/interrupted.
 const activeOperationIds=new Set();
-agentMemory.tasks=agentMemory.tasks.map(task=>{if(!task||typeof task!=='object')return task;const opId=task.lastOperationId||task.operationId;if(task.lastExecutionStatus==='running'&&!activeOperationIds.has(opId)){task.lastExecutionStatus='interrupted';task.acceptanceVerified=false;if(task.status==='running')task.status='partial';task.lastExecutionNote=task.lastExecutionNote||'Попытка прервана до подтверждения результата; требуется новый проверяемый запуск.';}return task;});
+agentMemory.tasks=agentMemory.tasks.map(task=>{if(!task||typeof task!=='object')return task;const execution=String(task.lastExecutionStatus||'');if(task.status==='running'&&execution!=='running'){task.status=execution==='partial'?'partial':'interrupted';task.acceptanceVerified=false;task.lastExecutionNote=task.lastExecutionNote||'Статус исправлен: выполнение уже не активно, критерий не подтверждён.';}else if(task.status==='running'&&execution==='running'){task.status='partial';task.lastExecutionStatus='interrupted';task.acceptanceVerified=false;task.lastExecutionNote='Старая попытка не может считаться активной после восстановления страницы.';}if(task.lastExecutionStatus==='running'){task.lastExecutionStatus='interrupted';task.acceptanceVerified=false;if(task.status==='running')task.status='partial';task.lastExecutionNote=task.lastExecutionNote||'Попытка прервана до подтверждения результата; требуется новый проверяемый запуск.';}return task;});
 agentMemory.cycles=Number.isFinite(Number(agentMemory.cycles))?Number(agentMemory.cycles):0;
 const agentSelfModelDefaults={version:5,observedCycles:0,successfulCycles:0,partialCycles:0,failedCycles:0,consecutiveFailures:0,consecutivePartialCycles:0,lastOutcome:'not-yet-evaluated',capabilities:{planning:.25,codeValidation:.1,feedbackUse:.2},capabilityEvidence:{planning:{passed:0,failed:0},codeValidation:{passed:0,failed:0},feedbackUse:{passed:0,failed:0}},repairKnowledge:{attempts:0,validated:0,rejected:0,classes:{},recentCases:[]},recentOutcomes:[]};
 agentMemory.selfModel={...agentSelfModelDefaults,...(agentMemory.selfModel&&typeof agentMemory.selfModel==='object'?agentMemory.selfModel:{})};
@@ -543,8 +592,8 @@ function collectCoreDiagnostics(){
   app:{title:document.title,url:location.origin+location.pathname,visibility:document.visibilityState,secureContext:!!window.isSecureContext},
   device:{userAgent:navigator.userAgent,platform:navigator.platform||'',language:navigator.language||'',languages:navigator.languages||[],online:navigator.onLine,hardwareConcurrency:navigator.hardwareConcurrency||null,deviceMemory:navigator.deviceMemory||null,viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio||1}},
   cycleAccounting:{completedInMemory:Number(agentMemory.cycles)||0,observedOutcomes:Number(agentMemory.selfModel&&agentMemory.selfModel.observedCycles)||0,completedInCurrentSession:Number(agentAutoSession&&agentAutoSession.completedCycles)||0,sessionId:agentAutoSession&&agentAutoSession.id||null,sessionStatus:agentAutoSession&&agentAutoSession.status||'none',activeOperationId:agentBusy?(agentCurrentOperationId||null):null,lastOutcomeOperationId:(agentMemory.selfModel&&agentMemory.selfModel.recentOutcomes||[]).slice(-1).map(x=>x.operationId||null)[0]||null,lastOperation:(agentMemory.operations||[]).slice(-1)[0]||null},
-  taskExecution:{pending:Number((agentMemory.tasks||[]).filter(t=>t&&t.status==='planned').length),running:Number((agentMemory.tasks||[]).filter(t=>t&&t.lastExecutionStatus==='running').length),verified:Number((agentMemory.tasks||[]).filter(t=>t&&['completed','reviewed'].includes(t.status)&&t.acceptanceVerified===true).length),lastAttempt:(agentMemory.tasks||[]).filter(t=>t&&t.lastAttemptedAt).slice(-1).map(t=>({title:String(t.title||'').slice(0,120),status:t.status||'planned',executionStatus:t.lastExecutionStatus||'not-recorded',operationId:t.lastOperationId||null,acceptanceVerified:!!t.acceptanceVerified,result:t.lastExecutionResult||null}))[0]||null},
-  runtime:{webllm:'@mlc-ai/web-llm@0.2.89',model:'Qwen2.5-0.5B-Instruct-q4f16_1-MLC',enginePresent:!!agentEngine,enginePromisePending:!!agentEnginePromise,modelRecoveryRequired:!!agentModelRecoveryRequired,modelRecoveryReason:String(agentModelRecoveryReason||''),gpuCooldownRemainingMs:Math.max(0,agentGpuRecoveryUntil-Date.now()),gpuRecoveryReason:String(agentGpuRecoveryReason||''),busy:!!agentBusy,paused:!!agentPaused,autonomous:!!agentAutonomous,currentStage:String(agentCurrentStage||''),autoSession:auto,completionRequests:Number(agentCycleCompletionCount)||0},
+  taskExecution:{pending:Number((agentMemory.tasks||[]).filter(t=>t&&t.status==='planned').length),running:Number((agentMemory.tasks||[]).filter(t=>t&&t.status==='running'&&t.lastExecutionStatus==='running').length),partial:Number((agentMemory.tasks||[]).filter(t=>t&&t.status==='partial').length),interrupted:Number((agentMemory.tasks||[]).filter(t=>t&&['interrupted','abandoned'].includes(t.status)).length),verified:Number((agentMemory.tasks||[]).filter(t=>t&&['completed','reviewed'].includes(t.status)&&t.acceptanceVerified===true).length),lastAttempt:(agentMemory.tasks||[]).filter(t=>t&&t.lastAttemptedAt).slice(-1).map(t=>({title:String(t.title||'').slice(0,120),status:t.status||'planned',executionStatus:t.lastExecutionStatus||'not-recorded',operationId:t.lastOperationId||null,acceptanceVerified:!!t.acceptanceVerified,result:t.lastExecutionResult||null}))[0]||null},
+  runtime:{webllm:'@mlc-ai/web-llm@0.2.89',model:'Qwen2.5-0.5B-Instruct-q4f16_1-MLC',inferenceBackend:agentInferenceBackend,cpuModelLoaded:!!agentCpuPipeline,cpuModelLoading:!!agentCpuPipelinePromise,cpuModelLoadError:agentCpuLoadError,enginePresent:!!agentEngine,enginePromisePending:!!agentEnginePromise,modelRecoveryRequired:!!agentModelRecoveryRequired,modelRecoveryReason:String(agentModelRecoveryReason||''),gpuCooldownRemainingMs:Math.max(0,agentGpuRecoveryUntil-Date.now()),gpuRecoveryReason:String(agentGpuRecoveryReason||''),busy:!!agentBusy,paused:!!agentPaused,autonomous:!!agentAutonomous,currentStage:String(agentCurrentStage||''),autoSession:auto,completionRequests:Number(agentCycleCompletionCount)||0},
   gpu:{navigatorGpuPresent:!!navigator.gpu,webgpuFeature:!!(navigator.gpu&&navigator.gpu.requestAdapter),browserEngine:agentGpuBrowserContext(),adapterNullStreak:agentGpuNullStreak,adapterBlockedUntilReload:agentGpuAdapterBlocked,lastProbeAt:agentGpuLastProbeAt||null,lastProbeReason:String(agentGpuRecoveryReason||''),adapterProbe:'Новый GPU-запрос не выполняется при сборе отчёта. Последняя ограниченная серия: '+(agentGpuLastProbeDetails.length?agentGpuLastProbeDetails.join(' | '):'адаптер успешно получен или проб ещё не было')},
   selfModel:agentSelfModelSummary(),
   memory:{cycles:Number(agentMemory.cycles)||0,operationCount:(agentMemory.operations||[]).length,tasks:(agentMemory.tasks||[]).slice(-30),taskLifecycle:{planned:agentMemory.tasks.filter(t=>t&&t.status==='planned').length,running:agentMemory.tasks.filter(t=>t&&t.status==='running').length,partial:agentMemory.tasks.filter(t=>t&&t.status==='partial').length,completed:agentMemory.tasks.filter(t=>t&&['completed','reviewed'].includes(t.status)).length,abandoned:agentMemory.tasks.filter(t=>t&&t.status==='abandoned').length},ecosystem:{tick:ecoWorld.tick,alive:ecoWorld.creatures.filter(c=>c.alive).length,plants:ecoWorld.plants.length,births:ecoWorld.births,deaths:ecoWorld.deaths,generation:ecoWorld.generation,isolated:true},artifactCount:(agentMemory.artifacts||[]).length,signalHistory:(agentMemory.signalHistory||[]).slice(-12),recentLog:(agentMemory.log||[]).slice(0,40).map(item=>({eventId:item.eventId||null,eventType:item.eventType||'legacy-event',title:item.title,detail:String(item.detail||'').slice(0,1600),stage:item.stage||null,severity:item.severity||'info',source:item.source||null,operationId:item.operationId||null,taskId:item.taskId||null,taskTitle:item.taskTitle||null,timestamp:item.timestamp||null,at:item.at})),diagnosticErrors:agentDiagnosticErrors.slice(0,30)},
@@ -1385,10 +1434,10 @@ function isDisposedModelError(error){
  return false;
 }
 async function performLocalCompletion(options){
- const engine=await loadLocalAgentModel();
- try{
-  return await engine.chat.completions.create(options);
- }catch(error){
+ let engine;
+ try{engine=await loadLocalAgentModel();}
+ catch(webGpuError){agentLog('WebGPU недоступен — переключение runtime','WebLLM не загружен: '+String(webGpuError&&webGpuError.message||webGpuError).slice(0,240)+' · пробую локальную CPU/WASM-модель.');return await runLocalCpuCompletion(options);}
+ try{const result=await engine.chat.completions.create(options);agentInferenceBackend='webllm';return result;}catch(error){
   if(isDisposedModelError(error)){
    agentLog('Внутренняя ошибка WebLLM при генерации',describeGpuError(error));
    // Object disposed указывает на недействительный внутренний объект WebLLM,
