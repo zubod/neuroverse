@@ -1,0 +1,31 @@
+name: NEURO CORE N1 validation
+
+on:
+  push:
+    branches:
+      - feature/neuro-core-n1
+    paths:
+      - "neuro-core-n1/**"
+      - ".github/workflows/neuro-core-n1-validation.yml"
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile Python scripts
+        run: python -m py_compile neuro-core-n1/scripts/*.py
+      - name: Validate training seed
+        working-directory: neuro-core-n1
+        run: python scripts/validate_data.py data/train_v2.jsonl --kind train
+      - name: Validate held-out seed
+        working-directory: neuro-core-n1
+        run: python scripts/validate_data.py data/eval_v2.jsonl --kind eval
+      - name: Verify package audit tool
+        run: python neuro-core-n1/scripts/audit_bundle.py --help
