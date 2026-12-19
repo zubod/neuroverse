@@ -432,7 +432,7 @@ function collectCoreDiagnostics(){
   lastError:String(agentAutoSession.lastError||'').slice(0,700)
  }:null,null);
  return {
-  reportVersion:2,generatedAt:new Date().toISOString(),
+  reportVersion:3,generatedAt:new Date().toISOString(),
   app:{title:document.title,url:location.origin+location.pathname,visibility:document.visibilityState,secureContext:!!window.isSecureContext},
   device:{userAgent:navigator.userAgent,platform:navigator.platform||'',language:navigator.language||'',languages:navigator.languages||[],online:navigator.onLine,hardwareConcurrency:navigator.hardwareConcurrency||null,deviceMemory:navigator.deviceMemory||null,viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio||1}},
   runtime:{webllm:'@mlc-ai/web-llm@0.2.89',model:'Qwen2.5-0.5B-Instruct-q4f16_1-MLC',enginePresent:!!agentEngine,enginePromisePending:!!agentEnginePromise,modelRecoveryRequired:!!agentModelRecoveryRequired,modelRecoveryReason:String(agentModelRecoveryReason||''),gpuCooldownRemainingMs:Math.max(0,agentGpuRecoveryUntil-Date.now()),gpuRecoveryReason:String(agentGpuRecoveryReason||''),busy:!!agentBusy,paused:!!agentPaused,autonomous:!!agentAutonomous,currentStage:String(agentCurrentStage||''),autoSession:auto,completionRequests:Number(agentCycleCompletionCount)||0},
@@ -1467,6 +1467,24 @@ function extractJsonObjectText(raw){
  }
  return '';
 }
+function normalizeAgentTask(task){
+ if(!task||typeof task!=='object'||Array.isArray(task))return null;
+ const title=cleanAgentTextLine(task.title||'').slice(0,140),detail=cleanAgentTextLine(task.detail||'').slice(0,500),acceptance=cleanAgentTextLine(task.acceptance||'').slice(0,240);
+ const rawKind=String(task.kind||'').trim().toLocaleLowerCase('ru-RU');
+ const kindMap={'исследование':'analysis','анализ':'analysis','analysis':'analysis','эксперимент':'experiment','experiment':'experiment','код':'code_module','разработка программ':'code_module','code_module':'code_module','3d':'3d_scene','3d_scene':'3d_scene','план':'project_plan','проектный план':'project_plan','project_plan':'project_plan'};
+ const kind=kindMap[rawKind]||'',genericAcceptance=/^(?:до\s+\d+\s+символ|[.\s-]*|готово|успешно|проверить|результат получен|без ошибок)$/i.test(acceptance);
+ if(title.length<18||detail.length<35||acceptance.length<16||genericAcceptance||!kind||rawKind.includes('|'))return null;
+ if(/^(?:до\s+\d+\s+символ|задача|проверить код на ошибках)$/i.test(title))return null;
+ return {title,detail,priority:['high','normal','low'].includes(task.priority)?task.priority:'normal',kind,acceptance};
+}
+function agentPlanQuality(tasks){
+ if(!Array.isArray(tasks)||tasks.length<1||tasks.length>3)return {ok:false,reason:'Количество задач должно быть от одной до трёх.'};
+ const normalized=tasks.map(normalizeAgentTask);
+ if(normalized.some(x=>!x))return {ok:false,reason:'Есть задача без содержательного описания, точного типа или измеримого критерия.'};
+ const unique=new Set(normalized.map(x=>(x.title+' '+x.detail).toLocaleLowerCase('ru-RU')));
+ if(unique.size!==normalized.length)return {ok:false,reason:'План содержит повторяющиеся задачи.'};
+ return {ok:true,tasks:normalized};
+}
 function parseAgentPlan(raw){
  const direct=parseStrictJsonObject(raw);
  const candidate=direct||parseStrictJsonObject(extractJsonObjectText(raw));
@@ -1476,10 +1494,10 @@ function parseAgentPlan(raw){
  const allowedActions=['3d_scene','code_module','analysis','experiment','project_plan'];
  return {
   summary:String(candidate.summary||'').slice(0,1200),
-  tasks:Array.isArray(candidate.tasks)?candidate.tasks.filter(t=>t&&typeof t==='object'&&!Array.isArray(t)).slice(0,4):[],
+  tasks:Array.isArray(candidate.tasks)?candidate.tasks.map(normalizeAgentTask).filter(Boolean).slice(0,3):[],
   artifact_title:String(candidate.artifact_title||'Анализ NEUROVERSE').slice(0,180),
   artifact_content:String(candidate.artifact_content||candidate.summary||'').slice(0,5000),
-  next_action:{type:allowedActions.includes(action.type)?action.type:'',title:String(action.title||'').slice(0,140),reason:String(action.reason||'').slice(0,300),acceptance:String(action.acceptance||'').slice(0,300)}
+  next_action:{type:allowedActions.includes(action.type)?action.type:'',title:String(action.title||'').slice(0,140),reason:String(action.reason||'').slice(0,300),acceptance:String(action.acceptance||'').slice(0,300)},feedback_evidence:candidate.feedback_evidence&&typeof candidate.feedback_evidence==='object'&&!Array.isArray(candidate.feedback_evidence)?candidate.feedback_evidence:null
  };
 }
 function cleanAgentTextLine(value){
@@ -1618,7 +1636,7 @@ window.__nvStartAgent=async()=>{
   };
   const noveltyBrief={recentTitles:agentMemory.tasks.slice(-12).map(t=>String(t.title||'').slice(0,90)),recentDirections:(agentWorkshop.directionHistory||[]).slice(-6).map(x=>x.direction),recentMethods:agentMemory.artifacts.slice(-5).map(x=>String(x.title||'').slice(0,70)),weakest:agentWeakestCapability()};
   const agentMessages=[
-   {role:'system',content:'Ты — автономный планировщик NEUROVERSE. Сам выбери одну наиболее полезную цель по телеметрии, памяти и слабейшей способности. Отличай факт от гипотезы. Ищи необычный, но безопасный и проверяемый подход; не повторяй недавние задачи. Предпочитай маленький эксперимент с измеримым критерием. Выбери тип действия: 3d_scene, code_module, analysis, experiment или project_plan. 3D выбирай только при реальной необходимости. Верни только компактный JSON по схеме: {"summary":"до 160 символов","tasks":[{"title":"до 90 символов","detail":"до 180 символов","priority":"high|normal|low","kind":"исследование|эксперимент|код|3d|план","acceptance":"до 100 символов"}],"artifact_title":"до 70 символов","artifact_content":"до 240 символов","next_action":{"type":"3d_scene|code_module|analysis|experiment|project_plan","title":"до 70 символов","reason":"до 100 символов","acceptance":"до 100 символов"}}. Не добавляй других ключей, Markdown или текст вне JSON. Не утверждай, что обучаешь веса или обладаешь сознанием.'},
+   {role:'system',content:'Ты — автономный планировщик NEUROVERSE. Сам выбери одну наиболее полезную цель по телеметрии, памяти и слабейшей способности. Отличай факт от гипотезы. Ищи необычный, но безопасный и проверяемый подход; не повторяй недавние задачи. Предпочитай маленький эксперимент с измеримым критерием. Выбери тип действия: 3d_scene, code_module, analysis, experiment или project_plan. 3D выбирай только при реальной необходимости. Верни только компактный JSON по схеме: {"summary":"конкретное наблюдение","tasks":[{"title":"конкретная цель","detail":"действие и метод проверки не менее 35 символов","priority":"high|normal|low","kind":"analysis|experiment|code_module|3d_scene|project_plan","acceptance":"измеримый критерий с числом, сравнением или проверяемым условием"}],"artifact_title":"содержательный заголовок","artifact_content":"вывод, факты, метод и ограничения","next_action":{"type":"3d_scene|code_module|analysis|experiment|project_plan","title":"конкретный следующий шаг","reason":"основание выбора","acceptance":"проверяемое условие"},"feedback_evidence":{"record_type":"signal|outcome|artifact","record_at":"точная дата предыдущей записи","observed_fact":"конкретное значение из памяти","decision_change":"как именно факт изменил выбранное действие"}}. Не используй пустые поля, перечни значений в kind, критерии вида «до N символов» или общие фразы.'},
    {role:'user',content:'Текущая цель: '+String(goal).slice(0,260)+'\nТелеметрия: '+JSON.stringify({mean:Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(2)),active:signalNodes.filter(n=>n.a>.15).length,cycles,edges:signalEdges.length})+'\nПамять: '+JSON.stringify({pending:memoryBrief.pendingTasks.slice(0,2),recent:noveltyBrief.recentTitles.slice(-4),weakest:noveltyBrief.weakest,previousOutcome:agentMemory.selfModel.recentOutcomes.slice(-1).map(x=>({outcome:x.outcome,reason:x.reason,at:x.at})),previousSignal:memoryBrief.recentSignals.slice(-1),previousArtifact:memoryBrief.recentArtifacts.slice(-1)})+'\nОбязательно учти предыдущий исход и сигнал, если они есть. Назови в summary или detail, какой конкретно факт прошлого цикла повлиял на выбор. Если прошлые данные не меняют решение, прямо укажи это. Выбери один следующий шаг, один-два задания и краткий результат. Не перечисляй альтернативы.'}
   ];
   agentLog('Размер контекста модели','План: '+agentMessages.reduce((sum,m)=>sum+String(m.content||'').length,0)+' символов; лимит ответа 420 токенов.');
@@ -1746,14 +1764,18 @@ window.__nvStartAgent=async()=>{
   const priorEvidenceAvailable=agentMemory.signalHistory.length>0||agentMemory.selfModel.recentOutcomes.length>0;
   const planEvidenceText=[plan.summary,...(Array.isArray(plan.tasks)?plan.tasks:[]).map(t=>String(t.detail||'')+' '+String(t.acceptance||''))].join(' ').toLocaleLowerCase('ru-RU');
   const explicitlyUsesPriorEvidence=/(предыдущ|прошл|истори|ранее|прошлом цикле|предыдущего цикла|предыдущий сигнал|ошибк|отказ|телеметр)/i.test(planEvidenceText);
+  const feedback=plan.feedback_evidence||{},feedbackRecordAt=String(feedback.record_at||''),feedbackRecordDate=Date.parse(feedbackRecordAt);
+  const matchingSignal=(agentMemory.signalHistory||[]).find(x=>x&&x.at===feedbackRecordAt),matchingOutcome=(agentMemory.selfModel.recentOutcomes||[]).find(x=>x&&x.at===feedbackRecordAt);
   cycleFeedbackMeasured=priorEvidenceAvailable&&Number.isFinite(meanBeforeSignal)&&Number.isFinite(meanAfterSignal);
-  cycleFeedbackUseful=cycleFeedbackMeasured&&explicitlyUsesPriorEvidence;
+  cycleFeedbackUseful=Boolean(cycleFeedbackMeasured&&Number.isFinite(feedbackRecordDate)&&(matchingSignal||matchingOutcome)&&String(feedback.observed_fact||'').trim().length>=12&&String(feedback.decision_change||'').trim().length>=18);
   if(cycleFeedbackUseful)agentLog('Использование обратной связи подтверждено','План явно ссылается на предыдущие результаты или телеметрию; амплитуда текущего сигнала не используется как доказательство обучения.');
   agentMemory.signalHistory.push({cycle:agentMemory.cycles+1,targets:[...new Set(neuralSignal.targets)],proposedTargets:modelProposedTargets,appliedTargets:[...new Set(neuralSignal.targets)],controllerRotated,controllerTransform:controllerRotated?'diversity-rotation':'none',intensity:Number(neuralSignal.intensity),source:appliedSignalSource,modelSource:signalSource,modelAccepted:cycleSignalModelAccepted,meanBefore:meanBeforeSignal,meanActivity:meanAfterSignal,activityDelta,reason:String(neuralSignal.reason||'').slice(0,240),summary:String(plan.summary||'').slice(0,500),at:new Date().toISOString()});
   agentLog('Обратная связь NEURO CORE','Средняя активность: '+meanBeforeSignal.toFixed(3)+' → '+meanAfterSignal.toFixed(3)+' · изменение '+(activityDelta>=0?'+':'')+activityDelta.toFixed(3)+'.');
   agentMemory.signalHistory=agentMemory.signalHistory.slice(-30);
-  tasks=Array.isArray(plan.tasks)?plan.tasks.slice(0,3):[];
-  cycleNoveltyVerified=tasks.some(isAgentTaskNovel);
+  const taskQuality=agentPlanQuality(plan.tasks);tasks=taskQuality.ok?taskQuality.tasks:[];
+  if(!taskQuality.ok)agentLog('План отклонён семантическим контроллером',taskQuality.reason+' · задачи модели не будут переданы в память.');
+  cyclePlanningModelAccepted=Boolean(taskQuality.ok&&cyclePlanningModelAccepted);
+  cycleNoveltyVerified=tasks.length>0&&tasks.some(isAgentTaskNovel);
   if(!cycleNoveltyVerified)agentLog('Новизна не подтверждена','План повторяет недавние задачи. Такой цикл не будет засчитан как полный успех; повторные задачи не добавляются в память.');
   let direction='Разработка программ';
   try{
@@ -1761,6 +1783,13 @@ window.__nvStartAgent=async()=>{
    direction=codeChoice.direction;
    codeFallbackUsed=Boolean(codeChoice&&(codeChoice.source==='deterministic-fallback'||codeChoice.source==='procedural-fallback'));
    codeGenerationCompleted=Boolean(codeChoice&&codeChoice.testStatus==='passed'&&(!codeFallbackUsed||codeChoice.source==='procedural-fallback'));
+   if(codeChoice&&codeChoice.code&&codeChoice.title){
+    const codeId=agentArtifactFingerprint(codeChoice.title,codeChoice.code),workshopCodeArtifact=(agentWorkshop.artifacts||[]).find(x=>x&&x.id===codeId);
+    if(workshopCodeArtifact){const sharedCodeArtifact={...workshopCodeArtifact,id:codeId,kind:'code',title:codeChoice.title,direction,content:String(workshopCodeArtifact.content||codeChoice.code).slice(0,12000),createdAt:workshopCodeArtifact.createdAt||new Date().toISOString(),source:codeChoice.source||'unknown',testStatus:codeChoice.testStatus||'unverified'};
+     agentMemory.artifacts=Array.isArray(agentMemory.artifacts)?agentMemory.artifacts:[];agentMemory.artifacts=agentMemory.artifacts.filter(x=>x&&x.id!==codeId);agentMemory.artifacts.push(sharedCodeArtifact);agentMemory.artifacts=agentMemory.artifacts.slice(-40);saveAgentMemory();
+     agentWorkshop.artifacts=agentWorkshop.artifacts.filter(x=>x&&x.id!==codeId);agentWorkshop.artifacts.push(sharedCodeArtifact);saveAgentWorkshop();agentLog('Код синхронизирован с общей памятью',codeId+' · происхождение: '+sharedCodeArtifact.source+' · тест: '+sharedCodeArtifact.testStatus);
+    }
+   }
   }catch(codeError){
    const detail=String(codeError&&codeError.message||codeError).slice(0,350);
    agentLog('Автономная генерация кода пропущена',detail);
@@ -1794,9 +1823,9 @@ window.__nvStartAgent=async()=>{
   }
   const createdTaskTitles=[];
   tasks.forEach(t=>{
-   const title=String(t.title||'').trim().slice(0,180);
-   if(title.length>=18&&isAgentTaskNovel(t)){
-    agentMemory.tasks.push({title,detail:String(t.detail||'').slice(0,700),priority:['high','normal','low'].includes(t.priority)?t.priority:'normal',kind:String(t.kind||'').slice(0,50),acceptance:String(t.acceptance||'').slice(0,300),status:'planned',source:'self-generated',createdAt:new Date().toISOString()});
+   const validTask=normalizeAgentTask(t),title=validTask?validTask.title:'';
+   if(validTask&&isAgentTaskNovel(validTask)){
+    agentMemory.tasks.push({...validTask,status:'planned',source:'self-generated',createdAt:new Date().toISOString()});
     createdTaskTitles.push(title);
    }else if(title)agentLog('Повтор или общая задача пропущена',title);
   });
