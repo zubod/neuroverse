@@ -20,8 +20,8 @@
         "summarize_cycle"
       ]
     },
-    "reason": { "type": "string", "maxLength": 280 },
-    "hypothesis": { "type": "string", "maxLength": 280 },
+    "reason": { "type": "string", "minLength": 1, "maxLength": 280 },
+    "hypothesis": { "type": "string", "minLength": 1, "maxLength": 280 },
     "expected": {
       "type": "object",
       "additionalProperties": false,
