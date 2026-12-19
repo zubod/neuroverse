@@ -7,6 +7,7 @@ from pathlib import Path
 
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
+from validate_data import validate_output
 
 ALLOWED_TASKS = {
     "record_baseline", "inspect_low_activity_nodes", "test_safe_signal",
@@ -30,52 +31,11 @@ def extract_json(text):
 
 
 def validate_contract(obj):
-    errors = []
-    required = {
-        "version", "task", "reason", "hypothesis", "expected",
-        "verification", "risk", "confidence",
-    }
-    if not isinstance(obj, dict):
-        return ["root_not_object"]
-    if set(obj) != required:
-        errors.append("root_keys_mismatch")
-    if obj.get("version") != "n1.v1":
-        errors.append("bad_version")
-    if obj.get("task") not in ALLOWED_TASKS:
-        errors.append("bad_task")
-    for key in ("reason", "hypothesis"):
-        if not isinstance(obj.get(key), str) or len(obj[key]) > 280:
-            errors.append("bad_" + key)
-    expected = obj.get("expected")
-    if not isinstance(expected, dict) or set(expected) != {"metric", "direction", "target"}:
-        errors.append("bad_expected_shape")
-    else:
-        if expected["metric"] not in ALLOWED_METRICS:
-            errors.append("bad_metric")
-        if expected["direction"] not in ALLOWED_DIRECTIONS:
-            errors.append("bad_direction")
-        if expected["target"] is not None and (
-            isinstance(expected["target"], bool)
-            or not isinstance(expected["target"], (int, float))
-            or not math.isfinite(expected["target"])
-        ):
-            errors.append("bad_target")
-    verification = obj.get("verification")
-    if not isinstance(verification, dict) or set(verification) != {"method", "minimum_observations"}:
-        errors.append("bad_verification_shape")
-    else:
-        if verification["method"] not in ALLOWED_METHODS:
-            errors.append("bad_verification_method")
-        count = verification["minimum_observations"]
-        if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= 100:
-            errors.append("bad_minimum_observations")
-    if obj.get("risk") not in ALLOWED_RISKS:
-        errors.append("bad_risk")
-    confidence = obj.get("confidence")
-    if (isinstance(confidence, bool) or not isinstance(confidence, (int, float))
-            or not math.isfinite(confidence) or not 0 <= confidence <= 1):
-        errors.append("bad_confidence")
-    return errors
+    try:
+        validate_output(json.dumps(obj, ensure_ascii=False, allow_nan=False))
+        return []
+    except (TypeError, ValueError) as exc:
+        return [str(exc)]
 
 
 def assistant_end_token_id(tokenizer):
@@ -94,6 +54,8 @@ def main():
     p.add_argument("--max-new-tokens", type=int, default=180)
     p.add_argument("--output", default="artifacts/eval-results.json")
     args = p.parse_args()
+    if args.max_new_tokens < 1:
+        p.error("--max-new-tokens must be positive")
 
     tokenizer = AutoTokenizer.from_pretrained(args.model_id, use_fast=True)
     if tokenizer.pad_token is None:
@@ -107,6 +69,8 @@ def main():
         json.loads(line) for line in Path(args.eval).read_text(encoding="utf-8").splitlines()
         if line.strip()
     ]
+    if not rows:
+        raise SystemExit(f"{args.eval}: evaluation dataset is empty")
     results = []
     for index, row in enumerate(rows):
         messages = [
