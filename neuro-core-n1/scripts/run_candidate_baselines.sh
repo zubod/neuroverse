@@ -14,7 +14,7 @@ python scripts/evaluate.py \
 
 python scripts/evaluate.py \
   --model-id HuggingFaceTB/SmolLM2-135M-Instruct \
-  --eval data/eval_v2.jsonl \
+  --eval data/eval_synthetic_v1.jsonl \
   --output artifacts/smollm2-base-eval.json
 
 python - <<'PY'
