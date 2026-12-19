@@ -1748,7 +1748,6 @@ window.__nvStartAgent=async()=>{
   cycleFeedbackUseful=cycleFeedbackMeasured&&explicitlyUsesPriorEvidence;
   if(cycleFeedbackUseful)agentLog('Использование обратной связи подтверждено','План явно ссылается на предыдущие результаты или телеметрию; амплитуда текущего сигнала не используется как доказательство обучения.');
   agentMemory.signalHistory.push({cycle:agentMemory.cycles+1,targets:[...new Set(neuralSignal.targets)],proposedTargets:modelProposedTargets,appliedTargets:[...new Set(neuralSignal.targets)],controllerRotated,controllerTransform:controllerRotated?'diversity-rotation':'none',intensity:Number(neuralSignal.intensity),source:appliedSignalSource,modelSource:signalSource,modelAccepted:cycleSignalModelAccepted,meanBefore:meanBeforeSignal,meanActivity:meanAfterSignal,activityDelta,reason:String(neuralSignal.reason||'').slice(0,240),summary:String(plan.summary||'').slice(0,500),at:new Date().toISOString()});
-  });
   agentLog('Обратная связь NEURO CORE','Средняя активность: '+meanBeforeSignal.toFixed(3)+' → '+meanAfterSignal.toFixed(3)+' · изменение '+(activityDelta>=0?'+':'')+activityDelta.toFixed(3)+'.');
   agentMemory.signalHistory=agentMemory.signalHistory.slice(-30);
   const tasks=Array.isArray(plan.tasks)?plan.tasks.slice(0,3):[];
