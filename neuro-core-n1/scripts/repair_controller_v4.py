@@ -168,17 +168,25 @@ class RepairControllerV4:
             raise IntegrityError("state_fields_missing")
         if not isinstance(payload["incident_id"], str) or not payload["incident_id"]:
             raise IntegrityError("invalid_incident_id")
-        if not isinstance(payload["attempts"], int) or payload["attempts"] < 0:
+        if type(payload["attempts"]) is not int or payload["attempts"] < 0:
             raise IntegrityError("invalid_attempt_count")
-        if not isinstance(payload["max_attempts"], int) or payload["max_attempts"] < 1:
+        if type(payload["max_attempts"]) is not int or payload["max_attempts"] < 1:
             raise IntegrityError("invalid_attempt_limit")
         for field in ("active", "recovered", "interrupted", "locked"):
-            if not isinstance(payload[field], bool):
+            if type(payload[field]) is not bool:
                 raise IntegrityError(f"invalid_{field}")
+        if payload["attempts"] > payload["max_attempts"]:
+            raise IntegrityError("attempt_count_exceeds_limit")
+        if payload["active"] and (payload["recovered"] or payload["locked"] or payload["interrupted"]):
+            raise IntegrityError("inconsistent_active_state")
+        if payload["interrupted"] and (payload["active"] or not payload["locked"]):
+            raise IntegrityError("inconsistent_interrupted_state")
         if not isinstance(payload["evidence_registry"], dict):
             raise IntegrityError("invalid_evidence_registry")
-        if not isinstance(payload["used_evidence"], list):
+        if not isinstance(payload["used_evidence"], list) or any(type(x) is not str or not x for x in payload["used_evidence"]):
             raise IntegrityError("invalid_used_evidence")
+        if len(payload["used_evidence"]) != len(set(payload["used_evidence"])):
+            raise IntegrityError("duplicate_used_evidence")
         if not isinstance(payload["events"], list):
             raise IntegrityError("invalid_events")
 
@@ -186,6 +194,10 @@ class RepairControllerV4:
         for index, event in enumerate(payload["events"], start=1):
             if not isinstance(event, dict):
                 raise IntegrityError("invalid_event_record")
+            if type(event.get("seq")) is not int or not isinstance(event.get("event"), str) or not event.get("event"):
+                raise IntegrityError("invalid_event_fields")
+            if not isinstance(event.get("timestamp"), str) or not isinstance(event.get("incident_id"), str):
+                raise IntegrityError("invalid_event_metadata")
             event_body = {k: v for k, v in event.items() if k != "hash"}
             if event.get("seq") != index or event.get("prev_hash") != previous:
                 raise IntegrityError("EVENT_CHAIN_BROKEN")
@@ -229,6 +241,8 @@ class RepairControllerV4:
         return "ALLOW"
 
     def finish_attempt(self, success: bool) -> str:
+        if type(success) is not bool:
+            raise TypeError("success must be a bool")
         if not self.active:
             raise RuntimeError("no_active_repair_attempt")
 
@@ -292,7 +306,7 @@ class RepairControllerV4:
             return "BLOCK_REPAIR_ACTIVE"
         if self.interrupted or self.locked:
             return "BLOCK_REPAIR_LOCKED"
-        if not operator_confirmed:
+        if operator_confirmed is not True:
             return "BLOCK_OPERATOR_CONFIRMATION"
         if not self.recovered:
             return "BLOCK_UNRESOLVED"
