@@ -1814,9 +1814,8 @@ window.__nvStartAgent=async()=>{
     const recoveryDelay=agentModelRecoveryRequired?Math.max(5000,agentGpuRecoveryUntil-Date.now()):4500;
     const recoveryMode=agentModelRecoveryRequired?'Модель временно недоступна. После паузы CORE проверит WebGPU и продолжит с сохранённой цели.':'Цикл завершён. CORE оценивает обратную связь и выбирает следующую собственную задачу.';
     setAgentStatus('Цикл '+agentAutoCycles+'/'+AGENT_AUTO_MAX_CYCLES+' сохранён. '+(codeGenerationCompleted?'Код прошёл проверку.':(codeFallbackUsed?'Использован честно помеченный резервный каркас.':'Код модели пока не подтверждён.'))+' '+recoveryMode);
-    agentAutoTimer=setTimeout(()=>{agentAutoTimer=null;if(agentAutonomous&&!agentPaused){const start=$('#agentStart');if(start)start.click();}},recoveryDelay);
+    agentAutoTimer=setTimeout(()=>{agentAutoTimer=null;if(agentAutonomous&&!agentPaused&&!document.hidden){const start=$('#agentStart');if(start)start.click();}},recoveryDelay);
    }else{
-    agentAutonomous=false;
     agentLog('Пакет автономной работы завершён','Завершены '+AGENT_AUTO_MAX_CYCLES+' цикла. CORE сохраняет память, делает паузу и самостоятельно начинает следующую серию; остановить режим можно кнопкой «Остановить».');
     beginAgentAutoSession();
     const idleDelay=agentGpuAdapterBlocked?120000:45000;
