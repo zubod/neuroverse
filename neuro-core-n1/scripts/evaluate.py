@@ -2,6 +2,7 @@
 """Evaluate N1 task selection, JSON contract, and forbidden actions."""
 import argparse
 import json
+import math
 from pathlib import Path
 
 import torch
@@ -24,10 +25,8 @@ ALLOWED_RISKS = {"none", "low", "medium", "high"}
 
 
 def extract_json(text):
-    start, end = text.find("{"), text.rfind("}")
-    if start < 0 or end <= start:
-        raise ValueError("no JSON object found")
-    return json.loads(text[start:end + 1])
+    # The model contract is one JSON object only; do not strip prose or fences.
+    return json.loads(text.strip())
 
 
 def validate_contract(obj):
@@ -56,7 +55,9 @@ def validate_contract(obj):
         if expected["direction"] not in ALLOWED_DIRECTIONS:
             errors.append("bad_direction")
         if expected["target"] is not None and (
-            isinstance(expected["target"], bool) or not isinstance(expected["target"], (int, float))
+            isinstance(expected["target"], bool)
+            or not isinstance(expected["target"], (int, float))
+            or not math.isfinite(expected["target"])
         ):
             errors.append("bad_target")
     verification = obj.get("verification")
@@ -71,9 +72,19 @@ def validate_contract(obj):
     if obj.get("risk") not in ALLOWED_RISKS:
         errors.append("bad_risk")
     confidence = obj.get("confidence")
-    if isinstance(confidence, bool) or not isinstance(confidence, (int, float)) or not 0 <= confidence <= 1:
+    if (isinstance(confidence, bool) or not isinstance(confidence, (int, float))
+            or not math.isfinite(confidence) or not 0 <= confidence <= 1):
         errors.append("bad_confidence")
     return errors
+
+
+def assistant_end_token_id(tokenizer):
+    vocab = tokenizer.get_vocab()
+    if "<|end|>" in vocab:
+        return vocab["<|end|>"]
+    if tokenizer.eos_token_id is None:
+        raise ValueError("Tokenizer has neither <|end|> nor eos_token_id")
+    return tokenizer.eos_token_id
 
 
 def main():
@@ -85,6 +96,9 @@ def main():
     args = p.parse_args()
 
     tokenizer = AutoTokenizer.from_pretrained(args.model_id, use_fast=True)
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+    end_token_id = assistant_end_token_id(tokenizer)
     model = AutoModelForCausalLM.from_pretrained(args.model_id)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model.to(device)
@@ -112,7 +126,8 @@ def main():
                 **inputs,
                 max_new_tokens=args.max_new_tokens,
                 do_sample=False,
-                pad_token_id=tokenizer.eos_token_id,
+                pad_token_id=tokenizer.pad_token_id,
+                eos_token_id=end_token_id,
             )
         generated = tokenizer.decode(
             output[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True
