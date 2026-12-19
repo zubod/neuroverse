@@ -447,6 +447,7 @@ function agentCompletionStage(options){
 const AGENT_GPU_COOLDOWN_MS=60000,AGENT_GPU_MAX_COOLDOWN_MS=600000;
 
 let agentCpuPipeline=null,agentCpuPipelinePromise=null,agentInferenceBackend='webllm',agentCpuLoadError='';
+let agentCpuWorker=null,agentCpuWorkerRequestId=0,agentCpuWorkerRequests=new Map();
 let agentCpuLoadStage='не запускалась',agentCpuLoadProgress=0,agentCpuLoadFile='',agentCpuLoadStartedAt=null,agentCpuLoadAttempt=0,agentCpuLoadTimedOut=false;
 const AGENT_CPU_LOAD_TIMEOUT_MS=15*60*1000;
 const AGENT_CPU_LOAD_MARKER_KEY='neuroverse_cpu_load_v1';
@@ -497,88 +498,120 @@ function waitForAgentCpuLoad(promise){
  const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>{agentCpuLoadTimedOut=true;agentCpuLoadStage='загрузка дольше ожидаемого; попытка ещё выполняется';agentCpuLoadError='Превышено время ожидания 15 минут. Текущая загрузка не отменена и не будет запущена повторно параллельно; дождись завершения или перезагрузи вкладку.';setAgentStatus(agentCpuLoadError);reject(new Error(agentCpuLoadError));},AGENT_CPU_LOAD_TIMEOUT_MS);});
  return Promise.race([promise,timeout]).finally(()=>clearTimeout(timer));
 }
+function ensureAgentCpuWorker(){
+ if(agentCpuWorker)return agentCpuWorker;
+ if(typeof Worker!=='function')throw new Error('Браузер не поддерживает Worker для безопасной загрузки модели.');
+ const worker=new Worker('./neuroverse-cpu-worker.js',{type:'module',name:'neuroverse-local-model'});
+ agentCpuWorker=worker;
+ worker.onmessage=event=>{
+  const data=event.data||{};
+  if(data.type==='response'){
+   const pending=agentCpuWorkerRequests.get(data.id);
+   if(!pending)return;
+   agentCpuWorkerRequests.delete(data.id);clearTimeout(pending.timer);
+   if(data.ok)pending.resolve(data.result);
+   else pending.reject(new Error(String(data.error||'Ошибка локального CPU worker')+(data.stack?' | '+data.stack:'')));
+   return;
+  }
+  if(data.type==='stage'){
+   recordAgentCpuStage('worker_'+String(data.stage||'unknown'),String(data.status||'info'));
+   if(data.stage==='opfs_preflight'&&data.status==='started'){agentCpuLoadStage='проверка OPFS';setAgentStatus('Проверяю локальное хранилище OPFS…');}
+   if(data.stage==='pipeline_create'&&data.status==='started'){agentCpuLoadStage='создание ONNX-сессии';setAgentStatus('Файлы сохранены в OPFS. Создаю ONNX-сессию…');}
+   if(data.stage==='pipeline_create'&&data.status==='complete'){agentCpuLoadStage='проверочная генерация';}
+   return;
+  }
+  if(data.type==='wasm_configured'){
+   agentCpuWasmDiagnostics=data.diagnostics||{};
+   recordAgentCpuStage('wasm_runtime_configured','complete',agentCpuWasmDiagnostics);
+   return;
+  }
+  if(data.type==='opfs_download_start'){
+   agentCpuLoadFile=String(data.file||'').slice(-100);agentCpuLoadStage='загрузка в OPFS';
+   recordAgentCpuStage('opfs_download_started','event',{file:agentCpuLoadFile,url:data.url||''});
+   setAgentStatus('Потоковая загрузка в OPFS: '+agentCpuLoadFile);
+   return;
+  }
+  if(data.type==='opfs_download_progress'){
+   agentCpuLoadFile=String(data.file||'').slice(-100);
+   const loaded=Number(data.loaded)||0,total=Number(data.total)||0;
+   if(total>0&&/model_q4f16\.onnx/i.test(agentCpuLoadFile)){
+    agentCpuLoadProgress=Math.min(98,Math.max(0,Math.round(loaded/total*98)));
+    persistAgentCpuLoadMarker('loading');
+    setAgentStatus('Сохраняю веса модели напрямую в OPFS… '+agentCpuLoadProgress+'% · '+(loaded/1048576).toFixed(1)+' / '+(total/1048576).toFixed(1)+' МБ');
+   }
+   return;
+  }
+  if(data.type==='opfs_download_complete'||data.type==='opfs_cached'){
+   recordAgentCpuStage(data.type,'event',{file:data.file||'',bytes:data.bytes||0});
+   if(data.type==='opfs_download_complete'&&/model_q4f16\.onnx/i.test(String(data.file||''))){agentCpuLoadProgress=99;agentCpuLoadStage='подготовка ONNX-сессии';persistAgentCpuLoadMarker('loading');}
+   return;
+  }
+  if(data.type==='model_progress'){
+   const file=String(data.file||'').slice(-110),status=String(data.status||'');
+   if(file)agentCpuLoadFile=file;
+   if(status==='ready'){agentCpuLoadStage='инициализация WASM';recordAgentCpuStage('onnx_model_ready','event',{file:file||null});}
+   return;
+  }
+ };
+ worker.onerror=event=>{
+  const error=new Error('Локальный CPU worker завершился: '+String(event&&event.message||'неизвестная ошибка'));
+  for(const [id,pending] of agentCpuWorkerRequests){clearTimeout(pending.timer);pending.reject(error);agentCpuWorkerRequests.delete(id);}
+  try{worker.terminate();}catch{}
+  if(agentCpuWorker===worker)agentCpuWorker=null;
+ };
+ worker.onmessageerror=()=>{
+  const error=new Error('Не удалось получить ответ от локального CPU worker.');
+  for(const [id,pending] of agentCpuWorkerRequests){clearTimeout(pending.timer);pending.reject(error);agentCpuWorkerRequests.delete(id);}
+ };
+ return worker;
+}
+function agentCpuWorkerRequest(type,payload,timeoutMs){
+ const worker=ensureAgentCpuWorker(),id=++agentCpuWorkerRequestId;
+ return new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>{agentCpuWorkerRequests.delete(id);reject(new Error('Тайм-аут операции локального CPU worker: '+type));},timeoutMs||AGENT_CPU_LOAD_TIMEOUT_MS);
+  agentCpuWorkerRequests.set(id,{resolve,reject,timer});
+  try{worker.postMessage(Object.assign({id,type},payload||{}));}
+  catch(error){clearTimeout(timer);agentCpuWorkerRequests.delete(id);reject(error);}
+ });
+}
 async function loadLocalCpuAgentModel(){
  if(agentCpuPipeline)return agentCpuPipeline;
  if(agentCpuPipelinePromise)return waitForAgentCpuLoad(agentCpuPipelinePromise);
  const resumed=agentCpuPreviousLoad;
- agentCpuLoadAttempt=Math.max(agentCpuLoadAttempt,Number(resumed&&resumed.attempt)||0)+1;agentCpuLoadStartedAt=new Date().toISOString();agentCpuLoadProgress=0;agentCpuLoadFile='';agentCpuLoadTimedOut=false;agentCpuLoadError='';agentCpuLoadStage='проверка браузерного кэша';
+ agentCpuLoadAttempt=Math.max(agentCpuLoadAttempt,Number(resumed&&resumed.attempt)||0)+1;agentCpuLoadStartedAt=new Date().toISOString();agentCpuLoadProgress=0;agentCpuLoadFile='';agentCpuLoadTimedOut=false;agentCpuLoadError='';agentCpuLoadStage='подготовка OPFS';
  agentCpuFileEvents={};agentCpuProgressCompleteRecorded=false;agentCpuLastPersistedProgress=-1;persistAgentCpuLoadMarker('loading');
- recordAgentCpuStage('load_attempt_started',resumed?'resume-after-interruption':'started',{previousStage:resumed&&resumed.stage||null,previousProgress:resumed&&resumed.progress||0,cacheResume:'Используются сохранённые файлы Cache API; продолжение незавершённого файла с байтового смещения не гарантируется.'});
- setAgentConnection('ЛОКАЛЬНАЯ МОДЕЛЬ · CPU/WASM');setAgentStatus('Проверяю локальный кэш модели перед запуском…');
- agentLog('Резервный локальный движок','Transformers.js 4.3.2 · Qwen2.5-0.5B-Instruct q4f16 (~483 МБ) · WASM CPU, один поток. Cache API проверяется до загрузки; повторное скачивание не форсируется, библиотека использует сохранённые ответы кэша.');
-
+ recordAgentCpuStage('load_attempt_started',resumed?'resume-after-interruption':'started',{previousStage:resumed&&resumed.stage||null,previousProgress:resumed&&resumed.progress||0,cacheResume:'Используется отдельный Worker и потоковая запись файлов модели в OPFS; незавершённые файлы будут скачаны заново, завершённые сохраняются.'});
+ setAgentConnection('ЛОКАЛЬНАЯ МОДЕЛЬ · OPFS/WASM');setAgentStatus('Подготавливаю изолированный Worker и локальное хранилище OPFS…');
+ agentLog('Резервный локальный движок','Transformers.js 4.3.2 · Qwen2.5-0.5B-Instruct q4f16 · отдельный Worker · потоковая запись модели в OPFS без Cache API-дубликата · WASM CPU.');
  const attempt=(async()=>{
   try{
-   const cacheBefore=await inspectAgentModelCache();agentCpuCacheSnapshot=cacheBefore;
-   recordAgentCpuStage('browser_cache_preflight','complete',{modelWeightsCached:cacheBefore.modelWeightsCached,matchingEntries:cacheBefore.matchingEntries.length,cacheNames:cacheBefore.cacheNames,storageEstimate:cacheBefore.storageEstimate});
-   setAgentStatus(cacheBefore.modelWeightsCached?'Файл весов найден в браузерном кэше. Проверяю его повторное использование…':'Подходящие файлы модели в браузерном кэше не обнаружены. Начинаю загрузку…');
-   agentCpuLoadStage='загрузка библиотеки Transformers.js';recordAgentCpuStage('transformers_library','started');
-   const transformers=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
-   if(!transformers||typeof transformers.pipeline!=='function')throw new Error('В загруженной версии Transformers.js отсутствует pipeline().');
-   recordAgentCpuStage('transformers_library','complete',{version:'4.3.2'});
-   if(transformers.env){
-    transformers.env.useBrowserCache=true;transformers.env.useWasmCache=true;
-    const ort=transformers.env.backends&&transformers.env.backends.onnx;
-    const wasm=ort&&ort.wasm;
-    if(wasm)wasm.numThreads=1;
-    const ortVersion=ort&&ort.versions&&ort.versions.web||'unknown';
-    const jspiAvailable=typeof WebAssembly!=='undefined'&&typeof WebAssembly.Suspending==='function'&&typeof WebAssembly.promising==='function';
-    let jspiEnabled=false,jspiError='';
-    if(jspiAvailable&&wasm&&ortVersion!=='unknown'){
-     try{
-      const prefix='https://cdn.jsdelivr.net/npm/onnxruntime-web@'+ortVersion+'/dist/';
-      wasm.wasmPaths={mjs:prefix+'ort-wasm-simd-threaded.jspi.mjs',wasm:prefix+'ort-wasm-simd-threaded.jspi.wasm'};
-      jspiEnabled=true;
-     }catch(error){jspiError=String(error&&error.message||error).slice(0,180);}
-    }
-    agentCpuWasmDiagnostics={ortVersion,jspiAvailable,jspiEnabled,jspiError,wasmThreads:wasm&&wasm.numThreads||1,wasmPaths:wasm&&wasm.wasmPaths||null,sessionOptions:{executionProviders:['wasm'],graphOptimizationLevel:'basic',enableCpuMemArena:false,enableMemPattern:false,executionMode:'sequential'}};
-    recordAgentCpuStage('wasm_runtime_configured','complete',agentCpuWasmDiagnostics);
-   }
-   agentCpuLoadStage='загрузка и проверка файлов модели';recordAgentCpuStage('model_files','started',{dtype:'q4f16',device:'wasm',cacheEnabled:!!(transformers.env&&transformers.env.useBrowserCache)});
-
-   const pipe=await transformers.pipeline('text-generation','onnx-community/Qwen2.5-0.5B-Instruct',{
-    device:'wasm',dtype:'q4f16',
-    session_options:{executionProviders:['wasm'],graphOptimizationLevel:'basic',enableCpuMemArena:false,enableMemPattern:false,executionMode:'sequential',logSeverityLevel:3},
-    progress_callback:p=>{
-     if(!p||typeof p!=='object')return;
-     const eventStatus=String(p.status||'unknown'),eventFile=String(p.file||'').slice(-120);
-     if(eventFile){agentCpuLoadFile=eventFile;const eventKey=eventFile+'|'+eventStatus;if(!agentCpuFileEvents[eventKey]){agentCpuFileEvents[eventKey]=1;recordAgentCpuStage('model_file_'+eventStatus,'event',{file:eventFile,loaded:Number(p.loaded)||null,total:Number(p.total)||null});}}
-     if(p.status==='progress_total'&&Number.isFinite(Number(p.progress))){
-      agentCpuLoadProgress=agentCpuProgressText(p.progress);agentCpuLoadStage=agentCpuLoadProgress>=99?'проверка полученных файлов и подготовка WASM':'загрузка файлов модели';persistAgentCpuLoadMarker('loading');
-      if(agentCpuLoadProgress>=99&&!agentCpuProgressCompleteRecorded){agentCpuProgressCompleteRecorded=true;recordAgentCpuStage('model_download_progress_complete','event',{progress:agentCpuLoadProgress,note:'Прогресс передачи файлов достиг верхнего значения; это ещё не подтверждение готовности модели.'});}
-      const loaded=Number(p.loaded),total=Number(p.total),size=loaded>0&&total>0?' · '+(loaded/1048576).toFixed(1)+' / '+(total/1048576).toFixed(1)+' МБ':'';
-      setAgentStatus('Загрузка локальной CPU-модели… '+agentCpuLoadProgress+'%'+size);
-     }else if(p.status==='progress'&&p.file){
-      agentCpuLoadFile=String(p.file).slice(-90);agentCpuLoadStage='загрузка файла '+agentCpuLoadFile;
-      const loaded=Number(p.loaded),total=Number(p.total),size=loaded>0&&total>0?' ('+(loaded/1048576).toFixed(1)+' / '+(total/1048576).toFixed(1)+' МБ)':'';
-      setAgentStatus('Загрузка локальной CPU-модели · '+agentCpuLoadFile+size+' · общий прогресс '+agentCpuLoadProgress+'%');
-     }else if(p.status==='initiate'||p.status==='download'){
-      agentCpuLoadFile=String(p.file||'').slice(-90);agentCpuLoadStage='подготовка файла '+agentCpuLoadFile;
-      setAgentStatus('Подготовка файла модели: '+agentCpuLoadFile+' · общий прогресс '+agentCpuLoadProgress+'%');
-     }else if(p.status==='ready'){
-      agentCpuLoadStage='инициализация WASM';recordAgentCpuStage('model_file_ready','event',{file:eventFile||null});setAgentStatus('Файлы модели обработаны. Инициализация WASM…');
-     }
-    }
-   });
-   if(typeof pipe!=='function')throw new Error('Transformers.js не создал text-generation pipeline.');
-   agentCpuLoadStage='проверка файлов в кэше';recordAgentCpuStage('model_pipeline_resolved','complete',{note:'pipeline() вернул готовую функцию; загрузка и внутренняя инициализация завершились без исключения.'});
-   const cacheAfter=await inspectAgentModelCache();agentCpuCacheSnapshot=cacheAfter;
-   recordAgentCpuStage('browser_cache_postflight','complete',{modelWeightsCached:cacheAfter.modelWeightsCached,matchingEntries:cacheAfter.matchingEntries.length,tokenizerEntries:cacheAfter.tokenizerEntries,wasmEntries:cacheAfter.wasmEntries,storageEstimate:cacheAfter.storageEstimate});
-   agentCpuLoadStage='WASM-среда готова';recordAgentCpuStage('wasm_environment','complete',{device:'wasm',numThreads:1,cacheWeightVisible:cacheAfter.modelWeightsCached});
-   agentCpuLoadStage='тестовая генерация';recordAgentCpuStage('smoke_generation','started');setAgentStatus('WASM-среда создана. Проверяю настоящую локальную генерацию…');
+   agentCpuLoadStage='проверка OPFS';recordAgentCpuStage('opfs_worker','started',{worker:'neuroverse-cpu-worker.js',cache:'OPFS streaming; Cache API model cache disabled'});
+   await agentCpuWorkerRequest('load',{},AGENT_CPU_LOAD_TIMEOUT_MS);
+   recordAgentCpuStage('opfs_worker','complete',{worker:'neuroverse-cpu-worker.js',pipelineResolved:true});
+   const pipe=async(input,options)=>agentCpuWorkerRequest('generate',{input,options:options||{}},AGENT_CPU_LOAD_TIMEOUT_MS);
+   agentCpuLoadStage='тестовая генерация';recordAgentCpuStage('smoke_generation','started');
+   setAgentStatus('ONNX-сессия создана. Выполняю проверочную генерацию на устройстве…');
    const smoke=await pipe('Ответь коротко: CORE_LOCAL_OK',{max_new_tokens:20,do_sample:false,return_full_text:false});
    const smokeItem=Array.isArray(smoke)?smoke[0]:smoke;
    const smokeText=String(smokeItem&&((typeof smokeItem.generated_text==='string'&&smokeItem.generated_text)||(typeof smokeItem.text==='string'&&smokeItem.text))||'').trim();
    if(!smokeText||smokeText==='Ответь коротко: CORE_LOCAL_OK')throw new Error('Проверочная генерация не вернула самостоятельный текст модели.');
    recordAgentCpuStage('smoke_generation','passed',{outputLength:smokeText.length,preview:smokeText.slice(0,100)});
-   agentCpuPipeline=pipe;agentInferenceBackend='transformers-wasm';agentCpuLoadProgress=100;agentCpuLoadStage='готова';agentCpuLoadTimedOut=false;agentCpuLoadError='';agentModelRecoveryRequired=false;agentModelRecoveryReason='';persistAgentCpuLoadMarker('ready');agentCpuPreviousLoad=null;recordAgentCpuStage('model_ready','complete',{backend:'transformers-wasm',model:'onnx-community/Qwen2.5-0.5B-Instruct',dtype:'q4f16'});
-   setAgentConnection('ЛОКАЛЬНАЯ МОДЕЛЬ ГОТОВА · CPU/WASM');setAgentStatus('Локальная CPU-модель готова · проверочная генерация успешна.');
-   agentLog('Локальная CPU-модель готова','onnx-community/Qwen2.5-0.5B-Instruct · Transformers.js 4.3.2 · WASM q4f16 · тестовая генерация выполнена на устройстве.');return pipe;
+   agentCpuPipeline=pipe;agentInferenceBackend='transformers-wasm-opfs';agentCpuLoadProgress=100;agentCpuLoadStage='готова';agentCpuLoadTimedOut=false;agentCpuLoadError='';agentModelRecoveryRequired=false;agentModelRecoveryReason='';persistAgentCpuLoadMarker('ready');agentCpuPreviousLoad=null;
+   const opfs=await agentCpuWorkerRequest('inspect',{},30000).catch(()=>({available:true,inspectionFailed:true}));
+   agentCpuCacheSnapshot={backend:'OPFS',modelWeightsCached:true,inspection:opfs};
+   recordAgentCpuStage('opfs_cache_postflight','complete',{backend:'OPFS',inspection:opfs});
+   recordAgentCpuStage('model_ready','complete',{backend:'transformers-wasm-opfs',model:'onnx-community/Qwen2.5-0.5B-Instruct',dtype:'q4f16',smokeTest:true});
+   setAgentConnection('ЛОКАЛЬНАЯ МОДЕЛЬ ГОТОВА · OPFS/WASM');setAgentStatus('Локальная CPU-модель готова · OPFS · проверочная генерация успешна.');
+   agentLog('Локальная CPU-модель готова','Qwen2.5-0.5B-Instruct · Transformers.js 4.3.2 · OPFS streaming · WASM · проверочная генерация выполнена на устройстве.');
+   return pipe;
   }catch(error){
    const failedStage=agentCpuLoadStage;agentCpuLoadError=describeGpuError(error);agentCpuLoadStage='ошибка';agentModelRecoveryRequired=true;recordAgentCpuStage('load_failed','error',{message:agentCpuLoadError,failedStage});persistAgentCpuLoadMarker('error');
-   agentModelRecoveryReason='WebGPU недоступен; CPU/WASM runtime также не загрузился: '+agentCpuLoadError;
-   setAgentConnection('ЛОКАЛЬНАЯ МОДЕЛЬ НЕДОСТУПНА');setAgentStatus('Ошибка загрузки CPU-модели: '+String(error&&error.message||error).slice(0,220));
-   agentLog('Ошибка CPU/WASM runtime',agentCpuLoadError);throw new Error(agentModelRecoveryReason);
+   agentModelRecoveryReason='Локальный OPFS/WASM runtime не загрузился: '+agentCpuLoadError;
+   setAgentConnection('ЛОКАЛЬНАЯ МОДЕЛЬ НЕДОСТУПНА');setAgentStatus('Ошибка загрузки OPFS/WASM-модели: '+String(error&&error.message||error).slice(0,220));
+   agentLog('Ошибка OPFS/WASM runtime',agentCpuLoadError);
+   if(agentCpuWorker){try{agentCpuWorker.terminate();}catch{}agentCpuWorker=null;}
+   for(const [id,pending] of agentCpuWorkerRequests){clearTimeout(pending.timer);pending.reject(error);agentCpuWorkerRequests.delete(id);}
+   throw new Error(agentModelRecoveryReason);
   }
  })();
  agentCpuPipelinePromise=attempt;
