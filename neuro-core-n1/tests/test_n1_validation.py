@@ -75,5 +75,22 @@ class N1ValidationTests(unittest.TestCase):
             self.assertIn("invalid forbidden-task list", result.stderr)
 
 
+    def test_unhashable_task_value_is_rejected_without_type_error(self):
+        item = dict(VALID, task=["record_baseline"])
+        with self.assertRaises(ValueError):
+            validate_output(json.dumps(item))
+
+    def test_unhashable_metric_value_is_rejected(self):
+        item = dict(VALID)
+        item["expected"] = dict(VALID["expected"], metric=["activity_mean"])
+        with self.assertRaises(ValueError):
+            validate_output(json.dumps(item))
+
+    def test_json_nan_constant_is_rejected(self):
+        raw = json.dumps(VALID).replace('"confidence": 0.9', '"confidence": NaN')
+        with self.assertRaises(ValueError):
+            validate_output(raw)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
