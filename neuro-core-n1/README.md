@@ -38,6 +38,7 @@ See `CANDIDATE_REVIEW.md` and `CANDIDATE_MATRIX_V2.md`.
 - `data/train_v2.jsonl`: 18 Russian-first domain examples for initial experimentation.
 - `data/eval.jsonl`: original five-case smoke benchmark.
 - `data/eval_v2.jsonl`: 12 held-out task-selection cases.
+- `scripts/generate_synthetic_data.py` creates 256 synthetic training examples and 200 disjoint synthetic evaluation cases across all eight task classes. These are generated coverage tests, **not human-reviewed data** and do not satisfy the release benchmark requirement.
 
 These are still small seed datasets, not enough to claim a useful trained model. Expand training to several thousand reviewed examples and the held-out evaluation to at least 200 reviewed cases before release. Never move evaluation examples into training.
 
@@ -57,6 +58,18 @@ bash scripts/run_candidate_baselines.sh
 ```
 
 This produces `artifacts/mossez-base-eval.json` and `artifacts/smollm2-base-eval.json`. Keep these outputs so post-training results can be compared against the unchanged baselines. The current 12-case set is only a smoke test; it cannot establish model quality or satisfy the 200+ reviewed-case release gate.
+
+## Expanded synthetic experiment
+
+Generate the labelled synthetic dataset:
+
+```bash
+python scripts/generate_synthetic_data.py
+python scripts/validate_data.py data/train_synthetic_v1.jsonl --kind train
+python scripts/validate_data.py data/eval_synthetic_v1.jsonl --kind eval
+```
+
+The generator produces 256 training and 200 disjoint evaluation examples (25 per task class). This expands coverage for pipeline testing, but wording and labels are template-generated. It is not a substitute for at least 200 independently reviewed held-out cases. Run `bash scripts/run_candidate_experiments.sh` to compare base models first and then fine-tuned checkpoints.
 
 ## Training
 
