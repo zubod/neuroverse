@@ -210,6 +210,41 @@ class RepairControllerV4:
         if payload["event_head"] != previous:
             raise IntegrityError("EVENT_HEAD_MISMATCH")
 
+        event_pairs = {
+            (event["event"], event["incident_id"])
+            for event in payload["events"]
+        }
+        registry = payload["evidence_registry"]
+        for evidence_id, evidence in registry.items():
+            if not isinstance(evidence_id, str) or not evidence_id or not isinstance(evidence, dict):
+                raise IntegrityError("invalid_evidence_record")
+            if evidence.get("evidence_id") != evidence_id:
+                raise IntegrityError("evidence_id_mismatch")
+            evidence_incident = evidence.get("incident_id")
+            if not isinstance(evidence_incident, str) or not evidence_incident:
+                raise IntegrityError("evidence_incident_invalid")
+            if evidence.get("event") != "REPAIR_RECOVERED" or not isinstance(evidence.get("created_at"), str):
+                raise IntegrityError("evidence_metadata_invalid")
+            if ("REPAIR_RECOVERED", evidence_incident) not in event_pairs:
+                raise IntegrityError("evidence_recovery_event_missing")
+            if (f"EVIDENCE_REGISTERED:{evidence_id}", evidence_incident) not in event_pairs:
+                raise IntegrityError("evidence_registration_event_missing")
+        if not set(payload["used_evidence"]).issubset(registry):
+            raise IntegrityError("used_evidence_not_registered")
+        if payload["recovered"]:
+            if payload["locked"] or payload["interrupted"]:
+                raise IntegrityError("inconsistent_recovered_state")
+            if not any(
+                evidence.get("incident_id") == payload["incident_id"]
+                for evidence in registry.values()
+            ):
+                raise IntegrityError("recovered_state_without_evidence")
+        if not any(
+            event["incident_id"] == payload["incident_id"]
+            for event in payload["events"]
+        ):
+            raise IntegrityError("current_incident_missing_from_journal")
+
         self.incident_id = payload["incident_id"]
         self.attempts = payload["attempts"]
         self.max_attempts = payload["max_attempts"]
