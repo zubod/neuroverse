@@ -154,6 +154,8 @@ class RepairControllerV4:
         except Exception as exc:
             raise IntegrityError("state_file_unreadable") from exc
 
+        if not isinstance(payload, dict):
+            raise IntegrityError("invalid_state_payload")
         if not hmac.compare_digest(str(supplied_mac), self._mac(payload)):
             raise IntegrityError("STATE_HMAC_MISMATCH")
         if payload.get("version") != self.VERSION:
@@ -228,8 +230,11 @@ class RepairControllerV4:
         if self.active:
             return "BLOCK"
         if self.attempts >= self.max_attempts:
-            self.locked = True
-            self._transaction(lambda: self._append_event("REPAIR_LIMIT_REACHED"))
+            def lock_at_limit():
+                self.locked = True
+                self._append_event("REPAIR_LIMIT_REACHED")
+
+            self._transaction(lock_at_limit)
             return "STOP"
 
         def mutate():
