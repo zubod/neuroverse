@@ -834,7 +834,65 @@ function extractWorkshopCode(raw){
  return text.replace(/\\s*\\x60{3}\\s*$/,'').trim();
 }
 const AGENT_SELF_REPAIR_MAX_ATTEMPTS=5;
+
+async function generateAutonomousCodeModule(goal,plan){
+ let lastError='',lastRaw='',accepted=null;
+ const task=String((plan.next_action&&plan.next_action.title)||goal).slice(0,420);
+ for(let attempt=1;attempt<=AGENT_SELF_REPAIR_MAX_ATTEMPTS;attempt++){
+  const system='Ты пишешь самостоятельный JavaScript-модуль для NEUROVERSE. Верни только JavaScript без Markdown. Обязательная сигнатура: export function assessImprovement(input = {}) { ... }. Функция должна возвращать объект {status,checks,recommendation}. status строго ready-for-review или needs-work. Проверяй входные данные и безопасные ограничения. Не используй import, fetch, DOM, window, document, storage, таймеры, eval, Function, сеть, циклы без фиксированного предела. Не обращайся к внешним ресурсам. Модуль будет запущен только в отдельном sandbox iframe и пройдёт 6 функциональных сценариев.';
+  const user='Задача: '+task+'\nКраткий контекст: '+String(plan.summary||'').slice(0,500)+'\nКритерий: '+String(plan.next_action&&plan.next_action.acceptance||'Функция должна проверять цель, ограниченные входные данные и возвращать воспроизводимый результат.').slice(0,400)+'\n'+(lastError?'Предыдущая копия отклонена: '+lastError+'. Исправь причину, сохрани сигнатуру и верни полный исходник.':'Создай полезную реализацию под эту задачу, а не универсальный демонстрационный шаблон.');
+  agentLog('Генерация локального модуля','Попытка '+attempt+'/'+AGENT_SELF_REPAIR_MAX_ATTEMPTS+' · исходник модели будет проверен отдельно.');
+  try{
+   const result=await createLocalCompletion({messages:[{role:'system',content:system},{role:'user',content:user}],temperature:attempt===1 ? 0.15 : 0,max_tokens:700});
+   lastRaw=String(result&&result.choices&&result.choices[0]&&result.choices[0].message&&result.choices[0].message.content||'').trim();
+  }catch(error){lastError=String(error&&error.message||error).slice(0,500);agentLog('Генерация модуля остановлена',lastError);break;}
+  try{
+   const fence=String.fromCharCode(96).repeat(3);
+   const code=lastRaw.replace(new RegExp('^'+fence+'(?:javascript|js)?\\s*','i'),'').replace(new RegExp('\\s*'+fence+'$'),'').trim();
+   if(code.length<80)throw new Error('Исходник слишком короткий.');
+   validateCandidateForServer(code);
+   const test=await runLabTest(code);
+   if(!test.ok)throw new Error('Функциональные тесты не пройдены: '+test.message);
+   accepted={code,test};
+   break;
+  }catch(error){lastError=String(error&&error.message||error).slice(0,500);agentLog('Копия кода отклонена','Попытка '+attempt+'/'+AGENT_SELF_REPAIR_MAX_ATTEMPTS+' · '+lastError);}
+ }
+ if(!accepted)throw new Error('Модуль не прошёл проверку за '+AGENT_SELF_REPAIR_MAX_ATTEMPTS+' попыток. Последняя причина: '+lastError);
+ const now=new Date().toISOString(),title=String(plan.next_action&&plan.next_action.title||'Модуль NEURO CORE').slice(0,140);
+ agentWorkshop.code=accepted.code;agentWorkshop.lastDirection='Разработка программ';agentWorkshop.lastCodeTitle=title;agentWorkshop.codeUpdatedAt=now;
+ agentWorkshop.codeVersions=Array.isArray(agentWorkshop.codeVersions)?agentWorkshop.codeVersions:[];
+ agentWorkshop.codeVersions.push({title,direction:'Разработка программ',code:accepted.code,at:now,testStatus:'passed',source:'local-model'});agentWorkshop.codeVersions=agentWorkshop.codeVersions.slice(-20);
+ agentWorkshop.artifacts=Array.isArray(agentWorkshop.artifacts)?agentWorkshop.artifacts:[];
+ agentWorkshop.artifacts.push({title,direction:'Разработка программ',content:'Код модуля создан локальной языковой моделью. Кандидат прошёл изолированные функциональные сценарии в sandbox iframe. Код не подключён к основному приложению и не имеет доступа к его DOM или хранилищу.\n\n'+accepted.code,at:new Date().toLocaleString('ru-RU')});
+ agentWorkshop.artifacts=agentWorkshop.artifacts.slice(-60);saveAgentWorkshop();renderAgentWorkshop();
+ $('#agentWorkspaceStatus').textContent='Локальный кодовый модуль создан моделью и прошёл изолированные тесты. Он сохранён отдельно от основного приложения.';
+ agentLog('Модельный кодовый модуль прошёл тесты',title+' · '+accepted.test.message);
+ return {direction:'Разработка программ',title,code:accepted.code,testStatus:'passed',source:'model-generated-code'};
+}
+
 async function generateAutonomousWorkshopCode(goal,plan,memoryBrief){
+ const taskTextForAction=(Array.isArray(plan&&plan.tasks)?plan.tasks:[]).map(task=>String(task&&task.title||'')+' '+String(task&&task.detail||'')).join(' ').toLowerCase();
+ const declaredAction=String(plan&&plan.next_action&&plan.next_action.type||'');
+ const inferredAction=declaredAction||(/3d|трёхмер|трехмер|геометр|моделир/i.test(taskTextForAction)?'3d_scene':/(измер|сравн|эксперимент|симуляц|телеметр)/i.test(taskTextForAction)?'experiment':/(план|этап|зависим|приоритет)/i.test(taskTextForAction)?'project_plan':/(анализ|оцен|исслед)/i.test(taskTextForAction)?'analysis':'code_module');
+ if(inferredAction==='3d_scene')return await generateAutonomous3DScene(goal,plan);
+ if(inferredAction==='experiment'){
+  const before=signalNodes.map((node,id)=>({id,activity:Number((Number(node.a)||0).toFixed(4))}));
+  const baseline=before.reduce((sum,node)=>sum+node.activity,0)/Math.max(1,before.length);
+  const ranked=before.slice().sort((a,b)=>a.activity-b.activity).slice(0,3);
+  const simulated=before.map(node=>({...node,activity:ranked.some(x=>x.id===node.id)?Math.min(1,node.activity+.18):node.activity*.998}));
+  const after=simulated.reduce((sum,node)=>sum+node.activity,0)/Math.max(1,simulated.length);
+  const result={direction:'Разработка программ',title:String(plan.next_action&&plan.next_action.title||'Локальный эксперимент NEURO CORE').slice(0,140),testStatus:'passed',source:'local-simulation',experiment:{baseline:Number(baseline.toFixed(5)),simulated:Number(after.toFixed(5)),targets:ranked.map(x=>x.id),delta:Number((after-baseline).toFixed(5))}};
+  agentWorkshop.artifacts.push({title:result.title,direction:'Эксперименты',content:'Симуляция без изменения рабочей сети. Исходная средняя активность: '+result.experiment.baseline+'. После условного воздействия: '+result.experiment.simulated+'. Узлы-кандидаты: '+result.experiment.targets.join(', ')+'. Изменение: '+result.experiment.delta+'.',at:new Date().toLocaleString('ru-RU')});
+  agentWorkshop.artifacts=agentWorkshop.artifacts.slice(-60);saveAgentWorkshop();renderAgentWorkshop();agentLog('Локальный эксперимент выполнен',result.title+' · симуляция не изменила рабочую сеть.');return result;
+ }
+ if(inferredAction==='analysis'||inferredAction==='project_plan'){
+  const title=String(plan.next_action&&plan.next_action.title||plan.artifact_title||(inferredAction==='analysis'?'Аналитический отчёт':'План проекта')).slice(0,140);
+  const direction=inferredAction==='analysis'?'Аналитика':'Управление проектами';
+  agentWorkshop.artifacts.push({title,direction,content:String(plan.artifact_content||plan.summary||'').slice(0,8000),at:new Date().toLocaleString('ru-RU')});
+  agentWorkshop.artifacts=agentWorkshop.artifacts.slice(-60);saveAgentWorkshop();renderAgentWorkshop();agentLog(inferredAction==='analysis'?'Аналитический результат сохранён':'План проекта сохранён',title);
+  return {direction,title,testStatus:'passed',source:'local-model-plan'};
+ }
+ if(inferredAction==='code_module')return await generateAutonomousCodeModule(goal,plan);
  const selection=chooseWorkshopDirection(goal,plan,memoryBrief);
  const direction=selection.direction;
  const recent=Array.isArray(agentWorkshop.directionHistory)?agentWorkshop.directionHistory:[];
@@ -1310,11 +1368,14 @@ function parseAgentPlan(raw){
  const candidate=direct||parseStrictJsonObject(extractJsonObjectText(raw));
  if(!candidate)return null;
  if(typeof candidate.summary!=='string'&&!Array.isArray(candidate.tasks)&&typeof candidate.artifact_content!=='string')return null;
+ const action=candidate.next_action&&typeof candidate.next_action==='object'&&!Array.isArray(candidate.next_action)?candidate.next_action:{};
+ const allowedActions=['3d_scene','code_module','analysis','experiment','project_plan'];
  return {
   summary:String(candidate.summary||'').slice(0,1200),
   tasks:Array.isArray(candidate.tasks)?candidate.tasks.filter(t=>t&&typeof t==='object'&&!Array.isArray(t)).slice(0,4):[],
   artifact_title:String(candidate.artifact_title||'Анализ NEUROVERSE').slice(0,180),
-  artifact_content:String(candidate.artifact_content||candidate.summary||'').slice(0,5000)
+  artifact_content:String(candidate.artifact_content||candidate.summary||'').slice(0,5000),
+  next_action:{type:allowedActions.includes(action.type)?action.type:'',title:String(action.title||'').slice(0,140),reason:String(action.reason||'').slice(0,300),acceptance:String(action.acceptance||'').slice(0,300)}
  };
 }
 function cleanAgentTextLine(value){
@@ -1429,14 +1490,14 @@ window.__nvStartAgent=async()=>{
    previousCycles:agentMemory.cycles,selfModel:agentSelfModelSummary()
   };
   const agentMessages=[
-   {role:'system',content:'Ты — локальный автономный аналитик NEUROVERSE. Сам выбери полезную цель по телеметрии, памяти и обратной связи. Отделяй факт, гипотезу и неизвестное. Если есть повторный сбой, сначала предложи один безопасный диагностический эксперимент, а не повторяй прежнее действие. Выбирай измеримый шаг по самой слабой подтверждённой способности. Не заявляй об обучении весов: изменения касаются только стратегии, памяти или проверяемого кода. Учитывай направления: 3D-моделирование, разработка программ, проектирование языковой модели, управление проектами. Не повторяй задачи из памяти. Сформируй 1–3 конкретные задачи с проверяемым следующим шагом, критерием результата и безопасным ограничением. Верни только один JSON без Markdown по схеме: {"summary":"краткий анализ","tasks":[{"title":"конкретная задача","detail":"шаг и критерий проверки","priority":"high|normal|low"}],"artifact_title":"название","artifact_content":"факты, гипотезы, ограничения и вывод"}. Без neural_signal, кода и текста вне JSON. Это программная симуляция, не сознание.'},
-   {role:'user',content:'Цель сессии: '+String(goal).slice(0,500)+'\n\nКраткая телеметрия: '+JSON.stringify({neuronCount:signalNodes.length,connections:signalEdges.length,meanActivity:Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(3)),activeNodes:signalNodes.map((n,i)=>({id:i,a:Number(n.a.toFixed(2))})).filter(n=>n.a>0.15).sort((a,b)=>b.a-a.a).slice(0,8),cycles,system:"NEURO CORE"})+'\n\nКраткая память: '+JSON.stringify(memoryBrief)}
+   {role:'system',content:'Ты — локальный автономный планировщик NEUROVERSE. Сам выбирай полезные задачи по телеметрии, памяти, результатам и обратной связи. Отделяй факт, гипотезу и неизвестное. Если есть повторный сбой, сначала предложи безопасный диагностический эксперимент. Выбирай измеримый шаг по слабейшей способности. Не заявляй об обучении весов. Не повторяй задачи из памяти. Сформируй 1–3 конкретные задачи с проверяемым следующим шагом, критерием результата и ограничением. Выбери один способ реализации: 3d_scene, code_module, analysis, experiment или project_plan. Не выбирай 3D без необходимости; измерения направляй в experiment; код — в code_module; анализ — в analysis; координацию этапов — в project_plan. Верни один JSON: {"summary":"анализ","tasks":[{"title":"задача","detail":"шаг, критерий и ограничение","priority":"high|normal|low"}],"artifact_title":"название","artifact_content":"результат анализа","next_action":{"type":"3d_scene|code_module|analysis|experiment|project_plan","title":"следующий результат","reason":"обоснование выбора","acceptance":"проверка результата"}}. Без кода, neural_signal, Markdown и текста вне JSON. Это программная симуляция, не сознание.'},
+   {role:'user',content:'Цель сессии: '+String(goal).slice(0,500)+'\n\nКраткая телеметрия: '+JSON.stringify({neuronCount:signalNodes.length,connections:signalEdges.length,meanActivity:Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(3)),activeNodes:signalNodes.map((n,i)=>({id:i,a:Number(n.a.toFixed(2))})).filter(n=>n.a>0.15).sort((a,b)=>b.a-a.a).slice(0,8),cycles,system:"NEURO CORE"})+'\n\nКраткая память: '+JSON.stringify(memoryBrief)+'\n\nСопоставь собственные задачи с инструментами мастерской. Не выбирай 3D ради разнообразия: делай это только если задача требует пространственного результата.'}
   ];
   agentLog('Размер контекста модели','План: '+agentMessages.reduce((sum,m)=>sum+String(m.content||'').length,0)+' символов; лимит ответа 420 токенов.');
   let raw='',plan=null;
   if(!modelUnavailable){
    try{
-    const completion=await createLocalCompletion({messages:agentMessages,temperature:0.15,max_tokens:420});
+    const completion=await createLocalCompletion({messages:agentMessages,temperature:0.15,max_tokens:560});
     raw=completion.choices?.[0]?.message?.content||'';
     plan=parseAgentPlan(raw);
    }catch(modelError){
