@@ -15,7 +15,8 @@ button,input{font:inherit}button{color:inherit}.app{max-width:760px;margin:auto;
 .page{display:none}.page.active{display:block}.page-head{padding:20px 2px 4px}.page-head h2{font-size:27px;margin:4px 0}.page-head p{font-size:13px;color:var(--muted);margin:0}
 .compose{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}.compose input,.field{flex:1;min-width:0;background:#091321;border:1px solid #30445d;border-radius:12px;padding:11px;color:white;outline:none}.compose button{border:0;border-radius:12px;background:#155064;padding:0 15px;color:#d7fbff}
 
-.sandbox-log-item{display:block}.sandbox-log-item b{display:block;color:#d9faff;margin-bottom:3px}.sandbox-log-item small{color:var(--muted)}.network{height:240px;width:100%;display:block;background:radial-gradient(ellipse,#142b43,#0a1422)}.network-controls{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 16px}.note{font-size:12px;color:var(--muted);padding:0 16px 16px}.list{padding:10px 16px 16px;display:grid;gap:8px}.item{background:#0b1524;border:1px solid #25384e;border-radius:12px;padding:12px;font-size:13px;display:flex;justify-content:space-between;gap:10px;align-items:center}.item small{display:block;color:var(--muted);font-size:11px}.item button{border:0;background:transparent;color:#ff9eae}
+.sandbox-log-item{display:block}.sandbox-log-item b{display:block;color:#d9faff;margin-bottom:3px}.sandbox-log-item small{color:var(--muted)}
+.sandbox-memory-card{margin:9px 0;border-radius:15px}.sandbox-memory-card .section-title{padding:12px 13px 0}.sandbox-memory-card .stats{gap:6px;padding:9px 12px 0!important}.sandbox-memory-card .stat{padding:7px 9px;border-radius:10px}.sandbox-memory-card .stat b{font-size:15px}.sandbox-log-details{margin:9px 12px 12px;border:1px solid #25384e;border-radius:11px;background:#091321;overflow:hidden}.sandbox-log-details summary{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 11px;cursor:pointer;list-style:none;font-size:11px;color:#c8d8eb}.sandbox-log-details summary::-webkit-details-marker{display:none}.sandbox-log-details summary:after{content:'＋';color:var(--cyan);font-size:15px}.sandbox-log-details[open] summary:after{content:'−'}.sandbox-log-details .list{padding:0 8px 8px;gap:5px}.sandbox-log-details .item{padding:7px 9px;border-radius:8px;font-size:11px;align-items:flex-start}.sandbox-log-details .item b{font-size:11px;margin-bottom:2px}.sandbox-log-details .item small{font-size:10px;line-height:1.35}.sandbox-log-latest{color:var(--muted);font-size:10px;max-width:65%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.network{height:240px;width:100%;display:block;background:radial-gradient(ellipse,#142b43,#0a1422)}.network-controls{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 16px}.note{font-size:12px;color:var(--muted);padding:0 16px 16px}.list{padding:10px 16px 16px;display:grid;gap:8px}.item{background:#0b1524;border:1px solid #25384e;border-radius:12px;padding:12px;font-size:13px;display:flex;justify-content:space-between;gap:10px;align-items:center}.item small{display:block;color:var(--muted);font-size:11px}.item button{border:0;background:transparent;color:#ff9eae}
 .admin-box{padding:16px}.admin-box p{color:var(--muted);font-size:13px}.warning{border:1px solid #66532b;background:#2b2414;color:#f5d99a;padding:12px;border-radius:12px;font-size:12px}
 footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
 @media(min-width:700px){body{padding-bottom:30px}.app{padding:0 24px}.top{margin:0 -24px;padding:0 26px}.viewport{height:430px}.nav{position:sticky;bottom:0;max-width:720px;margin:20px auto 0;border:1px solid var(--line);border-radius:16px;padding:6px;grid-template-columns:repeat(4,1fr)}}
@@ -63,14 +64,14 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
    <div id="agentStatusText" style="font-size:12px;color:var(--muted);margin-top:10px">Модель ещё не загружена. Первый запуск скачает её файлы (около 1 ГБ); затем браузер сможет использовать локальный кэш.</div>
   </div>
  </div>
- <div class="card">
+ <div class="card sandbox-memory-card">
   <div class="section-title"><h2>Память и результаты агента</h2><span>ЛОКАЛЬНО НА УСТРОЙСТВЕ</span></div>
   <div class="stats" style="padding:12px 15px 0">
    <div class="stat"><b id="agentTaskCount">0</b><small>задачи</small></div>
    <div class="stat"><b id="agentArtifactCount">0</b><small>артефакты</small></div>
    <div class="stat"><b id="agentCycleCount">0</b><small>циклы</small></div>
   </div>
-  <div class="list" id="sandboxObserverLog"><div class="item"><div><b>Рабочая память создана</b><small>Локальное хранилище браузера. Серверная долговременная память пока не подключена.</small></div></div></div>
+  <details class="sandbox-log-details"><summary><span>Журнал событий CORE</span><span class="sandbox-log-latest" id="sandboxLogSummary">Журнал пока пуст</span></summary><div class="list" id="sandboxObserverLog"><div class="item"><div><b>Рабочая память создана</b><small>Локальное хранилище браузера. Серверная долговременная память пока не подключена.</small></div></div></div></details>
  </div>
  <div class="card" id="selfUnderstandingCard">
   <div class="section-title"><h2>Самопонимание · диагностика · развитие</h2><span>ЕДИНЫЙ КОНТУР CORE</span></div>
@@ -364,6 +365,7 @@ function agentLog(title,detail){agentMemory.log.unshift({title,detail,at:new Dat
 function renderAgentMemory(){
  const root=$('#sandboxObserverLog');root.replaceChildren();
  agentMemory.log.forEach(item=>{const el=document.createElement('div');el.className='item';const wrap=document.createElement('div'),b=document.createElement('b'),small=document.createElement('small');b.textContent=item.title;small.textContent=item.detail+' · '+item.at;wrap.append(b,small);el.append(wrap);root.append(el)});
+ const summary=$('#sandboxLogSummary');if(summary){const latest=agentMemory.log[0];summary.textContent=latest?(agentMemory.log.length+' событий · '+String(latest.title||'Последнее событие')):'Журнал пока пуст';}
  $('#agentTaskCount').textContent=agentMemory.tasks.length;$('#agentArtifactCount').textContent=agentMemory.artifacts.length;$('#agentCycleCount').textContent=agentMemory.cycles;
  const model=agentMemory.selfModel||agentSelfModelDefaults,observed=Number(model.observedCycles)||0,caps=model.capabilities||{};
  const pct=value=>observed?Math.round(Math.max(0,Math.min(1,Number(value)||0))*100)+'%':'Пока недостаточно данных';
