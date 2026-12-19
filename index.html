@@ -1591,11 +1591,10 @@ window.__nvStartAgent=async()=>{
    if(new Set(signal.targets).size!==signal.targets.length)return 'targets содержит повторяющиеся индексы';
    if(signal.targets.some(n=>!Number.isInteger(n)||n<0||n>=signalNodes.length))return 'каждый target должен быть целым числом от 0 до 63; строки и дроби запрещены';
    if(typeof signal.intensity!=='number'||!Number.isFinite(signal.intensity)||signal.intensity<0.1||signal.intensity>1)return 'intensity должен быть JSON-числом от 0.1 до 1.0';
-   if(typeof signal.reason!=='string')return 'reason должен быть строкой';
-   return '';
+      return '';
   };
   const signalMessages=[
-   {role:'system',content:'Ты формируешь только управляющий сигнал для программной сети из 64 узлов. Верни один JSON-объект и ничего больше: {"targets":[2,7,11],"intensity":0.55,"reason":"краткая причина"}. targets — ровно 3–5 уникальных целых чисел от 0 до 63. intensity — число от 0.1 до 1.0. reason — короткая строка. Запрещены Markdown, Python, код, дополнительные ключи и повторяющиеся ключи.'},
+   {role:'system',content:'Ты формируешь только управляющий сигнал для программной сети из 64 узлов. Верни один JSON-объект ровно с двумя ключами и ничего больше: {"targets":[2,7,11],"intensity":0.55}. targets — ровно 3–5 уникальных целых чисел от 0 до 63. intensity — число от 0.1 до 1.0. Не добавляй reason: пояснение сформирует приложение. Запрещены Markdown, Python, код, дополнительные и повторяющиеся ключи.'},
    {role:'user',content:'Выбери 3–5 узлов по краткой телеметрии. Средняя активность: '+Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(2))+'. Наиболее активные узлы: '+JSON.stringify(signalNodes.map((n,i)=>({id:i,a:Number(n.a.toFixed(2))})).filter(n=>n.a>0.1).sort((a,b)=>b.a-a.a).slice(0,10))+'. Число циклов: '+cycles+'. Верни только JSON-сигнал.'}
   ];
   let signalRaw='';
@@ -1634,6 +1633,7 @@ window.__nvStartAgent=async()=>{
    signalSource='local-telemetry-fallback';
    agentLog('Резервный сигнал сформирован','Ответ модели не прошёл строгую проверку. Сформирован локальный сигнал по телеметрии; исходный ответ не использован.');
   }
+  signalObject.reason=String(signalObject.reason||'Цели выбраны локальной моделью по текущей телеметрии; пояснение сформировано приложением.');
   cycleSignalModelAccepted=signalSource==='local-ai';
   plan.neural_signal=signalObject;
   const neuralSignal=plan.neural_signal;
