@@ -220,6 +220,18 @@ function updateNetworkMetrics(){
 }
 let networkFrameId=0,networkFrameCount=0,networkLastDrawAt=0;
 let networkPropagationFrame=0,networkPropagationCount=0,networkPropagatedNodes=0;
+let networkActivitySamples=[],networkLastActivitySampleAt=0;
+function sampleNetworkActivity(now=Date.now()){
+ if(now-networkLastActivitySampleAt<1000)return;
+ networkLastActivitySampleAt=now;
+ const mean=signalNodes.reduce((sum,node)=>sum+(Number(node.a)||0),0)/Math.max(1,signalNodes.length);
+ networkActivitySamples.push({at:new Date(now).toISOString(),meanActivity:Number(mean.toFixed(5)),activeNodes:signalNodes.filter(node=>(Number(node.a)||0)>=.1).length});
+ networkActivitySamples=networkActivitySamples.slice(-60);
+}
+function getNetworkActivityWindow(seconds){
+ const cutoff=Date.now()-seconds*1000,samples=networkActivitySamples.filter(item=>Date.parse(item.at)>=cutoff);
+ return {seconds,sampleCount:samples.length,meanActivity:samples.length?Number((samples.reduce((sum,item)=>sum+item.meanActivity,0)/samples.length).toFixed(5)):null,peakActiveNodes:samples.length?Math.max(...samples.map(item=>item.activeNodes)):null,lastActiveNodes:samples.length?samples[samples.length-1].activeNodes:null};
+}
 function propagateNetworkActivity(){
  const before=signalNodes.map(node=>Math.max(0,Number(node.a)||0));
  const next=before.slice();
@@ -236,7 +248,7 @@ function propagateNetworkActivity(){
   if(propagated>next[edge.b]+.0015){next[edge.b]=propagated;touched++;edge.aiStrength=Math.max(Number(edge.aiStrength)||0,Math.min(.72,transfer));edge.aiPhase=signalClock+Math.random()*.12;}
  });
  next.forEach((value,index)=>{
-  if(value>signalNodes[index].a+.002){signalNodes[index].a=value;signalNodes[index].aiHoldUntil=Math.max(Number(signalNodes[index].aiHoldUntil)||0,now+2400);}
+  if(value>signalNodes[index].a+.002){signalNodes[index].a=value;signalNodes[index].aiHoldUntil=Math.max(Number(signalNodes[index].aiHoldUntil)||0,now+6000);}
  });
  networkPropagationCount++;
  networkPropagatedNodes+=touched;
@@ -251,11 +263,12 @@ function drawNet(){
  ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,r.width,r.height);
  edges.forEach(e=>{let a=nodes[e.a],b=nodes[e.b],ax=(.08+a.layer*.28)*r.width,ay=(.08+a.slot/15*.84)*r.height,bx=(.08+b.layer*.28)*r.width,by=(.08+b.slot/15*.84)*r.height;
   ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.strokeStyle='rgba(100,211,235,'+(0.12+(e.w||.3)*.42)+')';ctx.lineWidth=.6+(e.w||.3)*1.5;ctx.stroke();
-  if(running){let t=(signalClock*e.speed+e.phase)%1,px=ax+(bx-ax)*t,py=ay+(by-ay)*t,g=ctx.createRadialGradient(px,py,0,px,py,7);g.addColorStop(0,'rgba(235,255,255,1)');g.addColorStop(1,'rgba(70,220,255,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(px,py,7,0,Math.PI*2);ctx.fill();if(e.aiStrength>0.025){let at=(signalClock*(e.speed*1.35)+e.aiPhase)%1,sx=ax+(bx-ax)*at,sy=ay+(by-ay)*at,glow=ctx.createRadialGradient(sx,sy,0,sx,sy,13);glow.addColorStop(0,'rgba(255,255,255,1)');glow.addColorStop(.28,'rgba(73,255,190,.98)');glow.addColorStop(1,'rgba(73,255,190,0)');ctx.fillStyle=glow;ctx.beginPath();ctx.arc(sx,sy,13,0,Math.PI*2);ctx.fill();e.aiStrength*=.996;}}
+  if(running){let t=(signalClock*e.speed+e.phase)%1,px=ax+(bx-ax)*t,py=ay+(by-ay)*t,g=ctx.createRadialGradient(px,py,0,px,py,7);g.addColorStop(0,'rgba(235,255,255,1)');g.addColorStop(1,'rgba(70,220,255,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(px,py,7,0,Math.PI*2);ctx.fill();if(e.aiStrength>0.025){let at=(signalClock*(e.speed*1.35)+e.aiPhase)%1,sx=ax+(bx-ax)*at,sy=ay+(by-ay)*at,glow=ctx.createRadialGradient(sx,sy,0,sx,sy,13);glow.addColorStop(0,'rgba(255,255,255,1)');glow.addColorStop(.28,'rgba(73,255,190,.98)');glow.addColorStop(1,'rgba(73,255,190,0)');ctx.fillStyle=glow;ctx.beginPath();ctx.arc(sx,sy,13,0,Math.PI*2);ctx.fill();e.aiStrength*=.9985;}}
  });
- nodes.forEach(n=>{if(running&&Date.now()>(n.aiHoldUntil||0))n.a*=.996;let x=(.08+n.layer*.28)*r.width,y=(.08+n.slot/15*.84)*r.height;ctx.beginPath();ctx.arc(x,y,2.2+n.a*4,0,Math.PI*2);ctx.fillStyle=n.a>.25?'#eaffff':n.a>.06?'#9cecff':'#58718d';ctx.fill();});
+ nodes.forEach(n=>{if(running&&Date.now()>(n.aiHoldUntil||0))n.a*=.9988;let x=(.08+n.layer*.28)*r.width,y=(.08+n.slot/15*.84)*r.height;ctx.beginPath();ctx.arc(x,y,2.2+n.a*4,0,Math.PI*2);ctx.fillStyle=n.a>.25?'#eaffff':n.a>.06?'#9cecff':'#58718d';ctx.fill();});
  if(running&&++networkPropagationFrame%4===0)propagateNetworkActivity();
  if(++networkMetricFrame%12===0)updateNetworkMetrics();
+ sampleNetworkActivity();
  scheduleNetworkFrame();
 }
 drawNet();
@@ -267,7 +280,7 @@ function applyCoreSignal(signal={}){
  const valid=[...new Set(targets.map(Number).filter(n=>Number.isInteger(n)&&n>=0&&n<signalNodes.length))].slice(0,16);
  valid.forEach(index=>{
   signalNodes[index].a=Math.max(signalNodes[index].a,intensity);
-  signalNodes[index].aiHoldUntil=Date.now()+6000;
+  signalNodes[index].aiHoldUntil=Date.now()+10000;
   signalNodes[index].phase=signalClock+Math.random()*.12;
  });
  signalEdges.forEach(edge=>{
@@ -278,7 +291,7 @@ function applyCoreSignal(signal={}){
   }
  });
  lastCoreSignal={targets:valid.slice(),intensity,source:signal.source||'manual'};
- $('#coreSignalTargets').textContent=(lastCoreSignal.source==='local-ai'?'Последний сигнал локального ИИ: ':'Последний сигнал: ')+(valid.length?valid.map(n=>'N'+n).join(', '):'нет выбранных узлов')+'. Сигнал удерживается до 8,5 секунды; соседние узлы получают ограниченную накопительную передачу, затем активность плавно затухает.';
+ $('#coreSignalTargets').textContent=(lastCoreSignal.source==='local-ai'?'Последний сигнал локального ИИ: ':'Последний сигнал: ')+(valid.length?valid.map(n=>'N'+n).join(', '):'нет выбранных узлов')+'. Сигнал удерживается до 10 секунд; соседние узлы получают ограниченную передачу без суммирования входящих рёбер, затем активность плавно затухает.';
  updateNetworkMetrics();
 }
 $('#stimulate').onclick=()=>{nodes.slice(0,16).forEach(n=>n.a=1);signalNodes.forEach((n,i)=>{if(i<14||Math.random()<.35)n.phase=signalClock+Math.random()*.25})};
@@ -423,7 +436,7 @@ function collectCoreDiagnostics(){
   gpu:{navigatorGpuPresent:!!navigator.gpu,webgpuFeature:!!(navigator.gpu&&navigator.gpu.requestAdapter),browserEngine:agentGpuBrowserContext(),adapterNullStreak:agentGpuNullStreak,adapterBlockedUntilReload:agentGpuAdapterBlocked,lastProbeAt:agentGpuLastProbeAt||null,lastProbeReason:String(agentGpuRecoveryReason||''),adapterProbe:'Новый GPU-запрос не выполняется при сборе отчёта; используются последние результаты, чтобы не перегружать GPU-процесс.'},
   selfModel:agentSelfModelSummary(),
   memory:{cycles:Number(agentMemory.cycles)||0,tasks:(agentMemory.tasks||[]).slice(-30),artifactCount:(agentMemory.artifacts||[]).length,signalHistory:(agentMemory.signalHistory||[]).slice(-12),recentLog:(agentMemory.log||[]).slice(0,40).map(item=>({title:item.title,detail:String(item.detail||'').slice(0,2200),at:item.at})),diagnosticErrors:agentDiagnosticErrors.slice(0,30)},
-  network:{nodeCount:signalNodes.length,edgeCount:signalEdges.length,meanActivity:Number(networkMean.toFixed(5)),activeNodes:signalNodes.filter(node=>(Number(node.a)||0)>=.1).length,propagation:{enabled:true,updates:networkPropagationCount,propagatedNodeEvents:networkPropagatedNodes},nodeActivity:signalNodes.map((node,id)=>({id,activity:Number((Number(node.a)||0).toFixed(4))})),lastSignal:lastCoreSignal,animation:{running:!!running,documentVisible:!document.hidden,frameCount:networkFrameCount,lastFrameAt:networkLastDrawAt?new Date(networkLastDrawAt).toISOString():null}},
+  network:{nodeCount:signalNodes.length,edgeCount:signalEdges.length,meanActivity:Number(networkMean.toFixed(5)),activeNodes:signalNodes.filter(node=>(Number(node.a)||0)>=.1).length,propagation:{enabled:true,updates:networkPropagationCount,propagatedNodeEvents:networkPropagatedNodes},activitySamples:networkActivitySamples.slice(-30),activityWindows:{last5s:getNetworkActivityWindow(5),last15s:getNetworkActivityWindow(15),last30s:getNetworkActivityWindow(30)},nodeActivity:signalNodes.map((node,id)=>({id,activity:Number((Number(node.a)||0).toFixed(4))})),lastSignal:lastCoreSignal,animation:{running:!!running,documentVisible:!document.hidden,frameCount:networkFrameCount,lastFrameAt:networkLastDrawAt?new Date(networkLastDrawAt).toISOString():null}},
   workshop:{artifactCount:(agentWorkshop.artifacts||[]).length,codeVersionCount:(agentWorkshop.codeVersions||[]).length,modelCount:(agentWorkshop.models||[]).length,lastModel:(agentWorkshop.models||[]).slice(-1).map(model=>({title:model.title,objects:(model.objects||[]).length,source:model.source}))[0]||null,lastDirection:agentWorkshop.lastDirection||null,lastCodeTitle:agentWorkshop.lastCodeTitle||null},
   storage:{keys:storage.keys,approxChars:storage.approxChars},
   performance:safe(()=>({memory:performance.memory?{usedJSHeapSize:performance.memory.usedJSHeapSize,totalJSHeapSize:performance.memory.totalJSHeapSize,jsHeapSizeLimit:performance.memory.jsHeapSizeLimit}:null}),null)
