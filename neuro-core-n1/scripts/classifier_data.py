@@ -11,8 +11,8 @@ def validate_class_coverage(examples, labels, minimum_per_class=2):
     labels = list(labels)
     if not labels or len(set(labels)) != len(labels):
         raise ValueError("labels must be a non-empty sequence of unique values")
-    if isinstance(minimum_per_class, bool) or not isinstance(minimum_per_class, int) or minimum_per_class < 2:
-        raise ValueError("minimum_per_class must be an integer >= 2")
+    if isinstance(minimum_per_class, bool) or not isinstance(minimum_per_class, int) or minimum_per_class < 1:
+        raise ValueError("minimum_per_class must be a positive integer")
     counts = Counter()
     for index, row in enumerate(examples):
         if not isinstance(row, dict):
