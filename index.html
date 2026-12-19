@@ -1774,8 +1774,20 @@ window.__nvStartAgent=async()=>{
   agentMemory.signalHistory.push({cycle:agentMemory.cycles+1,operationId:agentCurrentOperationId||null,targets:[...new Set(neuralSignal.targets)],proposedTargets:modelProposedTargets,appliedTargets:[...new Set(neuralSignal.targets)],controllerRotated,controllerTransform:controllerRotated?'diversity-rotation':'none',intensity:Number(neuralSignal.intensity),source:appliedSignalSource,modelSource:signalSource,modelAccepted:cycleSignalModelAccepted,meanBefore:meanBeforeSignal,meanActivity:meanAfterSignal,activityDelta,reason:String(neuralSignal.reason||'').slice(0,240),summary:String(plan.summary||'').slice(0,500),at:new Date().toISOString()});
   agentLog('Обратная связь NEURO CORE','Средняя активность: '+meanBeforeSignal.toFixed(3)+' → '+meanAfterSignal.toFixed(3)+' · изменение '+(activityDelta>=0?'+':'')+activityDelta.toFixed(3)+'.');
   agentMemory.signalHistory=agentMemory.signalHistory.slice(-30);
-  const taskQuality=agentPlanQuality(plan.tasks);tasks=taskQuality.ok&&!Number(plan.invalidTaskCount)?taskQuality.tasks:[];
-  if(!taskQuality.ok||Number(plan.invalidTaskCount)>0){cyclePlanningModelAccepted=false;agentLog('План отклонён семантическим контроллером',taskQuality.reason+' · некорректных пунктов: '+(Number(plan.invalidTaskCount)||0)+'. Модельный план целиком отклонён.');const fallbackTask={title:'Проверить устойчивость распространения сигнала',detail:'В изолированной копии повторить одинаковый сигнал три раза и записать среднюю активность через 5, 15 и 30 секунд для каждого прогона.',priority:'high',kind:'experiment',acceptance:'Три прогона завершены; для каждого сохранены три временные точки и разброс измерений.'};tasks=[normalizeAgentTask(fallbackTask)];}
+  let taskQuality=agentPlanQuality(plan.tasks);tasks=taskQuality.ok&&!Number(plan.invalidTaskCount)?taskQuality.tasks:[];
+  if(!taskQuality.ok||Number(plan.invalidTaskCount)>0){
+   cyclePlanningModelAccepted=false;agentLog('План отклонён семантическим контроллером',taskQuality.reason+' · некорректных пунктов: '+(Number(plan.invalidTaskCount)||0)+'. Модельный план целиком отклонён.');
+   if(!modelUnavailable){
+    try{
+     const repair=await createLocalCompletion({messages:[{role:'system',content:'Исправь план NEURO CORE. Верни только JSON с tasks: массив от 1 до 3 объектов. Каждый объект обязан иметь title не короче 18 символов, detail не короче 35 символов, priority high|normal|low, ровно один kind из analysis|experiment|code_module|3d_scene|project_plan и acceptance не короче 16 символов с измеримым условием. Запрещены пустые поля, перечни в kind, фразы «до N символов» и повторы.'},{role:'user',content:'Причина отклонения: '+taskQuality.reason+' Некорректных пунктов: '+(Number(plan.invalidTaskCount)||0)+'. Исправь этот план: '+JSON.stringify(plan.tasks||[]).slice(0,1800)+' Цель: '+String(goal).slice(0,220)}],temperature:0,max_tokens:320});
+     const repairedPlan=parseAgentPlan(repair.choices?.[0]?.message?.content||'');
+     const repairedQuality=repairedPlan?agentPlanQuality(repairedPlan.tasks):{ok:false,reason:'Ответ исправления не прошёл JSON-проверку.'};
+     if(repairedPlan&&repairedQuality.ok&&!Number(repairedPlan.invalidTaskCount)){plan={...plan,...repairedPlan};taskQuality=repairedQuality;tasks=repairedQuality.tasks;cyclePlanningModelAccepted=true;agentLog('План успешно исправлен','Одна ограниченная попытка исправления прошла семантическую проверку; приняты '+tasks.length+' задачи.');}
+     else agentLog('Исправление плана отклонено',repairedQuality.reason||'Некорректная структура после повторной генерации.');
+    }catch(repairError){agentLog('Повторное планирование недоступно',String(repairError&&repairError.message||repairError).slice(0,220));}
+   }
+   if(!tasks.length){const fallbackTask={title:'Проверить устойчивость распространения сигнала',detail:'В изолированной копии повторить одинаковый сигнал три раза и записать среднюю активность через 5, 15 и 30 секунд для каждого прогона.',priority:'high',kind:'experiment',acceptance:'Три прогона завершены; для каждого сохранены три временные точки и разброс измерений.'};tasks=[normalizeAgentTask(fallbackTask)];}
+  }
   cyclePlanningModelAccepted=Boolean(taskQuality.ok&&!Number(plan.invalidTaskCount)&&cyclePlanningModelAccepted);
   cycleNoveltyVerified=tasks.length>0&&tasks.some(isAgentTaskNovel);
   if(!cycleNoveltyVerified)agentLog('Новизна не подтверждена','План повторяет недавние задачи. Такой цикл не будет засчитан как полный успех; повторные задачи не добавляются в память.');
