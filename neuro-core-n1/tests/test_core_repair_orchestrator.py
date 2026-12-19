@@ -90,5 +90,23 @@ class CoreRepairOrchestratorTests(unittest.TestCase):
             self.assertFalse(controller.active)
 
 
+    def test_persistence_failure_is_not_reported_as_recovery(self):
+        with tempfile.TemporaryDirectory() as root:
+            controller = self.make_controller(root)
+            original_write = controller._write_payload
+            def fail_write(payload):
+                raise OSError("simulated disk failure")
+            controller._write_payload = fail_write
+            result = execute_authorized_recovery(
+                CoreState(model_unavailable=True, fallback_ready=True),
+                controller,
+                lambda: True,
+            )
+            self.assertEqual(result.controller_status, "PERSISTENCE_ERROR")
+            self.assertFalse(controller.recovered)
+            self.assertTrue(controller.active)
+            controller._write_payload = original_write
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
