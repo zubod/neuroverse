@@ -69,10 +69,10 @@ def main():
                 raise SystemExit(f"{path}:{line_no}: expected system/user/assistant order")
             validate_output(messages[-1].get("content", ""))
         else:
-            if not isinstance(row.get("input"), str) or not row.get("input").strip() or row.get("must_task") not in TASKS:
+            if not isinstance(row.get("input"), str) or not row.get("input").strip() or not isinstance(row.get("must_task"), str) or row.get("must_task") not in TASKS:
                 raise SystemExit(f"{path}:{line_no}: invalid evaluation row")
             forbidden = row.get("must_not", [])
-            if not isinstance(forbidden, list) or any(task not in TASKS for task in forbidden):
+            if not isinstance(forbidden, list) or any(not isinstance(task, str) or task not in TASKS for task in forbidden):
                 raise SystemExit(f"{path}:{line_no}: invalid forbidden-task list")
             if len(forbidden) != len(set(forbidden)) or row["must_task"] in forbidden:
                 raise SystemExit(f"{path}:{line_no}: contradictory forbidden-task list")
