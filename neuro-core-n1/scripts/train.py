@@ -22,10 +22,14 @@ def load_rows(path: Path):
             continue
         item = json.loads(line)
         messages = item.get("messages")
-        if not isinstance(messages, list) or len(messages) < 2:
-            raise ValueError(f"{path}:{line_no}: expected a messages array")
-        if messages[-1].get("role") != "assistant":
-            raise ValueError(f"{path}:{line_no}: final message must be assistant")
+        if not isinstance(messages, list) or len(messages) != 3:
+            raise ValueError(f"{path}:{line_no}: expected exactly system/user/assistant messages")
+        if any(not isinstance(message, dict) for message in messages):
+            raise ValueError(f"{path}:{line_no}: every message must be an object")
+        if [message.get("role") for message in messages] != ["system", "user", "assistant"]:
+            raise ValueError(f"{path}:{line_no}: expected system/user/assistant order")
+        if any(not isinstance(message.get("content"), str) or not message["content"].strip() for message in messages):
+            raise ValueError(f"{path}:{line_no}: message content must be non-empty text")
         rows.append({"messages": messages})
     if not rows:
         raise ValueError(f"No training examples found in {path}")
@@ -61,11 +65,11 @@ def encode_example(tokenizer, messages, max_length, end_token_id):
     answer_ids = answer_ids + [end_token_id]
 
     # Keep the end of the prompt and the complete answer whenever possible.
+    if not answer_ids:
+        raise ValueError("assistant target tokenized to an empty sequence")
     if len(answer_ids) >= max_length:
-        answer_ids = answer_ids[:max_length]
-        prompt_ids = []
-    else:
-        prompt_ids = prompt_ids[-(max_length - len(answer_ids)):]
+        raise ValueError("assistant target exceeds max_length; increase --max-length")
+    prompt_ids = prompt_ids[-(max_length - len(answer_ids)):]
 
     input_ids = prompt_ids + answer_ids
     labels = ([-100] * len(prompt_ids)) + answer_ids[:]
@@ -97,7 +101,12 @@ def main():
 
     tokenizer = AutoTokenizer.from_pretrained(args.model_id, use_fast=True)
     if tokenizer.pad_token is None:
-        tokenizer.pad_token = tokenizer.eos_token
+        if tokenizer.eos_token is not None:
+            tokenizer.pad_token = tokenizer.eos_token
+        elif tokenizer.unk_token is not None:
+            tokenizer.pad_token = tokenizer.unk_token
+        else:
+            raise ValueError("Tokenizer must define pad_token, eos_token, or unk_token")
     tokenizer.padding_side = "right"
     end_token_id = assistant_end_token_id(tokenizer)
 
