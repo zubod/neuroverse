@@ -218,7 +218,7 @@ function updateNetworkMetrics(){
  $('#coreActiveNeurons').textContent=String(active);
  $('#coreSignalIntensity').textContent=lastCoreSignal.source==='none'?'—':lastCoreSignal.intensity.toFixed(2);
 }
-let networkFrameId=0,networkFrameCount=0,networkLastDrawAt=0;
+let networkFrameId=0,networkFrameCount=0,networkLastDrawAt=0,networkDrawError='',networkWatchdogRestarts=0,networkLastWatchdogRestartAt=0;
 let networkPropagationFrame=0,networkPropagationCount=0,networkPropagatedNodes=0;
 let networkActivitySamples=[],networkLastActivitySampleAt=0;
 function sampleNetworkActivity(now=Date.now()){
@@ -252,7 +252,7 @@ function propagateNetworkActivity(){
  networkPropagationCount++;
  networkPropagatedNodes+=touched;
 }
-function scheduleNetworkFrame(){if(networkFrameId||document.hidden)return;networkFrameId=requestAnimationFrame(()=>{networkFrameId=0;drawNet();});}
+function scheduleNetworkFrame(){if(networkFrameId||document.hidden)return;networkFrameId=requestAnimationFrame(()=>{networkFrameId=0;try{drawNet();networkDrawError='';}catch(error){networkDrawError=String(error&&error.message||error).slice(0,300);if(typeof agentLog==='function')agentLog('Ошибка кадра нейросети','Цикл отрисовки остановлен: '+networkDrawError);if(!document.hidden&&running)setTimeout(scheduleNetworkFrame,1000);}});}
 function drawNet(){
  networkFrameCount++;networkLastDrawAt=Date.now();
  // Продвигаем внутренние часы только во время работы сети: без этого частицы на связях остаются неподвижными.
@@ -271,7 +271,8 @@ function drawNet(){
  scheduleNetworkFrame();
 }
 drawNet();
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){networkFrameId=0;drawNet();}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){networkFrameId=0;drawNet();networkLastDrawAt=Date.now();}});
+setInterval(()=>{if(document.hidden||!running)return;const age=networkLastDrawAt?Date.now()-networkLastDrawAt:Infinity;if(age>5000&&Date.now()-networkLastWatchdogRestartAt>30000){networkLastWatchdogRestartAt=Date.now();networkWatchdogRestarts++;networkFrameId=0;try{drawNet();networkDrawError='';if(typeof agentLog==='function')agentLog('Анимация нейросети восстановлена','Watchdog обнаружил устаревший кадр ('+Math.round(age)+' мс) и выполнил ограниченный перезапуск №'+networkWatchdogRestarts+'.');}catch(error){networkDrawError=String(error&&error.message||error).slice(0,300);if(typeof agentLog==='function')agentLog('Watchdog не смог восстановить анимацию',networkDrawError);}}},2500);
 window.addEventListener('resize',()=>{if(!document.hidden)drawNet();});
 function applyCoreSignal(signal={}){
  const targets=Array.isArray(signal.targets)?signal.targets:[];
@@ -289,7 +290,7 @@ function applyCoreSignal(signal={}){
    edge.aiPhase=signalClock+Math.random()*.18;
   }
  });
- lastCoreSignal={targets:valid.slice(),intensity,source:signal.source||'manual'};
+ lastCoreSignal={targets:valid.slice(),proposedTargets:Array.isArray(signal.proposedTargets)?signal.proposedTargets.slice():valid.slice(),intensity,source:signal.source||'manual',controllerRotated:!!signal.controllerRotated,appliedAt:new Date().toISOString()};
  $('#coreSignalTargets').textContent=(lastCoreSignal.source==='local-ai'?'Последний сигнал локального ИИ: ':'Последний сигнал: ')+(valid.length?valid.map(n=>'N'+n).join(', '):'нет выбранных узлов')+'. Целевой импульс удерживается до 4.5 секунд; передача соседям ограничена, затем активность затухает.';
  updateNetworkMetrics();
 }
@@ -353,11 +354,11 @@ function recordAgentCycleOutcome(cycleCompleted,codeGenerationCompleted,signalMo
  else if(outcome==='partial'){model.partialCycles=(Number(model.partialCycles)||0)+1;model.consecutiveFailures=0;model.consecutivePartialCycles++;}
  else{model.failedCycles=(Number(model.failedCycles)||0)+1;model.consecutiveFailures=(Number(model.consecutiveFailures)||0)+1;model.consecutivePartialCycles=0;}
  const learn=(key,passed)=>{const bucket=model.capabilityEvidence[key]||(model.capabilityEvidence[key]={passed:0,failed:0});bucket[passed?'passed':'failed']=(Number(bucket[passed?'passed':'failed'])||0)+1;const trials=bucket.passed+bucket.failed;model.capabilities[key]=Number(((bucket.passed+1)/(trials+2)).toFixed(4));};
- if(evidence.planningMeasured)learn('planning',Boolean(planningModelAccepted&&evidence.noveltyVerified));
- if(evidence.codeMeasured)learn('codeValidation',Boolean(codeGenerationCompleted&&evidence.acceptanceVerified));
- if(evidence.feedbackMeasured)learn('feedbackUse',Boolean(evidence.feedbackUseful));
+ if(evidence.planningMeasured)learn('planning',Boolean(planningModelAccepted&&evidence.planQualityVerified&&evidence.noveltyVerified));
+ if(evidence.codeMeasured&&evidence.codeTestPassed===true)learn('codeValidation',Boolean(evidence.acceptanceVerified&&evidence.codeTestPassed));
+ if(evidence.feedbackMeasured&&evidence.feedbackEvidenceAvailable)learn('feedbackUse',Boolean(evidence.feedbackUseful&&evidence.feedbackApplied));
  model.lastOutcome=outcome;model.lastFailureClass=agentFailureClass(reason);
- model.recentOutcomes.push({outcome,reason:String(reason||'').slice(0,180),failureClass:model.lastFailureClass,planningModelAccepted:!!planningModelAccepted,signalModelAccepted:!!signalModelAccepted,codeGenerationCompleted:!!codeGenerationCompleted,noveltyVerified:!!evidence.noveltyVerified,acceptanceVerified:!!evidence.acceptanceVerified,feedbackMeasured:!!evidence.feedbackMeasured,at:new Date().toISOString(),cycle:model.observedCycles});
+ model.recentOutcomes.push({outcome,reason:String(reason||'').slice(0,180),failureClass:model.lastFailureClass,planningModelAccepted:!!planningModelAccepted,signalModelAccepted:!!signalModelAccepted,codeGenerationCompleted:!!codeGenerationCompleted,noveltyVerified:!!evidence.noveltyVerified,acceptanceVerified:!!evidence.acceptanceVerified,feedbackMeasured:!!evidence.feedbackMeasured,feedbackApplied:!!evidence.feedbackApplied,codeTestPassed:!!evidence.codeTestPassed,planQualityVerified:!!evidence.planQualityVerified,at:new Date().toISOString(),cycle:model.observedCycles});
  model.recentOutcomes=model.recentOutcomes.slice(-20);saveAgentMemory();
  agentLog('Самооценка автономного цикла','Исход: '+outcome+' · полных успехов: '+model.successfulCycles+'/'+model.observedCycles+' · жёстких сбоев подряд: '+model.consecutiveFailures+' · частичных циклов подряд: '+model.consecutivePartialCycles+'. '+(reason?'Причина: '+String(reason).slice(0,120):''));
 }
@@ -421,6 +422,7 @@ function collectCoreDiagnostics(){
   return {keys,approxChars:chars};
  },{keys:[],approxChars:null});
  const networkMean=signalNodes.reduce((sum,node)=>sum+(Number(node.a)||0),0)/Math.max(1,signalNodes.length);
+ const networkFrameAgeMs=networkLastDrawAt?Math.max(0,Date.now()-networkLastDrawAt):null,activitySampleAt=networkActivitySamples.length?networkActivitySamples[networkActivitySamples.length-1].at:null,activitySampleAgeMs=activitySampleAt?Math.max(0,Date.now()-Date.parse(activitySampleAt)):null;
  const auto=safe(()=>agentAutoSession?{
   status:agentAutoSession.status,stage:agentAutoSession.stage,
   completedCycles:Number(agentAutoSession.completedCycles)||0,
@@ -429,15 +431,15 @@ function collectCoreDiagnostics(){
   lastError:String(agentAutoSession.lastError||'').slice(0,700)
  }:null,null);
  return {
-  reportVersion:1,generatedAt:new Date().toISOString(),
+  reportVersion:2,generatedAt:new Date().toISOString(),
   app:{title:document.title,url:location.origin+location.pathname,visibility:document.visibilityState,secureContext:!!window.isSecureContext},
   device:{userAgent:navigator.userAgent,platform:navigator.platform||'',language:navigator.language||'',languages:navigator.languages||[],online:navigator.onLine,hardwareConcurrency:navigator.hardwareConcurrency||null,deviceMemory:navigator.deviceMemory||null,viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio||1}},
   runtime:{webllm:'@mlc-ai/web-llm@0.2.89',model:'Qwen2.5-0.5B-Instruct-q4f16_1-MLC',enginePresent:!!agentEngine,enginePromisePending:!!agentEnginePromise,modelRecoveryRequired:!!agentModelRecoveryRequired,modelRecoveryReason:String(agentModelRecoveryReason||''),gpuCooldownRemainingMs:Math.max(0,agentGpuRecoveryUntil-Date.now()),gpuRecoveryReason:String(agentGpuRecoveryReason||''),busy:!!agentBusy,paused:!!agentPaused,autonomous:!!agentAutonomous,currentStage:String(agentCurrentStage||''),autoSession:auto,completionRequests:Number(agentCycleCompletionCount)||0},
   gpu:{navigatorGpuPresent:!!navigator.gpu,webgpuFeature:!!(navigator.gpu&&navigator.gpu.requestAdapter),browserEngine:agentGpuBrowserContext(),adapterNullStreak:agentGpuNullStreak,adapterBlockedUntilReload:agentGpuAdapterBlocked,lastProbeAt:agentGpuLastProbeAt||null,lastProbeReason:String(agentGpuRecoveryReason||''),adapterProbe:'Новый GPU-запрос не выполняется при сборе отчёта. Последняя ограниченная серия: '+(agentGpuLastProbeDetails.length?agentGpuLastProbeDetails.join(' | '):'адаптер успешно получен или проб ещё не было')},
   selfModel:agentSelfModelSummary(),
   memory:{cycles:Number(agentMemory.cycles)||0,tasks:(agentMemory.tasks||[]).slice(-30),artifactCount:(agentMemory.artifacts||[]).length,signalHistory:(agentMemory.signalHistory||[]).slice(-12),recentLog:(agentMemory.log||[]).slice(0,40).map(item=>({title:item.title,detail:String(item.detail||'').slice(0,2200),at:item.at})),diagnosticErrors:agentDiagnosticErrors.slice(0,30)},
-  network:{nodeCount:signalNodes.length,edgeCount:signalEdges.length,meanActivity:Number(networkMean.toFixed(5)),activeNodes:signalNodes.filter(node=>(Number(node.a)||0)>=.1).length,propagation:{enabled:true,updates:networkPropagationCount,propagatedNodeEvents:networkPropagatedNodes},activitySamples:networkActivitySamples.slice(-30),activityWindows:{last5s:getNetworkActivityWindow(5),last15s:getNetworkActivityWindow(15),last30s:getNetworkActivityWindow(30)},nodeActivity:signalNodes.map((node,id)=>({id,activity:Number((Number(node.a)||0).toFixed(4))})),lastSignal:lastCoreSignal,animation:{running:!!running,documentVisible:!document.hidden,frameCount:networkFrameCount,lastFrameAt:networkLastDrawAt?new Date(networkLastDrawAt).toISOString():null}},
-  workshop:{artifactCount:(agentWorkshop.artifacts||[]).length,codeVersionCount:(agentWorkshop.codeVersions||[]).length,modelCount:(agentWorkshop.models||[]).length,lastModel:(agentWorkshop.models||[]).slice(-1).map(model=>({title:model.title,objects:(model.objects||[]).length,source:model.source}))[0]||null,lastDirection:agentWorkshop.lastDirection||null,lastCodeTitle:agentWorkshop.lastCodeTitle||null},
+  network:{nodeCount:signalNodes.length,edgeCount:signalEdges.length,meanActivity:Number(networkMean.toFixed(5)),activeNodes:signalNodes.filter(node=>(Number(node.a)||0)>=.1).length,propagation:{enabled:true,updates:networkPropagationCount,propagatedNodeEvents:networkPropagatedNodes},activitySamples:networkActivitySamples.slice(-30),activityWindows:{last5s:getNetworkActivityWindow(5),last15s:getNetworkActivityWindow(15),last30s:getNetworkActivityWindow(30)},nodeActivity:signalNodes.map((node,id)=>({id,activity:Number((Number(node.a)||0).toFixed(4))})),lastSignal:lastCoreSignal,animation:{running:!!running,documentVisible:!document.hidden,frameCount:networkFrameCount,lastFrameAt:networkLastDrawAt?new Date(networkLastDrawAt).toISOString():null,frameAgeMs:networkFrameAgeMs,stalled:!document.hidden&&!!running&&(networkFrameAgeMs===null||networkFrameAgeMs>5000),watchdogRestarts:networkWatchdogRestarts,lastDrawError:networkDrawError,activitySampleAt,activitySampleAgeMs,activityTelemetryStale:activitySampleAgeMs===null||activitySampleAgeMs>5000}},
+  workshop:{artifactCount:(agentWorkshop.artifacts||[]).length,sharedArtifactCount:(agentWorkshop.artifacts||[]).filter(x=>x.id&&(agentMemory.artifacts||[]).some(y=>y.id===x.id)).length,workshopOnlyArtifactCount:(agentWorkshop.artifacts||[]).filter(x=>!x.id||!(agentMemory.artifacts||[]).some(y=>y.id===x.id)).length,memoryArtifactCount:(agentMemory.artifacts||[]).length,codeVersionCount:(agentWorkshop.codeVersions||[]).length,modelCount:(agentWorkshop.models||[]).length,lastModel:(agentWorkshop.models||[]).slice(-1).map(model=>({title:model.title,objects:(model.objects||[]).length,source:model.source}))[0]||null,lastDirection:agentWorkshop.lastDirection||null,lastCodeTitle:agentWorkshop.lastCodeTitle||null},
   storage:{keys:storage.keys,approxChars:storage.approxChars},
   performance:safe(()=>({memory:performance.memory?{usedJSHeapSize:performance.memory.usedJSHeapSize,totalJSHeapSize:performance.memory.totalJSHeapSize,jsHeapSizeLimit:performance.memory.jsHeapSizeLimit}:null}),null)
  };
@@ -861,7 +863,7 @@ $('#labRun').onclick=async()=>{
 renderLabHistory();
 
 function chooseWorkshopDirection(goal,plan,memoryBrief){
- const allow3D=Boolean(plan&&plan.next_action&&plan.next_action.type==='3d_scene'&&(plan.tasks||[]).some(t=>['3d_scene','3d'].includes(String(t.kind||'').toLowerCase())));
+ const allow3D=Boolean(plan&&plan.next_action&&plan.next_action.type==='3d_scene'&&(plan.tasks||[]).some(t=>{const kind=String(t.kind||'').toLowerCase(),text=[t.title,t.detail,t.acceptance].join(' ').toLowerCase();return ['3d_scene','3d'].includes(kind)&&/(\b3d\b|трехмер|трёхмер|геометр|меш\b|mesh|полигон|рендеринг 3d|3d-модел)/i.test(text)&&String(t.acceptance||'').trim().length>=12;}));
  const directions=[
   ...(allow3D?[{name:'3D-моделирование',terms:['3d','модель','геометр','меш','сетка','вершин','полигон','сцен','рендер','анимац','объект','визуализац']}]:[]),
   {name:'Разработка программ',terms:['код','программ','функц','ошибк','тест','javascript','алгоритм','интерфейс','модул','производительн','отлад']},
@@ -1071,7 +1073,7 @@ async function generateAutonomousWorkshopCode(goal,plan,memoryBrief,options={}){
  agentWorkshop.directionHistory.push({direction,title,at:now,testStatus:'passed'});
  agentWorkshop.directionHistory=agentWorkshop.directionHistory.slice(-20);
  agentWorkshop.artifacts=Array.isArray(agentWorkshop.artifacts)?agentWorkshop.artifacts:[];
- agentWorkshop.artifacts.push({title,direction,content:(accepted.source==='deterministic-fallback'?'Детерминированный резервный каркас; модель не предоставила пригодную рекомендацию.':'Рекомендация создана локальной моделью; исполняемая структура собрана приложением из проверенного шаблона.')+' Изолированные функциональные тесты пройдены. Код сохранён в Мастерской; основное приложение не изменялось.\n\n'+code,at:new Date().toLocaleString('ru-RU')});
+ agentWorkshop.artifacts.push({id:agentArtifactFingerprint(title,code),title,direction,content:(accepted.source==='deterministic-fallback'?'Детерминированный резервный каркас; модель не предоставила пригодную рекомендацию.':'Рекомендация создана локальной моделью; исполняемая структура собрана приложением из проверенного шаблона.')+' Изолированные функциональные тесты пройдены. Код сохранён в Мастерской; основное приложение не изменялось.\n\n'+code,at:new Date().toLocaleString('ru-RU')});
  agentWorkshop.artifacts=agentWorkshop.artifacts.slice(-60);
  saveAgentWorkshop();renderAgentWorkshop();
  $('#labStatus').textContent='Автономный модуль прошёл изолированные функциональные тесты и сохранён в Мастерской. Публикация в GitHub не выполнялась.';
@@ -1529,6 +1531,8 @@ function isResumableAgentAutoSession(session){return Boolean(session&&session.ve
 function agentTaskTokens(value){return String(value||'').toLocaleLowerCase('ru-RU').replace(/ё/g,'е').split(/[^a-zа-я0-9]+/i).filter(w=>w.length>3&&!['проверить','разработать','составить','исследовать','улучшить','создать','план','результаты','возможные','решения','задача','система'].includes(w));}
 function agentTaskSimilarity(a,b){const aa=new Set(agentTaskTokens(a)),bb=new Set(agentTaskTokens(b));if(!aa.size||!bb.size)return 0;let overlap=0;aa.forEach(w=>{if(bb.has(w))overlap++;});return overlap/Math.max(1,aa.size+bb.size-overlap);}
 function isAgentTaskNovel(task){const candidate=String(task&&task.title||'')+' '+String(task&&task.detail||'');return !(agentMemory.tasks||[]).slice(-40).some(old=>agentTaskSimilarity(candidate,String(old.title||'')+' '+String(old.detail||''))>=.78);}
+function agentArtifactFingerprint(title,content){const normalized=String(title||'').toLocaleLowerCase('ru-RU').replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/gi,' ').trim()+'|'+String(content||'').toLocaleLowerCase('ru-RU').replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/gi,' ').trim();let hash=2166136261;for(let i=0;i<normalized.length;i++){hash^=normalized.charCodeAt(i);hash=Math.imul(hash,16777619);}return 'core-artifact-'+(hash>>>0).toString(16);}
+function isAgentArtifactUsable(title,content){const t=String(title||'').trim(),c=String(content||'').trim();if(t.length<15||c.length<80||/^(результат|заметка|артефакт|до 70 символов|текстовый план)$/i.test(t)||/^(до 70 символов|до 240 символов|[.\s-]*)$/i.test(c))return false;return new Set(c.toLocaleLowerCase('ru-RU').split(/[^a-zа-я0-9]+/i).filter(w=>w.length>3)).size>=8;}
 function isAgentArtifactNovel(title,content){
  const normalize=value=>String(value||'').toLocaleLowerCase('ru-RU').replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/gi,' ').trim();
  const key=normalize(title),body=normalize(content);
@@ -1613,7 +1617,7 @@ window.__nvStartAgent=async()=>{
   const noveltyBrief={recentTitles:agentMemory.tasks.slice(-12).map(t=>String(t.title||'').slice(0,90)),recentDirections:(agentWorkshop.directionHistory||[]).slice(-6).map(x=>x.direction),recentMethods:agentMemory.artifacts.slice(-5).map(x=>String(x.title||'').slice(0,70)),weakest:agentWeakestCapability()};
   const agentMessages=[
    {role:'system',content:'Ты — автономный планировщик NEUROVERSE. Сам выбери одну наиболее полезную цель по телеметрии, памяти и слабейшей способности. Отличай факт от гипотезы. Ищи необычный, но безопасный и проверяемый подход; не повторяй недавние задачи. Предпочитай маленький эксперимент с измеримым критерием. Выбери тип действия: 3d_scene, code_module, analysis, experiment или project_plan. 3D выбирай только при реальной необходимости. Верни только компактный JSON по схеме: {"summary":"до 160 символов","tasks":[{"title":"до 90 символов","detail":"до 180 символов","priority":"high|normal|low","kind":"исследование|эксперимент|код|3d|план","acceptance":"до 100 символов"}],"artifact_title":"до 70 символов","artifact_content":"до 240 символов","next_action":{"type":"3d_scene|code_module|analysis|experiment|project_plan","title":"до 70 символов","reason":"до 100 символов","acceptance":"до 100 символов"}}. Не добавляй других ключей, Markdown или текст вне JSON. Не утверждай, что обучаешь веса или обладаешь сознанием.'},
-   {role:'user',content:'Текущая цель: '+String(goal).slice(0,260)+'\nТелеметрия: '+JSON.stringify({mean:Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(2)),active:signalNodes.filter(n=>n.a>.15).length,cycles,edges:signalEdges.length})+'\nПамять: '+JSON.stringify({pending:memoryBrief.pendingTasks.slice(0,2),recent:noveltyBrief.recentTitles.slice(-4),weakest:noveltyBrief.weakest})+'\nВыбери один следующий шаг, один-два задания и краткий результат. Не перечисляй альтернативы.'}
+   {role:'user',content:'Текущая цель: '+String(goal).slice(0,260)+'\nТелеметрия: '+JSON.stringify({mean:Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(2)),active:signalNodes.filter(n=>n.a>.15).length,cycles,edges:signalEdges.length})+'\nПамять: '+JSON.stringify({pending:memoryBrief.pendingTasks.slice(0,2),recent:noveltyBrief.recentTitles.slice(-4),weakest:noveltyBrief.weakest,previousOutcome:agentMemory.selfModel.recentOutcomes.slice(-1).map(x=>({outcome:x.outcome,reason:x.reason,at:x.at})),previousSignal:memoryBrief.recentSignals.slice(-1),previousArtifact:memoryBrief.recentArtifacts.slice(-1)})+'\nОбязательно учти предыдущий исход и сигнал, если они есть. Назови в summary или detail, какой конкретно факт прошлого цикла повлиял на выбор. Если прошлые данные не меняют решение, прямо укажи это. Выбери один следующий шаг, один-два задания и краткий результат. Не перечисляй альтернативы.'}
   ];
   agentLog('Размер контекста модели','План: '+agentMessages.reduce((sum,m)=>sum+String(m.content||'').length,0)+' символов; лимит ответа 420 токенов.');
   let raw='',plan=null;
@@ -1722,22 +1726,29 @@ window.__nvStartAgent=async()=>{
    signalSource='local-telemetry-fallback';
    agentLog('Резервный сигнал сформирован','Ответ модели не прошёл строгую проверку. Сформирован локальный сигнал по телеметрии; исходный ответ не использован.');
   }
-  const previousTargets=(agentMemory.signalHistory||[]).slice(-3).map(x=>x.targets||[]);
-  const recentOverlap=previousTargets.length?previousTargets.filter(list=>list.length&&signalObject.targets.filter(id=>list.includes(id)).length>=Math.min(3,signalObject.targets.length)).length:0;
-  if(recentOverlap>=2){const rotated=selectDiverseSignalTargets();agentLog('Ротация нейронных целей','Модель повторила недавний набор узлов. Контроллер разнообразия заменил его на '+rotated.join(', ')+'.');signalObject.targets=rotated;}
+  const modelProposedTargets=[...signalObject.targets];let controllerRotated=false;
+  const previousTargets=(agentMemory.signalHistory||[]).slice(-3).map(x=>x.appliedTargets||x.targets||[]);
+  const recentOverlap=previousTargets.length?previousTargets.filter(list=>list.length&&modelProposedTargets.filter(id=>list.includes(id)).length>=Math.min(3,modelProposedTargets.length)).length:0;
+  if(recentOverlap>=2){const rotated=selectDiverseSignalTargets();agentLog('Ротация нейронных целей','Модель повторила недавний набор узлов. Контроллер разнообразия заменил его на '+rotated.join(', ')+'.');signalObject.targets=rotated;controllerRotated=true;}
   signalObject.intensity=Number(Math.max(.28,Math.min(.62,Number(signalObject.intensity)||.48)).toFixed(2));
   signalObject.reason=String(signalObject.reason||'Цели выбраны локальной моделью по текущей телеметрии; пояснение сформировано приложением.');
   cycleSignalModelAccepted=signalSource==='local-ai';
   plan.neural_signal=signalObject;
   const neuralSignal=plan.neural_signal;
+  const appliedSignalSource=controllerRotated?(signalSource==='local-ai'?'local-ai+controller-rotation':'local-telemetry-fallback+controller-rotation'):signalSource;
   const meanBeforeSignal=Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(3));
-  applyCoreSignal({...neuralSignal,source:signalSource});
+  applyCoreSignal({...neuralSignal,source:appliedSignalSource,proposedTargets:modelProposedTargets,controllerRotated});
   agentLog(signalSource==='local-ai'?'Сигнал ИИ принят и применён':'Резервный сигнал применён', 'Узлы: '+neuralSignal.targets.join(', ')+' · интенсивность: '+Number(neuralSignal.intensity).toFixed(2)+' · источник: '+(signalSource==='local-ai'?'локальная модель':'локальная телеметрия'));
   const meanAfterSignal=Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(3));
   const activityDelta=Number((meanAfterSignal-meanBeforeSignal).toFixed(3));
-  cycleFeedbackMeasured=Number.isFinite(meanBeforeSignal)&&Number.isFinite(meanAfterSignal);
-  cycleFeedbackUseful=cycleFeedbackMeasured&&Math.abs(activityDelta)>=.001;
-  agentMemory.signalHistory.push({cycle:agentMemory.cycles+1,targets:[...new Set(neuralSignal.targets)],intensity:Number(neuralSignal.intensity),source:signalSource,modelAccepted:cycleSignalModelAccepted,meanBefore:meanBeforeSignal,meanActivity:meanAfterSignal,activityDelta,reason:String(neuralSignal.reason||'').slice(0,240),summary:String(plan.summary||'').slice(0,500),at:new Date().toISOString()});
+  const priorEvidenceAvailable=agentMemory.signalHistory.length>0||agentMemory.selfModel.recentOutcomes.length>0;
+  const planEvidenceText=[plan.summary,...tasks.map(t=>String(t.detail||'')+' '+String(t.acceptance||''))].join(' ').toLocaleLowerCase('ru-RU');
+  const explicitlyUsesPriorEvidence=/(предыдущ|прошл|истори|ранее|прошлом цикле|предыдущего цикла|предыдущий сигнал|ошибк|отказ|телеметр)/i.test(planEvidenceText);
+  cycleFeedbackMeasured=priorEvidenceAvailable&&Number.isFinite(meanBeforeSignal)&&Number.isFinite(meanAfterSignal);
+  cycleFeedbackUseful=cycleFeedbackMeasured&&explicitlyUsesPriorEvidence;
+  if(cycleFeedbackUseful)agentLog('Использование обратной связи подтверждено','План явно ссылается на предыдущие результаты или телеметрию; амплитуда текущего сигнала не используется как доказательство обучения.');
+  agentMemory.signalHistory.push({cycle:agentMemory.cycles+1,targets:[...new Set(neuralSignal.targets)],proposedTargets:modelProposedTargets,appliedTargets:[...new Set(neuralSignal.targets)],controllerRotated,controllerTransform:controllerRotated?'diversity-rotation':'none',intensity:Number(neuralSignal.intensity),source:appliedSignalSource,modelSource:signalSource,modelAccepted:cycleSignalModelAccepted,meanBefore:meanBeforeSignal,meanActivity:meanAfterSignal,activityDelta,reason:String(neuralSignal.reason||'').slice(0,240),summary:String(plan.summary||'').slice(0,500),at:new Date().toISOString()});
+  });
   agentLog('Обратная связь NEURO CORE','Средняя активность: '+meanBeforeSignal.toFixed(3)+' → '+meanAfterSignal.toFixed(3)+' · изменение '+(activityDelta>=0?'+':'')+activityDelta.toFixed(3)+'.');
   agentMemory.signalHistory=agentMemory.signalHistory.slice(-30);
   const tasks=Array.isArray(plan.tasks)?plan.tasks.slice(0,3):[];
@@ -1769,14 +1780,15 @@ window.__nvStartAgent=async()=>{
   }
   const artifactTitle=String(plan.artifact_title||'Результат NEURO CORE').slice(0,180);
   const artifactContent=String(plan.artifact_content||plan.summary||'').slice(0,12000);
-  const artifactNovel=isAgentArtifactNovel(artifactTitle,artifactContent);
+  const artifactUsable=isAgentArtifactUsable(artifactTitle,artifactContent);
+  const artifactNovel=artifactUsable&&isAgentArtifactNovel(artifactTitle,artifactContent);
+  if(!artifactUsable)agentLog('Слабый артефакт отклонён','Заголовок или содержимое слишком короткие, шаблонные либо не содержат достаточного смыслового материала; пустой результат не сохраняется.');
   cycleNoveltyVerified=cycleNoveltyVerified&&artifactNovel;
   if(!artifactNovel)agentLog('Артефакт-дубликат не сохранён','Содержимое или заголовок совпадает с ранее сохранённым результатом. Новым достижением он не считается.');
   if(direction!=='3D-моделирование'&&artifactNovel){
-   agentWorkshop.artifacts=agentWorkshop.artifacts||[];
-   agentWorkshop.artifacts.push({title:artifactTitle.slice(0,120),direction,content:artifactContent.slice(0,6000),at:new Date().toLocaleString('ru-RU')});
-   agentWorkshop.artifacts=agentWorkshop.artifacts.slice(-60);saveAgentWorkshop();renderAgentWorkshop();
-   agentLog('Результат сохранён в Мастерской',direction+' · '+artifactTitle.slice(0,100));
+   const artifactId=agentArtifactFingerprint(artifactTitle,artifactContent),createdAt=new Date().toISOString(),sharedArtifact={id:artifactId,kind:'note',title:artifactTitle.slice(0,120),direction,content:artifactContent.slice(0,6000),at:new Date().toLocaleString('ru-RU'),createdAt};
+   agentWorkshop.artifacts=agentWorkshop.artifacts||[];agentMemory.artifacts=agentMemory.artifacts||[];agentWorkshop.artifacts=agentWorkshop.artifacts.filter(x=>x.id!==artifactId);agentMemory.artifacts=agentMemory.artifacts.filter(x=>x.id!==artifactId);agentWorkshop.artifacts.push(sharedArtifact);agentMemory.artifacts.push(sharedArtifact);
+   agentWorkshop.artifacts=agentWorkshop.artifacts.slice(-60);agentMemory.artifacts=agentMemory.artifacts.slice(-40);saveAgentWorkshop();renderAgentWorkshop();agentLog('Результат сохранён в обеих системах памяти',direction+' · '+artifactTitle.slice(0,100)+' · '+artifactId);
   }
   const createdTaskTitles=[];
   tasks.forEach(t=>{
@@ -1786,10 +1798,7 @@ window.__nvStartAgent=async()=>{
     createdTaskTitles.push(title);
    }else if(title)agentLog('Повтор или общая задача пропущена',title);
   });
-  if((plan.artifact_content||plan.summary)&&artifactNovel){
-   agentMemory.artifacts.push({kind:'note',title:artifactTitle,content:artifactContent,createdAt:new Date().toISOString()});
-   agentMemory.artifacts=agentMemory.artifacts.slice(-40);
-  }
+  // Основной аналитический артефакт уже записан в обе системы под одним fingerprint/id.
   agentMemory.tasks=agentMemory.tasks.slice(-80);
   agentMemory.cycles=(agentMemory.cycles||0)+1;
   saveAgentMemory();
@@ -1820,7 +1829,7 @@ window.__nvStartAgent=async()=>{
   setAgentStatus(err.message||'Не удалось запустить локальную модель.');
   agentLog('Цикл остановлен',err.message||'Неизвестная ошибка');
  }finally{
-  recordAgentCycleOutcome(cycleCompleted,codeGenerationCompleted,cycleSignalModelAccepted,cycleFailureReason||(!cycleSignalModelAccepted?'Сигнал локальной модели не прошёл проверку; применён резервный сигнал.':''),cyclePlanningModelAccepted,{noveltyVerified:cycleNoveltyVerified,acceptanceVerified:codeGenerationCompleted,feedbackMeasured:cycleFeedbackMeasured,feedbackUseful:cycleFeedbackUseful,planningMeasured:true,codeMeasured:true});
+  recordAgentCycleOutcome(cycleCompleted,codeGenerationCompleted,cycleSignalModelAccepted,cycleFailureReason||(!cycleSignalModelAccepted?'Сигнал локальной модели не прошёл проверку; применён резервный сигнал.':''),cyclePlanningModelAccepted,{noveltyVerified:cycleNoveltyVerified,acceptanceVerified:codeGenerationCompleted,codeTestPassed:codeGenerationCompleted,feedbackMeasured:cycleFeedbackMeasured,feedbackEvidenceAvailable:cycleFeedbackMeasured,feedbackUseful:cycleFeedbackUseful,feedbackApplied:cycleFeedbackUseful,planQualityVerified:Array.isArray(tasks)&&tasks.length>0&&tasks.every(t=>String(t.title||'').trim().length>=18&&String(t.detail||'').trim().length>=35&&String(t.acceptance||'').trim().length>=12),planningMeasured:true,codeMeasured:codeGenerationCompleted});
   if(agentAutoSession&&cycleCompleted){agentAutoSession.completedCycles=Math.min(AGENT_AUTO_MAX_CYCLES,(Number(agentAutoSession.completedCycles)||0)+1);agentAutoSession.status=agentAutoSession.completedCycles>=AGENT_AUTO_MAX_CYCLES?'completed':'running';agentAutoSession.stage='между циклами';agentAutoSession.lastError='';agentAutoCycles=agentAutoSession.completedCycles;saveAgentAutoSession();}
   agentBusy=false;const unifiedStartControl=$('#agentStart');if(unifiedStartControl){unifiedStartControl.disabled=false;unifiedStartControl.blur();}const labRunControl=$('#labRun');if(labRunControl)labRunControl.disabled=false;renderAgentMemory();
   if(agentAutonomous&&!agentPaused&&cycleCompleted){
