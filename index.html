@@ -218,6 +218,25 @@ function updateNetworkMetrics(){
  $('#coreSignalIntensity').textContent=lastCoreSignal.source==='none'?'—':lastCoreSignal.intensity.toFixed(2);
 }
 let networkFrameId=0,networkFrameCount=0,networkLastDrawAt=0;
+let networkPropagationFrame=0,networkPropagationCount=0,networkPropagatedNodes=0;
+function propagateNetworkActivity(){
+ const before=signalNodes.map(node=>Math.max(0,Number(node.a)||0));
+ const next=before.slice();
+ const now=Date.now();
+ let touched=0;
+ signalEdges.forEach(edge=>{
+  const source=before[edge.a]||0;
+  if(source<.015)return;
+  const weight=Math.max(.08,Math.min(1,Number(edge.w)||.3));
+  const transfer=Math.min(1,source*(.32+weight*.42));
+  if(transfer>next[edge.b]+.002){next[edge.b]=transfer;touched++;edge.aiStrength=Math.max(Number(edge.aiStrength)||0,Math.min(1,transfer));edge.aiPhase=signalClock+Math.random()*.12;}
+ });
+ next.forEach((value,index)=>{
+  if(value>signalNodes[index].a+.002){signalNodes[index].a=value;signalNodes[index].aiHoldUntil=Math.max(Number(signalNodes[index].aiHoldUntil)||0,now+900);}
+ });
+ networkPropagationCount++;
+ networkPropagatedNodes+=touched;
+}
 function scheduleNetworkFrame(){if(networkFrameId||document.hidden)return;networkFrameId=requestAnimationFrame(()=>{networkFrameId=0;drawNet();});}
 function drawNet(){
  networkFrameCount++;networkLastDrawAt=Date.now();
@@ -231,6 +250,7 @@ function drawNet(){
   if(running){let t=(signalClock*e.speed+e.phase)%1,px=ax+(bx-ax)*t,py=ay+(by-ay)*t,g=ctx.createRadialGradient(px,py,0,px,py,7);g.addColorStop(0,'rgba(235,255,255,1)');g.addColorStop(1,'rgba(70,220,255,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(px,py,7,0,Math.PI*2);ctx.fill();if(e.aiStrength>0.025){let at=(signalClock*(e.speed*1.35)+e.aiPhase)%1,sx=ax+(bx-ax)*at,sy=ay+(by-ay)*at,glow=ctx.createRadialGradient(sx,sy,0,sx,sy,13);glow.addColorStop(0,'rgba(255,255,255,1)');glow.addColorStop(.28,'rgba(73,255,190,.98)');glow.addColorStop(1,'rgba(73,255,190,0)');ctx.fillStyle=glow;ctx.beginPath();ctx.arc(sx,sy,13,0,Math.PI*2);ctx.fill();e.aiStrength*=.9994;}}
  });
  nodes.forEach(n=>{if(running&&Date.now()>(n.aiHoldUntil||0))n.a*=.9985;let x=(.08+n.layer*.28)*r.width,y=(.08+n.slot/15*.84)*r.height;ctx.beginPath();ctx.arc(x,y,2.2+n.a*4,0,Math.PI*2);ctx.fillStyle=n.a>.25?'#eaffff':n.a>.06?'#9cecff':'#58718d';ctx.fill();});
+ if(running&&++networkPropagationFrame%6===0)propagateNetworkActivity();
  if(++networkMetricFrame%12===0)updateNetworkMetrics();
  scheduleNetworkFrame();
 }
@@ -371,7 +391,7 @@ function collectCoreDiagnostics(){
   gpu:{navigatorGpuPresent:!!navigator.gpu,webgpuFeature:!!(navigator.gpu&&navigator.gpu.requestAdapter),lastProbeReason:String(agentGpuRecoveryReason||''),adapterProbe:'Выполняется при создании отчёта отдельным безопасным запросом; GPUDevice и модель не создаются.'},
   selfModel:agentSelfModelSummary(),
   memory:{cycles:Number(agentMemory.cycles)||0,tasks:(agentMemory.tasks||[]).slice(-30),artifactCount:(agentMemory.artifacts||[]).length,signalHistory:(agentMemory.signalHistory||[]).slice(-12),recentLog:(agentMemory.log||[]).slice(0,40).map(item=>({title:item.title,detail:String(item.detail||'').slice(0,2200),at:item.at})),diagnosticErrors:agentDiagnosticErrors.slice(0,30)},
-  network:{nodeCount:signalNodes.length,edgeCount:signalEdges.length,meanActivity:Number(networkMean.toFixed(5)),activeNodes:signalNodes.filter(node=>(Number(node.a)||0)>=.1).length,nodeActivity:signalNodes.map((node,id)=>({id,activity:Number((Number(node.a)||0).toFixed(4))})),lastSignal:lastCoreSignal,animation:{running:!!running,documentVisible:!document.hidden,frameCount:networkFrameCount,lastFrameAt:networkLastDrawAt?new Date(networkLastDrawAt).toISOString():null}},
+  network:{nodeCount:signalNodes.length,edgeCount:signalEdges.length,meanActivity:Number(networkMean.toFixed(5)),activeNodes:signalNodes.filter(node=>(Number(node.a)||0)>=.1).length,propagation:{enabled:true,updates:networkPropagationCount,propagatedNodeEvents:networkPropagatedNodes},nodeActivity:signalNodes.map((node,id)=>({id,activity:Number((Number(node.a)||0).toFixed(4))})),lastSignal:lastCoreSignal,animation:{running:!!running,documentVisible:!document.hidden,frameCount:networkFrameCount,lastFrameAt:networkLastDrawAt?new Date(networkLastDrawAt).toISOString():null}},
   workshop:{artifactCount:(agentWorkshop.artifacts||[]).length,codeVersionCount:(agentWorkshop.codeVersions||[]).length,modelCount:(agentWorkshop.models||[]).length,lastModel:(agentWorkshop.models||[]).slice(-1).map(model=>({title:model.title,objects:(model.objects||[]).length,source:model.source}))[0]||null,lastDirection:agentWorkshop.lastDirection||null,lastCodeTitle:agentWorkshop.lastCodeTitle||null},
   storage:{keys:storage.keys,approxChars:storage.approxChars},
   performance:safe(()=>({memory:performance.memory?{usedJSHeapSize:performance.memory.usedJSHeapSize,totalJSHeapSize:performance.memory.totalJSHeapSize,jsHeapSizeLimit:performance.memory.jsHeapSizeLimit}:null}),null)
@@ -893,7 +913,8 @@ async function generateAutonomousWorkshopCode(goal,plan,memoryBrief){
   agentWorkshop.artifacts=agentWorkshop.artifacts.slice(-60);saveAgentWorkshop();renderAgentWorkshop();agentLog(inferredAction==='analysis'?'Аналитический результат сохранён':'План проекта сохранён',title);
   return {direction,title,testStatus:'passed',source:'local-model-plan'};
  }
- if(inferredAction==='code_module')return await generateAutonomousCodeModule(goal,plan);
+ // Для code_module используем модельную рекомендацию как вход, а исполняемую оболочку собираем из проверяемого шаблона.
+ // Это исключает повторяющийся отказ сырого кода модели по контракту valid-input и сохраняет изоляцию.
  const selection=chooseWorkshopDirection(goal,plan,memoryBrief);
  const direction=selection.direction;
  const recent=Array.isArray(agentWorkshop.directionHistory)?agentWorkshop.directionHistory:[];
