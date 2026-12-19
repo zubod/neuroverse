@@ -32,7 +32,16 @@ def load_rows(path: Path):
     return rows
 
 
-def encode_example(tokenizer, messages, max_length):
+def assistant_end_token_id(tokenizer):
+    vocab = tokenizer.get_vocab()
+    if "<|end|>" in vocab:
+        return vocab["<|end|>"]
+    if tokenizer.eos_token_id is None:
+        raise ValueError("Tokenizer has neither <|end|> nor eos_token_id")
+    return tokenizer.eos_token_id
+
+
+def encode_example(tokenizer, messages, max_length, end_token_id):
     prompt_messages = messages[:-1]
     answer = messages[-1]["content"]
 
@@ -47,9 +56,9 @@ def encode_example(tokenizer, messages, max_length):
         prompt_ids = tokenizer(prompt, add_special_tokens=False)["input_ids"]
 
     answer_ids = tokenizer(answer, add_special_tokens=False)["input_ids"]
-    eos_id = tokenizer.eos_token_id
-    if eos_id is not None:
-        answer_ids = answer_ids + [eos_id]
+    # Use the chat-template assistant terminator when the tokenizer defines it.
+    # Some models (including Mossez) use <|end|>, not the generic EOS token.
+    answer_ids = answer_ids + [end_token_id]
 
     # Keep the end of the prompt and the complete answer whenever possible.
     if len(answer_ids) >= max_length:
@@ -90,6 +99,7 @@ def main():
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
     tokenizer.padding_side = "right"
+    end_token_id = assistant_end_token_id(tokenizer)
 
     model = AutoModelForCausalLM.from_pretrained(args.model_id)
     rows = load_rows(Path(args.train))
@@ -97,7 +107,7 @@ def main():
 
     def tokenize_batch(batch):
         encoded = [
-            encode_example(tokenizer, messages, args.max_length)
+            encode_example(tokenizer, messages, args.max_length, end_token_id)
             for messages in batch["messages"]
         ]
         return {
@@ -143,6 +153,8 @@ def main():
         "epochs": args.epochs,
         "seed": args.seed,
         "training_objective": "assistant_only_causal_lm",
+        "assistant_end_token_id": end_token_id,
+        "assistant_end_token": tokenizer.convert_ids_to_tokens(end_token_id),
         "status": "research_checkpoint_not_mobile_release",
     }
     Path(args.output_dir, "n1_training_metadata.json").write_text(
