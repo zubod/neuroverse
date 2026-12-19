@@ -86,7 +86,7 @@ The generator produces 256 training and 200 disjoint evaluation examples (25 per
 
 `scripts/train_task_classifier.py` reproduces the earlier Colab approach that performed better than free-form SFT in the small experiments: freeze the language-model backbone and train only an 8-class linear task-selection head. It requires at least 40 reviewed examples by default; the current 18-example seed can be used only by explicitly lowering the threshold for a smoke run. It also requires at least two reviewed examples for every one of the eight task classes so that no class disappears from either side of the stratified train/validation split.
 
-`scripts/evaluate_task_classifier.py` evaluates the saved head on held-out task cases. It requires 200 cases by default; use `--min-cases 1` only for a seed smoke test. The 12-case checked-in evaluation set is not a release benchmark. Raw softmax scores are uncalibrated.
+`scripts/evaluate_task_classifier.py` evaluates the saved head on held-out task cases. It requires 200 cases by default and at least 10 examples for every task class; use `--min-cases 1 --min-per-class 1` only for a seed smoke test. The 12-case checked-in evaluation set is not a release benchmark. Raw softmax scores are uncalibrated.
 
 Colab commands:
 
