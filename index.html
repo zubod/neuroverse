@@ -565,7 +565,7 @@ function buildCompactCoreDiagnostics(report){
  try{localStorage.setItem('nv_core_diag_snapshot_v1',JSON.stringify(snap));}catch{}return short;
 }
 async function copyDiagnosticText(output){if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(output);return;}const area=document.createElement('textarea');area.value=output;area.setAttribute('readonly','');area.style.position='fixed';area.style.opacity='0';area.style.left='-9999px';document.body.append(area);area.select();let copied=false;try{copied=document.execCommand('copy')}catch{}area.remove();if(!copied)throw new Error('Браузер запретил автоматическое копирование. Разреши доступ к буферу обмена и повтори.');}
-let fullDiagnosticPartIndex=0;
+let fullDiagnosticPartIndex=-1;
 async function copyCoreDiagnostics(){
  const button=$('#agentCopyDiagnostics'),status=$('#agentDiagnosticsStatus');if(button)button.disabled=true;if(status)status.textContent='Формирую краткий отчёт…';
  try{const report=collectCoreDiagnostics(),short=buildCompactCoreDiagnostics(report);await copyDiagnosticText('NEURO CORE COMPACT DIAGNOSTIC REPORT\n'+JSON.stringify(short,null,2));if(status)status.textContent='Краткий отчёт скопирован. Он содержит основные состояния, три последних результата, зависшие задачи и изменения с прошлого отчёта.';}
