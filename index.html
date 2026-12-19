@@ -435,11 +435,11 @@ function collectCoreDiagnostics(){
   lastError:String(agentAutoSession.lastError||'').slice(0,700)
  }:null,null);
  return {
-  reportVersion:4,generatedAt:new Date().toISOString(),operationId:agentCurrentOperationId||null,
+  reportVersion:5,generatedAt:new Date().toISOString(),operationId:agentCurrentOperationId||null,
   app:{title:document.title,url:location.origin+location.pathname,visibility:document.visibilityState,secureContext:!!window.isSecureContext},
   device:{userAgent:navigator.userAgent,platform:navigator.platform||'',language:navigator.language||'',languages:navigator.languages||[],online:navigator.onLine,hardwareConcurrency:navigator.hardwareConcurrency||null,deviceMemory:navigator.deviceMemory||null,viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio||1}},
   cycleAccounting:{completedInMemory:Number(agentMemory.cycles)||0,observedOutcomes:Number(agentMemory.selfModel&&agentMemory.selfModel.observedCycles)||0,completedInCurrentSession:Number(agentAutoSession&&agentAutoSession.completedCycles)||0,sessionId:agentAutoSession&&agentAutoSession.id||null,sessionStatus:agentAutoSession&&agentAutoSession.status||'none',activeOperationId:agentBusy?(agentCurrentOperationId||null):null,lastOutcomeOperationId:(agentMemory.selfModel&&agentMemory.selfModel.recentOutcomes||[]).slice(-1).map(x=>x.operationId||null)[0]||null,lastOperation:(agentMemory.operations||[]).slice(-1)[0]||null},
-  taskExecution:{pending:Number((agentMemory.tasks||[]).filter(t=>t&&t.status==='planned').length),running:Number((agentMemory.tasks||[]).filter(t=>t&&t.status==='running').length),verified:Number((agentMemory.tasks||[]).filter(t=>t&&['completed','reviewed'].includes(t.status)).length),lastAttempt:(agentMemory.tasks||[]).filter(t=>t&&t.lastAttemptedAt).slice(-1).map(t=>({title:String(t.title||'').slice(0,120),status:t.status||'planned',executionStatus:t.lastExecutionStatus||'not-recorded',operationId:t.lastOperationId||null,acceptanceVerified:!!t.acceptanceVerified}))[0]||null},
+  taskExecution:{pending:Number((agentMemory.tasks||[]).filter(t=>t&&t.status==='planned').length),running:Number((agentMemory.tasks||[]).filter(t=>t&&t.lastExecutionStatus==='running').length),verified:Number((agentMemory.tasks||[]).filter(t=>t&&['completed','reviewed'].includes(t.status)&&t.acceptanceVerified===true).length),lastAttempt:(agentMemory.tasks||[]).filter(t=>t&&t.lastAttemptedAt).slice(-1).map(t=>({title:String(t.title||'').slice(0,120),status:t.status||'planned',executionStatus:t.lastExecutionStatus||'not-recorded',operationId:t.lastOperationId||null,acceptanceVerified:!!t.acceptanceVerified,result:t.lastExecutionResult||null}))[0]||null},
   runtime:{webllm:'@mlc-ai/web-llm@0.2.89',model:'Qwen2.5-0.5B-Instruct-q4f16_1-MLC',enginePresent:!!agentEngine,enginePromisePending:!!agentEnginePromise,modelRecoveryRequired:!!agentModelRecoveryRequired,modelRecoveryReason:String(agentModelRecoveryReason||''),gpuCooldownRemainingMs:Math.max(0,agentGpuRecoveryUntil-Date.now()),gpuRecoveryReason:String(agentGpuRecoveryReason||''),busy:!!agentBusy,paused:!!agentPaused,autonomous:!!agentAutonomous,currentStage:String(agentCurrentStage||''),autoSession:auto,completionRequests:Number(agentCycleCompletionCount)||0},
   gpu:{navigatorGpuPresent:!!navigator.gpu,webgpuFeature:!!(navigator.gpu&&navigator.gpu.requestAdapter),browserEngine:agentGpuBrowserContext(),adapterNullStreak:agentGpuNullStreak,adapterBlockedUntilReload:agentGpuAdapterBlocked,lastProbeAt:agentGpuLastProbeAt||null,lastProbeReason:String(agentGpuRecoveryReason||''),adapterProbe:'Новый GPU-запрос не выполняется при сборе отчёта. Последняя ограниченная серия: '+(agentGpuLastProbeDetails.length?agentGpuLastProbeDetails.join(' | '):'адаптер успешно получен или проб ещё не было')},
   selfModel:agentSelfModelSummary(),
@@ -1571,6 +1571,38 @@ function isAgentArtifactNovel(title,content){
   return Boolean(body&&oldBody&&agentTaskSimilarity(body,oldBody)>.9);
  });
 }
+function executeAgentTaskLocally(task){
+ if(!task||!['analysis','experiment'].includes(String(task.kind||'')))return null;
+ const startedAt=new Date().toISOString(),base=signalNodes.map(n=>Math.max(0,Math.min(1,Number(n.a)||0)));
+ const mean=arr=>arr.reduce((a,b)=>a+b,0)/Math.max(1,arr.length);
+ const variance=arr=>{const m=mean(arr);return mean(arr.map(v=>(v-m)*(v-m)));};
+ if(task.kind==='analysis'){
+  const ranked=base.map((activity,id)=>({id,activity:Number(activity.toFixed(5))})).sort((a,b)=>b.activity-a.activity||a.id-b.id).slice(0,5);
+  const result={kind:'analysis-snapshot',scope:'текущий снимок реальной локальной сети',nodeCount:base.length,edgeCount:signalEdges.length,meanActivity:Number(mean(base).toFixed(5)),variance:Number(variance(base).toFixed(6)),activeNodes:base.filter(v=>v>=.1).length,topFiveNodes:ranked};
+  const acceptance=String(task.acceptance||'').toLocaleLowerCase('ru-RU'),asksFive=/пять узл|5 узл|список из пяти|топ.?5/.test(acceptance);
+  return {verified:asksFive&&ranked.length===5,result,startedAt,finishedAt:new Date().toISOString(),verification:asksFive?'Критерий списка пяти узлов подтверждён снимком сети.':'Снимок измерен, но критерий задачи не совпадает с доступной проверкой.'};
+ }
+ const sourceIds=(agentMemory.signalHistory||[]).slice(-1)[0]?.targets;
+ const sources=Array.isArray(sourceIds)&&sourceIds.length?sourceIds.filter(id=>Number.isInteger(id)&&id>=0&&id<base.length).slice(0,3):base.map((v,id)=>({v,id})).sort((a,b)=>a.v-b.v).slice(0,3).map(x=>x.id);
+ const trials=[];
+ for(let run=0;run<3;run++){
+  let values=base.slice();sources.forEach((id,index)=>{values[id]=Math.max(values[id],.48+run*.025+index*.01);});
+  const samples={};
+  for(let tick=1;tick<=30;tick++){
+   const next=values.map(v=>v*.91);
+   signalEdges.forEach(edge=>{const transfer=(values[edge.a]||0)*Math.max(.05,Math.min(1,Number(edge.w)||.3))*.075;next[edge.b]=Math.min(1,next[edge.b]+transfer);});
+   values=next;
+   if(tick===5||tick===15||tick===30)samples[tick]={mean:Number(mean(values).toFixed(5)),activeNodes:values.filter(v=>v>=.1).length,variance:Number(variance(values).toFixed(6))};
+  }
+  trials.push({run:run+1,samples});
+ }
+ const terminalMeans=trials.map(t=>t.samples[30].mean);
+ const result={kind:'isolated-network-experiment',scope:'изолированная детерминированная симуляция; шаги модели, не секунды реального времени',sourceNodes:sources,trials,sampleSteps:[5,15,30],terminalMeanSpread:Number((Math.max(...terminalMeans)-Math.min(...terminalMeans)).toFixed(6))};
+ const acceptance=String(task.acceptance||'').toLocaleLowerCase('ru-RU');
+ const asksThree=/три прогон|3 прогон/.test(acceptance),asksSamples=/\b5\b/.test(acceptance)&&/\b15\b/.test(acceptance)&&/\b30\b/.test(acceptance),requiresWallClock=/секунд|сек\b/.test(acceptance);
+ const verified=asksThree&&asksSamples&&!requiresWallClock&&trials.length===3&&trials.every(t=>t.samples[5]&&t.samples[15]&&t.samples[30]);
+ return {verified,result,startedAt,finishedAt:new Date().toISOString(),verification:verified?'Три изолированных прогона и три модельных шага подтверждены.':'Симуляция выполнена, но критерий с реальными секундами или иной метрикой не считается выполненным.'};
+}
 function selectDiverseSignalTargets(){const history=(agentMemory.signalHistory||[]).slice(-4);const recent=new Map();history.forEach((entry,index)=>{(entry.targets||[]).forEach(id=>recent.set(id,Math.max(recent.get(id)||0,index+1)));});const ranked=signalNodes.map((node,id)=>({id,activity:Number(node.a)||0,recency:recent.get(id)||0})).sort((a,b)=>a.recency-b.recency||a.activity-b.activity||a.id-b.id);const picked=[];for(const item of ranked){if(picked.length>=3)break;if(picked.every(id=>Math.abs(id-item.id)>1))picked.push(item.id);}for(const item of ranked){if(picked.length>=3)break;if(!picked.includes(item.id))picked.push(item.id);}return picked;}
 function chooseAutonomousGoal(userFocus){
  const pending=agentMemory.tasks.filter(t=>t&&t.status==='planned'&&normalizeAgentTask(t)&&!isAgentMetaTask(t)&&(Number(t.failedAttempts)||0)<3&&(!t.lastAttemptedAt||Date.now()-Date.parse(t.lastAttemptedAt)>180000)&&(!t.retryAfter||!Number.isFinite(Date.parse(t.retryAfter))||Date.parse(t.retryAfter)<=Date.now())).sort((a,b)=>(({high:0,normal:1,low:2}[a.priority]??1)+(Number(a.failedAttempts)||0)*1.5)-(({high:0,normal:1,low:2}[b.priority]??1)+(Number(b.failedAttempts)||0)*1.5));
@@ -1623,7 +1655,7 @@ window.__nvStartAgent=async()=>{
  agentLog('Самостоятельная цель выбрана',goal+(selectedTask?' · задача из собственной памяти':' · цель выбрана по телеметрии'));
  agentLog('Цикл запущен',goal);
  agentLog('Состояние локального движка','Перед циклом: agentEngine='+(agentEngine?'сохранён':'отсутствует')+'; agentEnginePromise='+(agentEnginePromise?'активен':'отсутствует')+'; navigator.gpu='+(navigator.gpu?'доступен':'отсутствует')+'.');
- let cycleCompleted=false,codeGenerationCompleted=false,codeFallbackUsed=false,cycleSignalModelAccepted=false,cyclePlanningModelAccepted=false,cycleNoveltyVerified=false,cycleFeedbackMeasured=false,cycleFeedbackUseful=false,cycleFailureReason='',modelUnavailable=false;
+ let cycleCompleted=false,codeGenerationCompleted=false,codeFallbackUsed=false,cycleSignalModelAccepted=false,cyclePlanningModelAccepted=false,cycleNoveltyVerified=false,cycleFeedbackMeasured=false,cycleFeedbackUseful=false,cycleFailureReason='',modelUnavailable=false,selectedTaskExecution=null;
  let tasks=[]; // Общая область видимости: результат плана также читается в finally для оценки качества.
  try{
   try{
@@ -1776,7 +1808,7 @@ window.__nvStartAgent=async()=>{
   cycleFeedbackMeasured=priorEvidenceAvailable&&Number.isFinite(meanBeforeSignal)&&Number.isFinite(meanAfterSignal);
   cycleFeedbackUseful=Boolean(cycleFeedbackMeasured&&Number.isFinite(feedbackRecordDate)&&(matchingSignal||matchingOutcome)&&String(feedback.observed_fact||'').trim().length>=12&&String(feedback.decision_change||'').trim().length>=18&&explicitlyUsesPriorEvidence&&Array.isArray(plan.tasks)&&plan.tasks.some(t=>t&&isAgentTaskNovel(t)));
   if(cycleFeedbackUseful)agentLog('Использование обратной связи подтверждено','План явно ссылается на предыдущие результаты или телеметрию; амплитуда текущего сигнала не используется как доказательство обучения.');
-  agentMemory.signalHistory.push({cycle:agentMemory.cycles+1,operationId:agentCurrentOperationId||null,targets:[...new Set(neuralSignal.targets)],proposedTargets:modelProposedTargets,appliedTargets:[...new Set(neuralSignal.targets)],controllerRotated,controllerTransform:controllerRotated?'diversity-rotation':'none',intensity:Number(neuralSignal.intensity),source:appliedSignalSource,modelSource:signalSource,modelAccepted:cycleSignalModelAccepted,meanBefore:meanBeforeSignal,meanActivity:meanAfterSignal,activityDelta,reason:String(neuralSignal.reason||'').slice(0,240),summary:String(neuralSignal.reason||'Сигнал применён к выбранным узлам сети.').replace(/\\s+/g,' ').trim().slice(0,240),planSource:cyclePlanningModelAccepted?'local-ai':'deterministic-fallback',planAccepted:!!cyclePlanningModelAccepted,at:new Date().toISOString()});
+  agentMemory.signalHistory.push({cycle:agentMemory.cycles+1,operationId:agentCurrentOperationId||null,targets:[...new Set(neuralSignal.targets)],proposedTargets:modelProposedTargets,appliedTargets:[...new Set(neuralSignal.targets)],controllerRotated,controllerTransform:controllerRotated?'diversity-rotation':'none',intensity:Number(neuralSignal.intensity),source:appliedSignalSource,modelSource:signalSource,modelAccepted:cycleSignalModelAccepted,meanBefore:meanBeforeSignal,meanActivity:meanAfterSignal,activityDelta,reason:String(neuralSignal.reason||'').slice(0,240),summary:String(neuralSignal.reason||'Сигнал применён к выбранным узлам сети.').replace(/\\s+/g,' ').trim().slice(0,240),planSource:'pending-validation',planAccepted:null,at:new Date().toISOString()});
   agentLog('Обратная связь NEURO CORE','Средняя активность: '+meanBeforeSignal.toFixed(3)+' → '+meanAfterSignal.toFixed(3)+' · изменение '+(activityDelta>=0?'+':'')+activityDelta.toFixed(3)+'.');
   agentMemory.signalHistory=agentMemory.signalHistory.slice(-30);
   let taskQuality=agentPlanQuality(plan.tasks);tasks=taskQuality.ok&&!Number(plan.invalidTaskCount)?taskQuality.tasks:[];
@@ -1794,7 +1826,9 @@ window.__nvStartAgent=async()=>{
    if(!tasks.length){const fallbackTask={title:'Проверить устойчивость распространения сигнала',detail:'В изолированной копии повторить одинаковый сигнал три раза и записать среднюю активность через 5, 15 и 30 секунд для каждого прогона.',priority:'high',kind:'experiment',acceptance:'Три прогона завершены; для каждого сохранены три временные точки и разброс измерений.'};tasks=[normalizeAgentTask(fallbackTask)];}
   }
   cyclePlanningModelAccepted=Boolean(taskQuality.ok&&!Number(plan.invalidTaskCount)&&cyclePlanningModelAccepted);
+  const operationSignalRecord=(agentMemory.signalHistory||[]).slice().reverse().find(x=>x&&x.operationId===agentCurrentOperationId);if(operationSignalRecord){operationSignalRecord.planSource=cyclePlanningModelAccepted?'local-ai':'deterministic-fallback';operationSignalRecord.planAccepted=cyclePlanningModelAccepted;saveAgentMemory();}
   cycleNoveltyVerified=tasks.length>0&&tasks.some(isAgentTaskNovel);
+  if(selectedTask){selectedTask.lastOperationId=agentCurrentOperationId||null;selectedTask.lastExecutionStatus='running';selectedTask.acceptanceVerified=false;selectedTaskExecution=executeAgentTaskLocally(selectedTask);if(selectedTaskExecution){selectedTask.lastExecutionStatus=selectedTaskExecution.verified?'verified':'partial';selectedTask.lastExecutionResult=selectedTaskExecution.result;selectedTask.lastExecutionNote=selectedTaskExecution.verification;selectedTask.lastExecutionAt=selectedTaskExecution.finishedAt;selectedTask.acceptanceVerified=!!selectedTaskExecution.verified;agentLog(selectedTaskExecution.verified?'Критерий собственной задачи подтверждён':'Задача выполнена частично',String(selectedTask.title||'Задача')+' · '+selectedTaskExecution.verification);saveAgentMemory();}}
   if(!cycleNoveltyVerified)agentLog('Новизна не подтверждена','План повторяет недавние задачи. Такой цикл не будет засчитан как полный успех; повторные задачи не добавляются в память.');
   let direction='Разработка программ';
   try{
@@ -1825,9 +1859,10 @@ window.__nvStartAgent=async()=>{
     saveAgentMemory();
    }
   }
-  if(selectedTask&&cycleCompleted&&!codeGenerationCompleted){
-   selectedTask.status='planned';selectedTask.lastExecutionStatus='not-verified';selectedTask.lastOperationId=agentCurrentOperationId||null;selectedTask.acceptanceVerified=false;selectedTask.lastExecutionNote='Цикл анализа завершён, но критерий именно этой задачи не был исполнен и проверен; задача оставлена в очереди.';selectedTask.retryAfter=new Date(Date.now()+180000).toISOString();saveAgentMemory();
-   agentLog('Задача не объявлена выполненной',String(selectedTask.title||'Задача')+' · отдельное исполнение и проверка критерия пока не подтверждены.');
+  if(selectedTask&&cycleCompleted&&selectedTaskExecution&&selectedTaskExecution.verified){selectedTask.status='completed';selectedTask.lastExecutionStatus='verified';selectedTask.acceptanceVerified=true;selectedTask.completedAt=new Date().toISOString();delete selectedTask.retryAfter;saveAgentMemory();agentLog('Собственная задача завершена',String(selectedTask.title||'Задача')+' · критерий подтверждён локальным исполнителем.');}
+  else if(selectedTask&&cycleCompleted&&!codeGenerationCompleted){
+   selectedTask.status='planned';selectedTask.lastExecutionStatus=selectedTaskExecution?'partial':'not-verified';selectedTask.lastOperationId=agentCurrentOperationId||null;selectedTask.acceptanceVerified=false;selectedTask.lastExecutionNote=selectedTaskExecution?selectedTaskExecution.verification:'Для этого типа задачи локальный исполнитель не запускался; критерий не подтверждён.';selectedTask.retryAfter=new Date(Date.now()+180000).toISOString();saveAgentMemory();
+   agentLog('Задача не объявлена выполненной',String(selectedTask.title||'Задача')+' · критерий не подтверждён; задача остаётся в очереди.');
   }
   if(selectedTask&&codeGenerationCompleted){
    selectedTask.status='reviewed';selectedTask.lastReviewedAt=new Date().toISOString();selectedTask.lastExecutionStatus='code-tests-passed';selectedTask.lastOperationId=agentCurrentOperationId||null;selectedTask.acceptanceVerified=true;
