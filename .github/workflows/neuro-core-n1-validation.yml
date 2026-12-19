@@ -51,5 +51,8 @@ jobs:
       - name: Validate held-out seed
         working-directory: neuro-core-n1
         run: python scripts/validate_data.py data/eval_v2.jsonl --kind eval
+      - name: Run RepairController V4 tests
+        working-directory: neuro-core-n1
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
       - name: Verify package audit tool
         run: python neuro-core-n1/scripts/audit_bundle.py --help
