@@ -1840,7 +1840,7 @@ window.__nvStartAgent=async()=>{
   const reportedMean=Number(feedback.observed_mean),reportedDelta=Number(feedback.observed_delta);
   const feedbackMatchesSignal=Boolean(matchingSignal&&Number.isFinite(reportedMean)&&Number.isFinite(reportedDelta)&&Math.abs(reportedMean-Number(matchingSignal.meanActivity||0))<.002&&Math.abs(reportedDelta-Number(matchingSignal.activityDelta||0))<.002);
   cycleFeedbackMeasured=priorEvidenceAvailable&&Number.isFinite(meanBeforeSignal)&&Number.isFinite(meanAfterSignal);
-  cycleFeedbackUseful=Boolean(cycleFeedbackMeasured&&Number.isFinite(feedbackRecordDate)&&(feedbackMatchesSignal||matchingOutcome)&&String(feedback.decision_change||'').trim().length>=18&&Array.isArray(plan.tasks)&&plan.tasks.some(t=>t&&isAgentTaskNovel(t)));
+  cycleFeedbackUseful=Boolean(cycleFeedbackMeasured&&Number.isFinite(feedbackRecordDate)&&feedbackMatchesSignal&&String(feedback.decision_change||'').trim().length>=18&&Array.isArray(plan.tasks)&&plan.tasks.some(t=>t&&isAgentTaskNovel(t)));
   const priorTargets=matchingSignal&&Array.isArray(matchingSignal.appliedTargets||matchingSignal.targets)?(matchingSignal.appliedTargets||matchingSignal.targets):[];const currentTargets=Array.isArray(neuralSignal.targets)?neuralSignal.targets:[];cycleFeedbackApplied=Boolean(cycleFeedbackUseful&&matchingSignal&&currentTargets.length&&currentTargets.some(id=>!priorTargets.includes(id)));
   if(cycleFeedbackUseful)agentLog(cycleFeedbackApplied?'Обратная связь повлияла на решение':'Обратная связь упомянута, но изменение решения не доказано',cycleFeedbackApplied?'План содержит проверяемую ссылку на прошлый сигнал и изменил набор целей.':'Одного текстового заявления недостаточно для подтверждения применения обратной связи.');
   agentMemory.signalHistory.push({cycle:agentMemory.cycles+1,operationId:agentCurrentOperationId||null,targets:[...new Set(neuralSignal.targets)],proposedTargets:modelProposedTargets,appliedTargets:[...new Set(neuralSignal.targets)],controllerRotated,controllerTransform:controllerRotated?'diversity-rotation':'none',intensity:Number(neuralSignal.intensity),source:appliedSignalSource,modelSource:signalSource,modelAccepted:cycleSignalModelAccepted,meanBefore:meanBeforeSignal,meanActivity:meanAfterSignal,activityDelta,reason:String(neuralSignal.reason||'').slice(0,240),summary:String(neuralSignal.reason||'Сигнал применён к выбранным узлам сети.').replace(/\\s+/g,' ').trim().slice(0,240),planSource:'pending-validation',planAccepted:null,at:new Date().toISOString()});
@@ -1885,11 +1885,11 @@ window.__nvStartAgent=async()=>{
   }catch(codeError){
    const detail=String(codeError&&codeError.message||codeError).slice(0,350);
    agentLog('Автономная генерация кода пропущена',detail);
-   if(selectedTask&&selectedTask.status==='planned'){
+   if(selectedTask&&['planned','running','partial'].includes(selectedTask.status)){
     selectedTask.failedAttempts=(Number(selectedTask.failedAttempts)||0)+1;
     selectedTask.lastError=detail.slice(0,180);
     const delay=Math.min(300000,60000*Math.pow(2,Math.max(0,selectedTask.failedAttempts-1)));
-    selectedTask.retryAfter=new Date(Date.now()+delay).toISOString();
+    selectedTask.status=(Number(selectedTask.attemptCount)||0)>=3?'abandoned':'partial';selectedTask.retryAfter=selectedTask.status==='abandoned'?'':new Date(Date.now()+delay).toISOString();
     agentLog('Задача сохранена для повтора',String(selectedTask.title||'Задача')+' · попытка '+selectedTask.failedAttempts+'/3; повтор не раньше чем через '+Math.round(delay/1000)+' с.');
     saveAgentMemory();
    }
