@@ -21,6 +21,30 @@ jobs:
           python-version: "3.11"
       - name: Compile Python scripts
         run: python -m py_compile neuro-core-n1/scripts/*.py
+      - name: Generate labelled synthetic coverage
+        working-directory: neuro-core-n1
+        run: python scripts/generate_synthetic_data.py
+      - name: Validate synthetic training data
+        working-directory: neuro-core-n1
+        run: python scripts/validate_data.py data/train_synthetic_v1.jsonl --kind train
+      - name: Validate synthetic held-out data
+        working-directory: neuro-core-n1
+        run: python scripts/validate_data.py data/eval_synthetic_v1.jsonl --kind eval
+      - name: Check synthetic split size and exact prompt separation
+        working-directory: neuro-core-n1
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          train = [json.loads(x) for x in Path("data/train_synthetic_v1.jsonl").read_text(encoding="utf-8").splitlines()]
+          test = [json.loads(x) for x in Path("data/eval_synthetic_v1.jsonl").read_text(encoding="utf-8").splitlines()]
+          train_prompts = {r["messages"][1]["content"] for r in train}
+          test_prompts = {r["input"] for r in test}
+          assert len(train) == 256, len(train)
+          assert len(test) == 200, len(test)
+          assert not (train_prompts & test_prompts), "train/eval prompt leakage"
+          print({"train": len(train), "eval": len(test), "overlap": 0})
+          PY
       - name: Validate training seed
         working-directory: neuro-core-n1
         run: python scripts/validate_data.py data/train_v2.jsonl --kind train
