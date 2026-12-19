@@ -27,14 +27,25 @@ function cacheName(url) {
 }
 async function writeTextFile(dir, name, value) {
   const fh = await dir.getFileHandle(name, { create: true });
-  const handle = await fh.createSyncAccessHandle();
+  const writable = await fh.createWritable({ keepExistingData: false });
   try {
-    const bytes = new TextEncoder().encode(value);
-    handle.truncate(0);
-    handle.write(bytes, { at: 0 });
-    handle.flush();
-  } finally {
-    handle.close();
+    await writable.write(new TextEncoder().encode(value));
+    await writable.close();
+  } catch (error) {
+    try { await writable.abort(); } catch (_) {}
+    throw error;
+  }
+}
+async function opfsStep(name, action) {
+  send('stage', { stage: 'opfs_' + name, status: 'started' });
+  try {
+    const result = await action();
+    send('stage', { stage: 'opfs_' + name, status: 'complete' });
+    return result;
+  } catch (error) {
+    send('stage', { stage: 'opfs_' + name, status: 'error' });
+    const detail = String(error && (error.name + ': ' + error.message) || error);
+    throw new Error('OPFS ' + name + ' failed: ' + detail);
   }
 }
 async function readTextFile(dir, name) {
@@ -65,25 +76,23 @@ async function ensureOpfsFile(url) {
 
   const total = Number(response.headers.get('content-length')) || 0;
   const reader = response.body.getReader();
-  const access = await fileHandle.createSyncAccessHandle();
+  const writable = await fileHandle.createWritable({ keepExistingData: false });
   let offset = 0;
   try {
-    access.truncate(0);
+    try { await opfsRoot.removeEntry(markerName); } catch (_) {}
     for (;;) {
       const result = await reader.read();
       if (result.done) break;
       const chunk = result.value;
-      access.write(chunk, { at: offset });
+      await writable.write(chunk);
       offset += chunk.byteLength;
       send('opfs_download_progress', { file: name, loaded: offset, total: total });
     }
-    access.flush();
+    await writable.close();
   } catch (error) {
     try { await reader.cancel(); } catch (_) {}
-    try { access.truncate(0); } catch (_) {}
+    try { await writable.abort(); } catch (_) {}
     throw error;
-  } finally {
-    access.close();
   }
   if (!offset) throw new Error('Downloaded file is empty: ' + url);
   await writeTextFile(opfsRoot, markerName, String(offset));
@@ -162,12 +171,24 @@ async function loadModel() {
     if (!navigator.storage || typeof navigator.storage.getDirectory !== 'function') {
       throw new Error('OPFS is not supported in this browser; safe streaming cache cannot be used.');
     }
-    opfsRoot = await navigator.storage.getDirectory();
+    opfsRoot = await opfsStep('get_directory', function () { return navigator.storage.getDirectory(); });
     const probeName = 'nv_opfs_probe_' + Date.now();
-    const probe = await opfsRoot.getFileHandle(probeName, { create: true });
-    const probeAccess = await probe.createSyncAccessHandle();
-    probeAccess.close();
-    try { await opfsRoot.removeEntry(probeName); } catch (_) {}
+    try {
+      const probe = await opfsStep('create_probe', function () { return opfsRoot.getFileHandle(probeName, { create: true }); });
+      const writable = await opfsStep('create_writable', function () { return probe.createWritable({ keepExistingData: false }); });
+      await opfsStep('write_probe', async function () {
+        await writable.write(new Uint8Array([78, 86, 79, 80]));
+        await writable.close();
+      });
+      await opfsStep('verify_probe', async function () {
+        const bytes = new Uint8Array(await (await probe.getFile()).arrayBuffer());
+        if (bytes.length !== 4 || bytes[0] !== 78 || bytes[1] !== 86 || bytes[2] !== 79 || bytes[3] !== 80) {
+          throw new Error('OPFS probe read-back did not match the written bytes.');
+        }
+      });
+    } finally {
+      await opfsStep('cleanup_probe', async function () { try { await opfsRoot.removeEntry(probeName); } catch (_) {} });
+    }
     send('stage', { stage: 'opfs_preflight', status: 'complete' });
 
     env.useBrowserCache = false;
