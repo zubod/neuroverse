@@ -217,9 +217,10 @@ function updateNetworkMetrics(){
  $('#coreActiveNeurons').textContent=String(active);
  $('#coreSignalIntensity').textContent=lastCoreSignal.source==='none'?'—':lastCoreSignal.intensity.toFixed(2);
 }
-let networkFrameId=0;
+let networkFrameId=0,networkFrameCount=0,networkLastDrawAt=0;
 function scheduleNetworkFrame(){if(networkFrameId||document.hidden)return;networkFrameId=requestAnimationFrame(()=>{networkFrameId=0;drawNet();});}
 function drawNet(){
+ networkFrameCount++;networkLastDrawAt=Date.now();
  // Продвигаем внутренние часы только во время работы сети: без этого частицы на связях остаются неподвижными.
  if(running)signalClock+=.012;
  let r=net.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);
@@ -370,8 +371,8 @@ function collectCoreDiagnostics(){
   gpu:{navigatorGpuPresent:!!navigator.gpu,webgpuFeature:!!(navigator.gpu&&navigator.gpu.requestAdapter),lastProbeReason:String(agentGpuRecoveryReason||''),adapterProbe:'Выполняется при создании отчёта отдельным безопасным запросом; GPUDevice и модель не создаются.'},
   selfModel:agentSelfModelSummary(),
   memory:{cycles:Number(agentMemory.cycles)||0,tasks:(agentMemory.tasks||[]).slice(-30),artifactCount:(agentMemory.artifacts||[]).length,signalHistory:(agentMemory.signalHistory||[]).slice(-12),recentLog:(agentMemory.log||[]).slice(0,40).map(item=>({title:item.title,detail:String(item.detail||'').slice(0,2200),at:item.at})),diagnosticErrors:agentDiagnosticErrors.slice(0,30)},
-  network:{nodeCount:signalNodes.length,edgeCount:signalEdges.length,meanActivity:Number(networkMean.toFixed(5)),activeNodes:signalNodes.filter(node=>(Number(node.a)||0)>=.1).length,nodeActivity:signalNodes.map((node,id)=>({id,activity:Number((Number(node.a)||0).toFixed(4))})),lastSignal:lastCoreSignal},
-  workshop:{artifactCount:(agentWorkshop.artifacts||[]).length,codeVersionCount:(agentWorkshop.codeVersions||[]).length,lastDirection:agentWorkshop.lastDirection||null,lastCodeTitle:agentWorkshop.lastCodeTitle||null},
+  network:{nodeCount:signalNodes.length,edgeCount:signalEdges.length,meanActivity:Number(networkMean.toFixed(5)),activeNodes:signalNodes.filter(node=>(Number(node.a)||0)>=.1).length,nodeActivity:signalNodes.map((node,id)=>({id,activity:Number((Number(node.a)||0).toFixed(4)})),lastSignal:lastCoreSignal,animation:{running:!!running,documentVisible:!document.hidden,frameCount:networkFrameCount,lastFrameAt:networkLastDrawAt?new Date(networkLastDrawAt).toISOString():null}},
+  workshop:{artifactCount:(agentWorkshop.artifacts||[]).length,codeVersionCount:(agentWorkshop.codeVersions||[]).length,modelCount:(agentWorkshop.models||[]).length,lastModel:(agentWorkshop.models||[]).slice(-1).map(model=>({title:model.title,objects:(model.objects||[]).length,source:model.source}))[0]||null,lastDirection:agentWorkshop.lastDirection||null,lastCodeTitle:agentWorkshop.lastCodeTitle||null},
   storage:{keys:storage.keys,approxChars:storage.approxChars},
   performance:safe(()=>({memory:performance.memory?{usedJSHeapSize:performance.memory.usedJSHeapSize,totalJSHeapSize:performance.memory.totalJSHeapSize,jsHeapSizeLimit:performance.memory.jsHeapSizeLimit}:null}),null)
  };
@@ -1490,7 +1491,7 @@ window.__nvStartAgent=async()=>{
    previousCycles:agentMemory.cycles,selfModel:agentSelfModelSummary()
   };
   const agentMessages=[
-   {role:'system',content:'Ты — локальный автономный планировщик NEUROVERSE. Сам выбирай полезные задачи по телеметрии, памяти, результатам и обратной связи. Отделяй факт, гипотезу и неизвестное. Если есть повторный сбой, сначала предложи безопасный диагностический эксперимент. Выбирай измеримый шаг по слабейшей способности. Не заявляй об обучении весов. Не повторяй задачи из памяти. Сформируй 1–3 конкретные задачи с проверяемым следующим шагом, критерием результата и ограничением. Выбери один способ реализации: 3d_scene, code_module, analysis, experiment или project_plan. Не выбирай 3D без необходимости; измерения направляй в experiment; код — в code_module; анализ — в analysis; координацию этапов — в project_plan. Верни один JSON: {"summary":"анализ","tasks":[{"title":"задача","detail":"шаг, критерий и ограничение","priority":"high|normal|low"}],"artifact_title":"название","artifact_content":"результат анализа","next_action":{"type":"3d_scene|code_module|analysis|experiment|project_plan","title":"следующий результат","reason":"обоснование выбора","acceptance":"проверка результата"}}. Без кода, neural_signal, Markdown и текста вне JSON. Это программная симуляция, не сознание.'},
+   {role:'system',content:'Ты — локальный автономный планировщик NEUROVERSE. Сам выбирай полезные задачи по телеметрии, памяти, результатам и обратной связи. Отделяй факт, гипотезу и неизвестное. Если есть повторный сбой, сначала предложи безопасный диагностический эксперимент. Выбирай измеримый шаг по слабейшей способности. Не заявляй об обучении весов. Не повторяй задачи из памяти. Сформируй 1–3 конкретные задачи с проверяемым следующим шагом, критерием результата и ограничением. Выбери один способ реализации: 3d_scene, code_module, analysis, experiment или project_plan. Не выбирай 3D без необходимости; измерения направляй в experiment; код — в code_module; анализ — в analysis; координацию этапов — в project_plan. Верни один JSON: {"summary":"анализ","tasks":[{"title":"задача","detail":"конкретный способ выполнения","priority":"high|normal|low","kind":"исследование|эксперимент|код|3d|план","acceptance":"измеримый критерий готовности"}],"artifact_title":"название","artifact_content":"результат анализа","next_action":{"type":"3d_scene|code_module|analysis|experiment|project_plan","title":"следующий результат","reason":"обоснование выбора","acceptance":"проверка результата"}}. Без кода, neural_signal, Markdown и текста вне JSON. Это программная симуляция, не сознание.'},
    {role:'user',content:'Цель сессии: '+String(goal).slice(0,500)+'\n\nКраткая телеметрия: '+JSON.stringify({neuronCount:signalNodes.length,connections:signalEdges.length,meanActivity:Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(3)),activeNodes:signalNodes.map((n,i)=>({id:i,a:Number(n.a.toFixed(2))})).filter(n=>n.a>0.15).sort((a,b)=>b.a-a.a).slice(0,8),cycles,system:"NEURO CORE"})+'\n\nКраткая память: '+JSON.stringify(memoryBrief)+'\n\nСопоставь собственные задачи с инструментами мастерской. Не выбирай 3D ради разнообразия: делай это только если задача требует пространственного результата.'}
   ];
   agentLog('Размер контекста модели','План: '+agentMessages.reduce((sum,m)=>sum+String(m.content||'').length,0)+' символов; лимит ответа 420 токенов.');
@@ -1651,7 +1652,7 @@ window.__nvStartAgent=async()=>{
    const generic=/^(разработать план|составить план|проверить результаты|исследовать возможные решения|улучшить функциональность|тестирование новой системы)$/i.test(title);
    const duplicate=knownTitles.some(old=>{const overlap=tokens.filter(w=>old.tokens.has(w)).length;return key===normalizeTask(old.title)|| (tokens.length>=2&&overlap/Math.max(1,Math.min(tokens.length,old.tokens.size))>=.75)});
    if(title.length>=18&&key&&!generic&&!duplicate&&tokens.length>=2){
-    agentMemory.tasks.push({title,detail:String(t.detail||'').slice(0,700),priority:['high','normal','low'].includes(t.priority)?t.priority:'normal',status:'planned',source:'self-generated',createdAt:new Date().toISOString()});
+    agentMemory.tasks.push({title,detail:String(t.detail||'').slice(0,700),priority:['high','normal','low'].includes(t.priority)?t.priority:'normal',kind:String(t.kind||'').slice(0,50),acceptance:String(t.acceptance||'').slice(0,300),status:'planned',source:'self-generated',createdAt:new Date().toISOString()});
     knownTitles.push({title,tokens:new Set(tokens)});
     createdTaskTitles.push(title);
    }else if(key)agentLog('Повтор или общая задача пропущена',title);
