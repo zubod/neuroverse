@@ -505,13 +505,13 @@ async function loadLocalCpuAgentModel(){
  agentCpuFileEvents={};agentCpuProgressCompleteRecorded=false;agentCpuLastPersistedProgress=-1;persistAgentCpuLoadMarker('loading');
  recordAgentCpuStage('load_attempt_started',resumed?'resume-after-interruption':'started',{previousStage:resumed&&resumed.stage||null,previousProgress:resumed&&resumed.progress||0,cacheResume:'Используются сохранённые файлы Cache API; продолжение незавершённого файла с байтового смещения не гарантируется.'});
  setAgentConnection('ЛОКАЛЬНАЯ МОДЕЛЬ · CPU/WASM');setAgentStatus('Проверяю локальный кэш модели перед запуском…');
- const cacheBefore=await inspectAgentModelCache();agentCpuCacheSnapshot=cacheBefore;
- recordAgentCpuStage('browser_cache_preflight','complete',{modelWeightsCached:cacheBefore.modelWeightsCached,matchingEntries:cacheBefore.matchingEntries.length,cacheNames:cacheBefore.cacheNames,storageEstimate:cacheBefore.storageEstimate});
- setAgentStatus(cacheBefore.modelWeightsCached?'Файл весов найден в браузерном кэше. Проверяю его повторное использование…':'Подходящие файлы модели в браузерном кэше не обнаружены. Начинаю загрузку…');
  agentLog('Резервный локальный движок','Transformers.js 4.3.2 · Qwen2.5-0.5B-Instruct q4f16 (~483 МБ) · WASM CPU, один поток. Cache API проверяется до загрузки; повторное скачивание не форсируется, библиотека использует сохранённые ответы кэша.');
 
  const attempt=(async()=>{
   try{
+   const cacheBefore=await inspectAgentModelCache();agentCpuCacheSnapshot=cacheBefore;
+   recordAgentCpuStage('browser_cache_preflight','complete',{modelWeightsCached:cacheBefore.modelWeightsCached,matchingEntries:cacheBefore.matchingEntries.length,cacheNames:cacheBefore.cacheNames,storageEstimate:cacheBefore.storageEstimate});
+   setAgentStatus(cacheBefore.modelWeightsCached?'Файл весов найден в браузерном кэше. Проверяю его повторное использование…':'Подходящие файлы модели в браузерном кэше не обнаружены. Начинаю загрузку…');
    agentCpuLoadStage='загрузка библиотеки Transformers.js';recordAgentCpuStage('transformers_library','started');
    const transformers=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
    if(!transformers||typeof transformers.pipeline!=='function')throw new Error('В загруженной версии Transformers.js отсутствует pipeline().');
@@ -555,7 +555,7 @@ async function loadLocalCpuAgentModel(){
    recordAgentCpuStage('smoke_generation','passed',{outputLength:smokeText.length,preview:smokeText.slice(0,100)});
    agentCpuPipeline=pipe;agentInferenceBackend='transformers-wasm';agentCpuLoadProgress=100;agentCpuLoadStage='готова';agentCpuLoadTimedOut=false;agentCpuLoadError='';agentModelRecoveryRequired=false;agentModelRecoveryReason='';persistAgentCpuLoadMarker('ready');agentCpuPreviousLoad=null;recordAgentCpuStage('model_ready','complete',{backend:'transformers-wasm',model:'onnx-community/Qwen2.5-0.5B-Instruct',dtype:'q4f16'});
    setAgentConnection('ЛОКАЛЬНАЯ МОДЕЛЬ ГОТОВА · CPU/WASM');setAgentStatus('Локальная CPU-модель готова · проверочная генерация успешна.');
-   agentLog('Локальная CPU-модель готова','onnx-community/Qwen2.5-0.5B-Instruct · Transformers.js 4.3.2 · WASM q4 · тестовая генерация выполнена на устройстве.');return pipe;
+   agentLog('Локальная CPU-модель готова','onnx-community/Qwen2.5-0.5B-Instruct · Transformers.js 4.3.2 · WASM q4f16 · тестовая генерация выполнена на устройстве.');return pipe;
   }catch(error){
    const failedStage=agentCpuLoadStage;agentCpuLoadError=describeGpuError(error);agentCpuLoadStage='ошибка';agentModelRecoveryRequired=true;recordAgentCpuStage('load_failed','error',{message:agentCpuLoadError,failedStage});persistAgentCpuLoadMarker('error');
    agentModelRecoveryReason='WebGPU недоступен; CPU/WASM runtime также не загрузился: '+agentCpuLoadError;
@@ -1931,7 +1931,7 @@ window.__nvStartAgent=async()=>{
  try{
   if(localStorage.getItem('neuroverse_force_cpu_download_once_v1')==='1')cpuLoadMustFinish=true;
   const marker=JSON.parse(localStorage.getItem(AGENT_CPU_LOAD_MARKER_KEY)||'null');
-  if(marker&&marker.status==='loading')cpuLoadMustFinish=true;
+  if(marker&&['loading','error','failed','interrupted'].includes(marker.status))cpuLoadMustFinish=true;
  }catch{}
  if(cpuLoadMustFinish){
   setAgentStatus('Сначала завершаю уже начатую загрузку CPU-модели. WebLLM не запускаю параллельно, чтобы не перегружать память iPhone.');
@@ -1968,7 +1968,7 @@ window.__nvStartAgent=async()=>{
  try{
   try{
    let cpuFirst=false;
-   try{const marker=JSON.parse(localStorage.getItem(AGENT_CPU_LOAD_MARKER_KEY)||'null');cpuFirst=Boolean(agentCpuPipeline||agentCpuPipelinePromise||(marker&&marker.status==='loading')||localStorage.getItem('neuroverse_force_cpu_download_once_v1')==='1'||(agentAutoSession&&/Object disposed/i.test(String(agentAutoSession.lastError||''))));}catch{cpuFirst=Boolean(agentCpuPipeline||agentCpuPipelinePromise);}
+   try{const marker=JSON.parse(localStorage.getItem(AGENT_CPU_LOAD_MARKER_KEY)||'null');cpuFirst=Boolean(agentCpuPipeline||agentCpuPipelinePromise||(marker&&['loading','error','failed','interrupted'].includes(marker.status))||localStorage.getItem('neuroverse_force_cpu_download_once_v1')==='1'||(agentAutoSession&&/Object disposed/i.test(String(agentAutoSession.lastError||''))));}catch{cpuFirst=Boolean(agentCpuPipeline||agentCpuPipelinePromise);}
    if(cpuFirst){
     agentLog('CPU/WASM выбран первым','Загрузка CPU-модели уже начата, была прервана или сохранённая сессия содержит Object disposed. WebLLM пропускается, чтобы не повторять повреждённую инициализацию и не перегружать память устройства.');
     try{await loadLocalCpuAgentModel();modelUnavailable=false;if(agentAutoSession&&/Object disposed/i.test(String(agentAutoSession.lastError||''))){agentAutoSession.status='running';agentAutoSession.stage='работа на локальном CPU/WASM';agentAutoSession.lastError='';saveAgentAutoSession();agentLog('Состояние восстановления снято','CPU/WASM-модель прошла проверочную генерацию; CORE продолжает работу без повторного запуска повреждённого WebLLM.');}}
