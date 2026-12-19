@@ -100,5 +100,12 @@ class N1ValidationTests(unittest.TestCase):
             validate_output(json.dumps(item))
 
 
+    def test_candidate_baselines_use_same_held_out_dataset(self):
+        script = Path(__file__).resolve().parents[1] / "scripts" / "run_candidate_baselines.sh"
+        source = script.read_text(encoding="utf-8")
+        self.assertEqual(source.count("--eval data/eval_synthetic_v1.jsonl"), 2)
+        self.assertNotIn("--eval data/eval_v2.jsonl", source)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
