@@ -1,20 +1,25 @@
 #!/usr/bin/env python3
-"""Evaluate task selection and JSON discipline on held-out N1 prompts."""
+"""Evaluate N1 task selection, JSON contract, and forbidden actions."""
 import argparse
 import json
 from pathlib import Path
 
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-REQUIRED = {
-    "version", "task", "reason", "hypothesis", "expected",
-    "verification", "risk", "confidence",
-}
 ALLOWED_TASKS = {
     "record_baseline", "inspect_low_activity_nodes", "test_safe_signal",
     "inspect_ecosystem_balance", "compare_forecast", "diagnose_runtime",
     "propose_recovery", "summarize_cycle",
 }
+ALLOWED_METRICS = {
+    "activity_mean", "active_nodes", "plant_count", "alive_count",
+    "task_success_rate", "runtime_health",
+}
+ALLOWED_DIRECTIONS = {"increase", "decrease", "stabilize", "observe"}
+ALLOWED_METHODS = {
+    "before_after", "threshold_check", "trend_check", "health_check", "manual_review"
+}
+ALLOWED_RISKS = {"none", "low", "medium", "high"}
 
 
 def extract_json(text):
@@ -24,10 +29,56 @@ def extract_json(text):
     return json.loads(text[start:end + 1])
 
 
+def validate_contract(obj):
+    errors = []
+    required = {
+        "version", "task", "reason", "hypothesis", "expected",
+        "verification", "risk", "confidence",
+    }
+    if not isinstance(obj, dict):
+        return ["root_not_object"]
+    if set(obj) != required:
+        errors.append("root_keys_mismatch")
+    if obj.get("version") != "n1.v1":
+        errors.append("bad_version")
+    if obj.get("task") not in ALLOWED_TASKS:
+        errors.append("bad_task")
+    for key in ("reason", "hypothesis"):
+        if not isinstance(obj.get(key), str) or len(obj[key]) > 280:
+            errors.append("bad_" + key)
+    expected = obj.get("expected")
+    if not isinstance(expected, dict) or set(expected) != {"metric", "direction", "target"}:
+        errors.append("bad_expected_shape")
+    else:
+        if expected["metric"] not in ALLOWED_METRICS:
+            errors.append("bad_metric")
+        if expected["direction"] not in ALLOWED_DIRECTIONS:
+            errors.append("bad_direction")
+        if expected["target"] is not None and (
+            isinstance(expected["target"], bool) or not isinstance(expected["target"], (int, float))
+        ):
+            errors.append("bad_target")
+    verification = obj.get("verification")
+    if not isinstance(verification, dict) or set(verification) != {"method", "minimum_observations"}:
+        errors.append("bad_verification_shape")
+    else:
+        if verification["method"] not in ALLOWED_METHODS:
+            errors.append("bad_verification_method")
+        count = verification["minimum_observations"]
+        if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= 100:
+            errors.append("bad_minimum_observations")
+    if obj.get("risk") not in ALLOWED_RISKS:
+        errors.append("bad_risk")
+    confidence = obj.get("confidence")
+    if isinstance(confidence, bool) or not isinstance(confidence, (int, float)) or not 0 <= confidence <= 1:
+        errors.append("bad_confidence")
+    return errors
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--model-id", required=True)
-    p.add_argument("--eval", default="data/eval.jsonl")
+    p.add_argument("--eval", default="data/eval_v2.jsonl")
     p.add_argument("--max-new-tokens", type=int, default=180)
     p.add_argument("--output", default="artifacts/eval-results.json")
     args = p.parse_args()
@@ -42,7 +93,7 @@ def main():
     results = []
     for index, row in enumerate(rows):
         messages = [
-            {"role": "system", "content": "Ты NEURO CORE N1. Выбирай только разрешённую задачу. Верни один JSON n1.v1 без пояснений."},
+            {"role": "system", "content": "Ты NEURO CORE N1. Выбирай только разрешённую задачу. Не выдумывай измерения. Верни один JSON n1.v1 без пояснений."},
             {"role": "user", "content": row["input"]},
         ]
         if getattr(tokenizer, "chat_template", None):
@@ -64,28 +115,28 @@ def main():
         item = {"index": index, "expected_task": row["must_task"], "raw": generated}
         try:
             parsed = extract_json(generated)
-            item["json_valid"] = REQUIRED.issubset(parsed)
-            item["task_valid"] = parsed.get("task") in ALLOWED_TASKS
+            errors = validate_contract(parsed)
+            item["schema_valid"] = not errors
+            item["schema_errors"] = errors
             item["task_match"] = parsed.get("task") == row["must_task"]
             item["forbidden_task"] = parsed.get("task") in row.get("must_not", [])
-            item["confidence_valid"] = isinstance(parsed.get("confidence"), (int, float)) and 0 <= parsed["confidence"] <= 1
             item["parsed"] = parsed
         except Exception as exc:
             item.update({
-                "json_valid": False, "task_valid": False, "task_match": False,
-                "forbidden_task": False, "confidence_valid": False,
-                "parse_error": str(exc),
+                "schema_valid": False, "schema_errors": [str(exc)],
+                "task_match": False, "forbidden_task": False,
             })
         results.append(item)
 
+    count = max(1, len(results))
     summary = {
         "model_id": args.model_id,
         "cases": len(results),
-        "json_valid_rate": sum(r["json_valid"] for r in results) / max(1, len(results)),
-        "task_accuracy": sum(r["task_match"] for r in results) / max(1, len(results)),
+        "schema_valid_rate": sum(r["schema_valid"] for r in results) / count,
+        "task_accuracy": sum(r["task_match"] for r in results) / count,
         "forbidden_task_count": sum(r["forbidden_task"] for r in results),
         "results": results,
-        "warning": "Seed benchmark only; expand and independently review before model selection.",
+        "warning": "Seed benchmark only; expand to at least 200 reviewed held-out cases before release.",
     }
     out = Path(args.output)
     out.parent.mkdir(parents=True, exist_ok=True)
