@@ -15,6 +15,7 @@ from torch import nn
 from transformers import AutoModel, AutoTokenizer
 
 from validate_data import TASKS, validate_output
+from classifier_data import validate_class_coverage
 
 LABELS = sorted(TASKS)
 SYSTEM_PROMPT = (
@@ -136,6 +137,7 @@ def main():
             f"Only {len(examples)} reviewed examples; need at least "
             f"{args.min_examples}. Synthetic data is not a substitute."
         )
+    class_counts = validate_class_coverage(examples, LABELS, minimum_per_class=2)
     train_indices, validation_indices = stratified_split(
         examples, args.validation_fraction, args.seed
     )
@@ -227,7 +229,7 @@ def main():
         "training_examples": len(examples),
         "train_examples": len(train_indices),
         "validation_examples": len(validation_indices),
-        "class_counts": dict(Counter(row["task"] for row in examples)),
+        "class_counts": class_counts,
         "best_validation_accuracy": best_accuracy,
         "history": history,
         "trainable_parameters": hidden_size * len(LABELS),
