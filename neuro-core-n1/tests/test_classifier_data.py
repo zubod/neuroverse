@@ -34,6 +34,8 @@ class ClassifierDataTests(unittest.TestCase):
             validate_class_coverage([], ["a", "a"], 2)
         with self.assertRaises(ValueError):
             validate_class_coverage([], ["a"], True)
+        with self.assertRaises(ValueError):
+            validate_class_coverage([], ["a"], 0)
 
 
 if __name__ == "__main__":
