@@ -4,11 +4,12 @@ set -euo pipefail
 # Run from neuro-core-n1/ after installing requirements.txt.
 # Baselines are evaluated BEFORE fine-tuning so N1 can measure whether
 # domain adaptation actually improves Russian task selection.
-python scripts/validate_data.py data/eval_v2.jsonl --kind eval
+python scripts/generate_synthetic_data.py
+python scripts/validate_data.py data/eval_synthetic_v1.jsonl --kind eval
 
 python scripts/evaluate.py \
   --model-id mossez-systems/Mossez-100M-Instruct \
-  --eval data/eval_v2.jsonl \
+  --eval data/eval_synthetic_v1.jsonl \
   --output artifacts/mossez-base-eval.json
 
 python scripts/evaluate.py \
@@ -28,5 +29,5 @@ for name in ("mossez-base-eval.json", "smollm2-base-eval.json"):
         "task_accuracy": data["task_accuracy"],
         "forbidden_task_count": data["forbidden_task_count"],
     })
-print("These 12 cases are smoke tests only, not a release benchmark.")
+print("These 200 generated cases are synthetic smoke tests only, not a reviewed release benchmark.")
 PY
