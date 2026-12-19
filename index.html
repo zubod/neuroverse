@@ -437,6 +437,17 @@ const AGENT_GPU_COOLDOWN_MS=60000,AGENT_GPU_MAX_COOLDOWN_MS=600000;
 let agentCpuPipeline=null,agentCpuPipelinePromise=null,agentInferenceBackend='webllm',agentCpuLoadError='';
 let agentCpuLoadStage='не запускалась',agentCpuLoadProgress=0,agentCpuLoadFile='',agentCpuLoadStartedAt=null,agentCpuLoadAttempt=0,agentCpuLoadTimedOut=false;
 const AGENT_CPU_LOAD_TIMEOUT_MS=15*60*1000;
+const AGENT_CPU_LOAD_MARKER_KEY='neuroverse_cpu_load_v1';
+let agentCpuPreviousLoad=null,agentCpuLastPersistedProgress=0;
+try{const raw=localStorage.getItem(AGENT_CPU_LOAD_MARKER_KEY);if(raw){const marker=JSON.parse(raw);if(marker&&marker.status==='loading')agentCpuPreviousLoad=marker;}}catch(_){}
+function persistAgentCpuLoadMarker(status){
+ try{
+  if(status==='ready'||status==='error'){localStorage.removeItem(AGENT_CPU_LOAD_MARKER_KEY);return;}
+  if(agentCpuLoadProgress<agentCpuLastPersistedProgress+10&&agentCpuLoadProgress<99)return;
+  agentCpuLastPersistedProgress=agentCpuLoadProgress;
+  localStorage.setItem(AGENT_CPU_LOAD_MARKER_KEY,JSON.stringify({status:'loading',startedAt:agentCpuLoadStartedAt,attempt:agentCpuLoadAttempt,stage:agentCpuLoadStage,progress:agentCpuLoadProgress,file:agentCpuLoadFile,updatedAt:new Date().toISOString()}));
+ }catch(_){}
+}
 function agentCpuProgressText(value){const n=Number(value);return Number.isFinite(n)?Math.max(0,Math.min(99,Math.round(n))):0;}
 function waitForAgentCpuLoad(promise){
  let timer;
@@ -447,21 +458,22 @@ async function loadLocalCpuAgentModel(){
  if(agentCpuPipeline)return agentCpuPipeline;
  if(agentCpuPipelinePromise)return waitForAgentCpuLoad(agentCpuPipelinePromise);
  agentCpuLoadAttempt++;agentCpuLoadStartedAt=new Date().toISOString();agentCpuLoadProgress=0;agentCpuLoadFile='';agentCpuLoadTimedOut=false;agentCpuLoadError='';agentCpuLoadStage='подготовка runtime';
+ agentCpuLastPersistedProgress=0;persistAgentCpuLoadMarker('loading');
  setAgentConnection('ЛОКАЛЬНАЯ МОДЕЛЬ · CPU/WASM');setAgentStatus('Подготовка локального CPU/WASM-движка…');
- agentLog('Резервный локальный движок','Запускается закреплённая версия Transformers.js 4.3.2 через WebAssembly CPU. Прогресс считается по совокупной загрузке файлов модели, а не суммируется по каждому файлу. Повторный запуск параллельно не допускается.');
+ agentLog('Резервный локальный движок','Запускается Transformers.js 4.3.2 через WebAssembly CPU: q4f16 (файл около 483 МБ вместо 786 МБ у q4), один WASM-поток для снижения пикового расхода памяти. Прогресс общий; параллельная загрузка запрещена.');
  const attempt=(async()=>{
   try{
    agentCpuLoadStage='загрузка библиотеки Transformers.js';
    const transformers=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
    if(!transformers||typeof transformers.pipeline!=='function')throw new Error('В загруженной версии Transformers.js отсутствует pipeline().');
-   if(transformers.env)transformers.env.useWasmCache=true;
+   if(transformers.env){transformers.env.useWasmCache=true;const wasm=transformers.env.backends&&transformers.env.backends.onnx&&transformers.env.backends.onnx.wasm;if(wasm)wasm.numThreads=1;}
    agentCpuLoadStage='загрузка файлов модели';
    const pipe=await transformers.pipeline('text-generation','onnx-community/Qwen2.5-0.5B-Instruct',{
-    device:'wasm',dtype:'q4',
+    device:'wasm',dtype:'q4f16',
     progress_callback:p=>{
      if(!p||typeof p!=='object')return;
      if(p.status==='progress_total'&&Number.isFinite(Number(p.progress))){
-      agentCpuLoadProgress=agentCpuProgressText(p.progress);agentCpuLoadStage='загрузка файлов модели';
+      agentCpuLoadProgress=agentCpuProgressText(p.progress);agentCpuLoadStage='загрузка файлов модели';persistAgentCpuLoadMarker('loading');
       const loaded=Number(p.loaded),total=Number(p.total),size=loaded>0&&total>0?' · '+(loaded/1048576).toFixed(1)+' / '+(total/1048576).toFixed(1)+' МБ':'';
       setAgentStatus('Загрузка локальной CPU-модели… '+agentCpuLoadProgress+'%'+size);
      }else if(p.status==='progress'&&p.file){
@@ -482,11 +494,11 @@ async function loadLocalCpuAgentModel(){
    const smokeItem=Array.isArray(smoke)?smoke[0]:smoke;
    const smokeText=String(smokeItem&&((typeof smokeItem.generated_text==='string'&&smokeItem.generated_text)||(typeof smokeItem.text==='string'&&smokeItem.text))||'').trim();
    if(!smokeText||smokeText==='Ответь коротко: CORE_LOCAL_OK')throw new Error('Проверочная генерация не вернула самостоятельный текст модели.');
-   agentCpuPipeline=pipe;agentInferenceBackend='transformers-wasm';agentCpuLoadProgress=100;agentCpuLoadStage='готова';agentCpuLoadTimedOut=false;agentCpuLoadError='';agentModelRecoveryRequired=false;agentModelRecoveryReason='';
+   agentCpuPipeline=pipe;agentInferenceBackend='transformers-wasm';agentCpuLoadProgress=100;agentCpuLoadStage='готова';agentCpuLoadTimedOut=false;agentCpuLoadError='';agentModelRecoveryRequired=false;agentModelRecoveryReason='';persistAgentCpuLoadMarker('ready');agentCpuPreviousLoad=null;
    setAgentConnection('ЛОКАЛЬНАЯ МОДЕЛЬ ГОТОВА · CPU/WASM');setAgentStatus('Локальная CPU-модель готова · проверочная генерация успешна.');
    agentLog('Локальная CPU-модель готова','onnx-community/Qwen2.5-0.5B-Instruct · Transformers.js 4.3.2 · WASM q4 · тестовая генерация выполнена на устройстве.');return pipe;
   }catch(error){
-   agentCpuLoadError=describeGpuError(error);agentCpuLoadStage='ошибка';agentModelRecoveryRequired=true;
+   agentCpuLoadError=describeGpuError(error);agentCpuLoadStage='ошибка';agentModelRecoveryRequired=true;persistAgentCpuLoadMarker('error');
    agentModelRecoveryReason='WebGPU недоступен; CPU/WASM runtime также не загрузился: '+agentCpuLoadError;
    setAgentConnection('ЛОКАЛЬНАЯ МОДЕЛЬ НЕДОСТУПНА');setAgentStatus('Ошибка загрузки CPU-модели: '+String(error&&error.message||error).slice(0,220));
    agentLog('Ошибка CPU/WASM runtime',agentCpuLoadError);throw new Error(agentModelRecoveryReason);
@@ -639,7 +651,7 @@ function collectCoreDiagnostics(){
   device:{userAgent:navigator.userAgent,platform:navigator.platform||'',language:navigator.language||'',languages:navigator.languages||[],online:navigator.onLine,hardwareConcurrency:navigator.hardwareConcurrency||null,deviceMemory:navigator.deviceMemory||null,viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio||1}},
   cycleAccounting:{completedInMemory:Number(agentMemory.cycles)||0,observedOutcomes:Number(agentMemory.selfModel&&agentMemory.selfModel.observedCycles)||0,completedInCurrentSession:Number(agentAutoSession&&agentAutoSession.completedCycles)||0,sessionId:agentAutoSession&&agentAutoSession.id||null,sessionStatus:agentAutoSession&&agentAutoSession.status||'none',activeOperationId:agentBusy?(agentCurrentOperationId||null):null,lastOutcomeOperationId:(agentMemory.selfModel&&agentMemory.selfModel.recentOutcomes||[]).slice(-1).map(x=>x.operationId||null)[0]||null,lastOperation:(agentMemory.operations||[]).slice(-1)[0]||null},
   taskExecution:{pending:Number((agentMemory.tasks||[]).filter(t=>t&&t.status==='planned').length),running:Number((agentMemory.tasks||[]).filter(t=>t&&t.status==='running'&&t.lastExecutionStatus==='running').length),partial:Number((agentMemory.tasks||[]).filter(t=>t&&t.status==='partial').length),interrupted:Number((agentMemory.tasks||[]).filter(t=>t&&['interrupted','abandoned'].includes(t.status)).length),verified:Number((agentMemory.tasks||[]).filter(t=>t&&['completed','reviewed'].includes(t.status)&&t.acceptanceVerified===true).length),lastAttempt:(agentMemory.tasks||[]).filter(t=>t&&t.lastAttemptedAt).slice(-1).map(t=>({title:String(t.title||'').slice(0,120),status:t.status||'planned',executionStatus:t.lastExecutionStatus||'not-recorded',operationId:t.lastOperationId||null,acceptanceVerified:!!t.acceptanceVerified,result:t.lastExecutionResult||null}))[0]||null},
-  runtime:{webllm:'@mlc-ai/web-llm@0.2.89',model:'Qwen2.5-0.5B-Instruct-q4f16_1-MLC',inferenceBackend:agentInferenceBackend,cpuModelLoaded:!!agentCpuPipeline,cpuModelLoading:!!agentCpuPipelinePromise,cpuModelLoadError:agentCpuLoadError,cpuModelLoadStage:agentCpuLoadStage,cpuModelLoadProgress:agentCpuLoadProgress,cpuModelLoadFile:agentCpuLoadFile,cpuModelLoadStartedAt:agentCpuLoadStartedAt,cpuModelLoadAttempt:agentCpuLoadAttempt,cpuModelLoadTimedOut:agentCpuLoadTimedOut,enginePresent:!!agentEngine,enginePromisePending:!!agentEnginePromise,modelRecoveryRequired:!!agentModelRecoveryRequired,modelRecoveryReason:String(agentModelRecoveryReason||''),gpuCooldownRemainingMs:Math.max(0,agentGpuRecoveryUntil-Date.now()),gpuRecoveryReason:String(agentGpuRecoveryReason||''),busy:!!agentBusy,paused:!!agentPaused,autonomous:!!agentAutonomous,currentStage:String(agentCurrentStage||''),autoSession:auto,completionRequests:Number(agentCycleCompletionCount)||0},
+  runtime:{webllm:'@mlc-ai/web-llm@0.2.89',model:'Qwen2.5-0.5B-Instruct-q4f16_1-MLC',inferenceBackend:agentInferenceBackend,cpuModelLoaded:!!agentCpuPipeline,cpuModelLoading:!!agentCpuPipelinePromise,cpuModelLoadError:agentCpuLoadError,cpuModelLoadStage:agentCpuLoadStage,cpuModelLoadProgress:agentCpuLoadProgress,cpuModelLoadFile:agentCpuLoadFile,cpuModelLoadStartedAt:agentCpuLoadStartedAt,cpuModelLoadAttempt:agentCpuLoadAttempt,cpuModelLoadTimedOut:agentCpuLoadTimedOut,cpuModelPreviousLoadInterrupted:!!agentCpuPreviousLoad,cpuModelPreviousLoad:agentCpuPreviousLoad,pageNavigationType:(performance.getEntriesByType('navigation')[0]&&performance.getEntriesByType('navigation')[0].type)||'unknown',enginePresent:!!agentEngine,enginePromisePending:!!agentEnginePromise,modelRecoveryRequired:!!agentModelRecoveryRequired,modelRecoveryReason:String(agentModelRecoveryReason||''),gpuCooldownRemainingMs:Math.max(0,agentGpuRecoveryUntil-Date.now()),gpuRecoveryReason:String(agentGpuRecoveryReason||''),busy:!!agentBusy,paused:!!agentPaused,autonomous:!!agentAutonomous,currentStage:String(agentCurrentStage||''),autoSession:auto,completionRequests:Number(agentCycleCompletionCount)||0},
   gpu:{navigatorGpuPresent:!!navigator.gpu,webgpuFeature:!!(navigator.gpu&&navigator.gpu.requestAdapter),browserEngine:agentGpuBrowserContext(),adapterNullStreak:agentGpuNullStreak,adapterBlockedUntilReload:agentGpuAdapterBlocked,lastProbeAt:agentGpuLastProbeAt||null,lastProbeReason:String(agentGpuRecoveryReason||''),adapterProbe:'Новый GPU-запрос не выполняется при сборе отчёта. Последняя ограниченная серия: '+(agentGpuLastProbeDetails.length?agentGpuLastProbeDetails.join(' | '):'адаптер успешно получен или проб ещё не было')},
   selfModel:agentSelfModelSummary(),
   memory:{cycles:Number(agentMemory.cycles)||0,operationCount:(agentMemory.operations||[]).length,tasks:(agentMemory.tasks||[]).slice(-30),taskLifecycle:{planned:agentMemory.tasks.filter(t=>t&&t.status==='planned').length,running:agentMemory.tasks.filter(t=>t&&t.status==='running').length,partial:agentMemory.tasks.filter(t=>t&&t.status==='partial').length,completed:agentMemory.tasks.filter(t=>t&&['completed','reviewed'].includes(t.status)).length,abandoned:agentMemory.tasks.filter(t=>t&&t.status==='abandoned').length},ecosystem:{tick:ecoWorld.tick,alive:ecoWorld.creatures.filter(c=>c.alive).length,plants:ecoWorld.plants.length,seeds:ecoWorld.seeds.length,plantDistribution:Array.from({length:16},(_,i)=>ecoWorld.plants.filter(p=>Math.min(3,Math.floor(p.x/EW*4))+4*Math.min(3,Math.floor(p.y/EH*4))===i).length),seedDistribution:Array.from({length:16},(_,i)=>ecoWorld.seeds.filter(p=>Math.min(3,Math.floor(p.x/EW*4))+4*Math.min(3,Math.floor(p.y/EH*4))===i).length),creatureDistribution:Array.from({length:16},(_,i)=>ecoWorld.creatures.filter(c=>c.alive&&Math.min(3,Math.floor(c.x/EW*4))+4*Math.min(3,Math.floor(c.y/EH*4))===i).length),births:ecoWorld.births,deaths:ecoWorld.deaths,generation:ecoWorld.generation,isolated:true},artifactCount:(agentMemory.artifacts||[]).length,signalHistory:(agentMemory.signalHistory||[]).slice(-12),recentLog:(agentMemory.log||[]).slice(0,40).map(item=>({eventId:item.eventId||null,eventType:item.eventType||'legacy-event',title:item.title,detail:String(item.detail||'').slice(0,1600),stage:item.stage||null,severity:item.severity||'info',source:item.source||null,operationId:item.operationId||null,taskId:item.taskId||null,taskTitle:item.taskTitle||null,timestamp:item.timestamp||null,at:item.at})),diagnosticErrors:agentDiagnosticErrors.slice(0,30)},
