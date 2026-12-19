@@ -413,6 +413,113 @@ let agentWorkshop={artifacts:[],code:'',models:[]};
 try{agentWorkshop={...agentWorkshop,...JSON.parse(localStorage.getItem(agentWorkshopKey)||'{}')}}catch{}
 if(!Array.isArray(agentWorkshop.models))agentWorkshop.models=[];
 function saveAgentWorkshop(){try{localStorage.setItem(agentWorkshopKey,JSON.stringify(agentWorkshop));}catch{}}
+
+const workshop3DCanvas=$('#workshop3DCanvas');
+const workshop3DCtx=workshop3DCanvas?workshop3DCanvas.getContext('2d'):null;
+let workshop3DScene=null,workshop3DYaw=.65,workshop3DPitch=-.35,workshop3DDragging=false,workshop3DPointer=null,workshop3DAutoRotate=true,workshop3DFrame=0;
+function workshop3DValidate(scene){
+ if(!scene||typeof scene!=='object'||!Array.isArray(scene.objects)||scene.objects.length<1||scene.objects.length>12)throw new Error('Сцена должна содержать от 1 до 12 объектов.');
+ const allowed=['box','sphere','cylinder','torus'];
+ scene.objects=scene.objects.map((o,i)=>{
+  if(!o||!allowed.includes(o.type))throw new Error('Объект '+(i+1)+': неизвестная геометрия.');
+  const vec=(v,def)=>Array.isArray(v)&&v.length===3&&v.every(n=>Number.isFinite(Number(n)))?v.map(n=>Math.max(-3,Math.min(3,Number(n)))):def;
+  const color=/^#[0-9a-f]{6}$/i.test(String(o.color||''))?String(o.color):'#66d9ee';
+  return {type:o.type,position:vec(o.position,[0,0,0]),scale:vec(o.scale,[1,1,1]).map(n=>Math.max(.15,Math.abs(n))),color};
+ });
+ scene.title=String(scene.title||'3D-модель NEURO CORE').slice(0,140);
+ scene.description=String(scene.description||'Локально созданная параметрическая сцена.').slice(0,600);
+ return scene;
+}
+function workshop3DMesh(object){
+ const type=object.type,verts=[],faces=[],push=(x,y,z)=>verts.push([x,y,z]);
+ if(type==='box'){
+  [[-.5,-.5,-.5],[.5,-.5,-.5],[.5,.5,-.5],[-.5,.5,-.5],[-.5,-.5,.5],[.5,-.5,.5],[.5,.5,.5],[-.5,.5,.5]].forEach(p=>push(...p));
+  [[0,1,2,3],[4,7,6,5],[0,4,5,1],[3,2,6,7],[0,3,7,4],[1,5,6,2]].forEach(f=>faces.push(f));
+ }else if(type==='sphere'){
+  const rings=9,segments=16;
+  for(let y=0;y<=rings;y++){const v=y/rings,phi=Math.PI*v;for(let x=0;x<=segments;x++){const u=x/segments,theta=Math.PI*2*u;push(Math.sin(phi)*Math.cos(theta),Math.cos(phi),Math.sin(phi)*Math.sin(theta));}}
+  for(let y=0;y<rings;y++)for(let x=0;x<segments;x++){const a=y*(segments+1)+x,b=a+segments+1;faces.push([a,b,b+1,a+1]);}
+ }else if(type==='cylinder'){
+  const seg=18;
+  for(let y=0;y<2;y++)for(let i=0;i<seg;i++){const a=i/seg*Math.PI*2;push(Math.cos(a),y-.5,Math.sin(a));}
+  for(let i=0;i<seg;i++){const n=(i+1)%seg;faces.push([i,n,seg+n,seg+i]);}
+  faces.push(Array.from({length:seg},(_,i)=>i),Array.from({length:seg},(_,i)=>seg+seg-1-i));
+ }else if(type==='torus'){
+  const major=1,minor=.28,ring=12,seg=20;
+  for(let i=0;i<=ring;i++){const u=i/ring*Math.PI*2;for(let j=0;j<=seg;j++){const v=j/seg*Math.PI*2;push((major+minor*Math.cos(v))*Math.cos(u),minor*Math.sin(v),(major+minor*Math.cos(v))*Math.sin(u));}}
+  for(let i=0;i<ring;i++)for(let j=0;j<seg;j++){const a=i*(seg+1)+j,b=a+seg+1;faces.push([a,b,b+1,a+1]);}
+ }
+ return {verts,faces};
+}
+function showWorkshop3D(scene){
+ try{
+  workshop3DScene=workshop3DValidate({...scene,objects:(scene.objects||[]).map(o=>({...o}))});
+  $('#workshop3DTitle').textContent=workshop3DScene.title;
+  $('#workshop3DDescription').textContent=workshop3DScene.description+' · '+workshop3DScene.objects.length+' геометрических объектов. Вращай модель пальцем или мышью.';
+ }catch(error){$('#workshop3DTitle').textContent='Ошибка 3D-сцены';$('#workshop3DDescription').textContent=error.message;return false;}
+ return true;
+}
+function renderWorkshop3DList(){
+ const select=$('#workshop3DSelect');if(!select)return;
+ const models=Array.isArray(agentWorkshop.models)?agentWorkshop.models:[];
+ select.replaceChildren();
+ models.slice().reverse().forEach((item,index)=>{const option=document.createElement('option');option.value=String(models.length-1-index);option.textContent=item.title||'3D-модель';select.append(option);});
+ $('#workshop3DCount').textContent=String(models.length);
+ if(models.length){select.value=String(models.length-1);showWorkshop3D(models[models.length-1]);}
+ else{const option=document.createElement('option');option.value='';option.textContent='Нет сохранённых моделей';select.append(option);workshop3DScene=null;$('#workshop3DTitle').textContent='Пока нет 3D-моделей';$('#workshop3DDescription').textContent='CORE сам выберет 3D-проект, если сочтёт его полезным.';}
+}
+function workshop3DDraw(){
+ if(!workshop3DCtx||!workshop3DCanvas)return;
+ const rect=workshop3DCanvas.getBoundingClientRect(),d=Math.min(window.devicePixelRatio||1,2),w=Math.max(1,Math.floor(rect.width*d)),h=Math.max(1,Math.floor(rect.height*d));
+ if(workshop3DCanvas.width!==w||workshop3DCanvas.height!==h){workshop3DCanvas.width=w;workshop3DCanvas.height=h;}
+ const ctx=workshop3DCtx;ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,rect.width,rect.height);
+ const cx=rect.width/2,cy=rect.height/2,faces=[];
+ if(workshop3DScene){
+  workshop3DScene.objects.forEach(obj=>{
+   const mesh=workshop3DMesh(obj),position=obj.position,scale=obj.scale;
+   const points=mesh.verts.map(v=>{
+    const x=v[0]*scale[0]+position[0],y=v[1]*scale[1]+position[1],z=v[2]*scale[2]+position[2];
+    const x1=x*Math.cos(workshop3DYaw)-z*Math.sin(workshop3DYaw),z1=x*Math.sin(workshop3DYaw)+z*Math.cos(workshop3DYaw);
+    const y1=y*Math.cos(workshop3DPitch)-z1*Math.sin(workshop3DPitch),z2=y*Math.sin(workshop3DPitch)+z1*Math.cos(workshop3DPitch);
+    const perspective=260/(260+z2*34);return {x:cx+x1*75*perspective,y:cy-y1*75*perspective,z:z2};
+   });
+   mesh.faces.forEach(face=>{const poly=face.map(i=>points[i]);if(poly.some(p=>!p))return;const depth=poly.reduce((sum,p)=>sum+p.z,0)/poly.length;const shade=Math.max(.35,Math.min(1.15,.78-depth*.07));faces.push({poly,depth,color:obj.color,shade});});
+  });
+  faces.sort((a,b)=>b.depth-a.depth);
+  faces.forEach(face=>{ctx.beginPath();ctx.moveTo(face.poly[0].x,face.poly[0].y);face.poly.slice(1).forEach(p=>ctx.lineTo(p.x,p.y));ctx.closePath();ctx.fillStyle=face.color;ctx.globalAlpha=Math.max(.35,Math.min(.95,face.shade));ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle='rgba(225,250,255,.32)';ctx.lineWidth=.7;ctx.stroke();});
+ }else{ctx.fillStyle='#9bb4cc';ctx.font='13px system-ui';ctx.textAlign='center';ctx.fillText('Ожидается первая 3D-модель от CORE',cx,cy);}
+ ctx.strokeStyle='rgba(110,180,210,.16)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(12,cy);ctx.lineTo(rect.width-12,cy);ctx.moveTo(cx,12);ctx.lineTo(cx,rect.height-12);ctx.stroke();
+ if(workshop3DAutoRotate&&!workshop3DDragging&&workshop3DScene)workshop3DYaw+=.0035;
+ if(!document.hidden)workshop3DFrame=requestAnimationFrame(workshop3DDraw);
+}
+if(workshop3DCanvas){
+ workshop3DCanvas.addEventListener('pointerdown',event=>{workshop3DDragging=true;workshop3DPointer={x:event.clientX,y:event.clientY};if(workshop3DCanvas.setPointerCapture)workshop3DCanvas.setPointerCapture(event.pointerId);});
+ workshop3DCanvas.addEventListener('pointermove',event=>{if(!workshop3DDragging||!workshop3DPointer)return;const dx=event.clientX-workshop3DPointer.x,dy=event.clientY-workshop3DPointer.y;workshop3DYaw+=dx*.012;workshop3DPitch=Math.max(-1.25,Math.min(1.25,workshop3DPitch+dy*.01));workshop3DPointer={x:event.clientX,y:event.clientY};});
+ const stopDrag=()=>{workshop3DDragging=false;workshop3DPointer=null;};workshop3DCanvas.addEventListener('pointerup',stopDrag);workshop3DCanvas.addEventListener('pointercancel',stopDrag);
+ $('#workshop3DReset').onclick=()=>{workshop3DYaw=.65;workshop3DPitch=-.35;};
+ $('#workshop3DRotate').onclick=()=>{workshop3DAutoRotate=!workshop3DAutoRotate;$('#workshop3DRotate').textContent=workshop3DAutoRotate?'Пауза вращения':'Продолжить вращение';};
+ $('#workshop3DSelect').onchange=()=>{const item=agentWorkshop.models[Number($('#workshop3DSelect').value)];if(item)showWorkshop3D(item);};
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){cancelAnimationFrame(workshop3DFrame);workshop3DDraw();}});
+ workshop3DDraw();
+}
+async function generateAutonomous3DScene(goal,plan){
+ const prompt='Создай оригинальную компактную 3D-сцену по задаче NEUROVERSE. Верни только JSON: {"title":"название","description":"что изображено","objects":[{"type":"box|sphere|cylinder|torus","position":[x,y,z],"scale":[x,y,z],"color":"#RRGGBB"}]}. От 2 до 8 объектов, координаты от -2 до 2, масштабы от 0.2 до 2.5. Выбери осмысленную композицию, а не случайный набор фигур. Не используй markdown.';
+ const result=await createLocalCompletion({messages:[{role:'system',content:prompt},{role:'user',content:'Задача: '+String(plan.next_action?.title||goal).slice(0,350)+'\nПричина выбора: '+String(plan.next_action?.reason||plan.summary).slice(0,300)+'\nКритерий: '+String(plan.next_action?.acceptance||'Цельная узнаваемая модель, сбалансированная композиция.').slice(0,250)}],temperature:.35,max_tokens:420});
+ const raw=String(result?.choices?.[0]?.message?.content||'');
+ const parsed=parseStrictJsonObject(raw)||parseStrictJsonObject(extractJsonObjectText(raw));
+ if(!parsed)throw new Error('Модель не вернула корректное JSON-описание 3D-сцены.');
+ const scene=workshop3DValidate(parsed),now=new Date().toISOString();
+ if(!scene.objects.every(o=>o.position.every(Number.isFinite)&&o.scale.every(n=>n>=.15&&n<=3)))throw new Error('3D-сцена не прошла проверку геометрии.');
+ agentWorkshop.models=Array.isArray(agentWorkshop.models)?agentWorkshop.models:[];
+ agentWorkshop.models.push({...scene,createdAt:now,source:'local-model',testStatus:'passed'});agentWorkshop.models=agentWorkshop.models.slice(-30);
+ agentWorkshop.lastDirection='3D-моделирование';agentWorkshop.lastCodeTitle=scene.title;
+ agentWorkshop.artifacts=Array.isArray(agentWorkshop.artifacts)?agentWorkshop.artifacts:[];
+ agentWorkshop.artifacts.push({title:scene.title,direction:'3D-моделирование',content:'3D-сцена создана локальной моделью в виде ограниченной спецификации геометрии. Проверены типы примитивов, координаты, размеры и количество объектов. Сцена отображается локальным просмотрщиком без исполнения сгенерированного JavaScript.',at:new Date().toLocaleString('ru-RU')});
+ agentWorkshop.artifacts=agentWorkshop.artifacts.slice(-60);saveAgentWorkshop();renderAgentWorkshop();
+ agentLog('3D-модель создана и проверена',scene.title+' · '+scene.objects.length+' объектов · локальный просмотрщик Мастерской.');
+ return {direction:'3D-моделирование',title:scene.title,testStatus:'passed',source:'local-model',scene};
+}
+
 function renderAgentWorkshop(){
  const root=$('#workshopArtifacts');root.replaceChildren();
  (agentWorkshop.artifacts||[]).slice().reverse().forEach(item=>{const el=document.createElement('div'),wrap=document.createElement('div'),b=document.createElement('b'),small=document.createElement('small');el.className='item';b.textContent=item.title||'Результат';small.textContent=(item.direction||'Направление')+' · '+(item.at||'');wrap.append(b,small);el.append(wrap);root.append(el)});
