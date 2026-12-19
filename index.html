@@ -227,11 +227,13 @@ function propagateNetworkActivity(){
  let touched=0;
  signalEdges.forEach(edge=>{
   const source=before[edge.a]||0;
-  if(source<.008)return;
+  if(source<.015)return;
   const weight=Math.max(.08,Math.min(1,Number(edge.w)||.3));
-  const transfer=Math.min(.92,source*(.38+weight*.46));
-  const accumulated=Math.min(.92,next[edge.b]+transfer*.12);
-  if(accumulated>next[edge.b]+.0015){next[edge.b]=accumulated;touched++;edge.aiStrength=Math.max(Number(edge.aiStrength)||0,Math.min(1,transfer));edge.aiPhase=signalClock+Math.random()*.12;}
+  // Передаём ограниченный импульс без суммирования всех входящих рёбер:
+  // иначе узлы быстро достигают потолка и сеть теряет динамический диапазон.
+  const transfer=Math.min(.72,source*(.38+weight*.22));
+  const propagated=Math.max(next[edge.b],transfer);
+  if(propagated>next[edge.b]+.0015){next[edge.b]=propagated;touched++;edge.aiStrength=Math.max(Number(edge.aiStrength)||0,Math.min(.72,transfer));edge.aiPhase=signalClock+Math.random()*.12;}
  });
  next.forEach((value,index)=>{
   if(value>signalNodes[index].a+.002){signalNodes[index].a=value;signalNodes[index].aiHoldUntil=Math.max(Number(signalNodes[index].aiHoldUntil)||0,now+2400);}
@@ -249,9 +251,9 @@ function drawNet(){
  ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,r.width,r.height);
  edges.forEach(e=>{let a=nodes[e.a],b=nodes[e.b],ax=(.08+a.layer*.28)*r.width,ay=(.08+a.slot/15*.84)*r.height,bx=(.08+b.layer*.28)*r.width,by=(.08+b.slot/15*.84)*r.height;
   ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.strokeStyle='rgba(100,211,235,'+(0.12+(e.w||.3)*.42)+')';ctx.lineWidth=.6+(e.w||.3)*1.5;ctx.stroke();
-  if(running){let t=(signalClock*e.speed+e.phase)%1,px=ax+(bx-ax)*t,py=ay+(by-ay)*t,g=ctx.createRadialGradient(px,py,0,px,py,7);g.addColorStop(0,'rgba(235,255,255,1)');g.addColorStop(1,'rgba(70,220,255,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(px,py,7,0,Math.PI*2);ctx.fill();if(e.aiStrength>0.025){let at=(signalClock*(e.speed*1.35)+e.aiPhase)%1,sx=ax+(bx-ax)*at,sy=ay+(by-ay)*at,glow=ctx.createRadialGradient(sx,sy,0,sx,sy,13);glow.addColorStop(0,'rgba(255,255,255,1)');glow.addColorStop(.28,'rgba(73,255,190,.98)');glow.addColorStop(1,'rgba(73,255,190,0)');ctx.fillStyle=glow;ctx.beginPath();ctx.arc(sx,sy,13,0,Math.PI*2);ctx.fill();e.aiStrength*=.9994;}}
+  if(running){let t=(signalClock*e.speed+e.phase)%1,px=ax+(bx-ax)*t,py=ay+(by-ay)*t,g=ctx.createRadialGradient(px,py,0,px,py,7);g.addColorStop(0,'rgba(235,255,255,1)');g.addColorStop(1,'rgba(70,220,255,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(px,py,7,0,Math.PI*2);ctx.fill();if(e.aiStrength>0.025){let at=(signalClock*(e.speed*1.35)+e.aiPhase)%1,sx=ax+(bx-ax)*at,sy=ay+(by-ay)*at,glow=ctx.createRadialGradient(sx,sy,0,sx,sy,13);glow.addColorStop(0,'rgba(255,255,255,1)');glow.addColorStop(.28,'rgba(73,255,190,.98)');glow.addColorStop(1,'rgba(73,255,190,0)');ctx.fillStyle=glow;ctx.beginPath();ctx.arc(sx,sy,13,0,Math.PI*2);ctx.fill();e.aiStrength*=.996;}}
  });
- nodes.forEach(n=>{if(running&&Date.now()>(n.aiHoldUntil||0))n.a*=.99925;let x=(.08+n.layer*.28)*r.width,y=(.08+n.slot/15*.84)*r.height;ctx.beginPath();ctx.arc(x,y,2.2+n.a*4,0,Math.PI*2);ctx.fillStyle=n.a>.25?'#eaffff':n.a>.06?'#9cecff':'#58718d';ctx.fill();});
+ nodes.forEach(n=>{if(running&&Date.now()>(n.aiHoldUntil||0))n.a*=.996;let x=(.08+n.layer*.28)*r.width,y=(.08+n.slot/15*.84)*r.height;ctx.beginPath();ctx.arc(x,y,2.2+n.a*4,0,Math.PI*2);ctx.fillStyle=n.a>.25?'#eaffff':n.a>.06?'#9cecff':'#58718d';ctx.fill();});
  if(running&&++networkPropagationFrame%4===0)propagateNetworkActivity();
  if(++networkMetricFrame%12===0)updateNetworkMetrics();
  scheduleNetworkFrame();
