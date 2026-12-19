@@ -48,6 +48,16 @@ python scripts/validate_data.py data/train_v2.jsonl --kind train
 python scripts/validate_data.py data/eval_v2.jsonl --kind eval
 ```
 
+## Baseline evaluation (run before training)
+
+Evaluate both base models on the same held-out seed set before any fine-tuning:
+
+```bash
+bash scripts/run_candidate_baselines.sh
+```
+
+This produces `artifacts/mossez-base-eval.json` and `artifacts/smollm2-base-eval.json`. Keep these outputs so post-training results can be compared against the unchanged baselines. The current 12-case set is only a smoke test; it cannot establish model quality or satisfy the 200+ reviewed-case release gate.
+
 ## Training
 
 The starter script uses Hugging Face Transformers and trains only on assistant response tokens. It does not download or commit model weights automatically. Pass a verified base model ID only after license and compatibility review.
