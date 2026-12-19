@@ -4,6 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
+import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 ALLOWED_TASKS = {
@@ -85,6 +86,8 @@ def main():
 
     tokenizer = AutoTokenizer.from_pretrained(args.model_id, use_fast=True)
     model = AutoModelForCausalLM.from_pretrained(args.model_id)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model.to(device)
     model.eval()
     rows = [
         json.loads(line) for line in Path(args.eval).read_text(encoding="utf-8").splitlines()
@@ -103,12 +106,14 @@ def main():
         else:
             prompt = "\n".join(f"<|{m['role']}|>\n{m['content']}" for m in messages) + "\n<|assistant|>\n"
         inputs = tokenizer(prompt, return_tensors="pt")
-        output = model.generate(
-            **inputs,
-            max_new_tokens=args.max_new_tokens,
-            do_sample=False,
-            pad_token_id=tokenizer.eos_token_id,
-        )
+        inputs = {key: value.to(device) for key, value in inputs.items()}
+        with torch.inference_mode():
+            output = model.generate(
+                **inputs,
+                max_new_tokens=args.max_new_tokens,
+                do_sample=False,
+                pad_token_id=tokenizer.eos_token_id,
+            )
         generated = tokenizer.decode(
             output[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True
         )
