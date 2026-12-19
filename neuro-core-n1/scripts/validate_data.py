@@ -71,9 +71,14 @@ def main():
         else:
             if not isinstance(row.get("input"), str) or not row.get("input").strip() or row.get("must_task") not in TASKS:
                 raise SystemExit(f"{path}:{line_no}: invalid evaluation row")
-            if not set(row.get("must_not", [])).issubset(TASKS):
-                raise SystemExit(f"{path}:{line_no}: unknown forbidden task")
+            forbidden = row.get("must_not", [])
+            if not isinstance(forbidden, list) or any(task not in TASKS for task in forbidden):
+                raise SystemExit(f"{path}:{line_no}: invalid forbidden-task list")
+            if len(forbidden) != len(set(forbidden)) or row["must_task"] in forbidden:
+                raise SystemExit(f"{path}:{line_no}: contradictory forbidden-task list")
         count += 1
+    if count == 0:
+        raise SystemExit(f"{path}: dataset is empty")
     print(json.dumps({"path": str(path), "kind": args.kind, "valid_examples": count}, ensure_ascii=False))
 
 
