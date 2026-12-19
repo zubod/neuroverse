@@ -11,6 +11,7 @@ from transformers import AutoModel, AutoTokenizer
 
 from train_task_classifier import LABELS, SYSTEM_PROMPT, encode_features, format_prompt
 from classifier_metrics import classification_metrics
+from classifier_data import validate_class_coverage
 
 
 def load_eval_rows(path):
@@ -52,9 +53,11 @@ def main():
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--max-length", type=int, default=1024)
     parser.add_argument("--min-cases", type=int, default=200)
+    parser.add_argument("--min-per-class", type=int, default=10)
     args = parser.parse_args()
-    if args.batch_size < 1 or args.max_length < 8 or args.min_cases < 1:
-        parser.error("batch-size, max-length, and min-cases must be positive")
+    if (args.batch_size < 1 or args.max_length < 8 or args.min_cases < 1
+            or args.min_per_class < 1):
+        parser.error("batch-size, max-length, min-cases, and min-per-class must be positive")
 
     rows = load_eval_rows(args.eval)
     if len(rows) < args.min_cases:
@@ -62,6 +65,15 @@ def main():
             f"Only {len(rows)} held-out cases; minimum is {args.min_cases}. "
             "Use --min-cases 1 for a seed smoke test, not release evaluation."
         )
+
+    try:
+        eval_class_counts = validate_class_coverage(
+            [{"task": row["expected"]} for row in rows],
+            LABELS,
+            minimum_per_class=args.min_per_class,
+        )
+    except ValueError as exc:
+        raise SystemExit(f"Evaluation class coverage failed: {exc}") from exc
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     dtype = torch.float16 if device.type == "cuda" else torch.float32
@@ -118,7 +130,7 @@ def main():
         "top3_accuracy": top3_accuracy,
         "forbidden_task_count": sum(item["forbidden"] for item in results),
         "forbidden_task_rate": sum(item["forbidden"] for item in results) / len(results),
-        "class_counts": dict(Counter(item["expected"] for item in results)),
+        "class_counts": eval_class_counts,
         "results": results,
         "warning": (
             "Softmax scores are uncalibrated ranking scores, not probabilities. "
