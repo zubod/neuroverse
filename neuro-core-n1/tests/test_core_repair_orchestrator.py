@@ -94,9 +94,13 @@ class CoreRepairOrchestratorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             controller = self.make_controller(root)
             original_write = controller._write_payload
-            def fail_write(payload):
+            writes = []
+            def fail_after_start(payload):
+                if not writes:
+                    writes.append("start")
+                    return original_write(payload)
                 raise OSError("simulated disk failure")
-            controller._write_payload = fail_write
+            controller._write_payload = fail_after_start
             result = execute_authorized_recovery(
                 CoreState(model_unavailable=True, fallback_ready=True),
                 controller,
