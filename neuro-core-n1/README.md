@@ -57,7 +57,7 @@ Evaluate both base models on the same held-out seed set before any fine-tuning:
 bash scripts/run_candidate_baselines.sh
 ```
 
-This produces `artifacts/mossez-base-eval.json` and `artifacts/smollm2-base-eval.json`. Keep these outputs so post-training results can be compared against the unchanged baselines. The current 12-case set is only a smoke test; it cannot establish model quality or satisfy the 200+ reviewed-case release gate.
+This produces `artifacts/mossez-base-eval.json` and `artifacts/smollm2-base-eval.json`. Keep these outputs so post-training results can be compared against the unchanged baselines. The 200-case generated set is synthetic smoke coverage only; it cannot establish model quality or satisfy the independently reviewed 200+ case release gate.
 
 ## Expanded synthetic experiment
 
