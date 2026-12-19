@@ -1697,7 +1697,7 @@ window.__nvStartAgent=async()=>{
   }catch(codeError){
    const detail=String(codeError&&codeError.message||codeError).slice(0,350);
    agentLog('Автономная генерация кода пропущена',detail);
-   if(selectedTask&&selectedTask.status==='planned'){
+   if(selectedTask&&selectedTask.status==='planned'&&!needsFirst3DModel){
     selectedTask.failedAttempts=(Number(selectedTask.failedAttempts)||0)+1;
     selectedTask.lastError=detail.slice(0,180);
     const delay=Math.min(300000,60000*Math.pow(2,Math.max(0,selectedTask.failedAttempts-1)));
