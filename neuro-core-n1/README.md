@@ -50,6 +50,12 @@ python scripts/validate_data.py data/train_v2.jsonl --kind train
 python scripts/validate_data.py data/eval_v2.jsonl --kind eval
 ```
 
+## Current evidence boundary
+
+The checked-in reviewed seed is still small: `train_v2.jsonl` contains 18 examples and `eval_v2.jsonl` contains 12. Earlier Colab experiments used a larger 58-example training set, but that exact reviewed set is not currently present in this branch. Do not treat generated synthetic examples as a replacement. Before a meaningful model-quality comparison, restore the reviewed training set and curate at least 200 independently reviewed held-out cases.
+
+The RepairController V4 is currently a tested Python research component, not an integrated production repair service. It is designed for one process and one controller instance per state file; multi-process concurrent access is not yet supported. The `operator_confirmed` argument is a caller-provided boolean, not cryptographic operator authentication. The integrity key must be supplied by a trusted host secret store. The controller does not itself execute a repair: a trusted host must run the repair procedure, verify the result, and then report the outcome.
+
 ## Baseline evaluation
 
 Evaluate all candidates on the same held-out set before and after fine-tuning. Preserve base-model outputs so improvements and regressions are measurable.
