@@ -779,7 +779,6 @@ $('#agentWorkspaceGenerate').onclick=async()=>{
  const btn=$('#agentWorkspaceGenerate');if(btn.disabled)return;
  btn.disabled=true;$('#agentWorkspaceStatus').textContent='Локальная модель готовит код для изолированной мастерской…';
  try{
-  const engine=await loadLocalAgentModel();
   const result=await createLocalCompletion({messages:[
    {role:'system',content:'Ты пишешь небольшой самостоятельный JavaScript-модуль для локальной мастерской NEUROVERSE. Верни только исходный код без Markdown. Код будет сохранён как текстовый артефакт и не будет автоматически исполнен. Не используй import, fetch, document, window, localStorage, eval, Function, сетевые запросы или доступ к основному приложению. Предпочитай чистые функции и экспортируемые функции.'},
    {role:'user',content:'Создай полезный самостоятельный прототип по направлениям Песочницы: 3D-моделирование, разработка программ, проектирование языковой модели или управление проектами. Направление выбери сам. До 120 строк. Добавь короткий комментарий с назначением.'}
@@ -1817,11 +1816,13 @@ window.__nvStartAgent=async()=>{
  let tasks=[]; // Общая область видимости: результат плана также читается в finally для оценки качества.
  try{
   try{
-   await loadLocalAgentModel();
-  }catch(modelInitError){
-   modelUnavailable=true;
-   agentLog('Локальная модель недоступна','Инициализация WebLLM не удалась: '+String(modelInitError&&modelInitError.message||modelInitError).slice(0,350)+' · цикл продолжится с резервным анализом по телеметрии без повторных GPU-запросов.');
-  }
+   try{await loadLocalAgentModel();agentLog('Локальная модель прошла предварительную проверку','WebLLM создан и smoke-test генерации успешен.');}
+   catch(webGpuInitError){
+    agentLog('WebLLM не прошёл предварительную проверку','Пробую независимый локальный CPU/WASM runtime: '+String(webGpuInitError&&webGpuInitError.message||webGpuInitError).slice(0,260));
+    try{await loadLocalCpuAgentModel();modelUnavailable=false;}
+    catch(cpuInitError){modelUnavailable=true;agentLog('Оба локальных runtime недоступны','WebLLM: '+String(webGpuInitError&&webGpuInitError.message||webGpuInitError).slice(0,180)+' · CPU/WASM: '+String(cpuInitError&&cpuInitError.message||cpuInitError).slice(0,220));}
+   }
+  }catch(modelInitError){modelUnavailable=true;agentLog('Локальная модель недоступна',String(modelInitError&&modelInitError.message||modelInitError).slice(0,350));}
   if(agentPaused)throw new Error('Работа приостановлена.');
   setAgentStatus('NEURO CORE анализирует цель и формирует план локально…');
   const memoryBrief={availableWorkstreams:['3D-моделирование','Разработка программ','Проектирование языковой модели','Управление проектами'],recentWorkshopResults:(agentWorkshop.artifacts||[]).slice(-3).map(x=>({direction:x.direction,title:x.title})),recentDirections:(agentWorkshop.directionHistory||[]).slice(-5).map(x=>x.direction),
