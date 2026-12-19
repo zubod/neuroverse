@@ -27,6 +27,8 @@ jobs:
           python-version: "3.11"
       - name: Compile Python scripts
         run: python -m py_compile neuro-core-n1/scripts/*.py
+      - name: Check candidate shell scripts
+        run: bash -n neuro-core-n1/scripts/*.sh
       - name: Generate labelled synthetic coverage
         working-directory: neuro-core-n1
         run: python scripts/generate_synthetic_data.py
