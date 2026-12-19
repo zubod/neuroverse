@@ -956,7 +956,8 @@ async function generateAutonomousCodeModule(goal,plan){
 async function generateAutonomousWorkshopCode(goal,plan,memoryBrief,options={}){
  const taskTextForAction=(Array.isArray(plan&&plan.tasks)?plan.tasks:[]).map(task=>String(task&&task.title||'')+' '+String(task&&task.detail||'')).join(' ').toLowerCase();
  const declaredAction=String(plan&&plan.next_action&&plan.next_action.type||'');
- const inferredAction=declaredAction||(/3d|трёхмер|трехмер|геометр|моделир/i.test(taskTextForAction)?'3d_scene':/(измер|сравн|эксперимент|симуляц|телеметр)/i.test(taskTextForAction)?'experiment':/(план|этап|зависим|приоритет)/i.test(taskTextForAction)?'project_plan':/(анализ|оцен|исслед)/i.test(taskTextForAction)?'analysis':'code_module');
+ const explicitlySelected3D=declaredAction==='3d_scene'&&Array.isArray(plan&&plan.tasks)&&plan.tasks.some(task=>task&&String(task.kind||'').toLowerCase()==='3d'&&String(task.title||'').trim().length>0);
+ const inferredAction=declaredAction==='3d_scene'?(explicitlySelected3D?'3d_scene':'code_module'):declaredAction||(/(измер|сравн|эксперимент|симуляц|телеметр)/i.test(taskTextForAction)?'experiment':/(план|этап|зависим|приоритет)/i.test(taskTextForAction)?'project_plan':/(анализ|оцен|исслед)/i.test(taskTextForAction)?'analysis':'code_module');
  if(inferredAction==='3d_scene')return await generateAutonomous3DScene(goal,plan,options.modelAvailable!==false);
  if(inferredAction==='experiment'){
   const before=signalNodes.map((node,id)=>({id,activity:Number((Number(node.a)||0).toFixed(4))}));
@@ -1570,7 +1571,7 @@ window.__nvStartAgent=async()=>{
    {role:'user',content:'Цель сессии: '+String(goal).slice(0,500)+'\n\nКраткая телеметрия: '+JSON.stringify({neuronCount:signalNodes.length,connections:signalEdges.length,meanActivity:Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(3)),activeNodes:signalNodes.map((n,i)=>({id:i,a:Number(n.a.toFixed(2))})).filter(n=>n.a>0.15).sort((a,b)=>b.a-a.a).slice(0,8),cycles,system:"NEURO CORE"})+'\n\nКраткая память: '+JSON.stringify(memoryBrief)+'\n\nИстория новизны (не повторяй близкие задачи): '+JSON.stringify(noveltyBrief)+'\n\nСначала оцени 2–3 альтернативных подхода, затем выбери наиболее полезный по новизне, измеримости и риску. Сопоставь задачи с инструментами мастерской. Не выбирай 3D ради разнообразия: делай это только если задача требует пространственного результата.'}
   ];
   agentLog('Размер контекста модели','План: '+agentMessages.reduce((sum,m)=>sum+String(m.content||'').length,0)+' символов; лимит ответа 420 токенов.');
-  let raw='',plan=null,needsFirst3DModel=false;
+  let raw='',plan=null;
   if(!modelUnavailable){
    try{
     const completion=await createLocalCompletion({messages:agentMessages,temperature:0.28,max_tokens:620});
@@ -1629,14 +1630,6 @@ window.__nvStartAgent=async()=>{
    plan.summary=String(plan.summary||'Резервный анализ по телеметрии.')+' Задачи сформированы детерминированно, поскольку модель не вернула проверяемый список.';
    plan.artifact_content=String(plan.artifact_content||'')+'\\n\\nРезервные задачи основаны на измеренной телеметрии: средняя активность '+measuredMean.toFixed(3)+', активных узлов '+measuredActive+' из '+signalNodes.length+'.';
    agentLog('Задачи сформированы локально','Модель не вернула пригодный список; созданы 3 проверяемые задачи на основе телеметрии. Это резерв планировщика, не ответ модели.');
-  }
-  needsFirst3DModel=!Array.isArray(agentWorkshop.models)||agentWorkshop.models.length===0;
-  if(needsFirst3DModel){
-   plan.next_action={type:'3d_scene',title:'Создать первую проверяемую 3D-модель для Мастерской',reason:'В Мастерской пока нет ни одной модели; закрыть отсутствие 3D-артефакта до второстепенных задач.',acceptance:'Модель содержит 2–8 валидных объектов, проходит проверку и появляется в просмотрщике Мастерской.'};
-   plan.tasks.unshift({title:'Создать первую проверяемую 3D-модель для Мастерской',detail:'Построить параметрическую 3D-сцену; если локальная модель или WebGPU недоступны, использовать процедурный локальный генератор. Сохранить сцену и проверить её в просмотрщике.',priority:'high',kind:'3d',acceptance:'В Мастерской modelCount увеличился минимум на 1; сцена содержит 2–8 объектов и testStatus=passed.'});
-   plan.artifact_title='Первая 3D-модель NEUROVERSE';
-   plan.artifact_content='Приоритет автономного цикла: в Мастерской пока нет сохранённых 3D-моделей. Первая сцена создаётся в этом цикле, включая процедурный резерв без WebGPU.';
-   agentLog('Приоритет 3D-моделирования установлен','В Мастерской пока нет моделей. Первая 3D-сцена создаётся в этом цикле; отсутствие WebGPU не блокирует процедурный генератор.');
   }
   const validateSignal=value=>{
    const signal=value&&value.neural_signal;
@@ -1710,7 +1703,7 @@ window.__nvStartAgent=async()=>{
   }catch(codeError){
    const detail=String(codeError&&codeError.message||codeError).slice(0,350);
    agentLog('Автономная генерация кода пропущена',detail);
-   if(selectedTask&&selectedTask.status==='planned'&&!needsFirst3DModel){
+   if(selectedTask&&selectedTask.status==='planned'){
     selectedTask.failedAttempts=(Number(selectedTask.failedAttempts)||0)+1;
     selectedTask.lastError=detail.slice(0,180);
     const delay=Math.min(300000,60000*Math.pow(2,Math.max(0,selectedTask.failedAttempts-1)));
@@ -1719,7 +1712,7 @@ window.__nvStartAgent=async()=>{
     saveAgentMemory();
    }
   }
-  if(selectedTask&&codeGenerationCompleted&&!needsFirst3DModel){
+  if(selectedTask&&codeGenerationCompleted){
    selectedTask.status='reviewed';selectedTask.lastReviewedAt=new Date().toISOString();
    delete selectedTask.retryAfter;delete selectedTask.lastError;
    agentLog('Собственная задача рассмотрена',String(selectedTask.title||'Задача')+' · модуль создан и прошёл изолированные проверки.');
