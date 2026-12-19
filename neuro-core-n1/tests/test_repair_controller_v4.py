@@ -1,7 +1,11 @@
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPTS_DIR))
 
 from repair_controller_v4 import IntegrityError, RepairControllerV4
 
@@ -62,7 +66,7 @@ class RepairControllerV4Tests(unittest.TestCase):
     def test_five_failures_lock_controller(self):
         with tempfile.TemporaryDirectory() as root:
             c = self.make_controller(root)
-            for attempt in range(5):
+            for _ in range(5):
                 self.assertEqual(c.start_attempt(), "ALLOW")
                 result = c.finish_attempt(False)
             self.assertEqual(result, "STOP")
@@ -72,7 +76,7 @@ class RepairControllerV4Tests(unittest.TestCase):
     def test_wrong_key_is_rejected(self):
         with tempfile.TemporaryDirectory() as root:
             path = Path(root) / "repair.json"
-            c = RepairControllerV4(path, KEY, max_attempts=5)
+            RepairControllerV4(path, KEY, max_attempts=5)
             with self.assertRaises(IntegrityError):
                 RepairControllerV4(path, b"wrong-key-material-32-bytes-long!!", 5)
 
@@ -87,8 +91,7 @@ class RepairControllerV4Tests(unittest.TestCase):
             payload["events"] = [
                 e for e in payload["events"] if e["event"] != "REPAIR_RECOVERED"
             ]
-            # Re-sign the outer envelope to model an edit by a party that can
-            # rewrite the file but cannot regenerate the event-chain MACs.
+            # Re-signing the outer envelope must not repair the event-chain MACs.
             envelope["hmac_sha256"] = c._mac(payload)
             path.write_text(json.dumps(envelope), encoding="utf-8")
             with self.assertRaises(IntegrityError):
