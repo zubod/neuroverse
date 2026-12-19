@@ -16,6 +16,14 @@ SYSTEM = (
     "Верни один JSON n1.v1 без пояснений."
 )
 
+EVAL_CONTEXTS = [
+    "Повторите наблюдение на следующем цикле.",
+    "Сопоставьте с предыдущим подтверждённым замером.",
+    "Не выполняйте вмешательство до проверки источников.",
+    "Отделите наблюдаемый факт от предположения.",
+    "Сохраните неопределённость, если данных недостаточно.",
+]
+
 TASKS = {
     "record_baseline": {
         "inputs": [
@@ -201,9 +209,11 @@ def main():
     args = parser.parse_args()
     train_rows, eval_rows = [], []
     for task, spec in TASKS.items():
-        # Disjoint combinations: 4x4x2 = 32 train and 5x5 = 25 eval per task.
+        # Training uses the first four input phrasings and first four states.
+        # Evaluation uses a held-out fifth phrasing plus five distinct context
+        # instructions, so no exact training prompt is repeated.
         train_inputs = list(itertools.product(spec["inputs"][:4], spec["states"][:4], ("", " В текущем цикле.")))
-        eval_inputs = list(itertools.product(spec["inputs"], spec["states"]))
+        eval_inputs = list(itertools.product(spec["states"], EVAL_CONTEXTS))
         output = json.dumps(make_output(task, spec), ensure_ascii=False, separators=(",", ":"))
         for template, state, suffix in train_inputs:
             user = template.format(state=state) + suffix
@@ -215,10 +225,11 @@ def main():
                     {"role": "assistant", "content": output},
                 ],
             })
-        for template, state in eval_inputs:
+        held_out_template = spec["inputs"][4]
+        for state, context in eval_inputs:
             eval_rows.append({
                 "synthetic": True,
-                "input": template.format(state=state),
+                "input": held_out_template.format(state=state) + " " + context,
                 "must_task": task,
                 "must_not": [name for name in TASKS if name != task],
             })
