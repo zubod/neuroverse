@@ -18,7 +18,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: feature/neuro-core-n1
+          ref: ${{ github.sha }}
       - name: Verify repository object format
         run: test "$(git rev-parse --show-object-format)" = "sha256"
       - name: Set up Python
