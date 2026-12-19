@@ -300,7 +300,7 @@ $('#clearNetwork').onclick=()=>{nodes.forEach(n=>{n.a=0;n.aiHoldUntil=0});edges.
 
 // Собственный агент NEURO CORE: локальный вывод через WebLLM, без платного API.
 const agentStoreKey='neuroverse_core_memory_v1';
-let agentMemory={tasks:[],artifacts:[],cycles:0,log:[],signalHistory:[]},agentBusy=false,agentPaused=false,agentEngine=null,agentEnginePromise=null;
+let agentMemory={tasks:[],artifacts:[],cycles:0,log:[],signalHistory:[],operations:[]},agentBusy=false,agentPaused=false,agentEngine=null,agentEnginePromise=null;
 let agentCompletionQueue=Promise.resolve();
 let agentCycleCompletionCount=0;
 let agentCurrentOperationId='';
@@ -335,6 +335,7 @@ if(!Array.isArray(agentMemory.tasks))agentMemory.tasks=[];
 if(!Array.isArray(agentMemory.artifacts))agentMemory.artifacts=[];
 if(!Array.isArray(agentMemory.log))agentMemory.log=[];
 if(!Array.isArray(agentMemory.signalHistory))agentMemory.signalHistory=[];
+if(!Array.isArray(agentMemory.operations))agentMemory.operations=[];
 agentMemory.cycles=Number.isFinite(Number(agentMemory.cycles))?Number(agentMemory.cycles):0;
 const agentSelfModelDefaults={version:5,observedCycles:0,successfulCycles:0,partialCycles:0,failedCycles:0,consecutiveFailures:0,consecutivePartialCycles:0,lastOutcome:'not-yet-evaluated',capabilities:{planning:.25,codeValidation:.1,feedbackUse:.2},capabilityEvidence:{planning:{passed:0,failed:0},codeValidation:{passed:0,failed:0},feedbackUse:{passed:0,failed:0}},repairKnowledge:{attempts:0,validated:0,rejected:0,classes:{},recentCases:[]},recentOutcomes:[]};
 agentMemory.selfModel={...agentSelfModelDefaults,...(agentMemory.selfModel&&typeof agentMemory.selfModel==='object'?agentMemory.selfModel:{})};
@@ -363,6 +364,7 @@ function recordAgentCycleOutcome(cycleCompleted,codeGenerationCompleted,signalMo
  model.recentOutcomes.push({outcome,reason:String(reason||'').slice(0,180),operationId:agentCurrentOperationId||null,failureClass:model.lastFailureClass,planningModelAccepted:!!planningModelAccepted,signalModelAccepted:!!signalModelAccepted,codeGenerationCompleted:!!codeGenerationCompleted,noveltyVerified:!!evidence.noveltyVerified,acceptanceVerified:!!evidence.acceptanceVerified,feedbackMeasured:!!evidence.feedbackMeasured,feedbackApplied:!!evidence.feedbackApplied,codeTestPassed:!!evidence.codeTestPassed,planQualityVerified:!!evidence.planQualityVerified,at:new Date().toISOString(),cycle:model.observedCycles});
  model.recentOutcomes=model.recentOutcomes.slice(-20);saveAgentMemory();
  agentLog('Самооценка автономного цикла','Исход: '+outcome+' · полных успехов: '+model.successfulCycles+'/'+model.observedCycles+' · жёстких сбоев подряд: '+model.consecutiveFailures+' · частичных циклов подряд: '+model.consecutivePartialCycles+'. '+(reason?'Причина: '+String(reason).slice(0,120):''));
+ return outcome;
 }
 function agentWeakestCapability(){
  const caps=agentMemory.selfModel?.capabilities||agentSelfModelDefaults.capabilities;
@@ -433,10 +435,11 @@ function collectCoreDiagnostics(){
   lastError:String(agentAutoSession.lastError||'').slice(0,700)
  }:null,null);
  return {
-  reportVersion:3,generatedAt:new Date().toISOString(),operationId:agentCurrentOperationId||null,
+  reportVersion:4,generatedAt:new Date().toISOString(),operationId:agentCurrentOperationId||null,
   app:{title:document.title,url:location.origin+location.pathname,visibility:document.visibilityState,secureContext:!!window.isSecureContext},
   device:{userAgent:navigator.userAgent,platform:navigator.platform||'',language:navigator.language||'',languages:navigator.languages||[],online:navigator.onLine,hardwareConcurrency:navigator.hardwareConcurrency||null,deviceMemory:navigator.deviceMemory||null,viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio||1}},
-  cycleAccounting:{completedInMemory:Number(agentMemory.cycles)||0,observedOutcomes:Number(agentMemory.selfModel&&agentMemory.selfModel.observedCycles)||0,completedInCurrentSession:Number(agentAutoSession&&agentAutoSession.completedCycles)||0,activeOperationId:agentCurrentOperationId||null,lastOutcomeOperationId:(agentMemory.selfModel&&agentMemory.selfModel.recentOutcomes||[]).slice(-1).map(x=>x.operationId||null)[0]||null},
+  cycleAccounting:{completedInMemory:Number(agentMemory.cycles)||0,observedOutcomes:Number(agentMemory.selfModel&&agentMemory.selfModel.observedCycles)||0,completedInCurrentSession:Number(agentAutoSession&&agentAutoSession.completedCycles)||0,sessionId:agentAutoSession&&agentAutoSession.id||null,sessionStatus:agentAutoSession&&agentAutoSession.status||'none',activeOperationId:agentBusy?(agentCurrentOperationId||null):null,lastOutcomeOperationId:(agentMemory.selfModel&&agentMemory.selfModel.recentOutcomes||[]).slice(-1).map(x=>x.operationId||null)[0]||null,lastOperation:(agentMemory.operations||[]).slice(-1)[0]||null},
+  taskExecution:{pending:Number((agentMemory.tasks||[]).filter(t=>t&&t.status==='planned').length),running:Number((agentMemory.tasks||[]).filter(t=>t&&t.status==='running').length),verified:Number((agentMemory.tasks||[]).filter(t=>t&&['completed','reviewed'].includes(t.status)).length),lastAttempt:(agentMemory.tasks||[]).filter(t=>t&&t.lastAttemptedAt).slice(-1).map(t=>({title:String(t.title||'').slice(0,120),status:t.status||'planned',executionStatus:t.lastExecutionStatus||'not-recorded',operationId:t.lastOperationId||null,acceptanceVerified:!!t.acceptanceVerified}))[0]||null},
   runtime:{webllm:'@mlc-ai/web-llm@0.2.89',model:'Qwen2.5-0.5B-Instruct-q4f16_1-MLC',enginePresent:!!agentEngine,enginePromisePending:!!agentEnginePromise,modelRecoveryRequired:!!agentModelRecoveryRequired,modelRecoveryReason:String(agentModelRecoveryReason||''),gpuCooldownRemainingMs:Math.max(0,agentGpuRecoveryUntil-Date.now()),gpuRecoveryReason:String(agentGpuRecoveryReason||''),busy:!!agentBusy,paused:!!agentPaused,autonomous:!!agentAutonomous,currentStage:String(agentCurrentStage||''),autoSession:auto,completionRequests:Number(agentCycleCompletionCount)||0},
   gpu:{navigatorGpuPresent:!!navigator.gpu,webgpuFeature:!!(navigator.gpu&&navigator.gpu.requestAdapter),browserEngine:agentGpuBrowserContext(),adapterNullStreak:agentGpuNullStreak,adapterBlockedUntilReload:agentGpuAdapterBlocked,lastProbeAt:agentGpuLastProbeAt||null,lastProbeReason:String(agentGpuRecoveryReason||''),adapterProbe:'Новый GPU-запрос не выполняется при сборе отчёта. Последняя ограниченная серия: '+(agentGpuLastProbeDetails.length?agentGpuLastProbeDetails.join(' | '):'адаптер успешно получен или проб ещё не было')},
   selfModel:agentSelfModelSummary(),
@@ -1616,7 +1619,7 @@ window.__nvStartAgent=async()=>{
  const goal=selected.goal,selectedTask=selected.selectedTask;
  if(agentAutoSession){agentAutoSession.goal=String(goal).slice(0,700);agentAutoSession.selectedTaskTitle=selectedTask?String(selectedTask.title||'').slice(0,180):String(agentAutoSession.selectedTaskTitle||'');agentAutoSession.status='running';agentAutoSession.stage='запуск цикла';saveAgentAutoSession();}
  setAgentAutoStage('инициализация локальной модели');
- agentCurrentOperationId='nvop-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);agentBusy=true;agentCycleCompletionCount=0;agentPaused=false;const unifiedStartControl=$('#agentStart');if(unifiedStartControl)unifiedStartControl.disabled=true;const labRunControl=$('#labRun');if(labRunControl)labRunControl.disabled=true;setAgentConnection('ПОДГОТОВКА');setAgentStatus('NEURO CORE готовится к работе на этом устройстве…');
+ agentCurrentOperationId='nvop-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);agentMemory.operations=Array.isArray(agentMemory.operations)?agentMemory.operations:[];agentMemory.operations.push({operationId:agentCurrentOperationId,sessionId:agentAutoSession&&agentAutoSession.id||null,status:'running',startedAt:new Date().toISOString(),taskTitle:selectedTask?String(selectedTask.title||'').slice(0,180):null});agentMemory.operations=agentMemory.operations.slice(-40);saveAgentMemory();agentBusy=true;agentCycleCompletionCount=0;agentPaused=false;const unifiedStartControl=$('#agentStart');if(unifiedStartControl)unifiedStartControl.disabled=true;const labRunControl=$('#labRun');if(labRunControl)labRunControl.disabled=true;setAgentConnection('ПОДГОТОВКА');setAgentStatus('NEURO CORE готовится к работе на этом устройстве…');
  agentLog('Самостоятельная цель выбрана',goal+(selectedTask?' · задача из собственной памяти':' · цель выбрана по телеметрии'));
  agentLog('Цикл запущен',goal);
  agentLog('Состояние локального движка','Перед циклом: agentEngine='+(agentEngine?'сохранён':'отсутствует')+'; agentEnginePromise='+(agentEnginePromise?'активен':'отсутствует')+'; navigator.gpu='+(navigator.gpu?'доступен':'отсутствует')+'.');
@@ -1771,9 +1774,9 @@ window.__nvStartAgent=async()=>{
   const feedback=plan.feedback_evidence||{},feedbackRecordAt=String(feedback.record_at||''),feedbackRecordDate=Date.parse(feedbackRecordAt);
   const matchingSignal=(agentMemory.signalHistory||[]).find(x=>x&&x.at===feedbackRecordAt),matchingOutcome=(agentMemory.selfModel.recentOutcomes||[]).find(x=>x&&x.at===feedbackRecordAt);
   cycleFeedbackMeasured=priorEvidenceAvailable&&Number.isFinite(meanBeforeSignal)&&Number.isFinite(meanAfterSignal);
-  cycleFeedbackUseful=Boolean(cycleFeedbackMeasured&&Number.isFinite(feedbackRecordDate)&&(matchingSignal||matchingOutcome)&&String(feedback.observed_fact||'').trim().length>=12&&String(feedback.decision_change||'').trim().length>=18);
+  cycleFeedbackUseful=Boolean(cycleFeedbackMeasured&&Number.isFinite(feedbackRecordDate)&&(matchingSignal||matchingOutcome)&&String(feedback.observed_fact||'').trim().length>=12&&String(feedback.decision_change||'').trim().length>=18&&explicitlyUsesPriorEvidence&&Array.isArray(plan.tasks)&&plan.tasks.some(t=>t&&isAgentTaskNovel(t)));
   if(cycleFeedbackUseful)agentLog('Использование обратной связи подтверждено','План явно ссылается на предыдущие результаты или телеметрию; амплитуда текущего сигнала не используется как доказательство обучения.');
-  agentMemory.signalHistory.push({cycle:agentMemory.cycles+1,operationId:agentCurrentOperationId||null,targets:[...new Set(neuralSignal.targets)],proposedTargets:modelProposedTargets,appliedTargets:[...new Set(neuralSignal.targets)],controllerRotated,controllerTransform:controllerRotated?'diversity-rotation':'none',intensity:Number(neuralSignal.intensity),source:appliedSignalSource,modelSource:signalSource,modelAccepted:cycleSignalModelAccepted,meanBefore:meanBeforeSignal,meanActivity:meanAfterSignal,activityDelta,reason:String(neuralSignal.reason||'').slice(0,240),summary:String(plan.summary||'').slice(0,500),at:new Date().toISOString()});
+  agentMemory.signalHistory.push({cycle:agentMemory.cycles+1,operationId:agentCurrentOperationId||null,targets:[...new Set(neuralSignal.targets)],proposedTargets:modelProposedTargets,appliedTargets:[...new Set(neuralSignal.targets)],controllerRotated,controllerTransform:controllerRotated?'diversity-rotation':'none',intensity:Number(neuralSignal.intensity),source:appliedSignalSource,modelSource:signalSource,modelAccepted:cycleSignalModelAccepted,meanBefore:meanBeforeSignal,meanActivity:meanAfterSignal,activityDelta,reason:String(neuralSignal.reason||'').slice(0,240),summary:String(neuralSignal.reason||'Сигнал применён к выбранным узлам сети.').replace(/\\s+/g,' ').trim().slice(0,240),planSource:cyclePlanningModelAccepted?'local-ai':'deterministic-fallback',planAccepted:!!cyclePlanningModelAccepted,at:new Date().toISOString()});
   agentLog('Обратная связь NEURO CORE','Средняя активность: '+meanBeforeSignal.toFixed(3)+' → '+meanAfterSignal.toFixed(3)+' · изменение '+(activityDelta>=0?'+':'')+activityDelta.toFixed(3)+'.');
   agentMemory.signalHistory=agentMemory.signalHistory.slice(-30);
   let taskQuality=agentPlanQuality(plan.tasks);tasks=taskQuality.ok&&!Number(plan.invalidTaskCount)?taskQuality.tasks:[];
@@ -1822,8 +1825,12 @@ window.__nvStartAgent=async()=>{
     saveAgentMemory();
    }
   }
+  if(selectedTask&&cycleCompleted&&!codeGenerationCompleted){
+   selectedTask.status='planned';selectedTask.lastExecutionStatus='not-verified';selectedTask.lastOperationId=agentCurrentOperationId||null;selectedTask.acceptanceVerified=false;selectedTask.lastExecutionNote='Цикл анализа завершён, но критерий именно этой задачи не был исполнен и проверен; задача оставлена в очереди.';selectedTask.retryAfter=new Date(Date.now()+180000).toISOString();saveAgentMemory();
+   agentLog('Задача не объявлена выполненной',String(selectedTask.title||'Задача')+' · отдельное исполнение и проверка критерия пока не подтверждены.');
+  }
   if(selectedTask&&codeGenerationCompleted){
-   selectedTask.status='reviewed';selectedTask.lastReviewedAt=new Date().toISOString();
+   selectedTask.status='reviewed';selectedTask.lastReviewedAt=new Date().toISOString();selectedTask.lastExecutionStatus='code-tests-passed';selectedTask.lastOperationId=agentCurrentOperationId||null;selectedTask.acceptanceVerified=true;
    delete selectedTask.retryAfter;delete selectedTask.lastError;
    agentLog('Собственная задача рассмотрена',String(selectedTask.title||'Задача')+' · модуль создан и прошёл изолированные проверки.');
    saveAgentMemory();
@@ -1880,9 +1887,10 @@ window.__nvStartAgent=async()=>{
   setAgentStatus(err.message||'Не удалось запустить локальную модель.');
   agentLog('Цикл остановлен',err.message||'Неизвестная ошибка');
  }finally{
-  recordAgentCycleOutcome(cycleCompleted,codeGenerationCompleted,cycleSignalModelAccepted,cycleFailureReason||(!cycleSignalModelAccepted?'Сигнал локальной модели не прошёл проверку; применён резервный сигнал.':''),cyclePlanningModelAccepted,{noveltyVerified:cycleNoveltyVerified,acceptanceVerified:codeGenerationCompleted,codeTestPassed:codeGenerationCompleted,feedbackMeasured:cycleFeedbackMeasured,feedbackEvidenceAvailable:cycleFeedbackMeasured,feedbackUseful:cycleFeedbackUseful,feedbackApplied:cycleFeedbackUseful,planQualityVerified:cyclePlanningModelAccepted&&Array.isArray(tasks)&&tasks.length>0&&tasks.every(t=>Boolean(normalizeAgentTask(t))),planningMeasured:true,codeMeasured:codeGenerationCompleted});
+  const finalOutcome=recordAgentCycleOutcome(cycleCompleted,codeGenerationCompleted,cycleSignalModelAccepted,cycleFailureReason||(!cycleSignalModelAccepted?'Сигнал локальной модели не прошёл проверку; применён резервный сигнал.':''),cyclePlanningModelAccepted,{noveltyVerified:cycleNoveltyVerified,acceptanceVerified:codeGenerationCompleted,codeTestPassed:codeGenerationCompleted,feedbackMeasured:cycleFeedbackMeasured,feedbackEvidenceAvailable:cycleFeedbackMeasured,feedbackUseful:cycleFeedbackUseful,feedbackApplied:cycleFeedbackUseful,planQualityVerified:cyclePlanningModelAccepted&&Array.isArray(tasks)&&tasks.length>0&&tasks.every(t=>Boolean(normalizeAgentTask(t))),planningMeasured:true,codeMeasured:codeGenerationCompleted});
+  const finishedOperationId=agentCurrentOperationId||null;const operationEntry=(agentMemory.operations||[]).find(x=>x&&x.operationId===finishedOperationId);if(operationEntry){operationEntry.status=cycleCompleted?'completed':'failed';operationEntry.outcome=finalOutcome;operationEntry.finishedAt=new Date().toISOString();operationEntry.stage=String(agentCurrentStage||'').slice(0,100);operationEntry.planAccepted=!!cyclePlanningModelAccepted;operationEntry.signalAccepted=!!cycleSignalModelAccepted;operationEntry.codeTestsPassed=!!codeGenerationCompleted;operationEntry.taskExecutionVerified=Boolean(selectedTask&&selectedTask.acceptanceVerified);operationEntry.failure=String(cycleFailureReason||'').slice(0,240);saveAgentMemory();}
   if(agentAutoSession&&cycleCompleted){agentAutoSession.completedCycles=Math.min(AGENT_AUTO_MAX_CYCLES,(Number(agentAutoSession.completedCycles)||0)+1);agentAutoSession.lastCompletedOperationId=agentCurrentOperationId||null;agentAutoSession.status=agentAutoSession.completedCycles>=AGENT_AUTO_MAX_CYCLES?'completed':'running';agentAutoSession.stage='между циклами';agentAutoSession.lastError='';agentAutoCycles=agentAutoSession.completedCycles;saveAgentAutoSession();}
-  agentBusy=false;const unifiedStartControl=$('#agentStart');if(unifiedStartControl){unifiedStartControl.disabled=false;unifiedStartControl.blur();}const labRunControl=$('#labRun');if(labRunControl)labRunControl.disabled=false;renderAgentMemory();
+  agentBusy=false;agentCurrentOperationId='';const unifiedStartControl=$('#agentStart');if(unifiedStartControl){unifiedStartControl.disabled=false;unifiedStartControl.blur();}const labRunControl=$('#labRun');if(labRunControl)labRunControl.disabled=false;renderAgentMemory();
   if(agentAutonomous&&!agentPaused&&cycleCompleted){
    if(agentAutoCycles<AGENT_AUTO_MAX_CYCLES){
     const recoveryDelay=agentModelRecoveryRequired?Math.max(5000,agentGpuRecoveryUntil-Date.now()):4500;
@@ -1891,10 +1899,9 @@ window.__nvStartAgent=async()=>{
     agentAutoTimer=setTimeout(()=>{agentAutoTimer=null;if(agentAutonomous&&!agentPaused&&!document.hidden){const start=$('#agentStart');if(start)start.click();}},recoveryDelay);
    }else{
     agentLog('Пакет автономной работы завершён','Завершены '+AGENT_AUTO_MAX_CYCLES+' цикла. CORE сохраняет память, делает паузу и самостоятельно начинает следующую серию; остановить режим можно кнопкой «Остановить».');
-    beginAgentAutoSession();
     const idleDelay=agentGpuAdapterBlocked?120000:45000;
-    setAgentStatus('Непрерывный автономный режим активен. Следующая серия начнётся через '+Math.round(idleDelay/1000)+' с; '+(agentGpuAdapterBlocked?'WebGPU недоступен, поэтому CORE продолжит только проверяемые локальные резервные задачи.':'локальная модель будет использоваться, когда браузер предоставит GPU-адаптер.') );
-    agentAutoTimer=setTimeout(()=>{agentAutoTimer=null;if(agentAutonomous&&!agentPaused&&!document.hidden){const start=$('#agentStart');if(start)start.click();}},idleDelay);
+    setAgentStatus('Серия завершена: '+AGENT_AUTO_MAX_CYCLES+'/'+AGENT_AUTO_MAX_CYCLES+'. Итоги сохранены. Непрерывный режим начнёт новую серию через '+Math.round(idleDelay/1000)+' с.');
+    agentAutoTimer=setTimeout(()=>{agentAutoTimer=null;if(agentAutonomous&&!agentPaused&&!document.hidden){beginAgentAutoSession();const start=$('#agentStart');if(start)start.click();}},idleDelay);
    }
   }else if(!cycleCompleted){agentAutonomous=false;}
   if(agentAutoSession&&['repair-needed','repair-blocked','recovery-wait','candidate-ready','diagnosing'].includes(agentAutoSession.status)){
