@@ -26,14 +26,14 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
 <header class="top"><div class="logo">NEURO<span>VERSE</span></div><div class="live"><i class="dot"></i> СИСТЕМА АКТИВНА</div></header>
 
 <main>
-<section class="page active" id="corePage"><div class="page-head"><div class="eyebrow">Экспериментальная модель</div><h2>NEURO CORE</h2><p>Визуализация искусственной сети с импульсами и адаптацией связей.</p></div><div class="card"><div class="section-title"><h2>Нейронная сеть</h2><span id="coreStatus">АКТИВНА</span></div><canvas id="network" class="network"></canvas><div class="stats" style="padding:0 15px 8px"><div class="stat"><b>64</b><small>нейрона</small></div><div class="stat"><b id="synapses">—</b><small>связи</small></div><div class="stat"><b id="cycles">0</b><small>циклы</small></div></div><div class="stats" style="padding:0 15px 12px"><div class="stat"><b id="coreMeanActivity">0.000</b><small>средняя активность</small></div><div class="stat"><b id="coreActiveNeurons">0</b><small>активных нейронов</small></div><div class="stat"><b id="coreSignalIntensity">—</b><small>сила последнего сигнала</small></div></div><div id="coreSignalTargets" class="note" style="padding:0 15px 12px">Последний сигнал ИИ: пока не поступал.</div><div class="network-controls"><button class="action primary" id="stimulate">Подать импульс</button><button class="action" id="pause">Пауза</button><button class="action" id="clearNetwork">Сбросить</button></div><div class="note">Это программная демонстрация принципов нейронной сети, а не биологический мозг или сознательная система.</div></div></section>
+<section class="page active" id="corePage"><div class="page-head"><div class="eyebrow">Экспериментальная модель</div><h2>NEURO CORE</h2></div><div class="card"><div class="section-title"><h2>Нейронная сеть</h2><span id="coreStatus">АКТИВНА</span></div><canvas id="network" class="network"></canvas><div class="stats" style="padding:0 15px 8px"><div class="stat"><b>64</b><small>нейрона</small></div><div class="stat"><b id="synapses">—</b><small>связи</small></div><div class="stat"><b id="cycles">0</b><small>циклы</small></div></div><div class="stats" style="padding:0 15px 12px"><div class="stat"><b id="coreMeanActivity">0.000</b><small>средняя активность</small></div><div class="stat"><b id="coreActiveNeurons">0</b><small>активных нейронов</small></div><div class="stat"><b id="coreSignalIntensity">—</b><small>сила последнего сигнала</small></div></div><div id="coreSignalTargets" class="note" style="padding:0 15px 12px">Последний сигнал ИИ: пока не поступал.</div><div class="network-controls"><button class="action primary" id="stimulate">Подать импульс</button><button class="action" id="pause">Пауза</button><button class="action" id="clearNetwork">Сбросить</button></div><div class="note">Это программная демонстрация принципов нейронной сети, а не биологический мозг или сознательная система.</div></div></section>
 <section class="page" id="sandboxPage">
- <div class="page-head"><div class="eyebrow">Автономная лаборатория NEURO CORE</div><h2>Песочница</h2><p>Личное рабочее пространство NEURO CORE. Пользователь наблюдает за ходом экспериментов, а не управляет ими.</p></div>
+ <div class="page-head"><div class="eyebrow">Автономная лаборатория NEURO CORE</div><h2>Песочница</h2></div>
  <div class="card">
   <div class="section-title"><h2>Статус автономной системы</h2><span id="sandboxAgentStatus">ЛОКАЛЬНЫЙ ИИ ПОДКЛЮЧЁН · ОЖИДАЕТ ЗАПУСКА</span></div>
   <div class="info">
    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><span class="dot" id="sandboxAgentDot" style="background:#e5b85c;box-shadow:0 0 12px #e5b85c"></span><b>Локальный ИИ · запуск по запросу</b></div>
-   <p>Локальная языковая модель Qwen подключена через WebLLM. Она загружается в память этого браузера при первом запуске; после загрузки агент может выполнять задачи и улучшать экспериментальный код. Постоянный серверный агент и фоновая работа после закрытия страницы пока не подключены.</p>
+   
    <div class="stats">
     <div class="stat"><b>CORE</b><small>владелец рабочей области</small></div>
     <div class="stat"><b>READ</b><small>доступ пользователя</small></div>
@@ -53,7 +53,7 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
  <div class="card">
   <div class="section-title"><h2>Панель запуска CORE</h2><span id="agentConnection">ЛОКАЛЬНАЯ МОДЕЛЬ</span></div>
   <div class="info">
-   <p id="agentIntro">Собственный агент NEURO CORE с локальной языковой моделью. Модель загружается в браузер и выполняет вычисления на устройстве — платный API-ключ не требуется.</p>
+   <p id="agentIntro">Локальная модель NEURO CORE работает на устройстве.</p>
    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
     <button class="action primary" id="agentStart">Начать автономную работу · до 3 циклов</button>
     <button class="action" id="agentPause">Остановить</button>
@@ -74,17 +74,17 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
   <div class="section-title"><h2>Автономная работа агента</h2><span>SELF-DIRECTED CORE</span></div>
   <div class="info">
    <textarea id="agentGoal" rows="2" style="width:100%;resize:vertical;background:#091321;border:1px solid #30445d;border-radius:12px;padding:11px;color:white" placeholder="Необязательно: направление или область внимания"></textarea>
-   <div style="font-size:11px;color:var(--muted);margin-top:8px">Цели, направления и следующий модуль кода агент выбирает сам по телеметрии, результатам предыдущих циклов и локальной памяти. После каждого успешного цикла он автономно пишет код и сохраняет его в Мастерской без подтверждения. Текст выше — только необязательное направление, не задание.</div>
+   
   </div>
  </div>
  <div class="card" id="codeLab">
   <div class="section-title"><h2>Мастерская кода NEURO CORE</h2><span id="labVersion">ЛОКАЛЬНАЯ ВЕРСИЯ 1</span></div>
   <div class="info">
-   <p>Агент может улучшать экспериментальный модуль, запускать изолированные тесты и после успешной проверки сохранять код в отдельную ветку GitHub. Рабочее ядро и Production не изменяются.</p>
+   
    <div class="stats"><div class="stat"><b id="labFileCount">1</b><small>файл лаборатории</small></div><div class="stat"><b id="labSavedCount">0</b><small>сохранённых версий</small></div><div class="stat"><b>ISOLATED</b><small>изолированный запуск</small></div></div>
    <label for="labCode" style="display:block;margin:12px 0 6px;font-weight:700">agent-experiment.js</label>
    <textarea id="labCode" spellcheck="false" rows="14" style="width:100%;resize:vertical;background:#07101d;border:1px solid #30445d;border-radius:12px;padding:12px;color:#c9f5ff;font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace"></textarea>
-   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="action primary" id="labImprove">✦ Улучшить себя автоматически</button><button class="action" id="labSave">Сохранить версию</button><button class="action" id="labRun">Запустить изолированный тест</button><button class="action" id="labRestore">Вернуть шаблон</button><button class="action primary" id="labPublish" disabled>Сохранить проверенную версию в GitHub Preview</button></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="action primary" id="labImprove" hidden>✦ Улучшить себя автоматически</button><button class="action" id="labSave">Сохранить версию</button><button class="action" id="labRun">Запустить изолированный тест</button><button class="action" id="labRestore">Вернуть шаблон</button><button class="action primary" id="labPublish" disabled>Сохранить проверенную версию в GitHub Preview</button></div>
    <div id="labStatus" role="status" style="font-size:12px;color:var(--muted);margin-top:10px">Песочница готова. Сначала запусти изолированный тест.</div>
    <iframe id="labRunner" title="Изолированная среда тестирования" sandbox="allow-scripts" style="display:none;width:100%;height:90px;border:1px solid #30445d;border-radius:10px;margin-top:10px;background:#fff"></iframe>
    <div style="font-size:11px;color:var(--muted);margin-top:8px">Тест выполняется в отдельном sandbox iframe без доступа к DOM приложения, cookies, GitHub и серверным секретам. Результат теста не означает, что код готов к публикации.</div>
@@ -94,17 +94,17 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
  <div class="warning" style="margin:14px 0">Защита публикации: сервер принимает только экспериментальный модуль assessImprovement размером до 16 КБ, проверяет синтаксис и запрещённые конструкции и записывает его только в ветку agent/self-improvement. Код не исполняется на сервере. Production и main этой кнопкой не затрагиваются; переход к Production потребует отдельного CI и проверки Preview.</div>
 <div class="card"><div class="section-title"><h2>Идеи развития</h2><span>СОХРАНЯЮТСЯ ЛОКАЛЬНО</span></div><div class="compose"><input id="ideaInput" placeholder="Новая идея…"><button id="addIdea" type="button">＋</button></div><div class="list" id="ideas"></div></div><div class="card admin-box"><h3>Центр управления</h3><p>Владелец проекта управляет изменениями. NEURO CORE может предлагать улучшения, но не публикует код без проверки и подтверждения.</p><div class="warning">Демонстрационный интерфейс не обеспечивает серверную авторизацию. Для реального администрирования нужны backend, база данных и защищённые роли. Не вводи здесь пароли.</div></div></section>
 <section class="page" id="workshopPage">
- <div class="page-head"><div class="eyebrow">Локальная автономная разработка</div><h2>Мастерская агента</h2><p>Отдельное пространство результатов рабочих направлений Песочницы. Код здесь изолирован от основного приложения.</p></div>
+ <div class="page-head"><div class="eyebrow">Локальная автономная разработка</div><h2>Мастерская агента</h2></div>
  <div class="card"><div class="section-title"><h2>Рабочие направления</h2><span>ДОСТУП АГЕНТА</span></div><div class="list">
  <div class="item"><div><b>3D-моделирование</b><small>Геометрия и визуальные эксперименты</small></div></div>
  <div class="item"><div><b>Разработка программ</b><small>Алгоритмы, прототипы и тестирование</small></div></div>
  <div class="item"><div><b>Проектирование языковой модели</b><small>Архитектура, промпты и оценка</small></div></div>
  <div class="item"><div><b>Управление проектами</b><small>Планирование и критерии готовности</small></div></div></div></div>
  <div class="card"><div class="section-title"><h2>Результаты направлений</h2><span id="workshopArtifactCount">0</span></div><div class="list" id="workshopArtifacts"></div></div>
- <div class="card"><div class="section-title"><h2>Кодовая зона агента</h2><span>LOCAL ONLY</span></div><div class="info"><p>Агент может создавать и изменять код только в этом локальном редакторе. Код хранится как текстовый артефакт, не подключён к сайту и не исполняется автоматически.</p><textarea id="agentWorkspaceCode" spellcheck="false" rows="12" style="width:100%;background:#07101d;color:#c9f5ff;border:1px solid #30445d;border-radius:12px;padding:12px;font:12px/1.5 monospace" placeholder="// Изолированный кодовый артефакт"></textarea><button class="action" id="agentWorkspaceGenerate">Попросить локальную модель написать код</button><button class="action primary" id="agentWorkspaceSave">Сохранить код в мастерской</button><div id="agentWorkspaceStatus" role="status"></div></div></div>
+ <div class="card"><div class="section-title"><h2>Кодовая зона агента</h2><span>LOCAL ONLY</span></div><div class="info"><textarea id="agentWorkspaceCode" spellcheck="false" rows="12" style="width:100%;background:#07101d;color:#c9f5ff;border:1px solid #30445d;border-radius:12px;padding:12px;font:12px/1.5 monospace" placeholder="// Изолированный кодовый артефакт"></textarea><button class="action" id="agentWorkspaceGenerate">Попросить локальную модель написать код</button><button class="action primary" id="agentWorkspaceSave">Сохранить код в мастерской</button><div id="agentWorkspaceStatus" role="status"></div></div></div>
 </section>
 <section class="page" id="cabinetPage">
- <div class="page-head"><div class="eyebrow">Личный профиль и доступ</div><h2>Кабинет</h2><p>Здесь находятся твои данные и настройки доступа владельца NEUROVERSE.</p></div>
+ <div class="page-head"><div class="eyebrow">Личный профиль и доступ</div><h2>Кабинет</h2></div>
  <div class="card"><div class="section-title"><h2>Данные пользователя</h2><span>НЕОБЯЗАТЕЛЬНО</span></div>
   <div class="info">
    <label for="profileName">Имя</label><input id="profileName" autocomplete="name" placeholder="Как к тебе обращаться" style="width:100%;background:#091321;border:1px solid #30445d;border-radius:12px;padding:11px;color:white">
@@ -115,7 +115,7 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
   </div>
  </div>
  <div class="card"><div class="section-title"><h2>Доступ владельца</h2><span>ЗАЩИЩЁННАЯ СЕССИЯ</span></div><div class="info">
-  <p>Введи секрет владельца для включения публикации проверенных экспериментов из песочницы. Секрет не сохраняется в браузере; сервер выдаёт защищённую HttpOnly-сессию.</p>
+  <p>Вход владельца открывает публикацию и управление резервными копиями.</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center">
    <input id="labOwnerSecret" type="password" autocomplete="current-password" placeholder="Секрет владельца (только для входа)" style="flex:1;min-width:190px;background:#091321;border:1px solid #30445d;border-radius:12px;padding:11px;color:white">
    <button class="action" id="labLogin" type="button">Войти в публикацию</button><button class="action" id="labLogout" type="button">Выйти</button>
