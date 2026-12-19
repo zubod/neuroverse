@@ -109,5 +109,36 @@ class RepairControllerV4Tests(unittest.TestCase):
             self.assertEqual(restored.start_attempt(), "STOP")
 
 
+    def test_truthy_non_boolean_operator_confirmation_is_rejected(self):
+        with tempfile.TemporaryDirectory() as root:
+            c = self.make_controller(root)
+            c.start_attempt()
+            c.finish_attempt(True)
+            evidence_id = next(iter(c.evidence_registry))
+            self.assertEqual(
+                c.close_incident("yes", evidence_id),
+                "BLOCK_OPERATOR_CONFIRMATION",
+            )
+
+    def test_non_boolean_repair_result_is_rejected(self):
+        with tempfile.TemporaryDirectory() as root:
+            c = self.make_controller(root)
+            c.start_attempt()
+            with self.assertRaises(TypeError):
+                c.finish_attempt("false")
+            self.assertTrue(c.active)
+
+    def test_boolean_attempt_counter_in_authenticated_state_is_rejected(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "repair.json"
+            c = RepairControllerV4(path, KEY, max_attempts=5)
+            envelope = json.loads(path.read_text(encoding="utf-8"))
+            envelope["payload"]["attempts"] = True
+            envelope["hmac_sha256"] = c._mac(envelope["payload"])
+            path.write_text(json.dumps(envelope), encoding="utf-8")
+            with self.assertRaises(IntegrityError):
+                RepairControllerV4(path, KEY, max_attempts=5)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
