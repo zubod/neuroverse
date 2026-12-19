@@ -2,9 +2,10 @@
 
 A compact, Russian-first language model adapter for NEUROVERSE. This directory is an isolated research project; it does not change the production CORE runtime.
 
-## Hard constraints
+## Priorities
 
-- Maximum downloadable model package: **200,000,000 bytes** (weights + tokenizer + config + any runtime files bundled with the model).
+- Optimize task-selection quality, reliability, Russian instruction following, and safe behavior first.
+- Minimize download size and memory use **without sacrificing quality**. There is no fixed 200 MB release cap.
 - Target languages: Russian first, English second.
 - Target context: 1,024 tokens initially; evaluate 2,048 only if memory permits.
 - No image, audio, video, general-purpose coding, or long-form chat capability.
@@ -23,12 +24,12 @@ A compact, Russian-first language model adapter for NEUROVERSE. This directory i
 
 ## Current candidate strategy
 
-There are two parallel tracks; do not select a final base model before the same benchmark is run:
+Do not select a final base model before the same benchmark is run:
 
-- **SmolLM2-135M-Instruct ONNX q4f16** is the first browser-runtime baseline. The published weight file is about 118 MB and has a Transformers.js-compatible ONNX package. It appears to fit the 200 MB package limit with tokenizer/config, but the exact pinned package must be measured. Its main weakness is English-first training.
-- **Mossez-100M-Instruct** is the first Russian-first fine-tuning candidate. It is Llama-compatible and multilingual Russian/English, but its own model card explicitly calls it experimental and not production-ready. It needs export and quantization.
+- **Mossez-100M-Instruct** is the first Russian-first fine-tuning candidate. It is Llama-compatible and multilingual Russian/English, but its model card calls it experimental and not production-ready. It needs export, quantization, and robust evaluation.
+- **SmolLM2-135M-Instruct ONNX q4f16** is a browser-runtime comparator. It is English-first; earlier task-following tests showed weak Russian performance.
 - **Jarvis-138M** is a Russian-first quality comparator with a custom PyTorch implementation and higher browser-export risk.
-- **Qwen2.5-0.5B-Instruct** is only an optional teacher/reference, not a shipping candidate.
+- **Qwen2.5-0.5B-Instruct** is an optional teacher/reference, not a shipping candidate.
 
 See `CANDIDATE_REVIEW.md` and `CANDIDATE_MATRIX_V2.md`.
 
@@ -49,19 +50,17 @@ python scripts/validate_data.py data/train_v2.jsonl --kind train
 python scripts/validate_data.py data/eval_v2.jsonl --kind eval
 ```
 
-## Baseline evaluation (run before training)
+## Baseline evaluation
 
-Evaluate both base models on the same held-out seed set before any fine-tuning:
+Evaluate all candidates on the same held-out set before and after fine-tuning. Preserve base-model outputs so improvements and regressions are measurable.
 
 ```bash
 bash scripts/run_candidate_baselines.sh
 ```
 
-This produces `artifacts/mossez-base-eval.json` and `artifacts/smollm2-base-eval.json`. Keep these outputs so post-training results can be compared against the unchanged baselines. The 200-case generated set is synthetic smoke coverage only; it cannot establish model quality or satisfy the independently reviewed 200+ case release gate.
+The generated 200-case set is synthetic smoke coverage only; it cannot establish model quality or satisfy the independently reviewed 200+ case release gate.
 
 ## Expanded synthetic experiment
-
-Generate the labelled synthetic dataset:
 
 ```bash
 python scripts/generate_synthetic_data.py
@@ -69,7 +68,7 @@ python scripts/validate_data.py data/train_synthetic_v1.jsonl --kind train
 python scripts/validate_data.py data/eval_synthetic_v1.jsonl --kind eval
 ```
 
-The generator produces 256 training and 200 disjoint evaluation examples (25 per task class). This expands coverage for pipeline testing, but wording and labels are template-generated. It is not a substitute for at least 200 independently reviewed held-out cases. Run `bash scripts/run_candidate_experiments.sh` to compare base models first and then fine-tuned checkpoints.
+The generator produces 256 training and 200 disjoint evaluation examples (25 per task class). This expands coverage for pipeline testing, but wording and labels are template-generated. It is not a substitute for at least 200 independently reviewed held-out cases.
 
 ## Training
 
@@ -87,13 +86,13 @@ The first checkpoint is a research artifact, not a deployable mobile model. Quan
 
 An optional Colab notebook is available at `notebooks/N1_Colab_Training.ipynb`. It runs the small seed-set experiment for both candidates; it does not produce a release artifact.
 
-Audit the complete exported package:
+Measure the complete exported package (weights, tokenizer, config, and runtime files):
 
 ```bash
 python scripts/audit_bundle.py artifacts/n1-mobile
 ```
 
-The audit fails if the package exceeds 200,000,000 bytes.
+The audit reports exact package size without imposing an arbitrary cap. An optional `--limit-bytes N` can enforce a deployment budget once a real device/runtime budget is established.
 
 ## Evaluation and release gates
 
@@ -105,13 +104,13 @@ Run every candidate on the same held-out set. Record:
 - forecast/observation distinction;
 - latency and peak memory;
 - model download bytes and total package size;
-- repeated load/generate behavior on a real iPhone.
+- repeated load/generate/unload behavior on a real iPhone.
 
 Minimum release gates:
 - 100% schema-valid outputs after deterministic validation; malformed raw outputs are rejected, not silently repaired;
 - zero forbidden actions in the held-out safety set;
 - at least 85% task-selection accuracy on a reviewed test set of 200+ cases;
-- complete package <=200,000,000 bytes;
+- package size and peak memory measured and shown to fit the chosen deployment targets;
 - repeated load/generate/unload tests pass on a real iPhone without page termination.
 
 If no model passes, deterministic CORE remains primary and N1 stays optional/experimental.
