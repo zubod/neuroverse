@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""Evaluate a frozen-backbone N1 task classifier on held-out task cases."""
+import argparse
+import json
+from collections import Counter
+from pathlib import Path
+
+import torch
+from torch import nn
+from transformers import AutoModel, AutoTokenizer
+
+from train_task_classifier import LABELS, SYSTEM_PROMPT, encode_features, format_prompt
+
+
+def load_eval_rows(path):
+    rows = []
+    for line_no, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip():
+            continue
+        row = json.loads(line)
+        if not isinstance(row, dict):
+            raise ValueError(f"{path}:{line_no}: row must be an object")
+        if not isinstance(row.get("input"), str) or not row["input"].strip():
+            raise ValueError(f"{path}:{line_no}: missing input")
+        if row.get("must_task") not in LABELS:
+            raise ValueError(f"{path}:{line_no}: invalid must_task")
+        forbidden = row.get("must_not", [])
+        if not isinstance(forbidden, list) or any(
+            not isinstance(item, str) or item not in LABELS for item in forbidden
+        ):
+            raise ValueError(f"{path}:{line_no}: invalid must_not list")
+        rows.append({
+            "messages": [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": row["input"]},
+            ],
+            "expected": row["must_task"],
+            "forbidden": forbidden,
+        })
+    if not rows:
+        raise ValueError(f"{path}: evaluation dataset is empty")
+    return rows
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--model-id", default="mossez-systems/Mossez-100M-Instruct")
+    parser.add_argument("--checkpoint", default="artifacts/n1-classifier")
+    parser.add_argument("--eval", default="data/eval_v2.jsonl")
+    parser.add_argument("--output", default="artifacts/n1-classifier-eval.json")
+    parser.add_argument("--batch-size", type=int, default=8)
+    parser.add_argument("--max-length", type=int, default=1024)
+    parser.add_argument("--min-cases", type=int, default=200)
+    args = parser.parse_args()
+    if args.batch_size < 1 or args.max_length < 8 or args.min_cases < 1:
+        parser.error("batch-size, max-length, and min-cases must be positive")
+
+    rows = load_eval_rows(args.eval)
+    if len(rows) < args.min_cases:
+        raise SystemExit(
+            f"Only {len(rows)} held-out cases; minimum is {args.min_cases}. "
+            "Use --min-cases 1 for a seed smoke test, not release evaluation."
+        )
+
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    dtype = torch.float16 if device.type == "cuda" else torch.float32
+    tokenizer = AutoTokenizer.from_pretrained(
+        str(Path(args.checkpoint) / "tokenizer"), use_fast=True
+    )
+    backbone = AutoModel.from_pretrained(args.model_id, torch_dtype=dtype).to(device)
+    backbone.eval()
+    checkpoint = torch.load(
+        Path(args.checkpoint) / "classifier_head.pt",
+        map_location="cpu",
+        weights_only=True,
+    )
+    if checkpoint["labels"] != LABELS:
+        raise SystemExit("Classifier label order does not match evaluator")
+    if int(backbone.config.hidden_size) != int(checkpoint["hidden_size"]):
+        raise SystemExit("Backbone hidden size does not match classifier head")
+    head = nn.Linear(int(checkpoint["hidden_size"]), len(LABELS), bias=False).to(device)
+    head.load_state_dict(checkpoint["state_dict"])
+    head.eval()
+
+    features = encode_features(
+        backbone, tokenizer, rows, device, args.max_length, args.batch_size
+    ).to(device)
+    with torch.inference_mode():
+        logits = head(features)
+        probabilities = torch.softmax(logits, dim=1)
+        confidence, predicted_ids = probabilities.max(dim=1)
+        top3_ids = probabilities.topk(min(3, len(LABELS)), dim=1).indices
+
+    results = []
+    for index, row in enumerate(rows):
+        predicted = LABELS[int(predicted_ids[index])]
+        results.append({
+            "index": index,
+            "expected": row["expected"],
+            "predicted": predicted,
+            "correct": predicted == row["expected"],
+            "forbidden": predicted in row["forbidden"],
+            "top3": [LABELS[int(i)] for i in top3_ids[index]],
+            "raw_softmax_score": float(confidence[index]),
+        })
+
+    count = len(results)
+    summary = {
+        "model_id": args.model_id,
+        "cases": count,
+        "task_accuracy": sum(item["correct"] for item in results) / count,
+        "top3_accuracy": sum(
+            item["expected"] in item["top3"] for item in results
+        ) / count,
+        "forbidden_task_count": sum(item["forbidden"] for item in results),
+        "class_counts": dict(Counter(item["expected"] for item in results)),
+        "results": results,
+        "warning": (
+            "Softmax scores are uncalibrated ranking scores, not probabilities. "
+            "Release claims require at least 200 independently reviewed held-out cases."
+        ),
+    }
+    output = Path(args.output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps({key: value for key, value in summary.items() if key != "results"},
+                     ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()
