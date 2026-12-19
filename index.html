@@ -308,9 +308,9 @@ agentMemory.selfModel={...agentSelfModelDefaults,...(agentMemory.selfModel&&type
 agentMemory.selfModel.capabilities={...agentSelfModelDefaults.capabilities,...(agentMemory.selfModel.capabilities||{})};
 agentMemory.selfModel.recentOutcomes=Array.isArray(agentMemory.selfModel.recentOutcomes)?agentMemory.selfModel.recentOutcomes.slice(-20):[];
 function saveAgentMemory(){try{localStorage.setItem(agentStoreKey,JSON.stringify(agentMemory))}catch{}}
-function recordAgentCycleOutcome(cycleCompleted,codeGenerationCompleted,reason=''){
+function recordAgentCycleOutcome(cycleCompleted,codeGenerationCompleted,signalModelAccepted,reason=''){
  const model=agentMemory.selfModel;
- const outcome=cycleCompleted?(codeGenerationCompleted?'success':'partial'):'failed';
+ const outcome=cycleCompleted?(codeGenerationCompleted&&signalModelAccepted?'success':'partial'):'failed';
  model.observedCycles=(Number(model.observedCycles)||0)+1;
  if(outcome==='success'){model.successfulCycles=(Number(model.successfulCycles)||0)+1;model.consecutiveFailures=0;}
  else if(outcome==='partial'){model.partialCycles=(Number(model.partialCycles)||0)+1;model.consecutiveFailures=(Number(model.consecutiveFailures)||0)+1;}
@@ -1481,7 +1481,7 @@ window.__nvStartAgent=async()=>{
  agentLog('Самостоятельная цель выбрана',goal+(selectedTask?' · задача из собственной памяти':' · цель выбрана по телеметрии'));
  agentLog('Цикл запущен',goal);
  agentLog('Состояние локального движка','Перед циклом: agentEngine='+(agentEngine?'сохранён':'отсутствует')+'; agentEnginePromise='+(agentEnginePromise?'активен':'отсутствует')+'; navigator.gpu='+(navigator.gpu?'доступен':'отсутствует')+'.');
- let cycleCompleted=false,codeGenerationCompleted=false,codeFallbackUsed=false,cycleFailureReason='',modelUnavailable=false;
+ let cycleCompleted=false,codeGenerationCompleted=false,codeFallbackUsed=false,cycleSignalModelAccepted=false,cycleFailureReason='',modelUnavailable=false;
  try{
   try{
    await loadLocalAgentModel();
@@ -1612,6 +1612,7 @@ window.__nvStartAgent=async()=>{
    signalSource='local-telemetry-fallback';
    agentLog('Резервный сигнал сформирован','Ответ модели не прошёл строгую проверку. Сформирован локальный сигнал по телеметрии; исходный ответ не использован.');
   }
+  cycleSignalModelAccepted=signalSource==='local-ai';
   plan.neural_signal=signalObject;
   const neuralSignal=plan.neural_signal;
   const meanBeforeSignal=Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(3));
@@ -1619,7 +1620,7 @@ window.__nvStartAgent=async()=>{
   agentLog(signalSource==='local-ai'?'Сигнал ИИ принят и применён':'Резервный сигнал применён', 'Узлы: '+neuralSignal.targets.join(', ')+' · интенсивность: '+Number(neuralSignal.intensity).toFixed(2)+' · источник: '+(signalSource==='local-ai'?'локальная модель':'локальная телеметрия'));
   const meanAfterSignal=Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(3));
   const activityDelta=Number((meanAfterSignal-meanBeforeSignal).toFixed(3));
-  agentMemory.signalHistory.push({cycle:agentMemory.cycles+1,targets:[...new Set(neuralSignal.targets)],intensity:Number(neuralSignal.intensity),meanBefore:meanBeforeSignal,meanActivity:meanAfterSignal,activityDelta,reason:String(neuralSignal.reason||'').slice(0,240),summary:String(plan.summary||'').slice(0,500),at:new Date().toISOString()});
+  agentMemory.signalHistory.push({cycle:agentMemory.cycles+1,targets:[...new Set(neuralSignal.targets)],intensity:Number(neuralSignal.intensity),source:signalSource,modelAccepted:cycleSignalModelAccepted,meanBefore:meanBeforeSignal,meanActivity:meanAfterSignal,activityDelta,reason:String(neuralSignal.reason||'').slice(0,240),summary:String(plan.summary||'').slice(0,500),at:new Date().toISOString()});
   agentLog('Обратная связь NEURO CORE','Средняя активность: '+meanBeforeSignal.toFixed(3)+' → '+meanAfterSignal.toFixed(3)+' · изменение '+(activityDelta>=0?'+':'')+activityDelta.toFixed(3)+'.');
   agentMemory.signalHistory=agentMemory.signalHistory.slice(-30);
   const tasks=Array.isArray(plan.tasks)?plan.tasks.slice(0,3):[];
@@ -1699,7 +1700,7 @@ window.__nvStartAgent=async()=>{
   setAgentStatus(err.message||'Не удалось запустить локальную модель.');
   agentLog('Цикл остановлен',err.message||'Неизвестная ошибка');
  }finally{
-  recordAgentCycleOutcome(cycleCompleted,codeGenerationCompleted,cycleFailureReason);
+  recordAgentCycleOutcome(cycleCompleted,codeGenerationCompleted,cycleSignalModelAccepted,cycleFailureReason||(!cycleSignalModelAccepted?'Сигнал локальной модели не прошёл проверку; применён резервный сигнал.':''));
   if(agentAutoSession&&cycleCompleted){agentAutoSession.completedCycles=Math.min(AGENT_AUTO_MAX_CYCLES,(Number(agentAutoSession.completedCycles)||0)+1);agentAutoSession.status=agentAutoSession.completedCycles>=AGENT_AUTO_MAX_CYCLES?'completed':'running';agentAutoSession.stage='между циклами';agentAutoSession.lastError='';agentAutoCycles=agentAutoSession.completedCycles;saveAgentAutoSession();}
   agentBusy=false;const unifiedStartControl=$('#agentStart');if(unifiedStartControl){unifiedStartControl.disabled=false;unifiedStartControl.blur();}const labRunControl=$('#labRun');if(labRunControl)labRunControl.disabled=false;renderAgentMemory();
   if(agentAutonomous&&!agentPaused&&cycleCompleted){
