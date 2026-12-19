@@ -120,6 +120,7 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
  <div class="item"><div><b>Проектирование языковой модели</b><small>Архитектура, промпты и оценка</small></div></div>
  <div class="item"><div><b>Управление проектами</b><small>Планирование и критерии готовности</small></div></div></div></div>
  <div class="card"><div class="section-title"><h2>Результаты направлений</h2><span id="workshopArtifactCount">0</span></div><div class="list" id="workshopArtifacts"></div></div>
+ <div class="card" id="workshop3DCard"><div class="section-title"><h2>3D-проекты CORE</h2><span id="workshop3DCount">0</span></div><p style="font-size:12px;color:var(--muted)">Здесь появляются объёмные модели, если CORE самостоятельно выбрал задачу 3D-моделирования. Сцены строятся из проверяемых геометрических описаний, а не исполняемого кода.</p><div id="workshop3DTitle" style="font-weight:700;margin:8px 0">Пока нет 3D-моделей</div><canvas id="workshop3DCanvas" aria-label="Интерактивный просмотр 3D-модели" style="display:block;width:100%;height:300px;background:#07101d;border:1px solid #30445d;border-radius:12px;touch-action:pan-y"></canvas><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:9px"><button class="action" id="workshop3DReset" type="button">Сбросить ракурс</button><button class="action" id="workshop3DRotate" type="button">Пауза вращения</button><select id="workshop3DSelect" aria-label="Выбрать 3D-модель" style="flex:1;min-width:160px;background:#091321;border:1px solid #30445d;border-radius:10px;padding:9px;color:white"><option value="">Нет сохранённых моделей</option></select></div><div id="workshop3DDescription" style="font-size:12px;color:var(--muted);margin-top:8px">Когда агент создаст модель, она появится здесь. Можно вращать её пальцем или мышью.</div></div>
  <div class="card"><div class="section-title"><h2>Кодовая зона агента</h2><span>LOCAL ONLY</span></div><div class="info"><p>Агент может создавать и изменять код только в этом локальном редакторе. Код хранится как текстовый артефакт, не подключён к сайту и не исполняется автоматически.</p><textarea id="agentWorkspaceCode" spellcheck="false" rows="12" style="width:100%;background:#07101d;color:#c9f5ff;border:1px solid #30445d;border-radius:12px;padding:12px;font:12px/1.5 monospace" placeholder="// Изолированный кодовый артефакт"></textarea><button class="action" id="agentWorkspaceGenerate">Попросить локальную модель написать код</button><button class="action primary" id="agentWorkspaceSave">Сохранить код в мастерской</button><div id="agentWorkspaceStatus" role="status"></div></div></div>
 </section>
 <section class="page" id="cabinetPage">
@@ -408,13 +409,15 @@ const legacyImproveButton=$('#labImprove');
 if(legacyImproveButton){legacyImproveButton.hidden=true;legacyImproveButton.setAttribute('aria-hidden','true');legacyImproveButton.disabled=true;}
 // Isolated local workspace for agent-owned code and result artifacts.
 const agentWorkshopKey='neuroverse_agent_workshop_v1';
-let agentWorkshop={artifacts:[],code:''};
+let agentWorkshop={artifacts:[],code:'',models:[]};
 try{agentWorkshop={...agentWorkshop,...JSON.parse(localStorage.getItem(agentWorkshopKey)||'{}')}}catch{}
+if(!Array.isArray(agentWorkshop.models))agentWorkshop.models=[];
 function saveAgentWorkshop(){try{localStorage.setItem(agentWorkshopKey,JSON.stringify(agentWorkshop));}catch{}}
 function renderAgentWorkshop(){
  const root=$('#workshopArtifacts');root.replaceChildren();
  (agentWorkshop.artifacts||[]).slice().reverse().forEach(item=>{const el=document.createElement('div'),wrap=document.createElement('div'),b=document.createElement('b'),small=document.createElement('small');el.className='item';b.textContent=item.title||'Результат';small.textContent=(item.direction||'Направление')+' · '+(item.at||'');wrap.append(b,small);el.append(wrap);root.append(el)});
  $('#workshopArtifactCount').textContent=String((agentWorkshop.artifacts||[]).length);$('#agentWorkspaceCode').value=agentWorkshop.code||'';
+ renderWorkshop3DList();
 }
 $('#agentWorkspaceGenerate').onclick=async()=>{
  const btn=$('#agentWorkspaceGenerate');if(btn.disabled)return;
