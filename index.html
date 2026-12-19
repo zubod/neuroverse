@@ -1909,10 +1909,10 @@ window.__nvStartAgent=async()=>{
  try{
   try{
    let cpuFirst=false;
-   try{const marker=JSON.parse(localStorage.getItem(AGENT_CPU_LOAD_MARKER_KEY)||'null');cpuFirst=Boolean(agentCpuPipeline||agentCpuPipelinePromise||(marker&&marker.status==='loading')||localStorage.getItem('neuroverse_force_cpu_download_once_v1')==='1');}catch{cpuFirst=Boolean(agentCpuPipeline||agentCpuPipelinePromise);}
+   try{const marker=JSON.parse(localStorage.getItem(AGENT_CPU_LOAD_MARKER_KEY)||'null');cpuFirst=Boolean(agentCpuPipeline||agentCpuPipelinePromise||(marker&&marker.status==='loading')||localStorage.getItem('neuroverse_force_cpu_download_once_v1')==='1'||(agentAutoSession&&agentAutoSession.status==='recovery-wait'&&/Object disposed/i.test(String(agentAutoSession.lastError||''))));}catch{cpuFirst=Boolean(agentCpuPipeline||agentCpuPipelinePromise);}
    if(cpuFirst){
-    agentLog('CPU/WASM выбран первым','Загрузка CPU-модели уже начата или была прервана. WebLLM пропускается, чтобы два тяжёлых runtime не конкурировали за память устройства.');
-    try{await loadLocalCpuAgentModel();modelUnavailable=false;}
+    agentLog('CPU/WASM выбран первым','Загрузка CPU-модели уже начата, была прервана или сохранённая сессия содержит Object disposed. WebLLM пропускается, чтобы не повторять повреждённую инициализацию и не перегружать память устройства.');
+    try{await loadLocalCpuAgentModel();modelUnavailable=false;if(agentAutoSession&&agentAutoSession.status==='recovery-wait'){agentAutoSession.status='running';agentAutoSession.stage='работа на локальном CPU/WASM';agentAutoSession.lastError='';saveAgentAutoSession();agentLog('Состояние восстановления снято','CPU/WASM-модель прошла проверочную генерацию; CORE продолжает работу без повторного запуска повреждённого WebLLM.');}}
     catch(cpuInitError){modelUnavailable=true;agentLog('CPU/WASM runtime недоступен',String(cpuInitError&&cpuInitError.message||cpuInitError).slice(0,300));}
    }else{
     try{await loadLocalAgentModel();agentLog('Локальная модель прошла предварительную проверку','WebLLM создан и smoke-test генерации успешен.');}
