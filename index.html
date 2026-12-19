@@ -226,13 +226,14 @@ function propagateNetworkActivity(){
  let touched=0;
  signalEdges.forEach(edge=>{
   const source=before[edge.a]||0;
-  if(source<.015)return;
+  if(source<.008)return;
   const weight=Math.max(.08,Math.min(1,Number(edge.w)||.3));
-  const transfer=Math.min(1,source*(.32+weight*.42));
-  if(transfer>next[edge.b]+.002){next[edge.b]=transfer;touched++;edge.aiStrength=Math.max(Number(edge.aiStrength)||0,Math.min(1,transfer));edge.aiPhase=signalClock+Math.random()*.12;}
+  const transfer=Math.min(.92,source*(.38+weight*.46));
+  const accumulated=Math.min(.92,next[edge.b]+transfer*.12);
+  if(accumulated>next[edge.b]+.0015){next[edge.b]=accumulated;touched++;edge.aiStrength=Math.max(Number(edge.aiStrength)||0,Math.min(1,transfer));edge.aiPhase=signalClock+Math.random()*.12;}
  });
  next.forEach((value,index)=>{
-  if(value>signalNodes[index].a+.002){signalNodes[index].a=value;signalNodes[index].aiHoldUntil=Math.max(Number(signalNodes[index].aiHoldUntil)||0,now+900);}
+  if(value>signalNodes[index].a+.002){signalNodes[index].a=value;signalNodes[index].aiHoldUntil=Math.max(Number(signalNodes[index].aiHoldUntil)||0,now+2400);}
  });
  networkPropagationCount++;
  networkPropagatedNodes+=touched;
@@ -249,8 +250,8 @@ function drawNet(){
   ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.strokeStyle='rgba(100,211,235,'+(0.12+(e.w||.3)*.42)+')';ctx.lineWidth=.6+(e.w||.3)*1.5;ctx.stroke();
   if(running){let t=(signalClock*e.speed+e.phase)%1,px=ax+(bx-ax)*t,py=ay+(by-ay)*t,g=ctx.createRadialGradient(px,py,0,px,py,7);g.addColorStop(0,'rgba(235,255,255,1)');g.addColorStop(1,'rgba(70,220,255,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(px,py,7,0,Math.PI*2);ctx.fill();if(e.aiStrength>0.025){let at=(signalClock*(e.speed*1.35)+e.aiPhase)%1,sx=ax+(bx-ax)*at,sy=ay+(by-ay)*at,glow=ctx.createRadialGradient(sx,sy,0,sx,sy,13);glow.addColorStop(0,'rgba(255,255,255,1)');glow.addColorStop(.28,'rgba(73,255,190,.98)');glow.addColorStop(1,'rgba(73,255,190,0)');ctx.fillStyle=glow;ctx.beginPath();ctx.arc(sx,sy,13,0,Math.PI*2);ctx.fill();e.aiStrength*=.9994;}}
  });
- nodes.forEach(n=>{if(running&&Date.now()>(n.aiHoldUntil||0))n.a*=.9985;let x=(.08+n.layer*.28)*r.width,y=(.08+n.slot/15*.84)*r.height;ctx.beginPath();ctx.arc(x,y,2.2+n.a*4,0,Math.PI*2);ctx.fillStyle=n.a>.25?'#eaffff':n.a>.06?'#9cecff':'#58718d';ctx.fill();});
- if(running&&++networkPropagationFrame%6===0)propagateNetworkActivity();
+ nodes.forEach(n=>{if(running&&Date.now()>(n.aiHoldUntil||0))n.a*=.99925;let x=(.08+n.layer*.28)*r.width,y=(.08+n.slot/15*.84)*r.height;ctx.beginPath();ctx.arc(x,y,2.2+n.a*4,0,Math.PI*2);ctx.fillStyle=n.a>.25?'#eaffff':n.a>.06?'#9cecff':'#58718d';ctx.fill();});
+ if(running&&++networkPropagationFrame%4===0)propagateNetworkActivity();
  if(++networkMetricFrame%12===0)updateNetworkMetrics();
  scheduleNetworkFrame();
 }
@@ -274,7 +275,7 @@ function applyCoreSignal(signal={}){
   }
  });
  lastCoreSignal={targets:valid.slice(),intensity,source:signal.source||'manual'};
- $('#coreSignalTargets').textContent=(lastCoreSignal.source==='local-ai'?'Последний сигнал локального ИИ: ':'Последний сигнал: ')+(valid.length?valid.map(n=>'N'+n).join(', '):'нет выбранных узлов')+'. Активность удерживается 6 секунд, затем плавно затухает.';
+ $('#coreSignalTargets').textContent=(lastCoreSignal.source==='local-ai'?'Последний сигнал локального ИИ: ':'Последний сигнал: ')+(valid.length?valid.map(n=>'N'+n).join(', '):'нет выбранных узлов')+'. Сигнал удерживается до 8,5 секунды; соседние узлы получают ограниченную накопительную передачу, затем активность плавно затухает.';
  updateNetworkMetrics();
 }
 $('#stimulate').onclick=()=>{nodes.slice(0,16).forEach(n=>n.a=1);signalNodes.forEach((n,i)=>{if(i<14||Math.random()<.35)n.phase=signalClock+Math.random()*.25})};
@@ -1569,11 +1570,13 @@ window.__nvStartAgent=async()=>{
   if(!Array.isArray(plan.tasks)||!plan.tasks.length){
    const measuredMean=signalNodes.reduce((sum,n)=>sum+(Number(n.a)||0),0)/Math.max(1,signalNodes.length);
    const measuredActive=signalNodes.filter(n=>(Number(n.a)||0)>.15).length;
-   plan.tasks=[
-    {title:'Зафиксировать базовую активность нейронной сети',detail:'Сохранить среднюю активность и число активных узлов до следующего воздействия; сравнивать повторные измерения на одинаковом интервале.',priority:'high'},
-    {title:'Проверить распределение низкоактивных узлов',detail:'Сопоставить значения активности всех 64 узлов и проверить, сохраняется ли группа наименее активных узлов между измерениями.',priority:'normal'},
-    {title:'Оценить безопасный локальный сигнал',detail:'Проверить на симуляции ограниченный сигнал для трёх узлов и сравнить изменение средней активности с исходным уровнем без изменения основного приложения.',priority:'normal'}
+   const fallbackSuites=[
+    [{title:'Сравнить два режима затухания сети',detail:'На изолированной копии сравнить текущий и более медленный режимы на одинаковом сигнале; измерить активность через 5, 15 и 30 секунд.',priority:'high',kind:'эксперимент',acceptance:'Три временные точки для обоих режимов; нет неограниченного роста.'},{title:'Найти узлы-мосты с максимальным влиянием',detail:'Сопоставить число связей узлов с частотой получения импульсов и определить пять потенциальных мостов.',priority:'normal',kind:'исследование',acceptance:'Список пяти узлов воспроизводим.'},{title:'Проверить сеть при потере одного ребра',detail:'В копии отключать по одному ребру у активных узлов и измерять охват распространения.',priority:'normal',kind:'эксперимент',acceptance:'Измерено изменение охвата для каждого случая.'}],
+    [{title:'Сравнить короткую и расширенную JSON-схему модели',detail:'Проверить долю валидных ответов при компактной схеме; необязательную причину формировать локально.',priority:'high',kind:'эксперимент',acceptance:'Доля принятых ответов измерена, дубли ключей по-прежнему отклоняются.'},{title:'Построить карту повторяющихся отказов',detail:'Сгруппировать последние ошибки по классу и определить главный блокирующий этап.',priority:'normal',kind:'исследование',acceptance:'Есть частоты классов и один подтверждённый приоритет.'},{title:'Проверить восстановление после скрытия вкладки',detail:'Смоделировать уход в фон и возврат, проверить сохранность цели и отсутствие двойного запуска.',priority:'normal',kind:'эксперимент',acceptance:'Состояние восстановлено без дублирования цикла.'}],
+    [{title:'Сопоставить два алгоритма выбора задач',detail:'Сравнить приоритет слабейшей способности с приоритетом свежей телеметрии по разнообразию и проверяемости.',priority:'high',kind:'исследование',acceptance:'Сравнение основано минимум на трёх метриках.'},{title:'Проверить семантическое отсечение повторов',detail:'Сформировать пары близких заголовков и проверить, что похожие задачи отсеиваются, а альтернативные подходы сохраняются.',priority:'normal',kind:'эксперимент',acceptance:'Точные и близкие дубликаты отсечены, разные методы сохранены.'},{title:'Создать контрпример для планировщика',detail:'Подготовить конфликтующие цели и проверить, способен ли агент назвать приоритет и компромисс.',priority:'normal',kind:'исследование',acceptance:'Есть ожидаемый и фактический выбор с объяснением.'}],
+    [{title:'Измерить причинный эффект сигнала',detail:'Сравнить прогон с сигналом и контрольный прогон без сигнала на одинаковом интервале.',priority:'high',kind:'эксперимент',acceptance:'Разница измерена, контроль воспроизводим.'},{title:'Найти узкое место в ремонте',detail:'Измерить длительность диагностики, генерации кандидата, структурной проверки и тестирования.',priority:'normal',kind:'исследование',acceptance:'Каждый этап имеет длительность и статус.'},{title:'Проверить отказ от неоднозначного патча',detail:'Подать кандидату неоднозначный фрагмент и проверить отказ при отсутствии уникального совпадения.',priority:'normal',kind:'эксперимент',acceptance:'Неоднозначный патч отклонён, исходник не менялся.'}]
    ];
+   plan.tasks=fallbackSuites[(Number(agentMemory.cycles)||0)%fallbackSuites.length].map(task=>({...task}));
    plan.summary=String(plan.summary||'Резервный анализ по телеметрии.')+' Задачи сформированы детерминированно, поскольку модель не вернула проверяемый список.';
    plan.artifact_content=String(plan.artifact_content||'')+'\\n\\nРезервные задачи основаны на измеренной телеметрии: средняя активность '+measuredMean.toFixed(3)+', активных узлов '+measuredActive+' из '+signalNodes.length+'.';
    agentLog('Задачи сформированы локально','Модель не вернула пригодный список; созданы 3 проверяемые задачи на основе телеметрии. Это резерв планировщика, не ответ модели.');
