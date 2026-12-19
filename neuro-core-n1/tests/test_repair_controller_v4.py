@@ -140,5 +140,30 @@ class RepairControllerV4Tests(unittest.TestCase):
                 RepairControllerV4(path, KEY, max_attempts=5)
 
 
+    def test_recovered_state_without_registered_evidence_is_rejected(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "repair.json"
+            c = RepairControllerV4(path, KEY, max_attempts=5)
+            c.start_attempt()
+            c.finish_attempt(True)
+            envelope = json.loads(path.read_text(encoding="utf-8"))
+            envelope["payload"]["evidence_registry"] = {}
+            envelope["hmac_sha256"] = c._mac(envelope["payload"])
+            path.write_text(json.dumps(envelope), encoding="utf-8")
+            with self.assertRaises(IntegrityError):
+                RepairControllerV4(path, KEY, max_attempts=5)
+
+    def test_used_evidence_must_exist_in_registry(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "repair.json"
+            c = RepairControllerV4(path, KEY, max_attempts=5)
+            envelope = json.loads(path.read_text(encoding="utf-8"))
+            envelope["payload"]["used_evidence"] = ["not-registered"]
+            envelope["hmac_sha256"] = c._mac(envelope["payload"])
+            path.write_text(json.dumps(envelope), encoding="utf-8")
+            with self.assertRaises(IntegrityError):
+                RepairControllerV4(path, KEY, max_attempts=5)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
