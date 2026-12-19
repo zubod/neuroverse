@@ -291,7 +291,7 @@ function applyCoreSignal(signal={}){
   }
  });
  lastCoreSignal={targets:valid.slice(),proposedTargets:Array.isArray(signal.proposedTargets)?signal.proposedTargets.slice():valid.slice(),intensity,source:signal.source||'manual',controllerRotated:!!signal.controllerRotated,appliedAt:new Date().toISOString()};
- $('#coreSignalTargets').textContent=(lastCoreSignal.source==='local-ai'?'Последний сигнал локального ИИ: ':'Последний сигнал: ')+(valid.length?valid.map(n=>'N'+n).join(', '):'нет выбранных узлов')+'. Целевой импульс удерживается до 4.5 секунд; передача соседям ограничена, затем активность затухает.';
+ $('#coreSignalTargets').textContent=(String(lastCoreSignal.source||'').includes('local-ai')?'Последний сигнал локального ИИ: ':'Последний сигнал: ')+(valid.length?valid.map(n=>'N'+n).join(', '):'нет выбранных узлов')+'. Целевой импульс удерживается до 4.5 секунд; передача соседям ограничена, затем активность затухает.';
  updateNetworkMetrics();
 }
 $('#stimulate').onclick=()=>{nodes.slice(0,16).forEach(n=>n.a=1);signalNodes.forEach((n,i)=>{if(i<14||Math.random()<.35)n.phase=signalClock+Math.random()*.25})};
@@ -1742,7 +1742,7 @@ window.__nvStartAgent=async()=>{
   const meanAfterSignal=Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(3));
   const activityDelta=Number((meanAfterSignal-meanBeforeSignal).toFixed(3));
   const priorEvidenceAvailable=agentMemory.signalHistory.length>0||agentMemory.selfModel.recentOutcomes.length>0;
-  const planEvidenceText=[plan.summary,...tasks.map(t=>String(t.detail||'')+' '+String(t.acceptance||''))].join(' ').toLocaleLowerCase('ru-RU');
+  const planEvidenceText=[plan.summary,...(Array.isArray(plan.tasks)?plan.tasks:[]).map(t=>String(t.detail||'')+' '+String(t.acceptance||''))].join(' ').toLocaleLowerCase('ru-RU');
   const explicitlyUsesPriorEvidence=/(предыдущ|прошл|истори|ранее|прошлом цикле|предыдущего цикла|предыдущий сигнал|ошибк|отказ|телеметр)/i.test(planEvidenceText);
   cycleFeedbackMeasured=priorEvidenceAvailable&&Number.isFinite(meanBeforeSignal)&&Number.isFinite(meanAfterSignal);
   cycleFeedbackUseful=cycleFeedbackMeasured&&explicitlyUsesPriorEvidence;
@@ -1785,10 +1785,11 @@ window.__nvStartAgent=async()=>{
   if(!artifactUsable)agentLog('Слабый артефакт отклонён','Заголовок или содержимое слишком короткие, шаблонные либо не содержат достаточного смыслового материала; пустой результат не сохраняется.');
   cycleNoveltyVerified=cycleNoveltyVerified&&artifactNovel;
   if(!artifactNovel)agentLog('Артефакт-дубликат не сохранён','Содержимое или заголовок совпадает с ранее сохранённым результатом. Новым достижением он не считается.');
-  if(direction!=='3D-моделирование'&&artifactNovel){
+  if(artifactNovel){
    const artifactId=agentArtifactFingerprint(artifactTitle,artifactContent),createdAt=new Date().toISOString(),sharedArtifact={id:artifactId,kind:'note',title:artifactTitle.slice(0,120),direction,content:artifactContent.slice(0,6000),at:new Date().toLocaleString('ru-RU'),createdAt};
-   agentWorkshop.artifacts=agentWorkshop.artifacts||[];agentMemory.artifacts=agentMemory.artifacts||[];agentWorkshop.artifacts=agentWorkshop.artifacts.filter(x=>x.id!==artifactId);agentMemory.artifacts=agentMemory.artifacts.filter(x=>x.id!==artifactId);agentWorkshop.artifacts.push(sharedArtifact);agentMemory.artifacts.push(sharedArtifact);
-   agentWorkshop.artifacts=agentWorkshop.artifacts.slice(-60);agentMemory.artifacts=agentMemory.artifacts.slice(-40);saveAgentWorkshop();renderAgentWorkshop();agentLog('Результат сохранён в обеих системах памяти',direction+' · '+artifactTitle.slice(0,100)+' · '+artifactId);
+   agentMemory.artifacts=agentMemory.artifacts||[];agentMemory.artifacts=agentMemory.artifacts.filter(x=>x.id!==artifactId);agentMemory.artifacts.push(sharedArtifact);agentMemory.artifacts=agentMemory.artifacts.slice(-40);
+   if(direction!=='3D-моделирование'){agentWorkshop.artifacts=agentWorkshop.artifacts||[];agentWorkshop.artifacts=agentWorkshop.artifacts.filter(x=>x.id!==artifactId);agentWorkshop.artifacts.push(sharedArtifact);agentWorkshop.artifacts=agentWorkshop.artifacts.slice(-60);saveAgentWorkshop();renderAgentWorkshop();}
+   agentLog('Результат сохранён в памяти CORE'+(direction!=='3D-моделирование'?' и Мастерской':''),direction+' · '+artifactTitle.slice(0,100)+' · '+artifactId);
   }
   const createdTaskTitles=[];
   tasks.forEach(t=>{
