@@ -42,6 +42,8 @@ class N1ValidationTests(unittest.TestCase):
         schema_path = Path(__file__).resolve().parents[1] / "schemas" / "core_action.schema.json"
         schema = json.loads(schema_path.read_text(encoding="utf-8"))
         self.assertIn("target", schema["properties"]["expected"]["required"])
+        self.assertEqual(schema["properties"]["reason"]["minLength"], 1)
+        self.assertEqual(schema["properties"]["hypothesis"]["minLength"], 1)
 
     def test_empty_dataset_is_rejected(self):
         script = SCRIPTS_DIR / "validate_data.py"
@@ -90,6 +92,12 @@ class N1ValidationTests(unittest.TestCase):
         raw = json.dumps(VALID).replace('"confidence": 0.9', '"confidence": NaN')
         with self.assertRaises(ValueError):
             validate_output(raw)
+
+
+    def test_empty_reason_is_rejected(self):
+        item = dict(VALID, reason=" ")
+        with self.assertRaises(ValueError):
+            validate_output(json.dumps(item))
 
 
 if __name__ == "__main__":
