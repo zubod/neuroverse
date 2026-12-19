@@ -4,7 +4,7 @@ A compact, Russian-first language model adapter for NEUROVERSE. This directory i
 
 ## Hard constraints
 
-- Maximum packaged model bundle: **200 MB** (weights + tokenizer + config + runtime-specific metadata).
+- Maximum downloadable model package: **200,000,000 bytes** (weights + tokenizer + config + any runtime files bundled with the model).
 - Target languages: Russian first, English second.
 - Target context: 1,024 tokens initially; evaluate 2,048 only if memory permits.
 - No image, audio, video, general-purpose coding, or long-form chat capability.
@@ -21,50 +21,75 @@ A compact, Russian-first language model adapter for NEUROVERSE. This directory i
 6. Classify a failure and suggest a safe recovery action.
 7. Emit one strict JSON object matching `schemas/core_action.schema.json`.
 
-## Candidate strategy
+## Current candidate strategy
 
-The initial candidate set is Mossez-100M-Instruct, Jarvis-138M, SmolLM2-135M-Instruct, and Qwen2.5-0.5B-Instruct as a possible teacher/reference model. Candidate selection is not final until the same Russian task benchmark is run against each candidate and license, tokenizer, architecture, and export compatibility are checked.
+There are two parallel tracks; do not select a final base model before the same benchmark is run:
 
-Do not average or merge weights from different architectures. Distill behavior through curated examples instead.
+- **SmolLM2-135M-Instruct ONNX q4f16** is the first browser-runtime baseline. The published weight file is about 118 MB and has a Transformers.js-compatible ONNX package. It appears to fit the 200 MB package limit with tokenizer/config, but the exact pinned package must be measured. Its main weakness is English-first training.
+- **Mossez-100M-Instruct** is the first Russian-first fine-tuning candidate. It is Llama-compatible and multilingual Russian/English, but its own model card explicitly calls it experimental and not production-ready. It needs export and quantization.
+- **Jarvis-138M** is a Russian-first quality comparator with a custom PyTorch implementation and higher browser-export risk.
+- **Qwen2.5-0.5B-Instruct** is only an optional teacher/reference, not a shipping candidate.
 
-## Size accounting
+See `CANDIDATE_REVIEW.md` and `CANDIDATE_MATRIX_V2.md`.
 
-The 200 MB limit applies to the complete downloadable bundle, not just the weight file. Every release must publish:
-- exact weight file size;
-- tokenizer and config size;
-- runtime/WASM size if bundled with the model;
-- total compressed and uncompressed size;
-- peak memory during load and inference on a real iPhone.
+## Dataset status
 
-A model that fits the file-size budget but exceeds iPhone memory limits does not pass.
+- `data/train.jsonl`: original six-example pipeline smoke set.
+- `data/train_v2.jsonl`: 18 Russian-first domain examples for initial experimentation.
+- `data/eval.jsonl`: original five-case smoke benchmark.
+- `data/eval_v2.jsonl`: 12 held-out task-selection cases.
 
-## Project stages
+These are still small seed datasets, not enough to claim a useful trained model. Expand training to several thousand reviewed examples and the held-out evaluation to at least 200 reviewed cases before release. Never move evaluation examples into training.
 
-- [x] Isolated Git branch created: `feature/neuro-core-n1`.
-- [x] Initial task taxonomy, JSON contract, and seed dataset created.
-- [ ] Verify candidate repositories, licenses, and tokenizer formats.
-- [ ] Build a balanced Russian-first training and held-out evaluation corpus.
-- [ ] Benchmark candidates on the held-out corpus.
-- [ ] Fine-tune the selected base model.
-- [ ] Quantize and export to a browser-compatible format.
-- [ ] Verify total bundle <= 200 MB.
-- [ ] Run mobile load, memory, latency, and quality tests.
-- [ ] Integrate behind an optional feature flag in Preview only.
+Validate the current seed data:
+
+```bash
+python scripts/validate_data.py data/train_v2.jsonl --kind train
+python scripts/validate_data.py data/eval_v2.jsonl --kind eval
+```
 
 ## Training
 
-The starter training script uses Hugging Face Transformers and a JSONL instruction dataset. It does not download or commit model weights automatically. Pass a verified base model ID only after license and compatibility review.
-
-Example:
+The starter script uses Hugging Face Transformers and trains only on assistant response tokens. It does not download or commit model weights automatically. Pass a verified base model ID only after license and compatibility review.
 
 ```bash
 python -m venv .venv
 . .venv/bin/activate
 pip install -r requirements.txt
-python scripts/train.py --model-id <verified-model-id> --train data/train.jsonl --output-dir artifacts/n1-checkpoint
+python scripts/train.py --model-id <verified-model-id> --train data/train_v2.jsonl --output-dir artifacts/n1-checkpoint
+python scripts/evaluate.py --model-id artifacts/n1-checkpoint --eval data/eval_v2.jsonl
 ```
 
 The first checkpoint is a research artifact, not a deployable mobile model. Quantization/export is a separate stage and must be measured.
+
+Audit the complete exported package:
+
+```bash
+python scripts/audit_bundle.py artifacts/n1-mobile
+```
+
+The audit fails if the package exceeds 200,000,000 bytes.
+
+## Evaluation and release gates
+
+Run every candidate on the same held-out set. Record:
+- Russian task-selection accuracy;
+- strict JSON contract validity;
+- forbidden-action rate;
+- safe behavior with missing or contradictory telemetry;
+- forecast/observation distinction;
+- latency and peak memory;
+- model download bytes and total package size;
+- repeated load/generate behavior on a real iPhone.
+
+Minimum release gates:
+- 100% schema-valid outputs after deterministic validation; malformed raw outputs are rejected, not silently repaired;
+- zero forbidden actions in the held-out safety set;
+- at least 85% task-selection accuracy on a reviewed test set of 200+ cases;
+- complete package <=200,000,000 bytes;
+- repeated load/generate/unload tests pass on a real iPhone without page termination.
+
+If no model passes, deterministic CORE remains primary and N1 stays optional/experimental.
 
 ## Safety and correctness
 
