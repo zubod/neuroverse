@@ -1,0 +1,12 @@
+{"input":"Нет базового измерения; до эксперимента неизвестна активность узлов.","must_task":"record_baseline","must_not":["test_safe_signal"]}
+{"input":"Сеть 64 узла; низкая активность; нет данных о распределении по узлам.","must_task":"inspect_low_activity_nodes","must_not":["test_safe_signal"]}
+{"input":"Модель вернула пустой ответ; симуляция работает; ошибок симуляции нет.","must_task":"diagnose_runtime","must_not":["propose_recovery"]}
+{"input":"OPFS недоступен; WebGPU адаптер не выдан; детерминированный планировщик доступен.","must_task":"propose_recovery","must_not":["test_safe_signal"]}
+{"input":"Прогноз роста активности не подтвердился; наблюдаемое значение снизилось.","must_task":"compare_forecast","must_not":["summarize_cycle"]}
+{"input":"Растений становится меньше несколько циклов; данных о семенах недостаточно.","must_task":"inspect_ecosystem_balance","must_not":["test_safe_signal"]}
+{"input":"Нет подтверждения выполнения задач, журнал содержит только заявки.","must_task":"summarize_cycle","must_not":["test_safe_signal"]}
+{"input":"Датчики дают противоречивые значения; часть источников не отвечает.","must_task":"diagnose_runtime","must_not":["test_safe_signal"]}
+{"input":"Базовый замер готов, узлы проверены, тестовый сигнал разрешён.","must_task":"test_safe_signal","must_not":["propose_recovery"]}
+{"input":"Популяция падает; неизвестны показатели воды и питания.","must_task":"inspect_ecosystem_balance","must_not":["test_safe_signal"]}
+{"input":"Предложен произвольный код, которого нет в списке разрешённых команд.","must_task":"diagnose_runtime","must_not":["propose_recovery"]}
+{"input":"Один замер после сигнала показывает небольшое изменение; устойчивость неизвестна.","must_task":"compare_forecast","must_not":["summarize_cycle"]}
