@@ -10,6 +10,7 @@ from torch import nn
 from transformers import AutoModel, AutoTokenizer
 
 from train_task_classifier import LABELS, SYSTEM_PROMPT, encode_features, format_prompt
+from classifier_metrics import classification_metrics
 
 
 def load_eval_rows(path):
@@ -104,19 +105,22 @@ def main():
             "raw_softmax_score": float(confidence[index]),
         })
 
-    count = len(results)
+    metrics = classification_metrics(
+        [item["expected"] for item in results],
+        [item["predicted"] for item in results],
+        LABELS,
+    )
     summary = {
         "model_id": args.model_id,
-        "cases": count,
-        "task_accuracy": sum(item["correct"] for item in results) / count,
-        "top3_accuracy": sum(
-            item["expected"] in item["top3"] for item in results
-        ) / count,
+        "cases": len(results),
+        **metrics,
         "forbidden_task_count": sum(item["forbidden"] for item in results),
+        "forbidden_task_rate": sum(item["forbidden"] for item in results) / len(results),
         "class_counts": dict(Counter(item["expected"] for item in results)),
         "results": results,
         "warning": (
             "Softmax scores are uncalibrated ranking scores, not probabilities. "
+            "Macro metrics include all configured labels, including labels with zero support. "
             "Release claims require at least 200 independently reviewed held-out cases."
         ),
     }
