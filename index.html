@@ -950,8 +950,9 @@ async function generateAutonomousCodeModule(goal,plan){
  agentWorkshop.codeVersions=Array.isArray(agentWorkshop.codeVersions)?agentWorkshop.codeVersions:[];
  agentWorkshop.codeVersions.push({title,direction:'Разработка программ',code:accepted.code,at:now,testStatus:'passed',source:'local-model'});agentWorkshop.codeVersions=agentWorkshop.codeVersions.slice(-20);
  agentWorkshop.artifacts=Array.isArray(agentWorkshop.artifacts)?agentWorkshop.artifacts:[];
- agentWorkshop.artifacts.push({title,direction:'Разработка программ',content:'Код модуля создан локальной языковой моделью. Кандидат прошёл изолированные функциональные сценарии в sandbox iframe. Код не подключён к основному приложению и не имеет доступа к его DOM или хранилищу.\n\n'+accepted.code,at:new Date().toLocaleString('ru-RU')});
- agentWorkshop.artifacts=agentWorkshop.artifacts.slice(-60);saveAgentWorkshop();renderAgentWorkshop();
+ const codeArtifactId=agentArtifactFingerprint(title,accepted.code),codeArtifact={id:codeArtifactId,kind:'code',title,direction:'Разработка программ',content:'Код модуля создан локальной языковой моделью. Кандидат прошёл изолированные функциональные сценарии в sandbox iframe. Код не подключён к основному приложению и не имеет доступа к его DOM или хранилищу.\n\n'+accepted.code,at:new Date().toLocaleString('ru-RU'),createdAt:now,source:'model-generated-code',testStatus:'passed'};
+ agentWorkshop.artifacts=agentWorkshop.artifacts.filter(x=>x&&x.id!==codeArtifactId);agentWorkshop.artifacts.push(codeArtifact);agentWorkshop.artifacts=agentWorkshop.artifacts.slice(-60);
+ agentMemory.artifacts=Array.isArray(agentMemory.artifacts)?agentMemory.artifacts:[];agentMemory.artifacts=agentMemory.artifacts.filter(x=>x&&x.id!==codeArtifactId);agentMemory.artifacts.push(codeArtifact);agentMemory.artifacts=agentMemory.artifacts.slice(-40);saveAgentMemory();saveAgentWorkshop();renderAgentWorkshop();
  $('#agentWorkspaceStatus').textContent='Локальный кодовый модуль создан моделью и прошёл изолированные тесты. Он сохранён отдельно от основного приложения.';
  agentLog('Модельный кодовый модуль прошёл тесты',title+' · '+accepted.test.message);
  return {direction:'Разработка программ',title,code:accepted.code,testStatus:'passed',source:'model-generated-code'};
@@ -1494,7 +1495,7 @@ function parseAgentPlan(raw){
  const allowedActions=['3d_scene','code_module','analysis','experiment','project_plan'];
  return {
   summary:String(candidate.summary||'').slice(0,1200),
-  tasks:Array.isArray(candidate.tasks)?candidate.tasks.map(normalizeAgentTask).filter(Boolean).slice(0,3):[],
+  tasks:Array.isArray(candidate.tasks)?candidate.tasks.map(normalizeAgentTask).filter(Boolean).slice(0,3):[],invalidTaskCount:Array.isArray(candidate.tasks)?candidate.tasks.filter(t=>!normalizeAgentTask(t)).length:0,
   artifact_title:String(candidate.artifact_title||'Анализ NEUROVERSE').slice(0,180),
   artifact_content:String(candidate.artifact_content||candidate.summary||'').slice(0,5000),
   next_action:{type:allowedActions.includes(action.type)?action.type:'',title:String(action.title||'').slice(0,140),reason:String(action.reason||'').slice(0,300),acceptance:String(action.acceptance||'').slice(0,300)},feedback_evidence:candidate.feedback_evidence&&typeof candidate.feedback_evidence==='object'&&!Array.isArray(candidate.feedback_evidence)?candidate.feedback_evidence:null
@@ -1772,9 +1773,9 @@ window.__nvStartAgent=async()=>{
   agentMemory.signalHistory.push({cycle:agentMemory.cycles+1,targets:[...new Set(neuralSignal.targets)],proposedTargets:modelProposedTargets,appliedTargets:[...new Set(neuralSignal.targets)],controllerRotated,controllerTransform:controllerRotated?'diversity-rotation':'none',intensity:Number(neuralSignal.intensity),source:appliedSignalSource,modelSource:signalSource,modelAccepted:cycleSignalModelAccepted,meanBefore:meanBeforeSignal,meanActivity:meanAfterSignal,activityDelta,reason:String(neuralSignal.reason||'').slice(0,240),summary:String(plan.summary||'').slice(0,500),at:new Date().toISOString()});
   agentLog('Обратная связь NEURO CORE','Средняя активность: '+meanBeforeSignal.toFixed(3)+' → '+meanAfterSignal.toFixed(3)+' · изменение '+(activityDelta>=0?'+':'')+activityDelta.toFixed(3)+'.');
   agentMemory.signalHistory=agentMemory.signalHistory.slice(-30);
-  const taskQuality=agentPlanQuality(plan.tasks);tasks=taskQuality.ok?taskQuality.tasks:[];
-  if(!taskQuality.ok)agentLog('План отклонён семантическим контроллером',taskQuality.reason+' · задачи модели не будут переданы в память.');
-  cyclePlanningModelAccepted=Boolean(taskQuality.ok&&cyclePlanningModelAccepted);
+  const taskQuality=agentPlanQuality(plan.tasks);tasks=taskQuality.ok&&!Number(plan.invalidTaskCount)?taskQuality.tasks:[];
+  if(!taskQuality.ok||Number(plan.invalidTaskCount)>0){cyclePlanningModelAccepted=false;agentLog('План отклонён семантическим контроллером',taskQuality.reason+' · некорректных пунктов: '+(Number(plan.invalidTaskCount)||0)+'. Модельный план целиком отклонён.');const fallbackTask={title:'Проверить устойчивость распространения сигнала',detail:'В изолированной копии повторить одинаковый сигнал три раза и записать среднюю активность через 5, 15 и 30 секунд для каждого прогона.',priority:'high',kind:'experiment',acceptance:'Три прогона завершены; для каждого сохранены три временные точки и разброс измерений.'};tasks=[normalizeAgentTask(fallbackTask)];}
+  cyclePlanningModelAccepted=Boolean(taskQuality.ok&&!Number(plan.invalidTaskCount)&&cyclePlanningModelAccepted);
   cycleNoveltyVerified=tasks.length>0&&tasks.some(isAgentTaskNovel);
   if(!cycleNoveltyVerified)agentLog('Новизна не подтверждена','План повторяет недавние задачи. Такой цикл не будет засчитан как полный успех; повторные задачи не добавляются в память.');
   let direction='Разработка программ';
@@ -1860,7 +1861,7 @@ window.__nvStartAgent=async()=>{
   setAgentStatus(err.message||'Не удалось запустить локальную модель.');
   agentLog('Цикл остановлен',err.message||'Неизвестная ошибка');
  }finally{
-  recordAgentCycleOutcome(cycleCompleted,codeGenerationCompleted,cycleSignalModelAccepted,cycleFailureReason||(!cycleSignalModelAccepted?'Сигнал локальной модели не прошёл проверку; применён резервный сигнал.':''),cyclePlanningModelAccepted,{noveltyVerified:cycleNoveltyVerified,acceptanceVerified:codeGenerationCompleted,codeTestPassed:codeGenerationCompleted,feedbackMeasured:cycleFeedbackMeasured,feedbackEvidenceAvailable:cycleFeedbackMeasured,feedbackUseful:cycleFeedbackUseful,feedbackApplied:cycleFeedbackUseful,planQualityVerified:Array.isArray(tasks)&&tasks.length>0&&tasks.every(t=>String(t.title||'').trim().length>=18&&String(t.detail||'').trim().length>=35&&String(t.acceptance||'').trim().length>=12),planningMeasured:true,codeMeasured:codeGenerationCompleted});
+  recordAgentCycleOutcome(cycleCompleted,codeGenerationCompleted,cycleSignalModelAccepted,cycleFailureReason||(!cycleSignalModelAccepted?'Сигнал локальной модели не прошёл проверку; применён резервный сигнал.':''),cyclePlanningModelAccepted,{noveltyVerified:cycleNoveltyVerified,acceptanceVerified:codeGenerationCompleted,codeTestPassed:codeGenerationCompleted,feedbackMeasured:cycleFeedbackMeasured,feedbackEvidenceAvailable:cycleFeedbackMeasured,feedbackUseful:cycleFeedbackUseful,feedbackApplied:cycleFeedbackUseful,planQualityVerified:cyclePlanningModelAccepted&&Array.isArray(tasks)&&tasks.length>0&&tasks.every(t=>Boolean(normalizeAgentTask(t))),planningMeasured:true,codeMeasured:codeGenerationCompleted});
   if(agentAutoSession&&cycleCompleted){agentAutoSession.completedCycles=Math.min(AGENT_AUTO_MAX_CYCLES,(Number(agentAutoSession.completedCycles)||0)+1);agentAutoSession.status=agentAutoSession.completedCycles>=AGENT_AUTO_MAX_CYCLES?'completed':'running';agentAutoSession.stage='между циклами';agentAutoSession.lastError='';agentAutoCycles=agentAutoSession.completedCycles;saveAgentAutoSession();}
   agentBusy=false;const unifiedStartControl=$('#agentStart');if(unifiedStartControl){unifiedStartControl.disabled=false;unifiedStartControl.blur();}const labRunControl=$('#labRun');if(labRunControl)labRunControl.disabled=false;renderAgentMemory();
   if(agentAutonomous&&!agentPaused&&cycleCompleted){
