@@ -1,20 +1,17 @@
 #!/usr/bin/env python3
-"""Small supervised fine-tuning starter for NEURO CORE N1.
-
-This is a research baseline. It does not imply that a 200 MB mobile artifact
-has been produced; quantization/export and mobile validation are separate steps.
-"""
+"""Assistant-only supervised fine-tuning starter for NEURO CORE N1."""
 import argparse
 import json
 from pathlib import Path
 
+import torch
 from datasets import Dataset
 from transformers import (
     AutoModelForCausalLM,
     AutoTokenizer,
-    DataCollatorForLanguageModeling,
     Trainer,
     TrainingArguments,
+    default_data_collator,
 )
 
 
@@ -27,21 +24,53 @@ def load_rows(path: Path):
         messages = item.get("messages")
         if not isinstance(messages, list) or len(messages) < 2:
             raise ValueError(f"{path}:{line_no}: expected a messages array")
+        if messages[-1].get("role") != "assistant":
+            raise ValueError(f"{path}:{line_no}: final message must be assistant")
         rows.append({"messages": messages})
     if not rows:
         raise ValueError(f"No training examples found in {path}")
     return rows
 
 
-def render_messages(tokenizer, messages):
+def encode_example(tokenizer, messages, max_length):
+    prompt_messages = messages[:-1]
+    answer = messages[-1]["content"]
+
     if getattr(tokenizer, "chat_template", None):
-        return tokenizer.apply_chat_template(
-            messages, tokenize=False, add_generation_prompt=False
+        prompt_ids = tokenizer.apply_chat_template(
+            prompt_messages, tokenize=True, add_generation_prompt=True
         )
-    # Explicit fallback for base tokenizers without a chat template.
-    return "\n".join(
-        f"<|{m['role']}|>\n{m['content']}" for m in messages
-    ) + "\n"
+    else:
+        prompt = "\n".join(
+            f"<|{m['role']}|>\n{m['content']}" for m in prompt_messages
+        ) + "\n<|assistant|>\n"
+        prompt_ids = tokenizer(prompt, add_special_tokens=False)["input_ids"]
+
+    answer_ids = tokenizer(answer, add_special_tokens=False)["input_ids"]
+    eos_id = tokenizer.eos_token_id
+    if eos_id is not None:
+        answer_ids = answer_ids + [eos_id]
+
+    # Keep the end of the prompt and the complete answer whenever possible.
+    if len(answer_ids) >= max_length:
+        answer_ids = answer_ids[:max_length]
+        prompt_ids = []
+    else:
+        prompt_ids = prompt_ids[-(max_length - len(answer_ids)):]
+
+    input_ids = prompt_ids + answer_ids
+    labels = ([-100] * len(prompt_ids)) + answer_ids[:]
+    attention_mask = [1] * len(input_ids)
+    pad_id = tokenizer.pad_token_id
+    pad_count = max_length - len(input_ids)
+    input_ids += [pad_id] * pad_count
+    labels += [-100] * pad_count
+    attention_mask += [0] * pad_count
+    return {
+        "input_ids": input_ids,
+        "attention_mask": attention_mask,
+        "labels": labels,
+    }
 
 
 def main():
@@ -64,19 +93,24 @@ def main():
 
     model = AutoModelForCausalLM.from_pretrained(args.model_id)
     rows = load_rows(Path(args.train))
-    rendered = [render_messages(tokenizer, row["messages"]) for row in rows]
-    dataset = Dataset.from_dict({"text": rendered})
+    dataset = Dataset.from_list(rows)
 
-    def tokenize(batch):
-        return tokenizer(
-            batch["text"],
-            truncation=True,
-            max_length=args.max_length,
-            padding="max_length",
-        )
+    def tokenize_batch(batch):
+        encoded = [
+            encode_example(tokenizer, messages, args.max_length)
+            for messages in batch["messages"]
+        ]
+        return {
+            key: [item[key] for item in encoded]
+            for key in ("input_ids", "attention_mask", "labels")
+        }
 
-    tokenized = dataset.map(tokenize, batched=True, remove_columns=["text"])
-    collator = DataCollatorForLanguageModeling(tokenizer=tokenizer, mlm=False)
+    tokenized = dataset.map(
+        tokenize_batch,
+        batched=True,
+        remove_columns=dataset.column_names,
+        desc="Tokenizing assistant-only targets",
+    )
     training_args = TrainingArguments(
         output_dir=args.output_dir,
         num_train_epochs=args.epochs,
@@ -90,14 +124,14 @@ def main():
         save_total_limit=2,
         report_to=[],
         seed=args.seed,
-        fp16=bool(__import__("torch").cuda.is_available()),
+        fp16=bool(torch.cuda.is_available()),
         remove_unused_columns=False,
     )
     trainer = Trainer(
         model=model,
         args=training_args,
         train_dataset=tokenized,
-        data_collator=collator,
+        data_collator=default_data_collator,
     )
     trainer.train()
     trainer.save_model(args.output_dir)
@@ -108,6 +142,7 @@ def main():
         "max_length": args.max_length,
         "epochs": args.epochs,
         "seed": args.seed,
+        "training_objective": "assistant_only_causal_lm",
         "status": "research_checkpoint_not_mobile_release",
     }
     Path(args.output_dir, "n1_training_metadata.json").write_text(
