@@ -105,6 +105,7 @@ def main():
             "raw_softmax_score": float(confidence[index]),
         })
 
+    top3_accuracy = sum(item["expected"] in item["top3"] for item in results) / len(results)
     metrics = classification_metrics(
         [item["expected"] for item in results],
         [item["predicted"] for item in results],
@@ -114,6 +115,7 @@ def main():
         "model_id": args.model_id,
         "cases": len(results),
         **metrics,
+        "top3_accuracy": top3_accuracy,
         "forbidden_task_count": sum(item["forbidden"] for item in results),
         "forbidden_task_rate": sum(item["forbidden"] for item in results) / len(results),
         "class_counts": dict(Counter(item["expected"] for item in results)),
