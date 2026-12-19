@@ -444,6 +444,7 @@ async function loadLocalCpuAgentModel(){
    const transformers=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4');
    const pipe=await transformers.pipeline('text-generation','onnx-community/Qwen2.5-0.5B-Instruct',{device:'wasm',dtype:'q4',progress_callback:p=>{if(p&&typeof p.progress==='number')setAgentStatus('Загрузка локальной CPU-модели… '+Math.round(p.progress*100)+'%');}});
    if(typeof pipe!=='function')throw new Error('Transformers.js не создал text-generation pipeline.');
+   const smoke=await pipe('Ответь ровно: CORE_LOCAL_OK',{max_new_tokens:16,do_sample:false});const smokeText=String(smoke&&smoke[0]&&smoke[0].generated_text||'');if(!smokeText.trim())throw new Error('CPU/WASM pipeline создан, но тестовая генерация вернула пустой ответ.');
    agentCpuPipeline=pipe;agentInferenceBackend='transformers-wasm';agentModelRecoveryRequired=false;agentModelRecoveryReason='';
    setAgentConnection('ЛОКАЛЬНАЯ МОДЕЛЬ ГОТОВА · CPU/WASM');agentLog('Локальная CPU-модель готова','onnx-community/Qwen2.5-0.5B-Instruct · Transformers.js 4 · WASM q4 · вычисления локально на устройстве.');return pipe;
   }catch(error){agentCpuLoadError=describeGpuError(error);agentModelRecoveryRequired=true;agentModelRecoveryReason='WebGPU недоступен; CPU/WASM runtime также не загрузился: '+agentCpuLoadError;setAgentConnection('ЛОКАЛЬНАЯ МОДЕЛЬ НЕДОСТУПНА');agentLog('Ошибка CPU/WASM runtime',agentCpuLoadError);throw new Error(agentModelRecoveryReason);}
@@ -1401,6 +1402,7 @@ async function loadLocalAgentModel(){
     }
    });
    if(!engine)throw new Error('WebLLM не вернул экземпляр движка.');
+   const smoke=await engine.chat.completions.create({messages:[{role:'user',content:'Ответь ровно: CORE_LOCAL_OK'}],temperature:0,max_tokens:16});const smokeText=String(smoke&&smoke.choices&&smoke.choices[0]&&smoke.choices[0].message&&smoke.choices[0].message.content||'');if(!smokeText.trim())throw new Error('WebLLM создал движок, но тестовая генерация вернула пустой ответ.');
   }catch(error){
    const detail=describeGpuError(error);
    agentModelRecoveryRequired=true;agentModelRecoveryReason='Ошибка инициализации WebLLM: '+detail;
