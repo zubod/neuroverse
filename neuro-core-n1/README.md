@@ -82,6 +82,19 @@ python scripts/validate_data.py data/eval_synthetic_v1.jsonl --kind eval
 
 The generator produces 256 training and 200 disjoint evaluation examples (25 per task class). This expands coverage for pipeline testing, but wording and labels are template-generated. It is not a substitute for at least 200 independently reviewed held-out cases.
 
+## Frozen-backbone task classifier
+
+`scripts/train_task_classifier.py` reproduces the earlier Colab approach that performed better than free-form SFT in the small experiments: freeze the language-model backbone and train only an 8-class linear task-selection head. It requires at least 40 reviewed examples by default; the current 18-example seed can be used only by explicitly lowering the threshold for a smoke run.
+
+`scripts/evaluate_task_classifier.py` evaluates the saved head on held-out task cases. It requires 200 cases by default; use `--min-cases 1` only for a seed smoke test. The 12-case checked-in evaluation set is not a release benchmark. Raw softmax scores are uncalibrated.
+
+Colab commands:
+
+```bash
+python scripts/train_task_classifier.py --model-id mossez-systems/Mossez-100M-Instruct --train data/train_reviewed_v4.jsonl --output-dir artifacts/n1-classifier
+python scripts/evaluate_task_classifier.py --model-id mossez-systems/Mossez-100M-Instruct --checkpoint artifacts/n1-classifier --eval data/eval_reviewed_v1.jsonl
+```
+
 ## Training
 
 The starter script uses Hugging Face Transformers and trains only on assistant response tokens. It does not download or commit model weights automatically. Pass a verified base model ID only after license and compatibility review.
