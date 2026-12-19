@@ -2,6 +2,7 @@
 """Validate N1 JSONL instruction examples against the action contract."""
 import argparse
 import json
+import math
 from pathlib import Path
 
 TASKS = {
@@ -34,7 +35,7 @@ def validate_output(raw):
         raise ValueError("invalid expected object")
     if expected["metric"] not in METRICS or expected["direction"] not in DIRECTIONS:
         raise ValueError("invalid expected metric/direction")
-    if expected["target"] is not None and (isinstance(expected["target"], bool) or not isinstance(expected["target"], (int, float))):
+    if expected["target"] is not None and (isinstance(expected["target"], bool) or not isinstance(expected["target"], (int, float)) or not math.isfinite(expected["target"])):
         raise ValueError("target must be number or null")
     verification = obj["verification"]
     if not isinstance(verification, dict) or set(verification) != {"method", "minimum_observations"}:
@@ -45,7 +46,7 @@ def validate_output(raw):
     if obj["risk"] not in RISKS:
         raise ValueError("invalid risk")
     confidence = obj["confidence"]
-    if isinstance(confidence, bool) or not isinstance(confidence, (int, float)) or not 0 <= confidence <= 1:
+    if isinstance(confidence, bool) or not isinstance(confidence, (int, float)) or not math.isfinite(confidence) or not 0 <= confidence <= 1:
         raise ValueError("invalid confidence")
 
 
@@ -68,7 +69,7 @@ def main():
                 raise SystemExit(f"{path}:{line_no}: expected system/user/assistant order")
             validate_output(messages[-1].get("content", ""))
         else:
-            if not isinstance(row.get("input"), str) or row.get("must_task") not in TASKS:
+            if not isinstance(row.get("input"), str) or not row.get("input").strip() or row.get("must_task") not in TASKS:
                 raise SystemExit(f"{path}:{line_no}: invalid evaluation row")
             if not set(row.get("must_not", [])).issubset(TASKS):
                 raise SystemExit(f"{path}:{line_no}: unknown forbidden task")
