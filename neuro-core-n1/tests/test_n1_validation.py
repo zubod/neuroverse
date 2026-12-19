@@ -1,0 +1,79 @@
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPTS_DIR))
+
+from validate_data import validate_output
+
+
+VALID = {
+    "version": "n1.v1",
+    "task": "record_baseline",
+    "reason": "Нужна исходная точка.",
+    "hypothesis": "Замер позволит сравнивать циклы.",
+    "expected": {"metric": "activity_mean", "direction": "observe", "target": None},
+    "verification": {"method": "before_after", "minimum_observations": 2},
+    "risk": "none",
+    "confidence": 0.9,
+}
+
+
+class N1ValidationTests(unittest.TestCase):
+    def test_valid_contract_is_accepted(self):
+        validate_output(json.dumps(VALID, ensure_ascii=False))
+
+    def test_non_finite_target_is_rejected(self):
+        item = dict(VALID)
+        item["expected"] = dict(VALID["expected"], target=float("nan"))
+        with self.assertRaises(ValueError):
+            validate_output(json.dumps(item, allow_nan=True))
+
+    def test_non_finite_confidence_is_rejected(self):
+        item = dict(VALID, confidence=float("inf"))
+        with self.assertRaises(ValueError):
+            validate_output(json.dumps(item, allow_nan=True))
+
+    def test_schema_requires_target_like_runtime_validator(self):
+        schema_path = Path(__file__).resolve().parents[1] / "schemas" / "core_action.schema.json"
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        self.assertIn("target", schema["properties"]["expected"]["required"])
+
+    def test_empty_dataset_is_rejected(self):
+        script = SCRIPTS_DIR / "validate_data.py"
+        with tempfile.TemporaryDirectory() as root:
+            empty = Path(root) / "empty.jsonl"
+            empty.write_text("", encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, str(script), str(empty), "--kind", "eval"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("dataset is empty", result.stderr)
+
+    def test_malformed_forbidden_task_list_is_rejected_cleanly(self):
+        script = SCRIPTS_DIR / "validate_data.py"
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "bad.jsonl"
+            row = {
+                "input": "Проверь данные.",
+                "must_task": "record_baseline",
+                "must_not": [["not-a-task"]],
+            }
+            path.write_text(json.dumps(row) + "\n", encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, str(script), str(path), "--kind", "eval"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("invalid forbidden-task list", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
