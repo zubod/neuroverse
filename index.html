@@ -297,10 +297,25 @@ function agentCompletionStage(options){
  if(system.includes('валидный json')||system.includes('схема:'))return 'исправление плана';
  return 'анализ / план';
 }
-const AGENT_GPU_COOLDOWN_MS=45000;
-let agentGpuRecoveryUntil=0,agentGpuRecoveryReason='';
+const AGENT_GPU_COOLDOWN_MS=60000,AGENT_GPU_MAX_COOLDOWN_MS=600000;
+let agentGpuRecoveryUntil=0,agentGpuRecoveryReason='',agentGpuNullStreak=0,agentGpuAdapterBlocked=false,agentGpuLastProbeAt='';
 let agentModelRecoveryRequired=false,agentModelRecoveryReason='';
-function deferAgentGpuRecovery(reason,ms=AGENT_GPU_COOLDOWN_MS){agentGpuRecoveryUntil=Date.now()+ms;agentGpuRecoveryReason=String(reason||'WebGPU временно недоступен');}
+function deferAgentGpuRecovery(reason,ms=AGENT_GPU_COOLDOWN_MS){agentGpuRecoveryUntil=Math.max(agentGpuRecoveryUntil,Date.now()+Math.max(1000,Number(ms)||AGENT_GPU_COOLDOWN_MS));agentGpuRecoveryReason=String(reason||'WebGPU временно недоступен');}
+function deferAgentGpuAdapterRetry(reason){
+ agentGpuNullStreak++;
+ const delay=Math.min(AGENT_GPU_MAX_COOLDOWN_MS,AGENT_GPU_COOLDOWN_MS*Math.pow(2,Math.min(4,agentGpuNullStreak-1)));
+ agentGpuAdapterBlocked=true;deferAgentGpuRecovery(reason,delay);
+ if(agentAutoSession){agentAutoSession.recoveryCount=(Number(agentAutoSession.recoveryCount)||0)+1;agentAutoSession.gpuRecoveryEvents=(Number(agentAutoSession.gpuRecoveryEvents)||0)+1;agentAutoSession.lastGpuFailureAt=new Date().toISOString();agentAutoSession.lastError=String(reason||'WebGPU недоступен').slice(0,500);saveAgentAutoSession();}
+ return delay;
+}
+function agentGpuBrowserContext(){
+ const ua=String(navigator.userAgent||'');
+ if(/CriOS/i.test(ua))return 'Chrome на iOS (движок WebKit)';
+ if(/FxiOS/i.test(ua))return 'Firefox на iOS (движок WebKit)';
+ if(/EdgiOS/i.test(ua))return 'Edge на iOS (движок WebKit)';
+ if(/Safari/i.test(ua))return 'Safari / WebKit';
+ return 'не определён';
+}
 try{agentMemory={...agentMemory,...JSON.parse(localStorage.getItem(agentStoreKey)||'{}')}}catch{}
 if(!Array.isArray(agentMemory.tasks))agentMemory.tasks=[];
 if(!Array.isArray(agentMemory.artifacts))agentMemory.artifacts=[];
@@ -405,7 +420,7 @@ function collectCoreDiagnostics(){
   app:{title:document.title,url:location.origin+location.pathname,visibility:document.visibilityState,secureContext:!!window.isSecureContext},
   device:{userAgent:navigator.userAgent,platform:navigator.platform||'',language:navigator.language||'',languages:navigator.languages||[],online:navigator.onLine,hardwareConcurrency:navigator.hardwareConcurrency||null,deviceMemory:navigator.deviceMemory||null,viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio||1}},
   runtime:{webllm:'@mlc-ai/web-llm@0.2.89',model:'Qwen2.5-0.5B-Instruct-q4f16_1-MLC',enginePresent:!!agentEngine,enginePromisePending:!!agentEnginePromise,modelRecoveryRequired:!!agentModelRecoveryRequired,modelRecoveryReason:String(agentModelRecoveryReason||''),gpuCooldownRemainingMs:Math.max(0,agentGpuRecoveryUntil-Date.now()),gpuRecoveryReason:String(agentGpuRecoveryReason||''),busy:!!agentBusy,paused:!!agentPaused,autonomous:!!agentAutonomous,currentStage:String(agentCurrentStage||''),autoSession:auto,completionRequests:Number(agentCycleCompletionCount)||0},
-  gpu:{navigatorGpuPresent:!!navigator.gpu,webgpuFeature:!!(navigator.gpu&&navigator.gpu.requestAdapter),lastProbeReason:String(agentGpuRecoveryReason||''),adapterProbe:'Выполняется при создании отчёта отдельным безопасным запросом; GPUDevice и модель не создаются.'},
+  gpu:{navigatorGpuPresent:!!navigator.gpu,webgpuFeature:!!(navigator.gpu&&navigator.gpu.requestAdapter),browserEngine:agentGpuBrowserContext(),adapterNullStreak:agentGpuNullStreak,adapterBlockedUntilReload:agentGpuAdapterBlocked,lastProbeAt:agentGpuLastProbeAt||null,lastProbeReason:String(agentGpuRecoveryReason||''),adapterProbe:'Новый GPU-запрос не выполняется при сборе отчёта; используются последние результаты, чтобы не перегружать GPU-процесс.'},
   selfModel:agentSelfModelSummary(),
   memory:{cycles:Number(agentMemory.cycles)||0,tasks:(agentMemory.tasks||[]).slice(-30),artifactCount:(agentMemory.artifacts||[]).length,signalHistory:(agentMemory.signalHistory||[]).slice(-12),recentLog:(agentMemory.log||[]).slice(0,40).map(item=>({title:item.title,detail:String(item.detail||'').slice(0,2200),at:item.at})),diagnosticErrors:agentDiagnosticErrors.slice(0,30)},
   network:{nodeCount:signalNodes.length,edgeCount:signalEdges.length,meanActivity:Number(networkMean.toFixed(5)),activeNodes:signalNodes.filter(node=>(Number(node.a)||0)>=.1).length,propagation:{enabled:true,updates:networkPropagationCount,propagatedNodeEvents:networkPropagatedNodes},nodeActivity:signalNodes.map((node,id)=>({id,activity:Number((Number(node.a)||0).toFixed(4))})),lastSignal:lastCoreSignal,animation:{running:!!running,documentVisible:!document.hidden,frameCount:networkFrameCount,lastFrameAt:networkLastDrawAt?new Date(networkLastDrawAt).toISOString():null}},
@@ -1051,33 +1066,34 @@ function describeGpuError(error){
  return parts.join(' | ').slice(0,2600);
 }
 async function probeLocalGpu(reason){
- const checkedAt=new Date().toISOString();
- if(!navigator.gpu){
-  deferAgentGpuRecovery('navigator.gpu отсутствует');
-  agentLog('Диагностика WebGPU',reason+' · navigator.gpu отсутствует в этом контексте.');
-  return {available:false,reason:'navigator.gpu отсутствует'};
+ const checkedAt=new Date().toISOString();agentGpuLastProbeAt=checkedAt;
+ if(!navigator.gpu||typeof navigator.gpu.requestAdapter!=='function'){
+  const detail='navigator.gpu отсутствует или requestAdapter недоступен';
+  agentGpuAdapterBlocked=true;deferAgentGpuRecovery(detail,AGENT_GPU_MAX_COOLDOWN_MS);
+  agentLog('Диагностика WebGPU',reason+' · '+detail+'; GPU-модель отключена до перезагрузки вкладки.');
+  return {available:false,reason:detail};
  }
  try{
-  let adapter=await navigator.gpu.requestAdapter({powerPreference:'low-power'});
-  let adapterMode='low-power';
-  if(!adapter){adapter=await navigator.gpu.requestAdapter({powerPreference:'high-performance'});adapterMode='high-performance fallback';}
+  // Сначала default: явный powerPreference может сузить выбор адаптера на WebKit/iOS.
+  let adapter=await navigator.gpu.requestAdapter(),adapterMode='default (без powerPreference)';
+  if(!adapter){adapter=await navigator.gpu.requestAdapter({powerPreference:'low-power'});adapterMode='low-power fallback';}
   if(!adapter){
-   deferAgentGpuRecovery('requestAdapter() вернул null для low-power и high-performance');
-   agentLog('Диагностика WebGPU',reason+' · requestAdapter() вернул null для двух режимов питания; браузер не предоставил адаптер.');
-   return {available:false,reason:'requestAdapter() вернул null (low-power и high-performance)'};
+   const reasonText='requestAdapter() вернул null без параметров и с low-power';
+   const delay=deferAgentGpuAdapterRetry(reasonText);
+   agentLog('Диагностика WebGPU',reason+' · '+reasonText+'. '+agentGpuBrowserContext()+'. Возможна временная недоступность GPU-процесса WebKit или системное ограничение ресурсов; браузер не раскрывает точную причину. Повторные запросы в этой вкладке отключены до перезагрузки; cooldown '+Math.round(delay/1000)+' с.');
+   return {available:false,reason:reasonText};
   }
-  agentGpuRecoveryUntil=0;agentGpuRecoveryReason='';
-  const featureCount=adapter.features?adapter.features.size:0;
-  const maxBuffer=adapter.limits&&adapter.limits.maxBufferSize||'недоступно';
+  agentGpuAdapterBlocked=false;agentGpuNullStreak=0;agentGpuRecoveryUntil=0;agentGpuRecoveryReason='';
+  const featureCount=adapter.features?adapter.features.size:0,maxBuffer=adapter.limits&&adapter.limits.maxBufferSize||'недоступно';
   agentLog('Диагностика WebGPU',reason+' · адаптер доступен ('+adapterMode+'); features='+featureCount+'; maxBufferSize='+maxBuffer+'; '+checkedAt);
   return {available:true,reason:'адаптер доступен'};
  }catch(error){
-  const detail=describeGpuError(error);
-  deferAgentGpuRecovery(detail);
-  agentLog('Диагностика WebGPU',reason+' · requestAdapter() завершился ошибкой: '+detail);
+  const detail=describeGpuError(error);deferAgentGpuRecovery(detail,AGENT_GPU_COOLDOWN_MS);
+  agentLog('Диагностика WebGPU',reason+' · requestAdapter() завершился ошибкой: '+detail+' · новая попытка не раньше чем через '+Math.round(AGENT_GPU_COOLDOWN_MS/1000)+' с.');
   return {available:false,reason:detail};
  }
 }
+
 const agentWatchedGpuDevices=new WeakSet();
 function findAgentGpuDevices(root){
  const found=[],seen=new Set(),queue=[{value:root,path:'engine',depth:0}];
@@ -1135,6 +1151,7 @@ async function loadLocalAgentModel(){
   agentLog('Повреждённый движок исключён','Предыдущий экземпляр WebLLM помечен как недействительный ('+agentModelRecoveryReason+'); он не будет повторно использован.');
   agentEngine=null;
  }
+ if(agentGpuAdapterBlocked)throw new Error('WebGPU-адаптер уже вернул null в этой вкладке ('+agentGpuBrowserContext()+'). Повторные запросы остановлены до перезагрузки вкладки, чтобы не зацикливать GPU-процесс. После перезагрузки запусти CORE снова. Процедурная 3D-генерация и просмотрщик Мастерской работают без WebGPU.');
  if(agentEnginePromise)return agentEnginePromise;
  if(Date.now()<agentGpuRecoveryUntil){
   const waitMs=agentModelRecoveryRequired&&/Object disposed/i.test(agentModelRecoveryReason)?Math.min(9000,Math.max(0,agentGpuRecoveryUntil-Date.now())):0;
@@ -1147,8 +1164,7 @@ async function loadLocalAgentModel(){
   const gpuProbe=await probeLocalGpu('Перед инициализацией локальной модели');
   if(!gpuProbe.available){
    agentModelRecoveryRequired=true;agentModelRecoveryReason='WebGPU-адаптер недоступен: '+gpuProbe.reason;
-   deferAgentGpuRecovery(agentModelRecoveryReason,15000);
-   throw new Error('Safari сейчас не предоставляет WebGPU-адаптер ('+gpuProbe.reason+'). Повторная загрузка модели отложена на 15 секунд; после этого можно повторить запуск.');
+   throw new Error(agentModelRecoveryReason+' · '+agentGpuBrowserContext()+'. Повторные GPU-запросы в этой вкладке остановлены до перезагрузки; автономная работа продолжится через проверяемые локальные резервные механизмы.');
   }
   setAgentStatus('WebGPU-адаптер доступен. Инициализирую локальную модель WebLLM…');
   const modelId='Qwen2.5-0.5B-Instruct-q4f16_1-MLC';
@@ -1166,10 +1182,9 @@ async function loadLocalAgentModel(){
   }catch(error){
    const detail=describeGpuError(error);
    agentModelRecoveryRequired=true;agentModelRecoveryReason='Ошибка инициализации WebLLM: '+detail;
-   deferAgentGpuRecovery(agentModelRecoveryReason,15000);
-   const afterFailure=await probeLocalGpu('Сразу после ошибки инициализации WebLLM');
-   agentLog('Ошибка инициализации WebLLM','Инициализация выполнена один раз после предварительной проверки GPU. Адаптер после ошибки: '+(afterFailure.available?'доступен':'недоступен')+'. Ошибка: '+detail);
-   throw new Error('Не удалось инициализировать локальную модель WebLLM. GPU после ошибки: '+(afterFailure.available?'адаптер доступен':'адаптер недоступен')+'. Подробности: '+detail);
+   deferAgentGpuRecovery(agentModelRecoveryReason,AGENT_GPU_COOLDOWN_MS);
+   agentLog('Ошибка инициализации WebLLM','Повторный немедленный requestAdapter намеренно не выполняется, чтобы не создавать цикл GPU-проб. Ошибка: '+detail);
+   throw new Error('Не удалось инициализировать локальную модель WebLLM. Повторная проверка отложена на '+Math.round(AGENT_GPU_COOLDOWN_MS/1000)+' с.');
   }
   agentEngine=engine;
   agentModelRecoveryRequired=false;agentModelRecoveryReason='';agentGpuRecoveryUntil=0;agentGpuRecoveryReason='';
