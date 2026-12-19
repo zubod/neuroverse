@@ -62,6 +62,8 @@ python scripts/evaluate.py --model-id artifacts/n1-checkpoint --eval data/eval_v
 
 The first checkpoint is a research artifact, not a deployable mobile model. Quantization/export is a separate stage and must be measured.
 
+An optional Colab notebook is available at `notebooks/N1_Colab_Training.ipynb`. It runs the small seed-set experiment for both candidates; it does not produce a release artifact.
+
 Audit the complete exported package:
 
 ```bash
