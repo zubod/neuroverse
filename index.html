@@ -334,40 +334,31 @@ if(!Array.isArray(agentMemory.artifacts))agentMemory.artifacts=[];
 if(!Array.isArray(agentMemory.log))agentMemory.log=[];
 if(!Array.isArray(agentMemory.signalHistory))agentMemory.signalHistory=[];
 agentMemory.cycles=Number.isFinite(Number(agentMemory.cycles))?Number(agentMemory.cycles):0;
-const agentSelfModelDefaults={version:3,observedCycles:0,successfulCycles:0,partialCycles:0,failedCycles:0,consecutiveFailures:0,consecutivePartialCycles:0,lastOutcome:'not-yet-evaluated',capabilities:{planning:.25,codeValidation:.1,feedbackUse:.2},repairKnowledge:{attempts:0,validated:0,rejected:0,classes:{},recentCases:[]},recentOutcomes:[]};
+const agentSelfModelDefaults={version:4,observedCycles:0,successfulCycles:0,partialCycles:0,failedCycles:0,consecutiveFailures:0,consecutivePartialCycles:0,lastOutcome:'not-yet-evaluated',capabilities:{planning:.25,codeValidation:.1,feedbackUse:.2},capabilityEvidence:{planning:{passed:0,failed:0},codeValidation:{passed:0,failed:0},feedbackUse:{passed:0,failed:0}},repairKnowledge:{attempts:0,validated:0,rejected:0,classes:{},recentCases:[]},recentOutcomes:[]};
 agentMemory.selfModel={...agentSelfModelDefaults,...(agentMemory.selfModel&&typeof agentMemory.selfModel==='object'?agentMemory.selfModel:{})};
 agentMemory.selfModel.capabilities={...agentSelfModelDefaults.capabilities,...(agentMemory.selfModel.capabilities||{})};
+agentMemory.selfModel.capabilityEvidence={...agentSelfModelDefaults.capabilityEvidence,...(agentMemory.selfModel.capabilityEvidence||{})};
+for(const key of Object.keys(agentSelfModelDefaults.capabilityEvidence))agentMemory.selfModel.capabilityEvidence[key]={...agentSelfModelDefaults.capabilityEvidence[key],...(agentMemory.selfModel.capabilityEvidence[key]||{})};
 agentMemory.selfModel.repairKnowledge={...agentSelfModelDefaults.repairKnowledge,...(agentMemory.selfModel.repairKnowledge&&typeof agentMemory.selfModel.repairKnowledge==='object'?agentMemory.selfModel.repairKnowledge:{})};
 agentMemory.selfModel.repairKnowledge.classes=agentMemory.selfModel.repairKnowledge.classes||{};
 agentMemory.selfModel.repairKnowledge.recentCases=Array.isArray(agentMemory.selfModel.repairKnowledge.recentCases)?agentMemory.selfModel.repairKnowledge.recentCases.slice(-12):[];
 agentMemory.selfModel.recentOutcomes=Array.isArray(agentMemory.selfModel.recentOutcomes)?agentMemory.selfModel.recentOutcomes.slice(-20):[];
 function saveAgentMemory(){try{localStorage.setItem(agentStoreKey,JSON.stringify(agentMemory))}catch{}}
-function recordAgentCycleOutcome(cycleCompleted,codeGenerationCompleted,signalModelAccepted,reason='',planningModelAccepted=false){
+function recordAgentCycleOutcome(cycleCompleted,codeGenerationCompleted,signalModelAccepted,reason='',planningModelAccepted=false,evidence={}){
  const model=agentMemory.selfModel;
- const outcome=cycleCompleted?(codeGenerationCompleted&&signalModelAccepted&&planningModelAccepted?'success':'partial'):'failed';
- model.observedCycles=(Number(model.observedCycles)||0)+1;
- model.consecutivePartialCycles=Number(model.consecutivePartialCycles)||0;
- if(outcome==='success'){
-  model.successfulCycles=(Number(model.successfulCycles)||0)+1;
-  model.consecutiveFailures=0;model.consecutivePartialCycles=0;
- }else if(outcome==='partial'){
-  model.partialCycles=(Number(model.partialCycles)||0)+1;
-  model.consecutiveFailures=0;model.consecutivePartialCycles++;
- }else{
-  model.failedCycles=(Number(model.failedCycles)||0)+1;
-  model.consecutiveFailures=(Number(model.consecutiveFailures)||0)+1;
-  model.consecutivePartialCycles=0;
- }
- const learn=(key,passed)=>{const previous=Number(model.capabilities[key]);model.capabilities[key]=Math.max(0,Math.min(1,(Number.isFinite(previous)?previous:.2)*.85+(passed?1:0)*.15));};
- learn('planning',planningModelAccepted);
- learn('codeValidation',codeGenerationCompleted);
- const latestSignal=agentMemory.signalHistory[agentMemory.signalHistory.length-1];
- learn('feedbackUse',cycleCompleted&&!!latestSignal&&Number.isFinite(Number(latestSignal.activityDelta)));
- model.lastOutcome=outcome;
- model.lastFailureClass=agentFailureClass(reason);
- model.recentOutcomes.push({outcome,reason:String(reason||'').slice(0,180),failureClass:model.lastFailureClass,planningModelAccepted:!!planningModelAccepted,signalModelAccepted:!!signalModelAccepted,codeGenerationCompleted:!!codeGenerationCompleted,at:new Date().toISOString(),cycle:model.observedCycles});
- model.recentOutcomes=model.recentOutcomes.slice(-20);
- saveAgentMemory();
+ const verified=Boolean(evidence.noveltyVerified&&evidence.acceptanceVerified&&evidence.feedbackMeasured);
+ const outcome=cycleCompleted?(codeGenerationCompleted&&signalModelAccepted&&planningModelAccepted&&verified?'success':'partial'):'failed';
+ model.observedCycles=(Number(model.observedCycles)||0)+1;model.consecutivePartialCycles=Number(model.consecutivePartialCycles)||0;
+ if(outcome==='success'){model.successfulCycles=(Number(model.successfulCycles)||0)+1;model.consecutiveFailures=0;model.consecutivePartialCycles=0;}
+ else if(outcome==='partial'){model.partialCycles=(Number(model.partialCycles)||0)+1;model.consecutiveFailures=0;model.consecutivePartialCycles++;}
+ else{model.failedCycles=(Number(model.failedCycles)||0)+1;model.consecutiveFailures=(Number(model.consecutiveFailures)||0)+1;model.consecutivePartialCycles=0;}
+ const learn=(key,passed)=>{const bucket=model.capabilityEvidence[key]||(model.capabilityEvidence[key]={passed:0,failed:0});bucket[passed?'passed':'failed']=(Number(bucket[passed?'passed':'failed'])||0)+1;const trials=bucket.passed+bucket.failed;model.capabilities[key]=Number(((bucket.passed+1)/(trials+2)).toFixed(4));};
+ if(evidence.planningMeasured)learn('planning',Boolean(planningModelAccepted&&evidence.noveltyVerified));
+ if(evidence.codeMeasured)learn('codeValidation',Boolean(codeGenerationCompleted&&evidence.acceptanceVerified));
+ if(evidence.feedbackMeasured)learn('feedbackUse',Boolean(evidence.feedbackUseful));
+ model.lastOutcome=outcome;model.lastFailureClass=agentFailureClass(reason);
+ model.recentOutcomes.push({outcome,reason:String(reason||'').slice(0,180),failureClass:model.lastFailureClass,planningModelAccepted:!!planningModelAccepted,signalModelAccepted:!!signalModelAccepted,codeGenerationCompleted:!!codeGenerationCompleted,noveltyVerified:!!evidence.noveltyVerified,acceptanceVerified:!!evidence.acceptanceVerified,feedbackMeasured:!!evidence.feedbackMeasured,at:new Date().toISOString(),cycle:model.observedCycles});
+ model.recentOutcomes=model.recentOutcomes.slice(-20);saveAgentMemory();
  agentLog('Самооценка автономного цикла','Исход: '+outcome+' · полных успехов: '+model.successfulCycles+'/'+model.observedCycles+' · жёстких сбоев подряд: '+model.consecutiveFailures+' · частичных циклов подряд: '+model.consecutivePartialCycles+'. '+(reason?'Причина: '+String(reason).slice(0,120):''));
 }
 function agentWeakestCapability(){
@@ -870,8 +861,9 @@ $('#labRun').onclick=async()=>{
 renderLabHistory();
 
 function chooseWorkshopDirection(goal,plan,memoryBrief){
+ const allow3D=Boolean(plan&&plan.next_action&&plan.next_action.type==='3d_scene'&&(plan.tasks||[]).some(t=>['3d_scene','3d'].includes(String(t.kind||'').toLowerCase())));
  const directions=[
-  {name:'3D-моделирование',terms:['3d','модель','геометр','меш','сетка','вершин','полигон','сцен','рендер','анимац','объект','визуализац']},
+  ...(allow3D?[{name:'3D-моделирование',terms:['3d','модель','геометр','меш','сетка','вершин','полигон','сцен','рендер','анимац','объект','визуализац']}]:[]),
   {name:'Разработка программ',terms:['код','программ','функц','ошибк','тест','javascript','алгоритм','интерфейс','модул','производительн','отлад']},
   {name:'Проектирование языковой модели',terms:['языков','модель','llm','токен','промпт','контекст','обучен','инференс','генерац','qwen','нейросет','архитектур']},
   {name:'Управление проектами',terms:['проект','задач','приоритет','план','этап','ресурс','прогресс','срок','зависим','результат','метрик']}
@@ -1531,12 +1523,17 @@ function setAgentAutoStage(stage){agentCurrentStage=String(stage||'неизве�
 function beginAgentAutoSession(){if(agentAutoSession){try{const history=JSON.parse(localStorage.getItem(agentAutoHistoryKey)||'[]');history.unshift({id:agentAutoSession.id,status:agentAutoSession.status,completedCycles:agentAutoSession.completedCycles,stage:agentAutoSession.stage,lastError:agentAutoSession.lastError,baseSha:agentAutoSession.baseSha,candidateSha:agentAutoSession.candidateSha,updatedAt:agentAutoSession.updatedAt});localStorage.setItem(agentAutoHistoryKey,JSON.stringify(history.slice(0,5)));}catch{}}agentAutoSession={version:1,id:'nv-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),status:'running',maxCycles:AGENT_AUTO_MAX_CYCLES,completedCycles:0,stage:'подготовка',goal:'',lastError:'',repairAttempts:0,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};agentAutoCycles=0;saveAgentAutoSession();}
 function markAgentAutoFailure(error){if(!agentAutoSession)return;agentAutoSession.status='repair-needed';agentAutoSession.stage=agentCurrentStage;agentAutoSession.lastError=String(error&&error.message||error||'Неизвестная ошибка').slice(0,500);agentAutoSession.lastStack=String(error&&error.stack||'').slice(0,1800);agentAutoSession.failedAt=new Date().toISOString();saveAgentAutoSession();}
 function isResumableAgentAutoSession(session){return Boolean(session&&session.version===1&&session.completedCycles<AGENT_AUTO_MAX_CYCLES&&typeof session.goal==='string'&&session.goal.trim()&&['running','repair-needed','repair-blocked','recovery-wait','diagnosing','paused'].includes(session.status));}
+function agentTaskTokens(value){return String(value||'').toLocaleLowerCase('ru-RU').replace(/ё/g,'е').split(/[^a-zа-я0-9]+/i).filter(w=>w.length>3&&!['проверить','разработать','составить','исследовать','улучшить','создать','план','результаты','возможные','решения','задача','система'].includes(w));}
+function agentTaskSimilarity(a,b){const aa=new Set(agentTaskTokens(a)),bb=new Set(agentTaskTokens(b));if(!aa.size||!bb.size)return 0;let overlap=0;aa.forEach(w=>{if(bb.has(w))overlap++;});return overlap/Math.max(1,aa.size+bb.size-overlap);}
+function isAgentTaskNovel(task){const candidate=String(task&&task.title||'')+' '+String(task&&task.detail||'');return !(agentMemory.tasks||[]).slice(-40).some(old=>agentTaskSimilarity(candidate,String(old.title||'')+' '+String(old.detail||''))>=.78);}
+function selectDiverseSignalTargets(){const history=(agentMemory.signalHistory||[]).slice(-4);const recent=new Map();history.forEach((entry,index)=>{(entry.targets||[]).forEach(id=>recent.set(id,Math.max(recent.get(id)||0,index+1)));});const ranked=signalNodes.map((node,id)=>({id,activity:Number(node.a)||0,recency:recent.get(id)||0})).sort((a,b)=>a.recency-b.recency||a.activity-b.activity||a.id-b.id);const picked=[];for(const item of ranked){if(picked.length>=3)break;if(picked.every(id=>Math.abs(id-item.id)>1))picked.push(item.id);}for(const item of ranked){if(picked.length>=3)break;if(!picked.includes(item.id))picked.push(item.id);}return picked;}
 function chooseAutonomousGoal(userFocus){
- const pending=agentMemory.tasks.filter(t=>t&&t.status==='planned'&&!isAgentMetaTask(t)&&(Number(t.failedAttempts)||0)<3&&(!t.retryAfter||!Number.isFinite(Date.parse(t.retryAfter))||Date.parse(t.retryAfter)<=Date.now())).sort((a,b)=>(({high:0,normal:1,low:2}[a.priority]??1)+(Number(a.failedAttempts)||0)*1.5)-(({high:0,normal:1,low:2}[b.priority]??1)+(Number(b.failedAttempts)||0)*1.5));
+ const pending=agentMemory.tasks.filter(t=>t&&t.status==='planned'&&!isAgentMetaTask(t)&&(Number(t.failedAttempts)||0)<3&&(!t.lastAttemptedAt||Date.now()-Date.parse(t.lastAttemptedAt)>180000)&&(!t.retryAfter||!Number.isFinite(Date.parse(t.retryAfter))||Date.parse(t.retryAfter)<=Date.now())).sort((a,b)=>(({high:0,normal:1,low:2}[a.priority]??1)+(Number(a.failedAttempts)||0)*1.5)-(({high:0,normal:1,low:2}[b.priority]??1)+(Number(b.failedAttempts)||0)*1.5));
  const mean=signalNodes.reduce((sum,n)=>sum+(Number(n.a)||0),0)/signalNodes.length;
  const active=signalNodes.filter(n=>(Number(n.a)||0)>=.1).length;
  const last=agentMemory.signalHistory[agentMemory.signalHistory.length-1];
  let selected=pending[0];
+ if(selected){selected.lastAttemptedAt=new Date().toISOString();selected.attemptCount=(Number(selected.attemptCount)||0)+1;saveAgentMemory();}
  let goal=selected
   ? 'Самостоятельно продолжи работу над собственной задачей «'+String(selected.title||'').slice(0,120)+'». Уточни следующий проверяемый шаг по её описанию: '+String(selected.detail||'').slice(0,260)+'. Сопоставь с телеметрией и выбери полезное безопасное действие для NEURO CORE.'
   : mean<.08
@@ -1581,7 +1578,7 @@ window.__nvStartAgent=async()=>{
  agentLog('Самостоятельная цель выбрана',goal+(selectedTask?' · задача из собственной памяти':' · цель выбрана по телеметрии'));
  agentLog('Цикл запущен',goal);
  agentLog('Состояние локального движка','Перед циклом: agentEngine='+(agentEngine?'сохранён':'отсутствует')+'; agentEnginePromise='+(agentEnginePromise?'активен':'отсутствует')+'; navigator.gpu='+(navigator.gpu?'доступен':'отсутствует')+'.');
- let cycleCompleted=false,codeGenerationCompleted=false,codeFallbackUsed=false,cycleSignalModelAccepted=false,cyclePlanningModelAccepted=false,cycleFailureReason='',modelUnavailable=false;
+ let cycleCompleted=false,codeGenerationCompleted=false,codeFallbackUsed=false,cycleSignalModelAccepted=false,cyclePlanningModelAccepted=false,cycleNoveltyVerified=false,cycleFeedbackMeasured=false,cycleFeedbackUseful=false,cycleFailureReason='',modelUnavailable=false;
  try{
   try{
    await loadLocalAgentModel();
@@ -1702,12 +1699,7 @@ window.__nvStartAgent=async()=>{
   let signalSource='local-ai';
   if(signalError){
    const ranked=signalNodes.map((n,i)=>({id:i,activity:Number(n.a)||0})).sort((a,b)=>a.activity-b.activity||a.id-b.id);
-   const picked=[];
-   for(const candidate of ranked){
-    if(picked.every(id=>Math.abs(id-candidate.id)>1))picked.push(candidate.id);
-    if(picked.length===3)break;
-   }
-   for(const candidate of ranked){if(picked.length===3)break;if(!picked.includes(candidate.id))picked.push(candidate.id);}
+   const picked=selectDiverseSignalTargets();
    const meanNow=signalNodes.reduce((sum,n)=>sum+(Number(n.a)||0),0)/signalNodes.length;
    signalObject={targets:picked,intensity:Number(Math.max(.25,Math.min(.65,.48+(0.12-meanNow)*.25)).toFixed(2)),reason:'Резервный безопасный сигнал рассчитан локально по наименее активным узлам после невалидного ответа модели.'};
    signalError=validateSignal({neural_signal:signalObject});
@@ -1715,6 +1707,10 @@ window.__nvStartAgent=async()=>{
    signalSource='local-telemetry-fallback';
    agentLog('Резервный сигнал сформирован','Ответ модели не прошёл строгую проверку. Сформирован локальный сигнал по телеметрии; исходный ответ не использован.');
   }
+  const previousTargets=(agentMemory.signalHistory||[]).slice(-3).map(x=>x.targets||[]);
+  const recentOverlap=previousTargets.length?previousTargets.filter(list=>list.length&&signalObject.targets.filter(id=>list.includes(id)).length>=Math.min(3,signalObject.targets.length)).length:0;
+  if(recentOverlap>=2){const rotated=selectDiverseSignalTargets();agentLog('Ротация нейронных целей','Модель повторила недавний набор узлов. Контроллер разнообразия заменил его на '+rotated.join(', ')+'.');signalObject.targets=rotated;}
+  signalObject.intensity=Number(Math.max(.28,Math.min(.62,Number(signalObject.intensity)||.48)).toFixed(2));
   signalObject.reason=String(signalObject.reason||'Цели выбраны локальной моделью по текущей телеметрии; пояснение сформировано приложением.');
   cycleSignalModelAccepted=signalSource==='local-ai';
   plan.neural_signal=signalObject;
@@ -1724,10 +1720,14 @@ window.__nvStartAgent=async()=>{
   agentLog(signalSource==='local-ai'?'Сигнал ИИ принят и применён':'Резервный сигнал применён', 'Узлы: '+neuralSignal.targets.join(', ')+' · интенсивность: '+Number(neuralSignal.intensity).toFixed(2)+' · источник: '+(signalSource==='local-ai'?'локальная модель':'локальная телеметрия'));
   const meanAfterSignal=Number((signalNodes.reduce((sum,n)=>sum+n.a,0)/signalNodes.length).toFixed(3));
   const activityDelta=Number((meanAfterSignal-meanBeforeSignal).toFixed(3));
+  cycleFeedbackMeasured=Number.isFinite(meanBeforeSignal)&&Number.isFinite(meanAfterSignal);
+  cycleFeedbackUseful=cycleFeedbackMeasured&&Math.abs(activityDelta)>=.001;
   agentMemory.signalHistory.push({cycle:agentMemory.cycles+1,targets:[...new Set(neuralSignal.targets)],intensity:Number(neuralSignal.intensity),source:signalSource,modelAccepted:cycleSignalModelAccepted,meanBefore:meanBeforeSignal,meanActivity:meanAfterSignal,activityDelta,reason:String(neuralSignal.reason||'').slice(0,240),summary:String(plan.summary||'').slice(0,500),at:new Date().toISOString()});
   agentLog('Обратная связь NEURO CORE','Средняя активность: '+meanBeforeSignal.toFixed(3)+' → '+meanAfterSignal.toFixed(3)+' · изменение '+(activityDelta>=0?'+':'')+activityDelta.toFixed(3)+'.');
   agentMemory.signalHistory=agentMemory.signalHistory.slice(-30);
   const tasks=Array.isArray(plan.tasks)?plan.tasks.slice(0,3):[];
+  cycleNoveltyVerified=tasks.some(isAgentTaskNovel);
+  if(!cycleNoveltyVerified)agentLog('Новизна не подтверждена','План повторяет недавние задачи. Такой цикл не будет засчитан как полный успех; повторные задачи не добавляются в память.');
   let direction='Разработка программ';
   try{
    const codeChoice=await generateAutonomousWorkshopCode(goal,plan,memoryBrief,{modelAvailable:!modelUnavailable});
@@ -1758,19 +1758,13 @@ window.__nvStartAgent=async()=>{
    agentWorkshop.artifacts=agentWorkshop.artifacts.slice(-60);saveAgentWorkshop();renderAgentWorkshop();
    agentLog('Результат сохранён в Мастерской',direction+' · '+String(plan.artifact_title||'Результат').slice(0,100));
   }
-  const normalizeTask=v=>String(v||'').toLocaleLowerCase('ru-RU').replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/gi,' ').trim();
-  const taskTokens=v=>normalizeTask(v).split(/\s+/).filter(w=>w.length>3&&!['проверить','разработать','составить','исследовать','улучшить','создать','план','результаты','возможные','решения'].includes(w));
-  const knownTitles=agentMemory.tasks.map(t=>({title:String(t.title||''),tokens:new Set(taskTokens(t.title+' '+(t.detail||'')))}));
   const createdTaskTitles=[];
   tasks.forEach(t=>{
-   const title=String(t.title||'').trim().slice(0,180),key=normalizeTask(title),tokens=taskTokens(title+' '+String(t.detail||''));
-   const generic=/^(разработать план|составить план|проверить результаты|исследовать возможные решения|улучшить функциональность|тестирование новой системы)$/i.test(title);
-   const duplicate=knownTitles.some(old=>{const overlap=tokens.filter(w=>old.tokens.has(w)).length;return key===normalizeTask(old.title)|| (tokens.length>=2&&overlap/Math.max(1,Math.min(tokens.length,old.tokens.size))>=.75)});
-   if(title.length>=18&&key&&!generic&&!duplicate&&tokens.length>=2){
+   const title=String(t.title||'').trim().slice(0,180);
+   if(title.length>=18&&isAgentTaskNovel(t)){
     agentMemory.tasks.push({title,detail:String(t.detail||'').slice(0,700),priority:['high','normal','low'].includes(t.priority)?t.priority:'normal',kind:String(t.kind||'').slice(0,50),acceptance:String(t.acceptance||'').slice(0,300),status:'planned',source:'self-generated',createdAt:new Date().toISOString()});
-    knownTitles.push({title,tokens:new Set(tokens)});
     createdTaskTitles.push(title);
-   }else if(key)agentLog('Повтор или общая задача пропущена',title);
+   }else if(title)agentLog('Повтор или общая задача пропущена',title);
   });
   if(plan.artifact_content||plan.summary){
    agentMemory.artifacts.push({kind:'note',title:String(plan.artifact_title||'Результат NEURO CORE').slice(0,180),content:String(plan.artifact_content||plan.summary).slice(0,12000),createdAt:new Date().toISOString()});
@@ -1806,7 +1800,7 @@ window.__nvStartAgent=async()=>{
   setAgentStatus(err.message||'Не удалось запустить локальную модель.');
   agentLog('Цикл остановлен',err.message||'Неизвестная ошибка');
  }finally{
-  recordAgentCycleOutcome(cycleCompleted,codeGenerationCompleted,cycleSignalModelAccepted,cycleFailureReason||(!cycleSignalModelAccepted?'Сигнал локальной модели не прошёл проверку; применён резервный сигнал.':''),cyclePlanningModelAccepted);
+  recordAgentCycleOutcome(cycleCompleted,codeGenerationCompleted,cycleSignalModelAccepted,cycleFailureReason||(!cycleSignalModelAccepted?'Сигнал локальной модели не прошёл проверку; применён резервный сигнал.':''),cyclePlanningModelAccepted,{noveltyVerified:cycleNoveltyVerified,acceptanceVerified:codeGenerationCompleted,feedbackMeasured:cycleFeedbackMeasured,feedbackUseful:cycleFeedbackUseful,planningMeasured:true,codeMeasured:true});
   if(agentAutoSession&&cycleCompleted){agentAutoSession.completedCycles=Math.min(AGENT_AUTO_MAX_CYCLES,(Number(agentAutoSession.completedCycles)||0)+1);agentAutoSession.status=agentAutoSession.completedCycles>=AGENT_AUTO_MAX_CYCLES?'completed':'running';agentAutoSession.stage='между циклами';agentAutoSession.lastError='';agentAutoCycles=agentAutoSession.completedCycles;saveAgentAutoSession();}
   agentBusy=false;const unifiedStartControl=$('#agentStart');if(unifiedStartControl){unifiedStartControl.disabled=false;unifiedStartControl.blur();}const labRunControl=$('#labRun');if(labRunControl)labRunControl.disabled=false;renderAgentMemory();
   if(agentAutonomous&&!agentPaused&&cycleCompleted){
