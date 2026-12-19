@@ -1784,13 +1784,17 @@ window.__nvStartAgent=async()=>{
    const codeChoice=await generateAutonomousWorkshopCode(goal,plan,memoryBrief,{modelAvailable:!modelUnavailable});
    direction=codeChoice.direction;
    codeFallbackUsed=Boolean(codeChoice&&(codeChoice.source==='deterministic-fallback'||codeChoice.source==='procedural-fallback'));
-   codeGenerationCompleted=Boolean(codeChoice&&codeChoice.testStatus==='passed'&&(!codeFallbackUsed||codeChoice.source==='procedural-fallback'));
+   codeGenerationCompleted=Boolean(codeChoice&&codeChoice.code&&codeChoice.testStatus==='passed'&&codeChoice.source==='model-assisted-template');
    if(codeChoice&&codeChoice.code&&codeChoice.title){
     const codeId=agentArtifactFingerprint(codeChoice.title,codeChoice.code),workshopCodeArtifact=(agentWorkshop.artifacts||[]).find(x=>x&&x.id===codeId);
     if(workshopCodeArtifact){const sharedCodeArtifact={...workshopCodeArtifact,id:codeId,kind:'code',title:codeChoice.title,direction,content:String(workshopCodeArtifact.content||codeChoice.code).slice(0,12000),createdAt:workshopCodeArtifact.createdAt||new Date().toISOString(),source:codeChoice.source||'unknown',testStatus:codeChoice.testStatus||'unverified'};
      agentMemory.artifacts=Array.isArray(agentMemory.artifacts)?agentMemory.artifacts:[];agentMemory.artifacts=agentMemory.artifacts.filter(x=>x&&x.id!==codeId);agentMemory.artifacts.push({...sharedCodeArtifact,operationId:agentCurrentOperationId||null});agentMemory.artifacts=agentMemory.artifacts.slice(-40);saveAgentMemory();
      agentWorkshop.artifacts=agentWorkshop.artifacts.filter(x=>x&&x.id!==codeId);agentWorkshop.artifacts.push(sharedCodeArtifact);saveAgentWorkshop();agentLog('Код синхронизирован с общей памятью',codeId+' · происхождение: '+sharedCodeArtifact.source+' · тест: '+sharedCodeArtifact.testStatus);
     }
+   }else if(codeChoice&&codeChoice.title){
+    const generatedArtifact=(agentWorkshop.artifacts||[]).slice().reverse().find(x=>x&&String(x.title||'')===String(codeChoice.title));
+    if(generatedArtifact){const artifactContent=String(generatedArtifact.content||codeChoice.summary||'').slice(0,12000),artifactId=generatedArtifact.id||agentArtifactFingerprint(codeChoice.title,artifactContent),shared={...generatedArtifact,id:artifactId,kind:codeChoice.experiment?'experiment':'analysis',title:codeChoice.title,direction:codeChoice.direction||direction,content:artifactContent,createdAt:generatedArtifact.createdAt||new Date().toISOString(),operationId:agentCurrentOperationId||null,source:codeChoice.source||'unknown',testStatus:codeChoice.testStatus||'unverified'};
+     agentWorkshop.artifacts=agentWorkshop.artifacts.filter(x=>x!==generatedArtifact&&x.id!==artifactId);agentWorkshop.artifacts.push(shared);agentWorkshop.artifacts=agentWorkshop.artifacts.slice(-60);agentMemory.artifacts=Array.isArray(agentMemory.artifacts)?agentMemory.artifacts:[];agentMemory.artifacts=agentMemory.artifacts.filter(x=>x&&x.id!==artifactId);agentMemory.artifacts.push(shared);agentMemory.artifacts=agentMemory.artifacts.slice(-40);saveAgentMemory();saveAgentWorkshop();agentLog('Результат синхронизирован с общей памятью',artifactId+' · '+shared.kind+' · источник: '+shared.source);}
    }
   }catch(codeError){
    const detail=String(codeError&&codeError.message||codeError).slice(0,350);
