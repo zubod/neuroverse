@@ -50,6 +50,12 @@ python scripts/validate_data.py data/train_v2.jsonl --kind train
 python scripts/validate_data.py data/eval_v2.jsonl --kind eval
 ```
 
+## Deterministic supervisor and repair bridge
+
+`scripts/core_supervisor_v4.py` is a deterministic authorization layer for the eight allow-listed N1 tasks. It checks telemetry prerequisites, requires explicit permission and safe targets for signal tests, prioritizes recovery when the model is unavailable, and supports a latched STOP state with an explicit boolean reset.
+
+`scripts/core_repair_orchestrator.py` connects an authorized recovery proposal to RepairController V4. It starts a bounded attempt, invokes only a host-supplied trusted repair callback, and records the callback's independently verified boolean result. The model never supplies executable code. This bridge is a tested research interface; it is not wired into the live NEUROVERSE browser runtime.
+
 ## Current evidence boundary
 
 The checked-in reviewed seed is still small: `train_v2.jsonl` contains 18 examples and `eval_v2.jsonl` contains 12. Earlier Colab experiments used a larger 58-example training set, but that exact reviewed set is not currently present in this branch. Do not treat generated synthetic examples as a replacement. Before a meaningful model-quality comparison, restore the reviewed training set and curate at least 200 independently reviewed held-out cases.
