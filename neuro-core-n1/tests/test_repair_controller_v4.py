@@ -47,6 +47,7 @@ class RepairControllerV4Tests(unittest.TestCase):
             self.assertEqual(c.close_incident(True, evidence_id), "INCIDENT_CLOSED")
             self.assertEqual(c.close_incident(True, evidence_id), "BLOCK_UNRESOLVED")
             self.assertIn(evidence_id, c.used_evidence)
+            self.assertEqual(c.validate_evidence(evidence_id), (False, "EVIDENCE_ALREADY_USED"))
 
     def test_missing_operator_confirmation_is_blocked(self):
         with tempfile.TemporaryDirectory() as root:
