@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/neuro-core-n1
+      - feature/core-evolution
     paths:
       - "neuro-core-n1/**"
       - ".github/workflows/neuro-core-n1-validation.yml"
