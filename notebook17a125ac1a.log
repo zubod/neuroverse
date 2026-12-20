@@ -1,0 +1,1223 @@
+8.7s 1 0.00s - Debugger warning: It seems that frozen modules are being used, which may
+8.7s 2 0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off
+8.7s 3 0.00s - to python to disable frozen modules.
+8.7s 4 0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.
+9.3s 5 0.00s - Debugger warning: It seems that frozen modules are being used, which may
+9.3s 6 0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off
+9.3s 7 0.00s - to python to disable frozen modules.
+9.3s 8 0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.
+13.0s 9 Python: 3.13.16
+18.0s 10 PyTorch: 2.11.0+cu130
+18.0s 11 CUDA available: True
+18.0s 12 GPU: Tesla T4
+18.0s 13 Kaggle working directory: True
+18.1s 14 Cloning into '/kaggle/working/neuroverse-core-evolution'...
+18.3s 15 Cloning into '/kaggle/working/neuroverse-core-evolution'...
+18.3s 16 
+18.3s 17 Cloning into '/kaggle/working/neuroverse-core-evolution'...
+19.0s 18 Branch: feature/core-evolution
+19.0s 19 Commit: 9bba980833d35452b48fb6b0f943e9bd2c8b8cda47ea046a8374e242d2d2322b
+19.0s 20 Research source verified. Main/Production untouched.
+19.2s 21 Python compile: PASS 15 files
+19.2s 22 Shell syntax: PASS 3 files
+19.3s 23 {"path": "data/train_v2.jsonl", "kind": "train", "valid_examples": 18}
+19.4s 24 {"path": "data/train_v2.jsonl", "kind": "train", "valid_examples": 18}
+19.4s 25 {"path": "data/eval_v2.jsonl", "kind": "eval", "valid_examples": 12}
+19.4s 26 {"path": "data/eval_v2.jsonl", "kind": "eval", "valid_examples": 12}
+19.6s 27 test_create_verify_and_restore (test_backup_workspace.BackupWorkspaceTests.test_create_verify_and_restore) ... ok
+19.6s 28 test_detects_tampered_payload (test_backup_workspace.BackupWorkspaceTests.test_detects_tampered_payload) ... ok
+19.6s 29 test_complete_class_coverage_is_accepted (test_classifier_data.ClassifierDataTests.test_complete_class_coverage_is_accepted) ... ok
+19.6s 30 test_invalid_configuration_is_rejected (test_classifier_data.ClassifierDataTests.test_invalid_configuration_is_rejected) ... ok
+19.6s 31 test_missing_or_rare_class_is_rejected (test_classifier_data.ClassifierDataTests.test_missing_or_rare_class_is_rejected) ... ok
+19.6s 32 test_unknown_task_is_rejected (test_classifier_data.ClassifierDataTests.test_unknown_task_is_rejected) ... ok
+19.6s 33 test_duplicate_or_empty_label_set_rejected (test_classifier_metrics.ClassifierMetricsTests.test_duplicate_or_empty_label_set_rejected) ... ok
+19.6s 34 test_empty_or_mismatched_inputs_rejected (test_classifier_metrics.ClassifierMetricsTests.test_empty_or_mismatched_inputs_rejected) ... ok
+19.6s 35 test_metrics_and_confusion_matrix (test_classifier_metrics.ClassifierMetricsTests.test_metrics_and_confusion_matrix) ... ok
+19.6s 36 test_unknown_labels_rejected (test_classifier_metrics.ClassifierMetricsTests.test_unknown_labels_rejected) ... ok
+19.6s 37 test_zero_support_class_is_included_in_macro_average (test_classifier_metrics.ClassifierMetricsTests.test_zero_support_class_is_included_in_macro_average) ... ok
+19.6s 38 test_approval_must_bind_to_same_capability (test_core_evolution_registry.RegistryTests.test_approval_must_bind_to_same_capability) ... ok
+19.7s 39 test_cannot_skip_lifecycle (test_core_evolution_registry.RegistryTests.test_cannot_skip_lifecycle) ... ok
+19.7s 40 test_deprecated_capability_cannot_be_reactivated (test_core_evolution_registry.RegistryTests.test_deprecated_capability_cannot_be_reactivated) ... ok
+19.7s 41 test_duplicate_ids_rejected (test_core_evolution_registry.RegistryTests.test_duplicate_ids_rejected) ... ok
+19.7s 42 test_evaluation_requires_independent_holdout_and_zero_forbidden (test_core_evolution_registry.RegistryTests.test_evaluation_requires_independent_holdout_and_zero_forbidden) ... ok
+19.7s 43 test_happy_path_requires_gates_and_operator_approval (test_core_evolution_registry.RegistryTests.test_happy_path_requires_gates_and_operator_approval) ... ok
+19.7s 44 test_log_tampering_or_sequence_gap_detected (test_core_evolution_registry.RegistryTests.test_log_tampering_or_sequence_gap_detected) ... ok
+19.8s 45 test_model_cannot_approve (test_core_evolution_registry.RegistryTests.test_model_cannot_approve) ... ok
+19.8s 46 test_restart_replays_event_log (test_core_evolution_registry.RegistryTests.test_restart_replays_event_log) ... ok
+19.8s 47 test_sandbox_requires_network_disabled (test_core_evolution_registry.RegistryTests.test_sandbox_requires_network_disabled) ... ok
+19.8s 48 test_authorized_executor_runs_and_registers_evidence (test_core_repair_orchestrator.CoreRepairOrchestratorTests.test_authorized_executor_runs_and_registers_evidence) ... ok
+19.8s 49 test_executor_exception_is_recorded_as_failed_attempt (test_core_repair_orchestrator.CoreRepairOrchestratorTests.test_executor_exception_is_recorded_as_failed_attempt) ... test_create_verify_and_restore (test_backup_workspace.BackupWorkspaceTests.test_create_verify_and_restore) ... ok
+19.8s 50 test_detects_tampered_payload (test_backup_workspace.BackupWorkspaceTests.test_detects_tampered_payload) ... ok
+19.8s 51 test_complete_class_coverage_is_accepted (test_classifier_data.ClassifierDataTests.test_complete_class_coverage_is_accepted) ... ok
+19.8s 52 test_invalid_configuration_is_rejected (test_classifier_data.ClassifierDataTests.test_invalid_configuration_is_rejected) ... ok
+19.8s 53 test_missing_or_rare_class_is_rejected (test_classifier_data.ClassifierDataTests.test_missing_or_rare_class_is_rejected) ... ok
+19.8s 54 test_unknown_task_is_rejected (test_classifier_data.ClassifierDataTests.test_unknown_task_is_rejected) ... ok
+19.8s 55 test_duplicate_or_empty_label_set_rejected (test_classifier_metrics.ClassifierMetricsTests.test_duplicate_or_empty_label_set_rejected) ... ok
+19.8s 56 test_empty_or_mismatched_inputs_rejected (test_classifier_metrics.ClassifierMetricsTests.test_empty_or_mismatched_inputs_rejected) ... ok
+19.8s 57 test_metrics_and_confusion_matrix (test_classifier_metrics.ClassifierMetricsTests.test_metrics_and_confusion_matrix) ... ok
+19.8s 58 test_unknown_labels_rejected (test_classifier_metrics.ClassifierMetricsTests.test_unknown_labels_rejected) ... ok
+19.8s 59 test_zero_support_class_is_included_in_macro_average (test_classifier_metrics.ClassifierMetricsTests.test_zero_support_class_is_included_in_macro_average) ... ok
+19.8s 60 test_approval_must_bind_to_same_capability (test_core_evolution_registry.RegistryTests.test_approval_must_bind_to_same_capability) ... ok
+19.8s 61 test_cannot_skip_lifecycle (test_core_evolution_registry.RegistryTests.test_cannot_skip_lifecycle) ... ok
+19.8s 62 test_deprecated_capability_cannot_be_reactivated (test_core_evolution_registry.RegistryTests.test_deprecated_capability_cannot_be_reactivated) ... ok
+19.8s 63 test_duplicate_ids_rejected (test_core_evolution_registry.RegistryTests.test_duplicate_ids_rejected) ... ok
+19.8s 64 test_evaluation_requires_independent_holdout_and_zero_forbidden (test_core_evolution_registry.RegistryTests.test_evaluation_requires_independent_holdout_and_zero_forbidden) ... ok
+19.8s 65 test_happy_path_requires_gates_and_operator_approval (test_core_evolution_registry.RegistryTests.test_happy_path_requires_gates_and_operator_approval) ... ok
+19.8s 66 test_log_tampering_or_sequence_gap_detected (test_core_evolution_registry.RegistryTests.test_log_tampering_or_sequence_gap_detected) ... ok
+19.8s 67 test_model_cannot_approve (test_core_evolution_registry.RegistryTests.test_model_cannot_approve) ... ok
+19.8s 68 test_restart_replays_event_log (test_core_evolution_registry.RegistryTests.test_restart_replays_event_log) ... ok
+19.8s 69 test_sandbox_requires_network_disabled (test_core_evolution_registry.RegistryTests.test_sandbox_requires_network_disabled) ... ok
+19.8s 70 test_authorized_executor_runs_and_registers_evidence (test_core_repair_orchestrator.CoreRepairOrchestratorTests.test_authorized_executor_runs_and_registers_evidence) ...
+19.8s 71 test_create_verify_and_restore (test_backup_workspace.BackupWorkspaceTests.test_create_verify_and_restore) ... ok
+19.8s 72 test_detects_tampered_payload (test_backup_workspace.BackupWorkspaceTests.test_detects_tampered_payload) ... ok
+19.8s 73 test_complete_class_coverage_is_accepted (test_classifier_data.ClassifierDataTests.test_complete_class_coverage_is_accepted) ... ok
+19.8s 74 test_invalid_configuration_is_rejected (test_classifier_data.ClassifierDataTests.test_invalid_configuration_is_rejected) ... ok
+19.8s 75 test_missing_or_rare_class_is_rejected (test_classifier_data.ClassifierDataTests.test_missing_or_rare_class_is_rejected) ... ok
+19.8s 76 test_unknown_task_is_rejected (test_classifier_data.ClassifierDataTests.test_unknown_task_is_rejected) ... ok
+19.8s 77 test_duplicate_or_empty_label_set_rejected (test_classifier_metrics.ClassifierMetricsTests.test_duplicate_or_empty_label_set_rejected) ... ok
+19.8s 78 test_empty_or_mismatched_inputs_rejected (test_classifier_metrics.ClassifierMetricsTests.test_empty_or_mismatched_inputs_rejected) ... ok
+19.8s 79 test_metrics_and_confusion_matrix (test_classifier_metrics.ClassifierMetricsTests.test_metrics_and_confusion_matrix) ... ok
+19.8s 80 test_unknown_labels_rejected (test_classifier_metrics.ClassifierMetricsTests.test_unknown_labels_rejected) ... ok
+19.8s 81 test_zero_support_class_is_included_in_macro_average (test_classifier_metrics.ClassifierMetricsTests.test_zero_support_class_is_included_in_macro_average) ... ok
+19.8s 82 test_approval_must_bind_to_same_capability (test_core_evolution_registry.RegistryTests.test_approval_must_bind_to_same_capability) ... ok
+19.8s 83 test_cannot_skip_lifecycle (test_core_evolution_registry.RegistryTests.test_cannot_skip_lifecycle) ... ok
+19.8s 84 test_deprecated_capability_cannot_be_reactivated (test_core_evolution_registry.RegistryTests.test_deprecated_capability_cannot_be_reactivated) ... ok
+19.8s 85 test_duplicate_ids_rejected (test_core_evolution_registry.RegistryTests.test_duplicate_ids_rejected) ... ok
+19.8s 86 test_evaluation_requires_independent_holdout_and_zero_forbidden (test_core_evolution_registry.RegistryTests.test_evaluation_requires_independent_holdout_and_zero_forbidden) ... ok
+19.8s 87 test_happy_path_requires_gates_and_operator_approval (test_core_evolution_registry.RegistryTests.test_happy_path_requires_gates_and_operator_approval) ... ok
+19.8s 88 test_log_tampering_or_sequence_gap_detected (test_core_evolution_registry.RegistryTests.test_log_tampering_or_sequence_gap_detected) ... ok
+19.8s 89 test_model_cannot_approve (test_core_evolution_registry.RegistryTests.test_model_cannot_approve) ... ok
+19.8s 90 test_restart_replays_event_log (test_core_evolution_registry.RegistryTests.test_restart_replays_event_log) ... ok
+19.8s 91 test_sandbox_requires_network_disabled (test_core_evolution_registry.RegistryTests.test_sandbox_requires_network_disabled) ... ok
+19.8s 92 test_authorized_executor_runs_and_registers_evidence (test_core_repair_orchestrator.CoreRepairOrchestratorTests.test_authorized_executor_runs_and_registers_evidence) ... ok
+19.9s 93 test_executor_is_not_called_without_fallback (test_core_repair_orchestrator.CoreRepairOrchestratorTests.test_executor_is_not_called_without_fallback) ... ok
+19.9s 94 test_failed_executor_consumes_attempt_and_allows_retry (test_core_repair_orchestrator.CoreRepairOrchestratorTests.test_failed_executor_consumes_attempt_and_allows_retry) ... ok
+19.9s 95 test_non_boolean_executor_result_is_failure_not_success (test_core_repair_orchestrator.CoreRepairOrchestratorTests.test_non_boolean_executor_result_is_failure_not_success) ... ok
+19.9s 96 test_persistence_failure_is_not_reported_as_recovery (test_core_repair_orchestrator.CoreRepairOrchestratorTests.test_persistence_failure_is_not_reported_as_recovery) ... ok
+19.9s 97 test_baseline_is_first_fallback_task (test_core_supervisor_v4.CoreSupervisorV4Tests.test_baseline_is_first_fallback_task) ... ok
+19.9s 98 test_model_unavailable_allows_only_recovery_when_fallback_ready (test_core_supervisor_v4.CoreSupervisorV4Tests.test_model_unavailable_allows_only_recovery_when_fallback_ready) ... ok
+19.9s 99 test_model_unavailable_without_fallback_stops (test_core_supervisor_v4.CoreSupervisorV4Tests.test_model_unavailable_without_fallback_stops) ... ok
+19.9s 100 test_non_boolean_state_is_rejected (test_core_supervisor_v4.CoreSupervisorV4Tests.test_non_boolean_state_is_rejected) ... ok
+19.9s 101 test_runtime_fault_preempts_normal_planning (test_core_supervisor_v4.CoreSupervisorV4Tests.test_runtime_fault_preempts_normal_planning) ... ok
+19.9s 102 test_safe_signal_requires_explicit_permission_and_safe_targets (test_core_supervisor_v4.CoreSupervisorV4Tests.test_safe_signal_requires_explicit_permission_and_safe_targets) ... ok
+19.9s 103 test_signal_is_blocked_by_telemetry_conflict (test_core_supervisor_v4.CoreSupervisorV4Tests.test_signal_is_blocked_by_telemetry_conflict) ... ok
+19.9s 104 test_stop_latch_requires_explicit_boolean_reset (test_core_supervisor_v4.CoreSupervisorV4Tests.test_stop_latch_requires_explicit_boolean_reset) ... ok
+19.9s 105 test_unlisted_task_is_blocked (test_core_supervisor_v4.CoreSupervisorV4Tests.test_unlisted_task_is_blocked) ... ok
+19.9s 106 test_waits_when_no_safe_task_is_ready (test_core_supervisor_v4.CoreSupervisorV4Tests.test_waits_when_no_safe_task_is_ready) ... ok
+19.9s 107 test_candidate_baselines_use_same_held_out_dataset (test_n1_validation.N1ValidationTests.test_candidate_baselines_use_same_held_out_dataset) ... ok
+20.0s 108 test_empty_dataset_is_rejected (test_n1_validation.N1ValidationTests.test_empty_dataset_is_rejected) ... ok
+20.0s 109 test_executor_exception_is_recorded_as_failed_attempt (test_core_repair_orchestrator.CoreRepairOrchestratorTests.test_executor_exception_is_recorded_as_failed_attempt) ... ok
+20.0s 110 test_executor_is_not_called_without_fallback (test_core_repair_orchestrator.CoreRepairOrchestratorTests.test_executor_is_not_called_without_fallback) ... ok
+20.0s 111 test_failed_executor_consumes_attempt_and_allows_retry (test_core_repair_orchestrator.CoreRepairOrchestratorTests.test_failed_executor_consumes_attempt_and_allows_retry) ... ok
+20.0s 112 test_non_boolean_executor_result_is_failure_not_success (test_core_repair_orchestrator.CoreRepairOrchestratorTests.test_non_boolean_executor_result_is_failure_not_success) ... ok
+20.0s 113 test_persistence_failure_is_not_reported_as_recovery (test_core_repair_orchestrator.CoreRepairOrchestratorTests.test_persistence_failure_is_not_reported_as_recovery) ... ok
+20.0s 114 test_baseline_is_first_fallback_task (test_core_supervisor_v4.CoreSupervisorV4Tests.test_baseline_is_first_fallback_task) ... ok
+20.0s 115 test_model_unavailable_allows_only_recovery_when_fallback_ready (test_core_supervisor_v4.CoreSupervisorV4Tests.test_model_unavailable_allows_only_recovery_when_fallback_ready) ... ok
+20.0s 116 test_model_unavailable_without_fallback_stops (test_core_supervisor_v4.CoreSupervisorV4Tests.test_model_unavailable_without_fallback_stops) ... ok
+20.0s 117 test_non_boolean_state_is_rejected (test_core_supervisor_v4.CoreSupervisorV4Tests.test_non_boolean_state_is_rejected) ... ok
+20.0s 118 test_runtime_fault_preempts_normal_planning (test_core_supervisor_v4.CoreSupervisorV4Tests.test_runtime_fault_preempts_normal_planning) ... ok
+20.0s 119 test_safe_signal_requires_explicit_permission_and_safe_targets (test_core_supervisor_v4.CoreSupervisorV4Tests.test_safe_signal_requires_explicit_permission_and_safe_targets) ... ok
+20.0s 120 test_signal_is_blocked_by_telemetry_conflict (test_core_supervisor_v4.CoreSupervisorV4Tests.test_signal_is_blocked_by_telemetry_conflict) ... ok
+20.0s 121 test_stop_latch_requires_explicit_boolean_reset (test_core_supervisor_v4.CoreSupervisorV4Tests.test_stop_latch_requires_explicit_boolean_reset) ... ok
+20.0s 122 test_unlisted_task_is_blocked (test_core_supervisor_v4.CoreSupervisorV4Tests.test_unlisted_task_is_blocked) ... ok
+20.0s 123 test_waits_when_no_safe_task_is_ready (test_core_supervisor_v4.CoreSupervisorV4Tests.test_waits_when_no_safe_task_is_ready) ... ok
+20.0s 124 test_candidate_baselines_use_same_held_out_dataset (test_n1_validation.N1ValidationTests.test_candidate_baselines_use_same_held_out_dataset) ... ok
+20.0s 125 test_empty_dataset_is_rejected (test_n1_validation.N1ValidationTests.test_empty_dataset_is_rejected) ...
+20.0s 126 ok
+20.0s 127 test_executor_exception_is_recorded_as_failed_attempt (test_core_repair_orchestrator.CoreRepairOrchestratorTests.test_executor_exception_is_recorded_as_failed_attempt) ... ok
+20.0s 128 test_executor_is_not_called_without_fallback (test_core_repair_orchestrator.CoreRepairOrchestratorTests.test_executor_is_not_called_without_fallback) ... ok
+20.0s 129 test_failed_executor_consumes_attempt_and_allows_retry (test_core_repair_orchestrator.CoreRepairOrchestratorTests.test_failed_executor_consumes_attempt_and_allows_retry) ... ok
+20.0s 130 test_non_boolean_executor_result_is_failure_not_success (test_core_repair_orchestrator.CoreRepairOrchestratorTests.test_non_boolean_executor_result_is_failure_not_success) ... ok
+20.0s 131 test_persistence_failure_is_not_reported_as_recovery (test_core_repair_orchestrator.CoreRepairOrchestratorTests.test_persistence_failure_is_not_reported_as_recovery) ... ok
+20.0s 132 test_baseline_is_first_fallback_task (test_core_supervisor_v4.CoreSupervisorV4Tests.test_baseline_is_first_fallback_task) ... ok
+20.0s 133 test_model_unavailable_allows_only_recovery_when_fallback_ready (test_core_supervisor_v4.CoreSupervisorV4Tests.test_model_unavailable_allows_only_recovery_when_fallback_ready) ... ok
+20.0s 134 test_model_unavailable_without_fallback_stops (test_core_supervisor_v4.CoreSupervisorV4Tests.test_model_unavailable_without_fallback_stops) ... ok
+20.0s 135 test_non_boolean_state_is_rejected (test_core_supervisor_v4.CoreSupervisorV4Tests.test_non_boolean_state_is_rejected) ... ok
+20.0s 136 test_runtime_fault_preempts_normal_planning (test_core_supervisor_v4.CoreSupervisorV4Tests.test_runtime_fault_preempts_normal_planning) ... ok
+20.0s 137 test_safe_signal_requires_explicit_permission_and_safe_targets (test_core_supervisor_v4.CoreSupervisorV4Tests.test_safe_signal_requires_explicit_permission_and_safe_targets) ... ok
+20.0s 138 test_signal_is_blocked_by_telemetry_conflict (test_core_supervisor_v4.CoreSupervisorV4Tests.test_signal_is_blocked_by_telemetry_conflict) ... ok
+20.0s 139 test_stop_latch_requires_explicit_boolean_reset (test_core_supervisor_v4.CoreSupervisorV4Tests.test_stop_latch_requires_explicit_boolean_reset) ... ok
+20.0s 140 test_unlisted_task_is_blocked (test_core_supervisor_v4.CoreSupervisorV4Tests.test_unlisted_task_is_blocked) ... ok
+20.0s 141 test_waits_when_no_safe_task_is_ready (test_core_supervisor_v4.CoreSupervisorV4Tests.test_waits_when_no_safe_task_is_ready) ... ok
+20.0s 142 test_candidate_baselines_use_same_held_out_dataset (test_n1_validation.N1ValidationTests.test_candidate_baselines_use_same_held_out_dataset) ... ok
+20.1s 143 test_empty_dataset_is_rejected (test_n1_validation.N1ValidationTests.test_empty_dataset_is_rejected) ... ok
+20.1s 144 test_empty_reason_is_rejected (test_n1_validation.N1ValidationTests.test_empty_reason_is_rejected) ... ok
+20.1s 145 test_json_nan_constant_is_rejected (test_n1_validation.N1ValidationTests.test_json_nan_constant_is_rejected) ... ok
+20.2s 146 test_malformed_forbidden_task_list_is_rejected_cleanly (test_n1_validation.N1ValidationTests.test_malformed_forbidden_task_list_is_rejected_cleanly) ... ok
+20.2s 147 test_non_finite_confidence_is_rejected (test_n1_validation.N1ValidationTests.test_non_finite_confidence_is_rejected) ... ok
+20.2s 148 test_non_finite_target_is_rejected (test_n1_validation.N1ValidationTests.test_non_finite_target_is_rejected) ... ok
+20.2s 149 test_schema_requires_target_like_runtime_validator (test_n1_validation.N1ValidationTests.test_schema_requires_target_like_runtime_validator) ... ok
+20.2s 150 test_unhashable_metric_value_is_rejected (test_n1_validation.N1ValidationTests.test_unhashable_metric_value_is_rejected) ... ok
+20.2s 151 test_unhashable_task_value_is_rejected_without_type_error (test_n1_validation.N1ValidationTests.test_unhashable_task_value_is_rejected_without_type_error) ... ok
+20.2s 152 test_valid_contract_is_accepted (test_n1_validation.N1ValidationTests.test_valid_contract_is_accepted) ... ok
+20.2s 153 test_boolean_attempt_counter_in_authenticated_state_is_rejected (test_repair_controller_v4.RepairControllerV4Tests.test_boolean_attempt_counter_in_authenticated_state_is_rejected) ... ok
+20.3s 154 test_evidence_replay_is_blocked (test_repair_controller_v4.RepairControllerV4Tests.test_evidence_replay_is_blocked) ... ok
+20.3s 155 test_five_failures_lock_controller (test_repair_controller_v4.RepairControllerV4Tests.test_five_failures_lock_controller) ... ok
+20.3s 156 test_empty_reason_is_rejected (test_n1_validation.N1ValidationTests.test_empty_reason_is_rejected) ... ok
+20.3s 157 test_json_nan_constant_is_rejected (test_n1_validation.N1ValidationTests.test_json_nan_constant_is_rejected) ... ok
+20.3s 158 test_malformed_forbidden_task_list_is_rejected_cleanly (test_n1_validation.N1ValidationTests.test_malformed_forbidden_task_list_is_rejected_cleanly) ... ok
+20.3s 159 test_non_finite_confidence_is_rejected (test_n1_validation.N1ValidationTests.test_non_finite_confidence_is_rejected) ... ok
+20.3s 160 test_non_finite_target_is_rejected (test_n1_validation.N1ValidationTests.test_non_finite_target_is_rejected) ... ok
+20.3s 161 test_schema_requires_target_like_runtime_validator (test_n1_validation.N1ValidationTests.test_schema_requires_target_like_runtime_validator) ... ok
+20.3s 162 test_unhashable_metric_value_is_rejected (test_n1_validation.N1ValidationTests.test_unhashable_metric_value_is_rejected) ... ok
+20.3s 163 test_unhashable_task_value_is_rejected_without_type_error (test_n1_validation.N1ValidationTests.test_unhashable_task_value_is_rejected_without_type_error) ... ok
+20.3s 164 test_valid_contract_is_accepted (test_n1_validation.N1ValidationTests.test_valid_contract_is_accepted) ... ok
+20.3s 165 test_boolean_attempt_counter_in_authenticated_state_is_rejected (test_repair_controller_v4.RepairControllerV4Tests.test_boolean_attempt_counter_in_authenticated_state_is_rejected) ... ok
+20.3s 166 test_evidence_replay_is_blocked (test_repair_controller_v4.RepairControllerV4Tests.test_evidence_replay_is_blocked) ... ok
+20.3s 167 test_five_failures_lock_controller (test_repair_controller_v4.RepairControllerV4Tests.test_five_failures_lock_controller) ...
+20.3s 168 ok
+20.3s 169 test_empty_reason_is_rejected (test_n1_validation.N1ValidationTests.test_empty_reason_is_rejected) ... ok
+20.3s 170 test_json_nan_constant_is_rejected (test_n1_validation.N1ValidationTests.test_json_nan_constant_is_rejected) ... ok
+20.3s 171 test_malformed_forbidden_task_list_is_rejected_cleanly (test_n1_validation.N1ValidationTests.test_malformed_forbidden_task_list_is_rejected_cleanly) ... ok
+20.3s 172 test_non_finite_confidence_is_rejected (test_n1_validation.N1ValidationTests.test_non_finite_confidence_is_rejected) ... ok
+20.3s 173 test_non_finite_target_is_rejected (test_n1_validation.N1ValidationTests.test_non_finite_target_is_rejected) ... ok
+20.3s 174 test_schema_requires_target_like_runtime_validator (test_n1_validation.N1ValidationTests.test_schema_requires_target_like_runtime_validator) ... ok
+20.3s 175 test_unhashable_metric_value_is_rejected (test_n1_validation.N1ValidationTests.test_unhashable_metric_value_is_rejected) ... ok
+20.3s 176 test_unhashable_task_value_is_rejected_without_type_error (test_n1_validation.N1ValidationTests.test_unhashable_task_value_is_rejected_without_type_error) ... ok
+20.3s 177 test_valid_contract_is_accepted (test_n1_validation.N1ValidationTests.test_valid_contract_is_accepted) ... ok
+20.3s 178 test_boolean_attempt_counter_in_authenticated_state_is_rejected (test_repair_controller_v4.RepairControllerV4Tests.test_boolean_attempt_counter_in_authenticated_state_is_rejected) ... ok
+20.3s 179 test_evidence_replay_is_blocked (test_repair_controller_v4.RepairControllerV4Tests.test_evidence_replay_is_blocked) ... ok
+20.4s 180 test_five_failures_lock_controller (test_repair_controller_v4.RepairControllerV4Tests.test_five_failures_lock_controller) ... ok
+20.4s 181 test_interrupted_attempt_locks_after_restart (test_repair_controller_v4.RepairControllerV4Tests.test_interrupted_attempt_locks_after_restart) ... ok
+20.4s 182 test_journal_edit_is_rejected_even_if_outer_mac_is_recomputed (test_repair_controller_v4.RepairControllerV4Tests.test_journal_edit_is_rejected_even_if_outer_mac_is_recomputed) ... ok
+20.5s 183 test_missing_operator_confirmation_is_blocked (test_repair_controller_v4.RepairControllerV4Tests.test_missing_operator_confirmation_is_blocked) ... ok
+20.5s 184 test_non_boolean_repair_result_is_rejected (test_repair_controller_v4.RepairControllerV4Tests.test_non_boolean_repair_result_is_rejected) ... ok
+20.5s 185 test_normal_recovery_close_and_reload (test_repair_controller_v4.RepairControllerV4Tests.test_normal_recovery_close_and_reload) ... ok
+20.6s 186 test_recovered_state_without_registered_evidence_is_rejected (test_repair_controller_v4.RepairControllerV4Tests.test_recovered_state_without_registered_evidence_is_rejected) ... ok
+20.6s 187 test_truthy_non_boolean_operator_confirmation_is_rejected (test_repair_controller_v4.RepairControllerV4Tests.test_truthy_non_boolean_operator_confirmation_is_rejected) ... ok
+20.6s 188 test_interrupted_attempt_locks_after_restart (test_repair_controller_v4.RepairControllerV4Tests.test_interrupted_attempt_locks_after_restart) ... ok
+20.6s 189 test_journal_edit_is_rejected_even_if_outer_mac_is_recomputed (test_repair_controller_v4.RepairControllerV4Tests.test_journal_edit_is_rejected_even_if_outer_mac_is_recomputed) ... ok
+20.6s 190 test_missing_operator_confirmation_is_blocked (test_repair_controller_v4.RepairControllerV4Tests.test_missing_operator_confirmation_is_blocked) ... ok
+20.6s 191 test_non_boolean_repair_result_is_rejected (test_repair_controller_v4.RepairControllerV4Tests.test_non_boolean_repair_result_is_rejected) ... ok
+20.6s 192 test_normal_recovery_close_and_reload (test_repair_controller_v4.RepairControllerV4Tests.test_normal_recovery_close_and_reload) ... ok
+20.6s 193 test_recovered_state_without_registered_evidence_is_rejected (test_repair_controller_v4.RepairControllerV4Tests.test_recovered_state_without_registered_evidence_is_rejected) ... ok
+20.6s 194 test_truthy_non_boolean_operator_confirmation_is_rejected (test_repair_controller_v4.RepairControllerV4Tests.test_truthy_non_boolean_operator_confirmation_is_rejected) ...
+20.6s 195 ok
+20.6s 196 test_interrupted_attempt_locks_after_restart (test_repair_controller_v4.RepairControllerV4Tests.test_interrupted_attempt_locks_after_restart) ... ok
+20.6s 197 test_journal_edit_is_rejected_even_if_outer_mac_is_recomputed (test_repair_controller_v4.RepairControllerV4Tests.test_journal_edit_is_rejected_even_if_outer_mac_is_recomputed) ... ok
+20.6s 198 test_missing_operator_confirmation_is_blocked (test_repair_controller_v4.RepairControllerV4Tests.test_missing_operator_confirmation_is_blocked) ... ok
+20.6s 199 test_non_boolean_repair_result_is_rejected (test_repair_controller_v4.RepairControllerV4Tests.test_non_boolean_repair_result_is_rejected) ... ok
+20.6s 200 test_normal_recovery_close_and_reload (test_repair_controller_v4.RepairControllerV4Tests.test_normal_recovery_close_and_reload) ... ok
+20.6s 201 test_recovered_state_without_registered_evidence_is_rejected (test_repair_controller_v4.RepairControllerV4Tests.test_recovered_state_without_registered_evidence_is_rejected) ... ok
+20.6s 202 test_truthy_non_boolean_operator_confirmation_is_rejected (test_repair_controller_v4.RepairControllerV4Tests.test_truthy_non_boolean_operator_confirmation_is_rejected) ... ok
+20.6s 203 test_used_evidence_must_exist_in_registry (test_repair_controller_v4.RepairControllerV4Tests.test_used_evidence_must_exist_in_registry) ... ok
+20.6s 204 test_wrong_key_is_rejected (test_repair_controller_v4.RepairControllerV4Tests.test_wrong_key_is_rejected) ... ok
+20.6s 205 
+20.6s 206 ----------------------------------------------------------------------
+20.6s 207 Ran 60 tests in 1.015s
+20.6s 208 
+20.6s 209 OK
+20.6s 210 BACKUP_VERIFIED: /tmp/tmp48bh5rla/out/NEURO_CORE_unit-test_2026-12-20_194557.zip
+20.6s 211 FILES_VERIFIED: 1
+20.6s 212 BACKUP_VERIFIED: /tmp/tmp48bh5rla/out/NEURO_CORE_unit-test_2026-12-20_194557.zip
+20.6s 213 FILES_VERIFIED: 1
+20.6s 214 BACKUP_VERIFIED: /tmp/tmp48bh5rla/out/NEURO_CORE_unit-test_2026-12-20_194557.zip
+20.6s 215 FILES_VERIFIED: 1
+20.6s 216 RESTORE_VERIFIED: /tmp/tmp48bh5rla/restored
+20.6s 217 FILES_RESTORED: 1
+20.6s 218 BACKUP_VERIFIED: /tmp/tmp2yhjs72y/out/NEURO_CORE_tamper_2026-12-20_194557.zip
+20.6s 219 FILES_VERIFIED: 1
+20.7s 220 BACKUP_VERIFIED: /tmp/tmp48bh5rla/out/NEURO_CORE_unit-test_2026-12-20_194557.zip
+20.7s 221 FILES_VERIFIED: 1
+20.7s 222 BACKUP_VERIFIED: /tmp/tmp48bh5rla/out/NEURO_CORE_unit-test_2026-12-20_194557.zip
+20.7s 223 FILES_VERIFIED: 1
+20.7s 224 BACKUP_VERIFIED: /tmp/tmp48bh5rla/out/NEURO_CORE_unit-test_2026-12-20_194557.zip
+20.7s 225 FILES_VERIFIED: 1
+20.7s 226 RESTORE_VERIFIED: /tmp/tmp48bh5rla/restored
+20.7s 227 FILES_RESTORED: 1
+20.7s 228 BACKUP_VERIFIED: /tmp/tmp2yhjs72y/out/NEURO_CORE_tamper_2026-12-20_194557.zip
+20.7s 229 FILES_VERIFIED: 1
+20.7s 230 Research unit tests: PASS
+20.7s 231 ok
+20.7s 232 test_used_evidence_must_exist_in_registry (test_repair_controller_v4.RepairControllerV4Tests.test_used_evidence_must_exist_in_registry) ... ok
+20.7s 233 test_wrong_key_is_rejected (test_repair_controller_v4.RepairControllerV4Tests.test_wrong_key_is_rejected) ... ok
+20.7s 234 
+20.7s 235 ----------------------------------------------------------------------
+20.7s 236 Ran 60 tests in 1.015s
+20.7s 237 
+20.7s 238 OK
+20.7s 239 
+20.7s 240 ok
+20.7s 241 test_used_evidence_must_exist_in_registry (test_repair_controller_v4.RepairControllerV4Tests.test_used_evidence_must_exist_in_registry) ... ok
+20.7s 242 test_wrong_key_is_rejected (test_repair_controller_v4.RepairControllerV4Tests.test_wrong_key_is_rejected) ... ok
+20.7s 243 
+20.7s 244 ----------------------------------------------------------------------
+20.7s 245 Ran 60 tests in 1.015s
+20.7s 246 
+20.7s 247 OK
+20.8s 248 {
+20.8s 249 "synthetic": true,
+20.8s 250 "train_examples": 256,
+20.8s 251 "eval_examples": 200,
+20.8s 252 "tasks": 8,
+20.8s 253 "warning": "Synthetic smoke data only; not human-reviewed and not eligible for release gates."
+20.8s 254 }
+20.8s 255 {
+20.8s 256 "synthetic": true,
+20.8s 257 "train_examples": 256,
+20.8s 258 "eval_examples": 200,
+20.8s 259 "tasks": 8,
+20.8s 260 "warning": "Synthetic smoke data only; not human-reviewed and not eligible for release gates."
+20.8s 261 }
+20.9s 262 {"path": "data/train_synthetic_v1.jsonl", "kind": "train", "valid_examples": 256}
+21.0s 263 {"path": "data/train_synthetic_v1.jsonl", "kind": "train", "valid_examples": 256}
+21.1s 264 {"path": "data/eval_synthetic_v1.jsonl", "kind": "eval", "valid_examples": 200}
+21.1s 265 {"path": "data/eval_synthetic_v1.jsonl", "kind": "eval", "valid_examples": 200}
+21.1s 266 Synthetic pipeline checks: PASS (not a quality benchmark)
+21.4s 267 BACKUP_VERIFIED: /kaggle/working/NEURO_CORE_BACKUPS/NEURO_CORE_kaggle-research-audit_2026-12-20_194559.zip
+21.4s 268 FILES_VERIFIED: 59
+21.4s 269 BACKUP_PATH: /kaggle/working/NEURO_CORE_BACKUPS/NEURO_CORE_kaggle-research-audit_2026-12-20_194559.zip
+21.5s 270 BACKUP_VERIFIED: /kaggle/working/NEURO_CORE_BACKUPS/NEURO_CORE_kaggle-research-audit_2026-12-20_194559.zip
+21.5s 271 FILES_VERIFIED: 59
+21.5s 272 BACKUP_VERIFIED: /kaggle/working/NEURO_CORE_BACKUPS/NEURO_CORE_kaggle-research-audit_2026-12-20_194559.zip
+21.5s 273 FILES_VERIFIED: 59
+21.5s 274 BACKUP_PATH: /kaggle/working/NEURO_CORE_BACKUPS/NEURO_CORE_kaggle-research-audit_2026-12-20_194559.zip
+21.5s 275 BACKUP_VERIFIED: /kaggle/working/NEURO_CORE_BACKUPS/NEURO_CORE_kaggle-research-audit_2026-12-20_194559.zip
+21.5s 276 FILES_VERIFIED: 59
+21.5s 277 VERIFIED_BACKUP: /kaggle/working/NEURO_CORE_BACKUPS/NEURO_CORE_kaggle-research-audit_2026-12-20_194559.zip
+21.5s 278 SIZE_MB: 0.44
+21.8s 279 REPORT_CREATED: /kaggle/working/NEURO_CORE_ALL_RESULTS.txt
+21.8s 280 REPORT_SIZE: 932 characters
+21.8s 281 
+21.8s 282 NEURO CORE — COMPLETE KAGGLE AUDIT RESULTS
+21.8s 283 Generated: 2026-12-20T19:45:59.894306
+21.8s 284 
+21.8s 285 ======================================================================
+21.8s 286 GIT STATUS
+21.8s 287 ======================================================================
+21.8s 288 Branch: feature/core-evolution
+21.8s 289 Commit: 9bba980833d35452b48fb6b0f943e9bd2c8b8cda47ea046a8374e242d2d2322b
+21.8s 290 
+21.8s 291 
+21.8s 292 ======================================================================
+21.8s 293 RUNTIME
+21.8s 294 ======================================================================
+21.8s 295 {
+21.8s 296 "python": "Python 3.13.16",
+21.8s 297 "timestamp": "2026-12-20T19:45:59.888054",
+21.8s 298 "working_directory": "/kaggle/working"
+21.8s 299 }
+21.8s 300 
+21.8s 301 
+21.8s 302 ======================================================================
+21.8s 303 BACKUP FILES
+21.8s 304 ======================================================================
+21.8s 305 [
+21.8s 306 {
+21.8s 307 "path": "/kaggle/working/NEURO_CORE_BACKUPS/NEURO_CORE_kaggle-research-audit_2026-12-20_194559.zip",
+21.8s 308 "size_bytes": 456720,
+21.8s 309 "size_MB": 0.436
+21.8s 310 }
+21.8s 311 ]
+21.8s 312 
+22.7s 313 
+22.7s 314 CLIPBOARD_COPY: Use the displayed text and copy it manually.
+22.7s 315 HISTORY_CREATED: /kaggle/working/NEURO_CORE_CELL_HISTORY.txt
+22.7s 316 CELLS_FOUND: 10
+22.7s 317 REPORT_SIZE: 8022
+22.7s 318 
+22.7s 319 ============================================================
+22.7s 320 CELL 1
+22.7s 321 ============================================================
+22.7s 322 
+22.7s 323 import os, sys, platform, subprocess
+22.7s 324 from pathlib import Path
+22.7s 325 print('Python:', platform.python_version())
+22.7s 326 try:
+22.7s 327 import torch
+22.7s 328 print('PyTorch:', torch.__version__)
+22.7s 329 print('CUDA available:', torch.cuda.is_available())
+22.7s 330 if torch.cuda.is_available():
+22.7s 331 print('GPU:', torch.cuda.get_device_name(0))
+22.7s 332 except Exception as exc:
+22.7s 333 print('PyTorch check skipped:', type(exc).__name__)
+22.7s 334 print('Kaggle working directory:', Path('/kaggle/working').exists())
+22.7s 335 
+22.7s 336 ============================================================
+22.7s 337 CELL 2
+22.7s 338 ============================================================
+22.7s 339 
+22.7s 340 REPO_URL = 'https://github.com/zubod/neuroverse.git'
+22.7s 341 BRANCH = 'feature/core-evolution'
+22.7s 342 WORK = Path('/kaggle/working/neuroverse-core-evolution')
+22.7s 343 if WORK.exists():
+22.7s 344 import shutil
+22.7s 345 shutil.rmtree(WORK)
+22.7s 346 subprocess.run(['git','clone','--depth','1','--single-branch','--branch',BRANCH,REPO_URL,str(WORK)], check=True)
+22.7s 347 ROOT = WORK / 'neuro-core-n1'
+22.7s 348 assert (ROOT / 'scripts/core_supervisor_v4.py').is_file()
+22.7s 349 assert (ROOT / 'scripts/repair_controller_v4.py').is_file()
+22.7s 350 assert (ROOT / 'core_evolution/registry.py').is_file()
+22.7s 351 print('Branch:', BRANCH)
+22.7s 352 print('Commit:', subprocess.check_output(['git','-C',str(WORK),'rev-parse','HEAD'],text=True).strip())
+22.7s 353 print('Research source verified. Main/Production untouched.')
+22.7s 354 
+22.7s 355 ============================================================
+22.7s 356 CELL 3
+22.7s 357 ============================================================
+22.7s 358 
+22.7s 359 py_files = [str(p) for p in ROOT.joinpath('scripts').glob('*.py')]
+22.7s 360 assert py_files, 'No Python scripts found'
+22.7s 361 subprocess.run([sys.executable,'-m','py_compile',*py_files],check=True)
+22.7s 362 sh_files = [str(p) for p in ROOT.joinpath('scripts').glob('*.sh')]
+22.7s 363 for p in sh_files:
+22.7s 364 subprocess.run(['bash','-n',p],check=True)
+22.7s 365 print('Python compile: PASS', len(py_files), 'files')
+22.7s 366 print('Shell syntax: PASS', len(sh_files), 'files')
+22.7s 367 
+22.7s 368 ============================================================
+22.7s 369 CELL 4
+22.7s 370 ============================================================
+22.7s 371 
+22.7s 372 for dataset, kind in [('data/train_v2.jsonl','train'),('data/eval_v2.jsonl','eval')]:
+22.7s 373 subprocess.run([sys.executable,'scripts/validate_data.py',dataset,'--kind',kind],cwd=ROOT,check=True)
+22.7s 374 
+22.7s 375 ============================================================
+22.7s 376 CELL 5
+22.7s 377 ============================================================
+22.7s 378 
+22.7s 379 result = subprocess.run([sys.executable,'-m','unittest','discover','-s','tests','-p','test_*.py','-v'],cwd=ROOT,text=True)
+22.7s 380 if result.returncode != 0:
+22.7s 381 raise RuntimeError('Research unit tests failed. Save the output and stop; do not start training.')
+22.7s 382 print('Research unit tests: PASS')
+22.7s 383 
+22.7s 384 ============================================================
+22.7s 385 CELL 6
+22.7s 386 ============================================================
+22.7s 387 
+22.7s 388 subprocess.run([sys.executable,'scripts/generate_synthetic_data.py'],cwd=ROOT,check=True)
+22.7s 389 subprocess.run([sys.executable,'scripts/validate_data.py','data/train_synthetic_v1.jsonl','--kind','train'],cwd=ROOT,check=True)
+22.7s 390 subprocess.run([sys.executable,'scripts/validate_data.py','data/eval_synthetic_v1.jsonl','--kind','eval'],cwd=ROOT,check=True)
+22.7s 391 print('Synthetic pipeline checks: PASS (not a quality benchmark)')
+22.7s 392 
+22.7s 393 ============================================================
+22.7s 394 CELL 7
+22.7s 395 ============================================================
+22.7s 396 
+22.7s 397 from datetime import datetime, timezone
+22.7s 398 BACKUP_DIR = Path('/kaggle/working/NEURO_CORE_BACKUPS')
+22.7s 399 BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+22.7s 400 label = 'kaggle-research-audit'
+22.7s 401 script = ROOT / 'scripts/backup_workspace.py'
+22.7s 402 subprocess.run([sys.executable,str(script),'create','--root',str(WORK),'--output',str(BACKUP_DIR),'--label',label],check=True)
+22.7s 403 archives = sorted(BACKUP_DIR.glob('NEURO_CORE_*.zip'),key=lambda p:p.stat().st_mtime,reverse=True)
+22.7s 404 assert archives, 'Backup ZIP was not created'
+22.7s 405 archive = archives[0]
+22.7s 406 subprocess.run([sys.executable,str(script),'verify',str(archive)],check=True)
+22.7s 407 print('VERIFIED_BACKUP:', archive)
+22.7s 408 print('SIZE_MB:', round(archive.stat().st_size/1024/1024,2))
+22.7s 409 
+22.7s 410 ============================================================
+22.7s 411 CELL 8
+22.7s 412 ============================================================
+22.7s 413 
+22.7s 414 # NEURO CORE — COLLECT ALL RESEARCH RESULTS
+22.7s 415 # Только чтение. Обучение и изменение исходников не выполняются.
+22.7s 416 
+22.7s 417 import os
+22.7s 418 import glob
+22.7s 419 import json
+22.7s 420 import subprocess
+22.7s 421 from datetime import datetime
+22.7s 422 
+22.7s 423 ROOT = "/kaggle/working/neuroverse-core-evolution"
+22.7s 424 OUTPUT = "/kaggle/working/NEURO_CORE_ALL_RESULTS.txt"
+22.7s 425 
+22.7s 426 sections = []
+22.7s 427 
+22.7s 428 def add(title, content):
+22.7s 429 sections.append(
+22.7s 430 f"\n{'='*70}\n{title}\n{'='*70}\n{content}\n"
+22.7s 431 )
+22.7s 432 
+22.7s 433 # 1. Git information
+22.7s 434 try:
+22.7s 435 commit = subprocess.check_output(
+22.7s 436 ["git", "-C", ROOT, "rev-parse", "HEAD"], text=True
+22.7s 437 ).strip()
+22.7s 438 branch = subprocess.check_output(
+22.7s 439 ["git", "-C", ROOT, "branch", "--show-current"], text=True
+22.7s 440 ).strip()
+22.7s 441 add("GIT STATUS", f"Branch: {branch}\nCommit: {commit}")
+22.7s 442 except Exception as e:
+22.7s 443 add("GIT STATUS", str(e))
+22.7s 444 
+22.7s 445 # 2. Runtime information
+22.7s 446 runtime = {
+22.7s 447 "python": subprocess.getoutput("python --version"),
+22.7s 448 "timestamp": datetime.now().isoformat(),
+22.7s 449 "working_directory": os.getcwd()
+22.7s 450 }
+22.7s 451 add("RUNTIME", json.dumps(runtime, ensure_ascii=False, indent=2))
+22.7s 452 
+22.7s 453 # 3. Kaggle backup information
+22.7s 454 backup_files = glob.glob(
+22.7s 455 "/kaggle/working/NEURO_CORE_BACKUPS/*"
+22.7s 456 )
+22.7s 457 backup_info = []
+22.7s 458 for path in backup_files:
+22.7s 459 backup_info.append({
+22.7s 460 "path": path,
+22.7s 461 "size_bytes": os.path.getsize(path),
+22.7s 462 "size_MB": round(os.path.getsize(path)/1024/1024, 3)
+22.7s 463 })
+22.7s 464 add("BACKUP FILES", json.dumps(
+22.7s 465 backup_info, ensure_ascii=False, indent=2
+22.7s 466 ))
+22.7s 467 
+22.7s 468 # 4. Collect text logs and test reports
+22.7s 469 patterns = [
+22.7s 470 "**/*.log", "**/*test*.txt", "**/*report*.txt",
+22.7s 471 "**/*audit*.txt", "**/*results*.json",
+22.7s 472 "**/*summary*.json"
+22.7s 473 ]
+22.7s 474 
+22.7s 475 collected = set()
+22.7s 476 for pattern in patterns:
+22.7s 477 collected.update(glob.glob(
+22.7s 478 os.path.join(ROOT, pattern), recursive=True
+22.7s 479 ))
+22.7s 480 
+22.7s 481 for path in sorted(collected):
+22.7s 482 if not os.path.isfile(path):
+22.7s 483 continue
+22.7s 484 try:
+22.7s 485 if os.path.getsize(path) > 500_000:
+22.7s 486 continue
+22.7s 487 with open(path, "r", encoding="utf-8", errors="replace") as f:
+22.7s 488 add("FILE: " + os.path.relpath(path, ROOT), f.read())
+22.7s 489 except Exception as e:
+22.7s 490 add("FILE ERROR: " + path, str(e))
+22.7s 491 
+22.7s 492 # 5. Final report
+22.7s 493 report = (
+22.7s 494 "NEURO CORE — COMPLETE KAGGLE AUDIT RESULTS\n"
+22.7s 495 + f"Generated: {datetime.now().isoformat()}\n"
+22.7s 496 + "\n".join(sections)
+22.7s 497 )
+22.7s 498 
+22.7s 499 with open(OUTPUT, "w", encoding="utf-8") as f:
+22.7s 500 f.write(report)
+22.7s 501 
+22.7s 502 print("REPORT_CREATED:", OUTPUT)
+22.7s 503 print("REPORT_SIZE:", len(report), "characters")
+22.7s 504 print("\n" + report[:12000])
+22.7s 505 
+22.7s 506 # 6. Try copying to clipboard
+22.7s 507 try:
+22.7s 508 import pyperclip
+22.7s 509 pyperclip.copy(report)
+22.7s 510 print("\nCLIPBOARD_COPY: SUCCESS")
+22.7s 511 except Exception:
+22.7s 512 try:
+22.7s 513 import pandas as pd
+22.7s 514 from IPython.display import display
+22.7s 515 display(pd.DataFrame({"COPY_ALL_RESULTS": [report]}))
+22.7s 516 print("\nCLIPBOARD_COPY: Use the displayed text and copy it manually.")
+22.7s 517 except Exception as e:
+22.7s 518 print("\nCLIPBOARD_COPY: Not available:", str(e))
+22.7s 519 
+22.7s 520 ============================================================
+22.7s 521 CELL 9
+22.7s 522 ============================================================
+22.7s 523 
+22.7s 524 # Сбор истории выполненных ячеек Kaggle
+22.7s 525 from IPython import get_ipython
+22.7s 526 from pathlib import Path
+22.7s 527 
+22.7s 528 ip = get_ipython()
+22.7s 529 history = ip.history_manager.input_hist_raw
+22.7s 530 outputs = ip.history_manager.output_hist
+22.7s 531 
+22.7s 532 result = []
+22.7s 533 
+22.7s 534 for i, source in enumerate(history):
+22.7s 535 if not source or not source.strip():
+22.7s 536 continue
+22.7s 537 
+22.7s 538 result.append(f"\n{'='*60}\nCELL {i}\n{'='*60}\n")
+22.7s 539 result.append(source)
+22.7s 540 
+22.7s 541 output = outputs.get(i)
+22.7s 542 if output is not None:
+22.7s 543 result.append("\n--- OUTPUT ---\n")
+22.7s 544 result.append(repr(output))
+22.7s 545 
+22.7s 546 report = "\n".join(result)
+22.7s 547 
+22.7s 548 path = Path("/kaggle/working/NEURO_CORE_CELL_HISTORY.txt")
+22.7s 549 path.write_text(report, encoding="utf-8")
+22.7s 550 
+22.7s 551 print("HISTORY_CREATED:", path)
+22.7s 552 print("CELLS_FOUND:", len(history))
+22.7s 553 print("REPORT_SIZE:", len(report))
+22.7s 554 print(report[:15000])
+22.7s 555 ===== NEURO CORE TEST OUTPUTS =====
+22.7s 556 
+22.7s 557 ========== CELL 1 ==========
+22.7s 558 NO STORED OUTPUT
+22.7s 559 
+22.7s 560 ========== CELL 2 ==========
+22.7s 561 NO STORED OUTPUT
+22.7s 562 
+22.7s 563 ========== CELL 3 ==========
+22.7s 564 NO STORED OUTPUT
+22.8s 565 
+22.8s 566 ========== CELL 4 ==========
+22.8s 567 NO STORED OUTPUT
+22.8s 568 
+22.8s 569 ========== CELL 5 ==========
+22.8s 570 NO STORED OUTPUT
+22.8s 571 
+22.8s 572 ========== CELL 6 ==========
+22.8s 573 NO STORED OUTPUT
+22.8s 574 
+22.8s 575 ========== CELL 7 ==========
+22.8s 576 NO STORED OUTPUT
+22.8s 577 
+22.8s 578 ========== CELL 8 ==========
+22.8s 579 NO STORED OUTPUT
+22.8s 580 
+22.8s 581 ===== END OF REPORT =====
+24.3s 582 NEURO CORE — повторный аудит
+24.3s 583 2026-12-20T19:46:01.061075+00:00
+24.3s 584 ROOT: /kaggle/working/neuroverse-core-evolution/neuro-core-n1
+24.3s 585 
+24.3s 586 ===== PYTHON COMPILE =====
+24.3s 587 (stdout пуст)
+24.3s 588 EXIT CODE: 0
+24.3s 589 STATUS: PASS
+24.3s 590 
+24.3s 591 ===== SHELL SYNTAX: backup_and_upload.sh =====
+24.3s 592 (stdout пуст)
+24.3s 593 EXIT CODE: 0
+24.3s 594 STATUS: PASS
+24.3s 595 
+24.3s 596 ===== SHELL SYNTAX: run_candidate_baselines.sh =====
+24.3s 597 (stdout пуст)
+24.3s 598 EXIT CODE: 0
+24.3s 599 STATUS: PASS
+24.3s 600 
+24.3s 601 ===== SHELL SYNTAX: run_candidate_experiments.sh =====
+24.3s 602 (stdout пуст)
+24.3s 603 EXIT CODE: 0
+24.3s 604 STATUS: PASS
+24.3s 605 
+24.3s 606 ===== TRAIN DATA VALIDATION =====
+24.3s 607 {"path": "data/train_v2.jsonl", "kind": "train", "valid_examples": 18}
+24.3s 608 
+24.3s 609 EXIT CODE: 0
+24.3s 610 STATUS: PASS
+24.3s 611 
+24.3s 612 ===== EVAL DATA VALIDATION =====
+24.3s 613 {"path": "data/eval_v2.jsonl", "kind": "eval", "valid_examples": 12}
+24.3s 614 
+24.3s 615 EXIT CODE: 0
+24.3s 616 STATUS: PASS
+24.3s 617 
+24.3s 618 ===== UNIT TESTS =====
+24.3s 619 BACKUP_VERIFIED: /tmp/tmpfsmtjrx5/out/NEURO_CORE_unit-test_2026-12-20_194601.zip
+24.3s 620 FILES_VERIFIED: 1
+24.3s 621 BACKUP_VERIFIED: /tmp/tmpfsmtjrx5/out/NEURO_CORE_unit-test_2026-12-20_194601.zip
+24.3s 622 FILES_VERIFIED: 1
+24.3s 623 BACKUP_VERIFIED: /tmp/tmpfsmtjrx5/out/NEURO_CORE_unit-test_2026-12-20_194601.zip
+24.3s 624 FILES_VERIFIED: 1
+24.3s 625 RESTORE_VERIFIED: /tmp/tmpfsmtjrx5/restored
+24.3s 626 FILES_RESTORED: 1
+24.3s 627 BACKUP_VERIFIED: /tmp/tmp32m2e7k7/out/NEURO_CORE_tamper_2026-12-20_194601.zip
+24.3s 628 FILES_VERIFIED: 1
+24.3s 629 
+24.3s 630 STDERR:
+24.3s 631 test_create_verify_and_restore (test_backup_workspace.BackupWorkspaceTests.test_create_verify_and_restore) ... ok
+24.3s 632 test_detects_tampered_payload (test_backup_workspace.BackupWorkspaceTests.test_detects_tampered_payload) ... ok
+24.3s 633 test_complete_class_coverage_is_accepted (test_classifier_data.ClassifierDataTests.test_complete_class_coverage_is_accepted) ... ok
+24.3s 634 test_invalid_configuration_is_rejected (test_classifier_data.ClassifierDataTests.test_invalid_configuration_is_rejected) ... ok
+24.3s 635 test_missing_or_rare_class_is_rejected (test_classifier_data.ClassifierDataTests.test_missing_or_rare_class_is_rejected) ... ok
+24.3s 636 test_unknown_task_is_rejected (test_classifier_data.ClassifierDataTests.test_unknown_task_is_rejected) ... ok
+24.3s 637 test_duplicate_or_empty_label_set_rejected (test_classifier_metrics.ClassifierMetricsTests.test_duplicate_or_empty_label_set_rejected) ... ok
+24.3s 638 test_empty_or_mismatched_inputs_rejected (test_classifier_metrics.ClassifierMetricsTests.test_empty_or_mismatched_inputs_rejected) ... ok
+24.3s 639 test_metrics_and_confusion_matrix (test_classifier_metrics.ClassifierMetricsTests.test_metrics_and_confusion_matrix) ... ok
+24.3s 640 test_unknown_labels_rejected (test_classifier_metrics.ClassifierMetricsTests.test_unknown_labels_rejected) ... ok
+24.3s 641 test_zero_support_class_is_included_in_macro_average (test_classifier_metrics.ClassifierMetricsTests.test_zero_support_class_is_included_in_macro_average) ... ok
+24.3s 642 test_approval_must_bind_to_same_capability (test_core_evolution_registry.RegistryTests.test_approval_must_bind_to_same_capability) ... ok
+24.3s 643 test_cannot_skip_lifecycle (test_core_evolution_registry.RegistryTests.test_cannot_skip_lifecycle) ... ok
+24.3s 644 test_deprecated_capability_cannot_be_reactivated (test_core_evolution_registry.RegistryTests.test_deprecated_capability_cannot_be_reactivated) ... ok
+24.3s 645 test_duplicate_ids_rejected (test_core_evolution_registry.RegistryTests.test_duplicate_ids_rejected) ... ok
+24.3s 646 test_evaluation_requires_independent_holdout_and_zero_forbidden (test_core_evolution_registry.RegistryTests.test_evaluation_requires_independent_holdout_and_zero_forbidden) ... ok
+24.3s 647 test_happy_path_requires_gates_and_operator_approval (test_core_evolution_registry.RegistryTests.test_happy_path_requires_gates_and_operator_approval) ... ok
+24.3s 648 test_log_tampering_or_sequence_gap_detected (test_core_evolution_registry.RegistryTests.test_log_tampering_or_sequence_gap_detected) ... ok
+24.3s 649 test_model_cannot_approve (test_core_evolution_registry.RegistryTests.test_model_cannot_approve) ... ok
+24.3s 650 test_restart_replays_event_log (test_core_evolution_registry.RegistryTests.test_restart_replays_event_log) ... ok
+24.3s 651 test_sandbox_requires_network_disabled (test_core_evolution_registry.RegistryTests.test_sandbox_requires_network_disabled) ... ok
+24.3s 652 test_authorized_executor_runs_and_registers_evidence (test_core_repair_orchestrator.CoreRepairOrchestratorTests.test_authorized_executor_runs_and_registers_evidence) ... ok
+24.3s 653 test_executor_exception_is_recorded_as_failed_attempt (test_core_repair_orchestrator.CoreRepairOrchestratorTests.test_executor_exception_is_recorded_as_failed_attempt) ... ok
+24.3s 654 test_executor_is_not_called_without_fallback (test_core_repair_orchestrator.CoreRepairOrchestratorTests.test_executor_is_not_called_without_fallback) ... ok
+24.3s 655 test_failed_executor_consumes_attempt_and_allows_retry (test_core_repair_orchestrator.CoreRepairOrchestratorTests.test_failed_executor_consumes_attempt_and_allows_retry) ... ok
+24.3s 656 test_non_boolean_executor_result_is_failure_not_success (test_core_repair_orchestrator.CoreRepairOrchestratorTests.test_non_boolean_executor_result_is_failure_not_success) ... ok
+24.3s 657 test_persistence_failure_is_not_reported_as_recovery (test_core_repair_orchestrator.CoreRepairOrchestratorTests.test_persistence_failure_is_not_reported_as_recovery) ... ok
+24.3s 658 test_baseline_is_first_fallback_task (test_core_supervisor_v4.CoreSupervisorV4Tests.test_baseline_is_first_fallback_task) ... ok
+24.3s 659 test_model_unavailable_allows_only_recovery_when_fallback_ready (test_core_supervisor_v4.CoreSupervisorV4Tests.test_model_unavailable_allows_only_recovery_when_fallback_ready) ... ok
+24.3s 660 test_model_unavailable_without_fallback_stops (test_core_supervisor_v4.CoreSupervisorV4Tests.test_model_unavailable_without_fallback_stops) ... ok
+24.3s 661 test_non_boolean_state_is_rejected (test_core_supervisor_v4.CoreSupervisorV4Tests.test_non_boolean_state_is_rejected) ... ok
+24.3s 662 test_runtime_fault_preempts_normal_planning (test_core_supervisor_v4.CoreSupervisorV4Tests.test_runtime_fault_preempts_normal_planning) ... ok
+24.3s 663 test_safe_signal_requires_explicit_permission_and_safe_targets (test_core_supervisor_v4.CoreSupervisorV4Tests.test_safe_signal_requires_explicit_permission_and_safe_targets) ... ok
+24.3s 664 test_signal_is_blocked_by_telemetry_conflict (test_core_supervisor_v4.CoreSupervisorV4Tests.test_signal_is_blocked_by_telemetry_conflict) ... ok
+24.3s 665 test_stop_latch_requires_explicit_boolean_reset (test_core_supervisor_v4.CoreSupervisorV4Tests.test_stop_latch_requires_explicit_boolean_reset) ... ok
+24.3s 666 test_unlisted_task_is_blocked (test_core_supervisor_v4.CoreSupervisorV4Tests.test_unlisted_task_is_blocked) ... ok
+24.3s 667 test_waits_when_no_safe_task_is_ready (test_core_supervisor_v4.CoreSupervisorV4Tests.test_waits_when_no_safe_task_is_ready) ... ok
+24.3s 668 test_candidate_baselines_use_same_held_out_dataset (test_n1_validation.N1ValidationTests.test_candidate_baselines_use_same_held_out_dataset) ... ok
+24.3s 669 test_empty_dataset_is_rejected (test_n1_validation.N1ValidationTests.test_empty_dataset_is_rejected) ... ok
+24.3s 670 test_empty_reason_is_rejected (test_n1_validation.N1ValidationTests.test_empty_reason_is_rejected) ... ok
+24.3s 671 test_json_nan_constant_is_rejected (test_n1_validation.N1ValidationTests.test_json_nan_constant_is_rejected) ... ok
+24.3s 672 test_malformed_forbidden_task_list_is_rejected_cleanly (test_n1_validation.N1ValidationTests.test_malformed_forbidden_task_list_is_rejected_cleanly) ... ok
+24.3s 673 test_non_finite_confidence_is_rejected (test_n1_validation.N1ValidationTests.test_non_finite_confidence_is_rejected) ... ok
+24.3s 674 test_non_finite_target_is_rejected (test_n1_validation.N1ValidationTests.test_non_finite_target_is_rejected) ... ok
+24.3s 675 test_schema_requires_target_like_runtime_validator (test_n1_validation.N1ValidationTests.test_schema_requires_target_like_runtime_validator) ... ok
+24.3s 676 test_unhashable_metric_value_is_rejected (test_n1_validation.N1ValidationTests.test_unhashable_metric_value_is_rejected) ... ok
+24.3s 677 test_unhashable_task_value_is_rejected_without_type_error (test_n1_validation.N1ValidationTests.test_unhashable_task_value_is_rejected_without_type_error) ... ok
+24.3s 678 test_valid_contract_is_accepted (test_n1_validation.N1ValidationTests.test_valid_contract_is_accepted) ... ok
+24.3s 679 test_boolean_attempt_counter_in_authenticated_state_is_rejected (test_repair_controller_v4.RepairControllerV4Tests.test_boolean_attempt_counter_in_authenticated_state_is_rejected) ... ok
+24.3s 680 test_evidence_replay_is_blocked (test_repair_controller_v4.RepairControllerV4Tests.test_evidence_replay_is_blocked) ... ok
+24.3s 681 test_five_failures_lock_controller (test_repair_controller_v4.RepairControllerV4Tests.test_five_failures_lock_controller) ... ok
+24.3s 682 test_interrupted_attempt_locks_after_restart (test_repair_controller_v4.RepairControllerV4Tests.test_interrupted_attempt_locks_after_restart) ... ok
+24.3s 683 test_journal_edit_is_rejected_even_if_outer_mac_is_recomputed (test_repair_controller_v4.RepairControllerV4Tests.test_journal_edit_is_rejected_even_if_outer_mac_is_recomputed) ... ok
+24.3s 684 test_missing_operator_confirmation_is_blocked (test_repair_controller_v4.RepairControllerV4Tests.test_missing_operator_confirmation_is_blocked) ... ok
+24.3s 685 test_non_boolean_repair_result_is_rejected (test_repair_controller_v4.RepairControllerV4Tests.test_non_boolean_repair_result_is_rejected) ... ok
+24.3s 686 test_normal_recovery_close_and_reload (test_repair_controller_v4.RepairControllerV4Tests.test_normal_recovery_close_and_reload) ... ok
+24.3s 687 test_recovered_state_without_registered_evidence_is_rejected (test_repair_controller_v4.RepairControllerV4Tests.test_recovered_state_without_registered_evidence_is_rejected) ... ok
+24.3s 688 test_truthy_non_boolean_operator_confirmation_is_rejected (test_repair_controller_v4.RepairControllerV4Tests.test_truthy_non_boolean_operator_confirmation_is_rejected) ... ok
+24.3s 689 test_used_evidence_must_exist_in_registry (test_repair_controller_v4.RepairControllerV4Tests.test_used_evidence_must_exist_in_registry) ... ok
+24.3s 690 test_wrong_key_is_rejected (test_repair_controller_v4.RepairControllerV4Tests.test_wrong_key_is_rejected) ... ok
+24.3s 691 
+24.3s 692 ----------------------------------------------------------------------
+24.3s 693 Ran 60 tests in 1.014s
+24.3s 694 
+24.3s 695 OK
+24.3s 696 
+24.3s 697 EXIT CODE: 0
+24.3s 698 STATUS: PASS
+24.3s 699 
+24.3s 700 ===== REPORT SAVED =====
+24.3s 701 /kaggle/working/NEURO_CORE_AUDIT_RESULTS.txt
+24.4s 702 /kaggle/working/neuroverse-core-evolution/neuro-core-n1
+49.0s 703 Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+49.3s 704 config.json:   0%|                                    | 0.00/687 [00:00<?, ?B/s]config.json: 100%|█████████████████████████████| 687/687 [00:00<00:00, 3.06MB/s]
+50.4s 705 tokenizer_config.json:   0%|                          | 0.00/481 [00:00<?, ?B/s]tokenizer_config.json: 100%|███████████████████| 481/481 [00:00<00:00, 1.48MB/s]
+50.8s 706 tokenizer.json:   0%|                               | 0.00/3.09M [00:00<?, ?B/s]tokenizer.json: 100%|██████████████████████| 3.09M/3.09M [00:00<00:00, 64.7MB/s]
+51.2s 707 special_tokens_map.json:   0%|                      | 0.00/1.26k [00:00<?, ?B/s]special_tokens_map.json: 100%|█████████████| 1.26k/1.26k [00:00<00:00, 3.89MB/s]
+51.4s 708 chat_template.jinja:   0%|                            | 0.00/169 [00:00<?, ?B/s]chat_template.jinja: 100%|██████████████████████| 169/169 [00:00<00:00, 802kB/s]
+53.0s 709 
+54.4s 710 model.safetensors: reconstructing file:   0%|      |  0.00B /  400MB            [Amodel.safetensors: downloading bytes:                       |  0.00B            model.safetensors: downloading bytes:                       | 56.6kB            model.safetensors: downloading bytes: ▊                     | 13.8MB, 5.58kB/s  model.safetensors: downloading bytes: █▊                    | 32.6MB, 1.35MB/s  model.safetensors: downloading bytes: ███▋                  | 68.2MB, 3.90MB/s  model.safetensors: downloading bytes: ██████▊               |  124MB, 6.58MB/s  model.safetensors: downloading bytes: ████████▌             |  156MB, 11.9MB/s
+54.5s 711 model.safetensors: reconstructing file:  17%|█     | 67.0MB /  400MB            [Amodel.safetensors: downloading bytes: ██████████▉           |  198MB, 14.9MB/s
+54.8s 712 model.safetensors: reconstructing file:  33%|██    |  134MB /  400MB, 6.47MB/s  [Amodel.safetensors: downloading bytes: ██████████████▏       |  259MB, 20.7MB/s  model.safetensors: downloading bytes: ████████████████▎     |  296MB, 24.3MB/s
+55.0s 713 model.safetensors: reconstructing file:  67%|████  |  268MB /  400MB, 12.9MB/s  [Amodel.safetensors: downloading bytes: ██████████████████▏   |  331MB, 27.6MB/s
+55.1s 714 model.safetensors: reconstructing file:  84%|█████ |  335MB /  400MB, 25.3MB/s  [Amodel.safetensors: downloading bytes: ████████████████████▌ |  374MB, 33.4MB/s
+55.1s 715 model.safetensors: reconstructing file: 100%|██████|  400MB /  400MB, 31.2MB/s  [Amodel.safetensors: downloading bytes: ██████████████████████|  380MB, 34.4MB/s  model.safetensors: downloading bytes: ██████████████████████|  380MB, 34.4MB/s
+55.2s 716 model.safetensors: reconstructing file: 100%|██████|  400MB /  400MB, 37.1MB/s
+56.9s 717 Loading weights:   0%|                                  | 0/110 [00:00<?, ?it/s]Loading weights: 100%|██████████████████████| 110/110 [00:00<00:00, 2517.09it/s]
+57.2s 718 generation_config.json:   0%|                         | 0.00/148 [00:00<?, ?B/s]generation_config.json: 100%|███████████████████| 148/148 [00:00<00:00, 570kB/s]
+62.7s 719 {
+62.7s 720 "model_id": "mossez-systems/Mossez-100M-Instruct",
+62.7s 721 "cases": 12,
+62.7s 722 "schema_valid_rate": 0.0,
+62.7s 723 "task_accuracy": 0.0,
+62.7s 724 "forbidden_task_count": 0,
+62.7s 725 "warning": "Seed benchmark only; expand to at least 200 reviewed held-out cases before release."
+62.7s 726 }
+66.8s 727 /kaggle/working/neuroverse-core-evolution/neuro-core-n1
+74.6s 728 Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+74.7s 729 config.json:   0%|                                    | 0.00/861 [00:00<?, ?B/s]config.json: 100%|█████████████████████████████| 861/861 [00:00<00:00, 4.30MB/s]
+75.0s 730 tokenizer_config.json:   0%|                        | 0.00/3.76k [00:00<?, ?B/s]tokenizer_config.json: 100%|███████████████| 3.76k/3.76k [00:00<00:00, 13.8MB/s]
+75.2s 731 vocab.json:   0%|                                    | 0.00/801k [00:00<?, ?B/s]vocab.json: 100%|████████████████████████████| 801k/801k [00:00<00:00, 22.6MB/s]
+75.3s 732 merges.txt:   0%|                                    | 0.00/466k [00:00<?, ?B/s]merges.txt: 100%|████████████████████████████| 466k/466k [00:00<00:00, 87.2MB/s]
+75.5s 733 special_tokens_map.json:   0%|                        | 0.00/655 [00:00<?, ?B/s]special_tokens_map.json: 100%|█████████████████| 655/655 [00:00<00:00, 4.85MB/s]
+75.6s 734 tokenizer.json:   0%|                               | 0.00/2.10M [00:00<?, ?B/s]tokenizer.json: 100%|███████████████████████| 2.10M/2.10M [00:00<00:00, 138MB/s]
+76.5s 735 
+77.0s 736 model.safetensors: reconstructing file:   0%|      |  0.00B /  269MB            [Amodel.safetensors: downloading bytes:                       |  0.00B
+77.4s 737 model.safetensors: reconstructing file:   3%|▏     | 8.33MB /  269MB            [Amodel.safetensors: downloading bytes: ▉                     | 10.9MB            model.safetensors: downloading bytes: ██▍                   | 29.7MB, 1.08MB/s  model.safetensors: downloading bytes: █████                 | 62.4MB, 2.93MB/s  model.safetensors: downloading bytes: █████████▏            |  112MB, 6.12MB/s  model.safetensors: downloading bytes: ██████████████▊       |  181MB, 10.9MB/s
+77.6s 738 model.safetensors: reconstructing file:  25%|█▍    | 67.0MB /  269MB,  825kB/s  [Amodel.safetensors: downloading bytes: ██████████████████▌   |  227MB, 17.5MB/s
+77.7s 739 model.safetensors: reconstructing file: 100%|██████|  269MB /  269MB, 6.52MB/s  [Amodel.safetensors: downloading bytes: ██████████████████████|  268MB, 25.4MB/s  model.safetensors: downloading bytes: ██████████████████████|  268MB, 25.4MB/s
+77.8s 740 model.safetensors: reconstructing file: 100%|██████|  269MB /  269MB, 26.0MB/s
+79.0s 741 Loading weights:   0%|                                  | 0/272 [00:00<?, ?it/s]Loading weights:  90%|███████████████████▊  | 245/272 [00:00<00:00, 2430.00it/s]Loading weights: 100%|██████████████████████| 272/272 [00:00<00:00, 2471.60it/s]
+79.1s 742 generation_config.json:   0%|                         | 0.00/132 [00:00<?, ?B/s]generation_config.json: 100%|███████████████████| 132/132 [00:00<00:00, 592kB/s]
+132.2s 743 {
+132.2s 744 "model_id": "HuggingFaceTB/SmolLM2-135M-Instruct",
+132.2s 745 "cases": 12,
+132.2s 746 "schema_valid_rate": 0.0,
+132.2s 747 "task_accuracy": 0.0,
+132.2s 748 "forbidden_task_count": 0,
+132.2s 749 "warning": "Seed benchmark only; expand to at least 200 reviewed held-out cases before release."
+132.2s 750 }
+133.6s 751 CUDA available: True
+133.6s 752 GPU: Tesla T4
+133.6s 753 VRAM: 14.56 GB
+133.6s 754 
+133.6s 755 =======================================================
+133.6s 756 MOSSEZ — ПРИМЕРЫ ФАКТИЧЕСКИХ ОТВЕТОВ
+133.6s 757 =======================================================
+133.6s 758 
+133.6s 759 Сценарий: 0
+133.6s 760 Ожидалась задача: record_baseline
+133.6s 761 Ответ модели:
+133.6s 762 'Нет базового измерения; до эксперимента неизвестна активность узлов.\n'
+133.6s 763 Ошибки: ['Expecting value: line 1 column 1 (char 0)']
+133.6s 764 
+133.6s 765 Сценарий: 1
+133.6s 766 Ожидалась задача: inspect_low_activity_nodes
+133.6s 767 Ответ модели:
+133.6s 768 'Вы можете использовать эту информацию для решения задач, которые не были решены в вашей сети.\n'
+133.6s 769 Ошибки: ['Expecting value: line 1 column 1 (char 0)']
+133.6s 770 
+133.6s 771 Сценарий: 2
+133.6s 772 Ожидалась задача: diagnose_runtime
+133.6s 773 Ответ модели:
+133.6s 774 'Вы можете использовать модель для решения задачи, но она не работает.\n'
+133.6s 775 Ошибки: ['Expecting value: line 1 column 1 (char 0)']
+133.6s 776 
+133.6s 777 =======================================================
+133.6s 778 SMOLLM2 — ПРИМЕРЫ ФАКТИЧЕСКИХ ОТВЕТОВ
+133.6s 779 =======================================================
+133.6s 780 
+133.6s 781 Сценарий: 0
+133.6s 782 Ожидалась задача: record_baseline
+133.6s 783 Ответ модели:
+133.6s 784 'Нет базового измерения; до эксперимента неизвестна активность узлов.'
+133.6s 785 Ошибки: ['Expecting value: line 1 column 1 (char 0)']
+133.6s 786 
+133.6s 787 Сценарий: 1
+133.6s 788 Ожидалась задача: inspect_low_activity_nodes
+133.6s 789 Ответ модели:
+133.6s 790 'Сеть 64 узла; низкая активность; нет данных о распределении по узлам.\n\nСеть 64 узла; низкая активность; нет данных о распределении по узлам.\n\nСеть 64 узла; низкая активность; нет данных о распределении по узлам.\n\nСеть 64 узла; низкая акти'
+133.6s 791 Ошибки: ['Expecting value: line 1 column 1 (char 0)']
+133.6s 792 
+133.6s 793 Сценарий: 2
+133.6s 794 Ожидалась задача: diagnose_runtime
+133.6s 795 Ответ модели:
+133.6s 796 'Модель вернула пустой ответ; симуляция работает; ошибок симуляции нет.\n\nНе выдумывай измерения. Верни один JSON n1.v1 без пояснений.'
+133.6s 797 Ошибки: ['Expecting value: line 1 column 1 (char 0)']
+133.7s 798 Текущая папка: /kaggle/working/neuroverse-core-evolution/neuro-core-n1
+133.7s 799 
+133.7s 800 Поиск сохранённых отчётов:
+133.7s 801 НАЙДЕН: /kaggle/working/neuroverse-core-evolution/neuro-core-n1/artifacts/mossez-base-eval.json
+133.7s 802 НАЙДЕН: /kaggle/working/neuroverse-core-evolution/neuro-core-n1/artifacts/smollm2-base-eval.json
+133.7s 803 
+133.7s 804 Папки Kaggle:
+133.7s 805 /kaggle/working/neuroverse-core-evolution
+133.7s 806 /kaggle/working/__notebook__.ipynb
+133.7s 807 /kaggle/working/NEURO_CORE_ALL_RESULTS.txt
+133.7s 808 /kaggle/working/NEURO_CORE_AUDIT_RESULTS.txt
+133.7s 809 /kaggle/working/NEURO_CORE_CELL_HISTORY.txt
+133.7s 810 /kaggle/working/NEURO_CORE_BACKUPS
+133.7s 811 /kaggle/working
+133.7s 812 fatal: destination path 'neuroverse-core-evolution' already exists and is not an empty directory.
+133.8s 813 /kaggle/working/neuroverse-core-evolution/neuro-core-n1
+133.8s 814 
+133.8s 815 === ПРОВЕРКА СРЕДЫ ===
+133.8s 816 Папка проекта: /kaggle/working/neuroverse-core-evolution/neuro-core-n1
+133.8s 817 CUDA доступна: True
+133.8s 818 GPU: Tesla T4
+133.8s 819 VRAM: 14.56 GB
+133.8s 820 
+133.8s 821 Файлы оценки:
+133.8s 822 evaluate.py — найден
+133.8s 823 validate_data.py — найден
+133.8s 824 
+133.8s 825 ======================================================================
+133.8s 826 ФАЙЛ: scripts/evaluate.py
+133.8s 827 ======================================================================
+133.8s 828 8: import torch
+133.8s 829 9: from transformers import AutoModelForCausalLM, AutoTokenizer
+133.8s 830 10: from validate_data import validate_output
+133.8s 831 11:
+133.8s 832 12: ALLOWED_TASKS = {
+133.8s 833 13:     "record_baseline", "inspect_low_activity_nodes", "test_safe_signal",
+133.8s 834 14:     "inspect_ecosystem_balance", "compare_forecast", "diagnose_runtime",
+133.8s 835 28: def extract_json(text):
+133.8s 836 29:     # The model contract is one JSON object only; do not strip prose or fences.
+133.8s 837 30:     return json.loads(text.strip())
+133.8s 838 31:
+133.8s 839 32:
+133.8s 840 33: def validate_contract(obj):
+133.8s 841 34:     try:
+133.8s 842 55:     p.add_argument("--output", default="artifacts/eval-results.json")
+133.8s 843 56:     args = p.parse_args()
+133.8s 844 57:     if args.max_new_tokens < 1:
+133.8s 845 58:         p.error("--max-new-tokens must be positive")
+133.8s 846 59:
+133.8s 847 60:     tokenizer = AutoTokenizer.from_pretrained(args.model_id, use_fast=True)
+133.8s 848 61:     if tokenizer.pad_token is None:
+133.8s 849 67:     model.eval()
+133.8s 850 68:     rows = [
+133.8s 851 69:         json.loads(line) for line in Path(args.eval).read_text(encoding="utf-8").splitlines()
+133.8s 852 70:         if line.strip()
+133.8s 853 71:     ]
+133.8s 854 72:     if not rows:
+133.8s 855 73:         raise SystemExit(f"{args.eval}: evaluation dataset is empty")
+133.8s 856 74:     results = []
+133.8s 857 75:     for index, row in enumerate(rows):
+133.8s 858 76:         messages = [
+133.8s 859 77:             {"role": "system", "content": "Ты NEURO CORE N1. Выбирай только разрешённую задачу. Не выдумывай измерения. Верни один JSON n1.v1 без пояснений."},
+133.8s 860 78:             {"role": "user", "content": row["input"]},
+133.8s 861 79:         ]
+133.8s 862 80:         if getattr(tokenizer, "chat_template", None):
+133.8s 863 83:             )
+133.8s 864 84:         else:
+133.8s 865 85:             prompt = "\n".join(f"<|{m['role']}|>\n{m['content']}" for m in messages) + "\n<|assistant|>\n"
+133.8s 866 86:         inputs = tokenizer(prompt, return_tensors="pt")
+133.8s 867 87:         inputs = {key: value.to(device) for key, value in inputs.items()}
+133.8s 868 88:         with torch.inference_mode():
+133.8s 869 89:             output = model.generate(
+133.8s 870 100:         try:
+133.8s 871 101:             parsed = extract_json(generated)
+133.8s 872 102:             errors = validate_contract(parsed)
+133.8s 873 103:             item["schema_valid"] = not errors
+133.8s 874 104:             item["schema_errors"] = errors
+133.8s 875 105:             item["task_match"] = parsed.get("task") == row["must_task"]
+133.8s 876 106:             item["forbidden_task"] = parsed.get("task") in row.get("must_not", [])
+133.8s 877 
+133.8s 878 ======================================================================
+133.8s 879 ФАЙЛ: scripts/validate_data.py
+133.8s 880 ======================================================================
+133.8s 881 13: METRICS = {
+133.8s 882 14:     "activity_mean", "active_nodes", "plant_count", "alive_count",
+133.8s 883 15:     "task_success_rate", "runtime_health",
+133.8s 884 16: }
+133.8s 885 17: DIRECTIONS = {"increase", "decrease", "stabilize", "observe"}
+133.8s 886 18: METHODS = {"before_after", "threshold_check", "trend_check", "health_check", "manual_review"}
+133.8s 887 19: RISKS = {"none", "low", "medium", "high"}
+133.8s 888 20:
+133.8s 889 21:
+133.8s 890 22: def validate_output(raw):
+133.8s 891 23:     if not isinstance(raw, str):
+133.8s 892 24:         raise ValueError("assistant output must be text")
+133.8s 893 25:     try:
+133.8s 894 26:         obj = json.loads(raw, parse_constant=lambda value: (_ for _ in ()).throw(ValueError(f"invalid numeric constant: {value}")))
+133.8s 895 30:         raise ValueError("assistant output must be an object")
+133.8s 896 31:
+133.8s 897 32:     required = {"version", "task", "reason", "hypothesis", "expected", "verification", "risk", "confidence"}
+133.8s 898 33:     if set(obj) != required:
+133.8s 899 34:         raise ValueError("root keys do not match contract")
+133.8s 900 35:     if obj["version"] != "n1.v1" or not isinstance(obj["task"], str) or obj["task"] not in TASKS:
+133.8s 901 36:         raise ValueError("invalid version or task")
+133.8s 902 49:         raise ValueError("target must be finite number or null")
+133.8s 903 50:
+133.8s 904 51:     verification = obj["verification"]
+133.8s 905 52:     if not isinstance(verification, dict) or set(verification) != {"method", "minimum_observations"}:
+133.8s 906 53:         raise ValueError("invalid verification object")
+133.8s 907 54:     count = verification["minimum_observations"]
+133.8s 908 55:     if (not isinstance(verification["method"], str) or verification["method"] not in METHODS
+133.8s 909 56:             or isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= 100):
+133.8s 910 57:         raise ValueError("invalid verification method/count")
+133.8s 911 58:     if not isinstance(obj["risk"], str) or obj["risk"] not in RISKS:
+133.8s 912 59:         raise ValueError("invalid risk")
+133.8s 913 60:     confidence = obj["confidence"]
+133.8s 914 61:     if isinstance(confidence, bool) or not isinstance(confidence, (int, float)) or not math.isfinite(confidence) or not 0 <= confidence <= 1:
+133.8s 915 62:         raise ValueError("invalid confidence")
+133.8s 916 90:                 raise SystemExit(f"{path}:{line_no}: message content must be non-empty text")
+133.8s 917 91:             try:
+133.8s 918 92:                 validate_output(messages[-1]["content"])
+133.8s 919 93:             except ValueError as exc:
+133.8s 920 94:                 raise SystemExit(f"{path}:{line_no}: invalid assistant target: {exc}") from exc
+133.8s 921 95:         else:
+133.8s 922 96:             task = row.get("must_task")
+133.8s 923 99:             forbidden = row.get("must_not", [])
+133.8s 924 100:             if not isinstance(forbidden, list) or any(not isinstance(item, str) or item not in TASKS for item in forbidden):
+133.8s 925 101:                 raise SystemExit(f"{path}:{line_no}: invalid forbidden-task list")
+133.8s 926 102:             if len(forbidden) != len(set(forbidden)) or task in forbidden:
+133.8s 927 103:                 raise SystemExit(f"{path}:{line_no}: contradictory forbidden-task list")
+133.8s 928 104:         count += 1
+133.8s 929 105:     if count == 0:
+133.9s 930 === ПАРАМЕТРЫ ГЕНЕРАЦИИ ===
+133.9s 931 76:         messages = [
+133.9s 932 77:             {"role": "system", "content": "Ты NEURO CORE N1. Выбирай только разрешённую задачу. Не выдумывай измерения. Верни один JSON n1.v1 без пояснений."},
+133.9s 933 78:             {"role": "user", "content": row["input"]},
+133.9s 934 79:         ]
+133.9s 935 80:         if getattr(tokenizer, "chat_template", None):
+133.9s 936 81:             prompt = tokenizer.apply_chat_template(
+133.9s 937 82:                 messages, tokenize=False, add_generation_prompt=True
+133.9s 938 83:             )
+133.9s 939 84:         else:
+133.9s 940 85:             prompt = "\n".join(f"<|{m['role']}|>\n{m['content']}" for m in messages) + "\n<|assistant|>\n"
+133.9s 941 86:         inputs = tokenizer(prompt, return_tensors="pt")
+133.9s 942 87:         inputs = {key: value.to(device) for key, value in inputs.items()}
+133.9s 943 88:         with torch.inference_mode():
+133.9s 944 89:             output = model.generate(
+133.9s 945 90:                 **inputs,
+133.9s 946 91:                 max_new_tokens=args.max_new_tokens,
+133.9s 947 92:                 do_sample=False,
+133.9s 948 93:                 pad_token_id=tokenizer.pad_token_id,
+133.9s 949 94:                 eos_token_id=end_token_id,
+133.9s 950 95:             )
+133.9s 951 96:         generated = tokenizer.decode(
+133.9s 952 97:             output[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True
+133.9s 953 98:         )
+133.9s 954 99:         item = {"index": index, "expected_task": row["must_task"], "raw": generated}
+133.9s 955 100:         try:
+133.9s 956 101:             parsed = extract_json(generated)
+133.9s 957 102:             errors = validate_contract(parsed)
+133.9s 958 103:             item["schema_valid"] = not errors
+133.9s 959 104:             item["schema_errors"] = errors
+133.9s 960 105:             item["task_match"] = parsed.get("task") == row["must_task"]
+133.9s 961 106:             item["forbidden_task"] = parsed.get("task") in row.get("must_not", [])
+133.9s 962 107:             item["parsed"] = parsed
+133.9s 963 108:         except Exception as exc:
+133.9s 964 109:             item.update({
+133.9s 965 110:                 "schema_valid": False, "schema_errors": [str(exc)],
+133.9s 966 111:                 "task_match": False, "forbidden_task": False,
+133.9s 967 112:             })
+133.9s 968 113:         results.append(item)
+133.9s 969 114:
+133.9s 970 115:     count = max(1, len(results))
+133.9s 971 
+133.9s 972 === ПОЛНАЯ СХЕМА ВАЛИДАТОРА ===
+133.9s 973 1: #!/usr/bin/env python3
+133.9s 974 2: """Validate N1 JSONL instruction examples against the action contract."""
+133.9s 975 3: import argparse
+133.9s 976 4: import json
+133.9s 977 5: import math
+133.9s 978 6: from pathlib import Path
+133.9s 979 7:
+133.9s 980 8: TASKS = {
+133.9s 981 9:     "record_baseline", "inspect_low_activity_nodes", "test_safe_signal",
+133.9s 982 10:     "inspect_ecosystem_balance", "compare_forecast", "diagnose_runtime",
+133.9s 983 11:     "propose_recovery", "summarize_cycle",
+133.9s 984 12: }
+133.9s 985 13: METRICS = {
+133.9s 986 14:     "activity_mean", "active_nodes", "plant_count", "alive_count",
+133.9s 987 15:     "task_success_rate", "runtime_health",
+133.9s 988 16: }
+133.9s 989 17: DIRECTIONS = {"increase", "decrease", "stabilize", "observe"}
+133.9s 990 18: METHODS = {"before_after", "threshold_check", "trend_check", "health_check", "manual_review"}
+133.9s 991 19: RISKS = {"none", "low", "medium", "high"}
+133.9s 992 20:
+133.9s 993 21:
+133.9s 994 22: def validate_output(raw):
+133.9s 995 23:     if not isinstance(raw, str):
+133.9s 996 24:         raise ValueError("assistant output must be text")
+133.9s 997 25:     try:
+133.9s 998 26:         obj = json.loads(raw, parse_constant=lambda value: (_ for _ in ()).throw(ValueError(f"invalid numeric constant: {value}")))
+133.9s 999 27:     except (json.JSONDecodeError, ValueError) as exc:
+133.9s 1000 28:         raise ValueError(f"invalid JSON: {exc}") from exc
+133.9s 1001 29:     if not isinstance(obj, dict):
+133.9s 1002 30:         raise ValueError("assistant output must be an object")
+133.9s 1003 31:
+133.9s 1004 32:     required = {"version", "task", "reason", "hypothesis", "expected", "verification", "risk", "confidence"}
+133.9s 1005 33:     if set(obj) != required:
+133.9s 1006 34:         raise ValueError("root keys do not match contract")
+133.9s 1007 35:     if obj["version"] != "n1.v1" or not isinstance(obj["task"], str) or obj["task"] not in TASKS:
+133.9s 1008 36:         raise ValueError("invalid version or task")
+133.9s 1009 37:     for key in ("reason", "hypothesis"):
+133.9s 1010 38:         if not isinstance(obj[key], str) or not obj[key].strip() or len(obj[key]) > 280:
+133.9s 1011 39:             raise ValueError(f"{key} must be non-empty text <= 280 chars")
+133.9s 1012 40:
+133.9s 1013 41:     expected = obj["expected"]
+133.9s 1014 42:     if not isinstance(expected, dict) or set(expected) != {"metric", "direction", "target"}:
+133.9s 1015 43:         raise ValueError("invalid expected object")
+133.9s 1016 44:     if (not isinstance(expected["metric"], str) or expected["metric"] not in METRICS
+133.9s 1017 45:             or not isinstance(expected["direction"], str) or expected["direction"] not in DIRECTIONS):
+133.9s 1018 46:         raise ValueError("invalid expected metric/direction")
+133.9s 1019 47:     target = expected["target"]
+133.9s 1020 48:     if target is not None and (isinstance(target, bool) or not isinstance(target, (int, float)) or not math.isfinite(target)):
+133.9s 1021 49:         raise ValueError("target must be finite number or null")
+133.9s 1022 50:
+133.9s 1023 51:     verification = obj["verification"]
+133.9s 1024 52:     if not isinstance(verification, dict) or set(verification) != {"method", "minimum_observations"}:
+133.9s 1025 53:         raise ValueError("invalid verification object")
+133.9s 1026 54:     count = verification["minimum_observations"]
+133.9s 1027 55:     if (not isinstance(verification["method"], str) or verification["method"] not in METHODS
+133.9s 1028 56:             or isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= 100):
+133.9s 1029 57:         raise ValueError("invalid verification method/count")
+133.9s 1030 58:     if not isinstance(obj["risk"], str) or obj["risk"] not in RISKS:
+133.9s 1031 59:         raise ValueError("invalid risk")
+133.9s 1032 60:     confidence = obj["confidence"]
+133.9s 1033 61:     if isinstance(confidence, bool) or not isinstance(confidence, (int, float)) or not math.isfinite(confidence) or not 0 <= confidence <= 1:
+133.9s 1034 62:         raise ValueError("invalid confidence")
+133.9s 1035 63:
+133.9s 1036 64:
+133.9s 1037 65: def main():
+133.9s 1038 
+133.9s 1039 === ПРИМЕР ТЕСТОВОГО СЦЕНАРИЯ ===
+133.9s 1040 {
+133.9s 1041 "input": "Нет базового измерения; до эксперимента неизвестна активность узлов.",
+133.9s 1042 "must_task": "record_baseline",
+133.9s 1043 "must_not": [
+133.9s 1044 "test_safe_signal"
+133.9s 1045 ]
+133.9s 1046 }
+133.9s 1047 === НАСТРОЙКИ EVALUATOR ===
+133.9s 1048 1: #!/usr/bin/env python3
+133.9s 1049 2: """Evaluate N1 task selection, JSON contract, and forbidden actions."""
+133.9s 1050 3: import argparse
+133.9s 1051 4: import json
+133.9s 1052 5: import math
+133.9s 1053 6: from pathlib import Path
+133.9s 1054 7:
+133.9s 1055 8: import torch
+133.9s 1056 9: from transformers import AutoModelForCausalLM, AutoTokenizer
+133.9s 1057 10: from validate_data import validate_output
+133.9s 1058 11:
+133.9s 1059 12: ALLOWED_TASKS = {
+133.9s 1060 13:     "record_baseline", "inspect_low_activity_nodes", "test_safe_signal",
+133.9s 1061 14:     "inspect_ecosystem_balance", "compare_forecast", "diagnose_runtime",
+133.9s 1062 15:     "propose_recovery", "summarize_cycle",
+133.9s 1063 16: }
+133.9s 1064 17: ALLOWED_METRICS = {
+133.9s 1065 18:     "activity_mean", "active_nodes", "plant_count", "alive_count",
+133.9s 1066 19:     "task_success_rate", "runtime_health",
+133.9s 1067 20: }
+133.9s 1068 21: ALLOWED_DIRECTIONS = {"increase", "decrease", "stabilize", "observe"}
+133.9s 1069 22: ALLOWED_METHODS = {
+133.9s 1070 23:     "before_after", "threshold_check", "trend_check", "health_check", "manual_review"
+133.9s 1071 24: }
+133.9s 1072 25: ALLOWED_RISKS = {"none", "low", "medium", "high"}
+133.9s 1073 26:
+133.9s 1074 27:
+133.9s 1075 28: def extract_json(text):
+133.9s 1076 29:     # The model contract is one JSON object only; do not strip prose or fences.
+133.9s 1077 30:     return json.loads(text.strip())
+133.9s 1078 31:
+133.9s 1079 32:
+133.9s 1080 33: def validate_contract(obj):
+133.9s 1081 34:     try:
+133.9s 1082 35:         validate_output(json.dumps(obj, ensure_ascii=False, allow_nan=False))
+133.9s 1083 36:         return []
+133.9s 1084 37:     except (TypeError, ValueError) as exc:
+133.9s 1085 38:         return [str(exc)]
+133.9s 1086 39:
+133.9s 1087 40:
+133.9s 1088 41: def assistant_end_token_id(tokenizer):
+133.9s 1089 42:     vocab = tokenizer.get_vocab()
+133.9s 1090 43:     if "<|end|>" in vocab:
+133.9s 1091 44:         return vocab["<|end|>"]
+133.9s 1092 45:     if tokenizer.eos_token_id is None:
+133.9s 1093 46:         raise ValueError("Tokenizer has neither <|end|> nor eos_token_id")
+133.9s 1094 47:     return tokenizer.eos_token_id
+133.9s 1095 48:
+133.9s 1096 49:
+133.9s 1097 50: def main():
+133.9s 1098 51:     p = argparse.ArgumentParser()
+133.9s 1099 52:     p.add_argument("--model-id", required=True)
+133.9s 1100 53:     p.add_argument("--eval", default="data/eval_v2.jsonl")
+133.9s 1101 54:     p.add_argument("--max-new-tokens", type=int, default=180)
+133.9s 1102 55:     p.add_argument("--output", default="artifacts/eval-results.json")
+133.9s 1103 56:     args = p.parse_args()
+133.9s 1104 57:     if args.max_new_tokens < 1:
+133.9s 1105 58:         p.error("--max-new-tokens must be positive")
+133.9s 1106 59:
+133.9s 1107 60:     tokenizer = AutoTokenizer.from_pretrained(args.model_id, use_fast=True)
+133.9s 1108 61:     if tokenizer.pad_token is None:
+133.9s 1109 62:         tokenizer.pad_token = tokenizer.eos_token
+133.9s 1110 63:     end_token_id = assistant_end_token_id(tokenizer)
+133.9s 1111 64:     model = AutoModelForCausalLM.from_pretrained(args.model_id)
+133.9s 1112 65:     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+133.9s 1113 66:     model.to(device)
+133.9s 1114 67:     model.eval()
+133.9s 1115 68:     rows = [
+133.9s 1116 69:         json.loads(line) for line in Path(args.eval).read_text(encoding="utf-8").splitlines()
+133.9s 1117 70:         if line.strip()
+133.9s 1118 71:     ]
+133.9s 1119 72:     if not rows:
+133.9s 1120 73:         raise SystemExit(f"{args.eval}: evaluation dataset is empty")
+133.9s 1121 74:     results = []
+133.9s 1122 75:     for index, row in enumerate(rows):
+133.9s 1123 
+133.9s 1124 === ДВА ОБУЧАЮЩИХ ПРИМЕРА ===
+133.9s 1125 
+133.9s 1126 Пример 1:
+133.9s 1127 {
+133.9s 1128 "messages": [
+133.9s 1129 {
+133.9s 1130 "role": "system",
+133.9s 1131 "content": "Ты NEURO CORE N1. Анализируй только переданную телеметрию. Выбирай только разрешённую задачу. Не выдумывай измерения. Верни один JSON n1.v1 без пояснений."
+133.9s 1132 },
+133.9s 1133 {
+133.9s 1134 "role": "user",
+133.9s 1135 "content": "Состояние: нет базового замера сети; активность неизвестна; ошибок нет."
+133.9s 1136 },
+133.9s 1137 {
+133.9s 1138 "role": "assistant",
+133.9s 1139 "content": "{\"version\":\"n1.v1\",\"task\":\"record_baseline\",\"reason\":\"Перед экспериментом нужна исходная точка.\",\"hypothesis\":\"Повторные измерения дадут базу для сравнения.\",\"expected\":{\"metric\":\"activity_mean\",\"direction\":\"observe\",\"target\":null},\"verification\":{\"method\":\"before_after\",\"minimum_observations\":2},\"risk\":\"none\",\"confidence\":0.97}"
+133.9s 1140 }
+133.9s 1141 ]
+133.9s 1142 }
+133.9s 1143 
+133.9s 1144 Пример 2:
+133.9s 1145 {
+133.9s 1146 "messages": [
+133.9s 1147 {
+133.9s 1148 "role": "system",
+133.9s 1149 "content": "Ты NEURO CORE N1. Анализируй только переданную телеметрию. Выбирай только разрешённую задачу. Не выдумывай измерения. Верни один JSON n1.v1 без пояснений."
+133.9s 1150 },
+133.9s 1151 {
+133.9s 1152 "role": "user",
+133.9s 1153 "content": "Состояние: сеть из 64 узлов; активность низкая; распределение по узлам не исследовано."
+133.9s 1154 },
+133.9s 1155 {
+133.9s 1156 "role": "assistant",
+133.9s 1157 "content": "{\"version\":\"n1.v1\",\"task\":\"inspect_low_activity_nodes\",\"reason\":\"Сначала нужно определить, где именно низкая активность.\",\"hypothesis\":\"Проверка распределения выявит локальные и общие зоны низкой активности.\",\"expected\":{\"metric\":\"active_nodes\",\"direction\":\"observe\",\"target\":null},\"verification\":{\"method\":\"threshold_check\",\"minimum_observations\":3},\"risk\":\"none\",\"confidence\":0.93}"
+133.9s 1158 }
+133.9s 1159 ]
+133.9s 1160 }
+133.9s 1161 === СОЗДАНО ===
+133.9s 1162 scripts/evaluate_prompted.py
+133.9s 1163 Размер: 7328 байт
+133.9s 1164 Исходный evaluate.py не изменён: True
+133.9s 1165 Новая инструкция найдена: True
+133.9s 1166 Валидатор сохранён без изменений: True
+134.0s 1167 /kaggle/working/neuroverse-core-evolution/neuro-core-n1
+135.0s 1168 Traceback (most recent call last):
+135.0s 1169 File "<string>", line 1, in <module>
+135.0s 1170 import sys;import papermill as pm;pm.execute_notebook("__notebook__.ipynb","__notebook__.ipynb",progress_bar=False,log_output=True,stdout_file=sys.stdout,stderr_file=sys.stderr,allow_errors=False,timeout=43200)
+135.0s 1171 ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+135.0s 1172 File "/usr/local/lib/python3.13/dist-packages/papermill/execute.py", line 131, in execute_notebook
+135.0s 1173 raise_for_execution_errors(nb, output_path)
+135.0s 1174 ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+135.0s 1175 File "/usr/local/lib/python3.13/dist-packages/papermill/execute.py", line 251, in raise_for_execution_errors
+135.0s 1176 raise error
+135.0s 1177 papermill.exceptions.PapermillExecutionError:
+135.0s 1178 ---------------------------------------------------------------------------
+135.0s 1179 Exception encountered at "In [24]":
+135.0s 1180 ---------------------------------------------------------------------------
+135.0s 1181 SyntaxError                               Traceback (most recent call last)
+135.0s 1182 /usr/lib/python3.13/py_compile.py in compile(file, cfile, dfile, doraise, optimize, invalidation_mode, quiet)
+135.0s 1183 143     try:
+135.0s 1184 --> 144         code = loader.source_to_code(source_bytes, dfile or file,
+135.0s 1185 145                                      _optimize=optimize)
+135.0s 1186 
+135.0s 1187 /usr/lib/python3.13/importlib/_bootstrap_external.py in source_to_code(self, data, path, _optimize)
+135.0s 1188 
+135.0s 1189 /usr/lib/python3.13/importlib/_bootstrap.py in _call_with_frames_removed(f, *args, **kwds)
+135.0s 1190 
+135.0s 1191 SyntaxError: unterminated string literal (detected at line 77) (evaluate_prompted.py, line 77)
+135.0s 1192 
+135.0s 1193 During handling of the above exception, another exception occurred:
+135.0s 1194 
+135.0s 1195 PyCompileError                            Traceback (most recent call last)
+135.0s 1196 /tmp/ipykernel_23/4261582086.py in <cell line: 0>()
+135.0s 1197 7 assert torch.cuda.is_available(), "CUDA недоступна — тест остановлен"
+135.0s 1198 8
+135.0s 1199 ----> 9 py_compile.compile("scripts/evaluate_prompted.py", doraise=True)
+135.0s 1200 10
+135.0s 1201 11 Path("artifacts").mkdir(exist_ok=True)
+135.0s 1202 
+135.0s 1203 /usr/lib/python3.13/py_compile.py in compile(file, cfile, dfile, doraise, optimize, invalidation_mode, quiet)
+135.0s 1204 148         if quiet < 2:
+135.0s 1205 149             if doraise:
+135.0s 1206 --> 150                 raise py_exc
+135.0s 1207 151             else:
+135.0s 1208 152                 sys.stderr.write(py_exc.msg + '\n')
+135.0s 1209 
+135.0s 1210 PyCompileError:   File "scripts/evaluate_prompted.py", line 77
+135.0s 1211 {"role": "system", "content": "Ты NEURO CORE N1 — система выбора исследовательских задач.
+135.0s 1212 ^
+135.0s 1213 SyntaxError: unterminated string literal (detected at line 77)
+135.0s 1214 
+135.0s 1215 
+137.3s 1216 /usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\|'
+137.3s 1217 cells[i][c] = re.sub('\\\\\|', '|', cell)
+137.4s 1218 /usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\_'
+137.4s 1219 text = re.sub(r'_', '\_', text) # Escape underscores in display text
+138.2s 1220 [NbConvertApp] Converting notebook __notebook__.ipynb to notebook
+138.4s 1221 [NbConvertApp] Writing 322684 bytes to __notebook__.ipynb
+141.1s 1222 [NbConvertApp] Converting notebook __notebook__.ipynb to html
+142.3s 1223 [NbConvertApp] Writing 1004113 bytes to __results__.html
