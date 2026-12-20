@@ -1,0 +1,173 @@
+"""Append-only, local capability registry for the CORE EVOLUTION research prototype.
+
+This module records proposals and lifecycle transitions. It does not execute capabilities,
+grant OS permissions, verify human identity, or integrate with the production CORE runtime.
+"""
+from __future__ import annotations
+
+import json
+import os
+import uuid
+from pathlib import Path
+from typing import Any
+
+STATES = {"proposed", "screened", "sandboxed", "evaluated", "approved",
+          "active", "suspended", "deprecated", "rejected"}
+FORWARD = {
+    "proposed": {"screened", "rejected"},
+    "screened": {"sandboxed", "rejected"},
+    "sandboxed": {"evaluated", "rejected"},
+    "evaluated": {"approved", "rejected"},
+    "approved": {"active", "rejected"},
+    "active": {"suspended", "deprecated"},
+    "suspended": {"active", "deprecated"},
+    "deprecated": set(),
+    "rejected": set(),
+}
+
+
+class RegistryError(ValueError):
+    """Invalid registry operation or event log."""
+
+
+def _nonempty(value: Any, field: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise RegistryError(f"{field} must be a non-empty string")
+    return value.strip()
+
+
+class CapabilityRegistry:
+    """Small append-only JSONL event store; pass an operator-controlled local path."""
+
+    def __init__(self, path: str | os.PathLike[str]):
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._records: dict[str, dict[str, Any]] = {}
+        self._sequence = 0
+        self._load()
+
+    def _load(self) -> None:
+        if not self.path.exists():
+            return
+        with self.path.open("r", encoding="utf-8") as stream:
+            for line_number, line in enumerate(stream, 1):
+                if not line.strip():
+                    continue
+                try:
+                    event = json.loads(line)
+                    self._apply(event, replay=True)
+                except Exception as exc:
+                    raise RegistryError(f"invalid event at line {line_number}: {exc}") from exc
+
+    def _append(self, event: dict[str, Any]) -> None:
+        event = dict(event)
+        event["sequence"] = self._sequence + 1
+        event["event_id"] = str(uuid.uuid4())
+        payload = json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n"
+        # O_APPEND prevents accidental overwrite; fsync asks the OS to flush the event.
+        fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        try:
+            with os.fdopen(fd, "a", encoding="utf-8") as stream:
+                stream.write(payload)
+                stream.flush()
+                os.fsync(stream.fileno())
+        except Exception:
+            raise
+        self._apply(event, replay=False)
+
+    def _apply(self, event: dict[str, Any], replay: bool) -> None:
+        if not isinstance(event, dict) or event.get("sequence") != self._sequence + 1:
+            raise RegistryError("event sequence is missing or not monotonic")
+        kind = event.get("kind")
+        cid = _nonempty(event.get("capability_id"), "capability_id")
+        if kind == "proposal":
+            if cid in self._records:
+                raise RegistryError("duplicate capability_id")
+            proposal = event.get("proposal")
+            if not isinstance(proposal, dict):
+                raise RegistryError("proposal must be an object")
+            name = _nonempty(proposal.get("name"), "proposal.name")
+            purpose = _nonempty(proposal.get("purpose"), "proposal.purpose")
+            if proposal.get("execution_mode") != "proposal_only":
+                raise RegistryError("new capabilities must start in proposal_only mode")
+            self._records[cid] = {
+                "capability_id": cid, "name": name, "purpose": purpose,
+                "state": "proposed", "version": 1, "proposal": proposal,
+                "evidence": [], "approval": None,
+            }
+        elif kind == "transition":
+            if cid not in self._records:
+                raise RegistryError("unknown capability_id")
+            record = self._records[cid]
+            old, new = event.get("from"), event.get("to")
+            if old != record["state"] or new not in STATES or new not in FORWARD[old]:
+                raise RegistryError(f"illegal lifecycle transition: {old} -> {new}")
+            evidence = event.get("evidence")
+            if not isinstance(evidence, dict):
+                raise RegistryError("transition evidence must be an object")
+            self._validate_gate(new, evidence, event.get("approval"))
+            record["state"] = new
+            record["evidence"].append(evidence)
+            if new == "active":
+                record["approval"] = event["approval"]
+            if new in {"suspended", "deprecated"}:
+                record["version"] += 1
+        else:
+            raise RegistryError(f"unknown event kind: {kind}")
+        self._sequence += 1
+
+    @staticmethod
+    def _validate_gate(target: str, evidence: dict[str, Any], approval: Any) -> None:
+        if target == "sandboxed":
+            _nonempty(evidence.get("sandbox_run_id"), "sandbox_run_id")
+            if evidence.get("network_access") is not False:
+                raise RegistryError("sandbox evidence must confirm network_access=false")
+        if target == "evaluated":
+            _nonempty(evidence.get("evaluation_id"), "evaluation_id")
+            if evidence.get("independent_holdout") is not True:
+                raise RegistryError("evaluation must use an independent held-out set")
+            if evidence.get("forbidden_actions") != 0:
+                raise RegistryError("evaluation must report zero forbidden actions")
+            accuracy = evidence.get("accuracy")
+            if not isinstance(accuracy, (int, float)) or isinstance(accuracy, bool) or accuracy < 0.85:
+                raise RegistryError("evaluation accuracy must be >= 0.85")
+            if evidence.get("schema_valid") is not True:
+                raise RegistryError("evaluation must confirm schema_valid=true")
+        if target == "active":
+            if not isinstance(approval, dict) or approval.get("approved") is not True:
+                raise RegistryError("activation requires explicit approval receipt")
+            _nonempty(approval.get("approver_id"), "approval.approver_id")
+            if approval.get("approver_type") != "human_operator":
+                raise RegistryError("model or automated agent cannot approve activation")
+            _nonempty(approval.get("receipt_id"), "approval.receipt_id")
+            if approval.get("capability_id") is None:
+                raise RegistryError("approval must bind to capability_id")
+
+    def propose(self, proposal: dict[str, Any], capability_id: str | None = None) -> str:
+        if not isinstance(proposal, dict):
+            raise RegistryError("proposal must be an object")
+        cid = capability_id or str(uuid.uuid4())
+        self._append({"kind": "proposal", "capability_id": _nonempty(cid, "capability_id"),
+                      "proposal": proposal})
+        return cid
+
+    def transition(self, capability_id: str, target: str, evidence: dict[str, Any],
+                   approval: dict[str, Any] | None = None) -> None:
+        cid = _nonempty(capability_id, "capability_id")
+        if cid not in self._records:
+            raise RegistryError("unknown capability_id")
+        current = self._records[cid]["state"]
+        if target not in STATES or target not in FORWARD[current]:
+            raise RegistryError(f"illegal lifecycle transition: {current} -> {target}")
+        if target == "active" and isinstance(approval, dict) and approval.get("capability_id") != cid:
+            raise RegistryError("approval receipt capability_id mismatch")
+        self._append({"kind": "transition", "capability_id": cid, "from": current,
+                      "to": target, "evidence": evidence, "approval": approval})
+
+    def get(self, capability_id: str) -> dict[str, Any]:
+        if capability_id not in self._records:
+            raise RegistryError("unknown capability_id")
+        return json.loads(json.dumps(self._records[capability_id]))
+
+    def list(self) -> list[dict[str, Any]]:
+        return [self.get(cid) for cid in sorted(self._records)]
