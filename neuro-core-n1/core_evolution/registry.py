@@ -72,7 +72,7 @@ class CapabilityRegistry:
             self._apply(event, replay=False)
         finally:
             self._records, self._sequence = previous_records, previous_sequence
-        payload = json.dumps(event, ensure_ascii=False, sort_keys=True) + "\\n"
+        payload = json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n"
         # O_APPEND prevents accidental overwrite; fsync asks the OS to flush the event.
         fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
         try:
