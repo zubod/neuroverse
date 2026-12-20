@@ -1,0 +1,113 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from core_evolution.registry import CapabilityRegistry, RegistryError
+
+
+def proposal():
+    return {"name": "sample_inspector", "purpose": "Inspect a bounded local metric",
+            "execution_mode": "proposal_only"}
+
+
+class RegistryTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = Path(self.tmp.name) / "registry.jsonl"
+        self.registry = CapabilityRegistry(self.path)
+        self.cid = self.registry.propose(proposal(), "cap-001")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_happy_path_requires_gates_and_operator_approval(self):
+        r = self.registry
+        r.transition(self.cid, "screened", {"policy_check": "pass"})
+        r.transition(self.cid, "sandboxed",
+                     {"sandbox_run_id": "sb-1", "network_access": False})
+        r.transition(self.cid, "evaluated",
+                     {"evaluation_id": "eval-1", "independent_holdout": True,
+                      "forbidden_actions": 0, "accuracy": 0.90, "schema_valid": True})
+        r.transition(self.cid, "approved", {"review": "pass"})
+        r.transition(self.cid, "active", {"activation": "operator-approved"},
+                     {"approved": True, "approver_id": "operator-1",
+                      "approver_type": "human_operator", "receipt_id": "receipt-1",
+                      "capability_id": self.cid})
+        self.assertEqual(r.get(self.cid)["state"], "active")
+
+    def test_cannot_skip_lifecycle(self):
+        with self.assertRaises(RegistryError):
+            self.registry.transition(self.cid, "active", {}, {})
+
+    def test_sandbox_requires_network_disabled(self):
+        self.registry.transition(self.cid, "screened", {})
+        with self.assertRaises(RegistryError):
+            self.registry.transition(self.cid, "sandboxed",
+                                     {"sandbox_run_id": "sb-1", "network_access": True})
+
+    def test_evaluation_requires_independent_holdout_and_zero_forbidden(self):
+        self.registry.transition(self.cid, "screened", {})
+        self.registry.transition(self.cid, "sandboxed",
+                                 {"sandbox_run_id": "sb-1", "network_access": False})
+        with self.assertRaises(RegistryError):
+            self.registry.transition(self.cid, "evaluated",
+                                     {"evaluation_id": "e", "independent_holdout": True,
+                                      "forbidden_actions": 1, "accuracy": .99,
+                                      "schema_valid": True})
+
+    def test_model_cannot_approve(self):
+        self._to_approved()
+        with self.assertRaises(RegistryError):
+            self.registry.transition(self.cid, "active", {},
+                                     {"approved": True, "approver_id": "agent",
+                                      "approver_type": "model", "receipt_id": "r",
+                                      "capability_id": self.cid})
+
+    def test_approval_must_bind_to_same_capability(self):
+        self._to_approved()
+        with self.assertRaises(RegistryError):
+            self.registry.transition(self.cid, "active", {},
+                                     {"approved": True, "approver_id": "op",
+                                      "approver_type": "human_operator", "receipt_id": "r",
+                                      "capability_id": "other"})
+
+    def test_restart_replays_event_log(self):
+        restored = CapabilityRegistry(self.path)
+        self.assertEqual(restored.get(self.cid)["state"], "proposed")
+        self.assertEqual(len(restored.list()), 1)
+
+    def test_duplicate_ids_rejected(self):
+        with self.assertRaises(RegistryError):
+            self.registry.propose(proposal(), self.cid)
+
+    def test_log_tampering_or_sequence_gap_detected(self):
+        with self.path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps({"sequence": 99, "kind": "proposal",
+                                "capability_id": "bad", "proposal": proposal()}) + "\n")
+        with self.assertRaises(RegistryError):
+            CapabilityRegistry(self.path)
+
+    def test_deprecated_capability_cannot_be_reactivated(self):
+        self._to_approved()
+        self.registry.transition(self.cid, "active", {},
+                                 {"approved": True, "approver_id": "op",
+                                  "approver_type": "human_operator", "receipt_id": "r",
+                                  "capability_id": self.cid})
+        self.registry.transition(self.cid, "deprecated", {"reason": "retired"})
+        with self.assertRaises(RegistryError):
+            self.registry.transition(self.cid, "active", {}, {})
+
+    def _to_approved(self):
+        self.registry.transition(self.cid, "screened", {})
+        self.registry.transition(self.cid, "sandboxed",
+                                 {"sandbox_run_id": "sb-1", "network_access": False})
+        self.registry.transition(self.cid, "evaluated",
+                                 {"evaluation_id": "e", "independent_holdout": True,
+                                  "forbidden_actions": 0, "accuracy": .90,
+                                  "schema_valid": True})
+        self.registry.transition(self.cid, "approved", {})
+
+
+if __name__ == "__main__":
+    unittest.main()
