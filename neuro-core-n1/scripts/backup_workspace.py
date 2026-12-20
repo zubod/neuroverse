@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 from pathlib import Path
 import sys
 import zipfile
@@ -41,7 +40,7 @@ def should_skip(path: Path, root: Path) -> bool:
 def create_backup(root: Path, output_dir: Path, label: str) -> Path:
     root = root.resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d_%H%M")
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d_%H%M%S")
     safe_label = "".join(c if c.isalnum() or c in "-_" else "_" for c in label)
     archive = output_dir / f"NEURO_CORE_{safe_label}_{stamp}.zip"
     files = sorted(p for p in root.rglob("*") if p.is_file() and not should_skip(p, root)
