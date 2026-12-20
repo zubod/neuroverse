@@ -5,6 +5,7 @@ grant OS permissions, verify human identity, or integrate with the production CO
 """
 from __future__ import annotations
 
+import copy
 import json
 import os
 import uuid
@@ -63,7 +64,15 @@ class CapabilityRegistry:
         event = dict(event)
         event["sequence"] = self._sequence + 1
         event["event_id"] = str(uuid.uuid4())
-        payload = json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n"
+        # Validate against a disposable state copy before touching the durable log.
+        # This prevents a rejected operation from poisoning future replay.
+        previous_records, previous_sequence = self._records, self._sequence
+        self._records = copy.deepcopy(previous_records)
+        try:
+            self._apply(event, replay=False)
+        finally:
+            self._records, self._sequence = previous_records, previous_sequence
+        payload = json.dumps(event, ensure_ascii=False, sort_keys=True) + "\\n"
         # O_APPEND prevents accidental overwrite; fsync asks the OS to flush the event.
         fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
         try:
