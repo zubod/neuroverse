@@ -44,6 +44,10 @@ def request(url: str, method: str = "GET", data: bytes | None = None,
             return response.status, dict(response.headers), response.read()
     except urllib.error.HTTPError as exc:
         body = exc.read()
+        # 308 Resume Incomplete is the normal response for non-final
+        # chunks in a Google Drive resumable upload.
+        if exc.code == 308:
+            return exc.code, dict(exc.headers), body
         raise RuntimeError(f"Google Drive HTTP {exc.code}: {body[:1000].decode('utf-8', 'replace')}") from exc
 
 
