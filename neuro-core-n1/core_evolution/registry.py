@@ -6,6 +6,7 @@ grant OS permissions, verify human identity, or integrate with the production CO
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import os
 import uuid
@@ -45,7 +46,14 @@ class CapabilityRegistry:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._records: dict[str, dict[str, Any]] = {}
         self._sequence = 0
+        self._last_hash = "0" * 64
         self._load()
+
+    @staticmethod
+    def _event_hash(event: dict[str, Any]) -> str:
+        payload = {key: value for key, value in event.items() if key != "event_hash"}
+        canonical = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
     def _load(self) -> None:
         if not self.path.exists():
@@ -64,14 +72,19 @@ class CapabilityRegistry:
         event = dict(event)
         event["sequence"] = self._sequence + 1
         event["event_id"] = str(uuid.uuid4())
-        # Validate against a disposable state copy before touching the durable log.
-        # This prevents a rejected operation from poisoning future replay.
-        previous_records, previous_sequence = self._records, self._sequence
+        event["previous_hash"] = self._last_hash
+        event["event_hash"] = self._event_hash(event)
+        # Validate against disposable state before touching the durable log.
+        previous_records, previous_sequence, previous_hash = (
+            self._records, self._sequence, self._last_hash
+        )
         self._records = copy.deepcopy(previous_records)
         try:
             self._apply(event, replay=False)
         finally:
-            self._records, self._sequence = previous_records, previous_sequence
+            self._records, self._sequence, self._last_hash = (
+                previous_records, previous_sequence, previous_hash
+            )
         payload = json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n"
         # O_APPEND prevents accidental overwrite; fsync asks the OS to flush the event.
         fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
@@ -87,6 +100,11 @@ class CapabilityRegistry:
     def _apply(self, event: dict[str, Any], replay: bool) -> None:
         if not isinstance(event, dict) or event.get("sequence") != self._sequence + 1:
             raise RegistryError("event sequence is missing or not monotonic")
+        if event.get("previous_hash") != self._last_hash:
+            raise RegistryError("event hash chain predecessor mismatch")
+        if event.get("event_hash") != self._event_hash(event):
+            raise RegistryError("event hash mismatch; log content was altered")
+        _nonempty(event.get("event_id"), "event_id")
         kind = event.get("kind")
         cid = _nonempty(event.get("capability_id"), "capability_id")
         if kind == "proposal":
@@ -124,6 +142,7 @@ class CapabilityRegistry:
         else:
             raise RegistryError(f"unknown event kind: {kind}")
         self._sequence += 1
+        self._last_hash = event["event_hash"]
 
     @staticmethod
     def _validate_gate(target: str, evidence: dict[str, Any], approval: Any, capability_id: str) -> None:
