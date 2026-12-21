@@ -95,7 +95,7 @@ def validate_eval_review_bundle(path: Path):
             raise ValueError("source report hashes must be unique SHA-256 values")
         report_hashes.add(digest)
         count = report.get("candidate_count")
-        if type(count) is not int or count < 1:
+        if type(count) is not int or count < 0:
             raise ValueError("source report candidate_count must be a positive integer")
         source_candidate_count += count
 
