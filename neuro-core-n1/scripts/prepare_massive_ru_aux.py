@@ -184,7 +184,7 @@ def prepare(inputs, min_judges=2):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", action="append", required=True, help="Input JSONL or Parquet file; repeat per split")
+    parser.add_argument("--input", action="append", required=True, help="Original source JSONL file; repeat per locale/split file")
     parser.add_argument("--output-dir", required=True)
     parser.add_argument("--min-judges", type=int, default=2)
     args = parser.parse_args()
