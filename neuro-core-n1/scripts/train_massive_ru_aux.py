@@ -27,8 +27,8 @@ from transformers import (
 
 MODEL_ID = "cointegrated/rubert-tiny2"
 MODEL_REVISION = "e8ed3b0c8bbf4fb6984c3de043bf7d2f4e5969ae"
-DATASET_ID = "AmazonScience/massive"
-DATASET_REVISION = "6d9e43756289aa637fe5927c51a9e4329528deec"
+DATASET_ID = "Amazon MASSIVE"
+DATASET_REVISION = "1.1"
 
 
 def _sha256(path):
