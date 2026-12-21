@@ -96,6 +96,27 @@ class RegistryTests(unittest.TestCase):
         with self.assertRaises(RegistryError):
             self.registry.propose(proposal(), self.cid)
 
+    def test_log_content_tampering_detected_even_when_sequence_is_unchanged(self):
+        events = [json.loads(line) for line in self.path.read_text(encoding="utf-8").splitlines()]
+        events[0]["proposal"]["purpose"] = "silently altered purpose"
+        self.path.write_text(
+            "".join(json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n" for event in events),
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(RegistryError, "hash mismatch"):
+            CapabilityRegistry(self.path)
+
+    def test_log_reordering_breaks_hash_chain(self):
+        self._to_approved()
+        events = [json.loads(line) for line in self.path.read_text(encoding="utf-8").splitlines()]
+        events[0], events[1] = events[1], events[0]
+        self.path.write_text(
+            "".join(json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n" for event in events),
+            encoding="utf-8",
+        )
+        with self.assertRaises(RegistryError):
+            CapabilityRegistry(self.path)
+
     def test_log_tampering_or_sequence_gap_detected(self):
         with self.path.open("a", encoding="utf-8") as f:
             f.write(json.dumps({"sequence": 99, "kind": "proposal",
