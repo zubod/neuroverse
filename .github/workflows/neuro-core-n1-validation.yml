@@ -89,6 +89,12 @@ jobs:
           assert counts == {"record_baseline": 8, "inspect_low_activity_nodes": 8, "test_safe_signal": 7, "inspect_ecosystem_balance": 7, "compare_forecast": 7, "diagnose_runtime": 7, "propose_recovery": 7, "summarize_cycle": 7}, counts
           print({"rows": len(rows), "unique_prompts": len(set(prompts)), "class_counts": dict(counts), "training_eligible": False})
           PY
+      - name: Validate fresh v3 training and independent holdout candidates
+        working-directory: neuro-core-n1
+        run: |
+          python scripts/validate_data.py data/recreated_candidates/train_recreated_pending_v3.jsonl --kind train
+          python scripts/validate_data.py data/recreated_candidates/eval_recreated_pending_v2.jsonl --kind eval
+          python scripts/audit_fresh_candidate_datasets.py
       - name: Validate CORE EVOLUTION proposal fixture
         working-directory: neuro-core-n1
         run: python scripts/validate_evolution_proposal.py examples/sample_evolution_proposal.json
