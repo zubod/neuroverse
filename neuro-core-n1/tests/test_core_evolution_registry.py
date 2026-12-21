@@ -72,6 +72,20 @@ class RegistryTests(unittest.TestCase):
                                       "approver_type": "human_operator", "receipt_id": "r",
                                       "capability_id": "other"})
 
+    def test_replay_rejects_approval_receipt_bound_to_another_capability(self):
+        self._to_approved()
+        self.registry.transition(self.cid, "active", {},
+                                 {"approved": True, "approver_id": "op",
+                                  "approver_type": "human_operator", "receipt_id": "r",
+                                  "capability_id": self.cid})
+        events = [json.loads(line) for line in self.path.read_text(encoding="utf-8").splitlines()]
+        events[-1]["approval"]["capability_id"] = "different-capability"
+        self.path.write_text(
+            "".join(json.dumps(event, ensure_ascii=False, sort_keys=True) + "\\n" for event in events),
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(RegistryError, "exact capability_id"):
+            CapabilityRegistry(self.path)
     def test_restart_replays_event_log(self):
         restored = CapabilityRegistry(self.path)
         self.assertEqual(restored.get(self.cid)["state"], "proposed")
