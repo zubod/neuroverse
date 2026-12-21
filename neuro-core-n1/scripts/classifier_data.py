@@ -84,7 +84,7 @@ def reject_unreviewed_training_row(row, allow_legacy=False):
             for field in ("candidate_id", "source_group_id", "source_trace_id"):
                 if not isinstance(row.get(field), str) or not SHA256_RE.fullmatch(row[field]):
                     raise ValueError(f"observed telemetry row requires SHA-256 {field}")
-            if not re.search(r"sha256:" + SHA256_RE.pattern[1:-1], row_source_reference):
+            if not re.search(r"sha256:[0-9a-f]{64}(?![0-9a-f])", row_source_reference):
                 raise ValueError("observed telemetry source_reference must bind to a report SHA-256")
             if type(row.get("cycle")) is not int or row["cycle"] < 0:
                 raise ValueError("observed telemetry row requires a non-negative integer cycle")
