@@ -110,6 +110,12 @@ class SFTEvalDataTests(unittest.TestCase):
         self.assertFalse(reviewed)
         self.assertEqual(len(rows), 1)
 
+    def test_reviewed_but_synthetic_row_is_only_smoke_and_has_no_claimable_group(self):
+        row = make_eval_row(synthetic=True)
+        rows, reviewed = load_eval_rows(self.write_rows([row]), allow_unreviewed_smoke=True)
+        self.assertFalse(reviewed)
+        self.assertIsNone(rows[0]["source_group_id"])
+
     def test_must_not_must_cover_exactly_other_seven_tasks(self):
         row = make_eval_row(must_not=["test_safe_signal"])
         with self.assertRaisesRegex(ValueError, "exactly the other seven"):
