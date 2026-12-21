@@ -1,9 +1,12 @@
 """Strict evaluation-input validation for N1 causal-LM generation."""
 import json
+import re
 from datetime import datetime
 from pathlib import Path
 
 from validate_data import TASKS
+
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
 def _valid_timestamp(value):
@@ -19,6 +22,8 @@ def _valid_timestamp(value):
 def load_eval_rows(path, allow_unreviewed_smoke=False):
     rows = []
     seen = set()
+    seen_candidate_ids = set()
+    seen_trace_ids = set()
     review_eligible = True
     for line_no, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
         if not line.strip():
@@ -70,6 +75,10 @@ def load_eval_rows(path, allow_unreviewed_smoke=False):
                 raise ValueError(f"{path}:{line_no}: invalid review source_type")
             if not _valid_timestamp(review["reviewed_at"]):
                 raise ValueError(f"{path}:{line_no}: reviewed_at must be timezone-aware ISO-8601")
+            if len(review["rationale"].strip()) < 30:
+                raise ValueError(f"{path}:{line_no}: review rationale must contain at least 30 characters")
+            if "@" in review["reviewer"] or len(review["reviewer"].strip()) < 2:
+                raise ValueError(f"{path}:{line_no}: reviewer must be a non-identifying pseudonym")
             row_source_type = row.get("source_type")
             row_source_reference = row.get("source_reference")
             if row_source_type != review["source_type"]:
@@ -79,6 +88,26 @@ def load_eval_rows(path, allow_unreviewed_smoke=False):
             source_group_id = row.get("source_group_id") or row_source_reference
             if not isinstance(source_group_id, str) or not source_group_id.strip():
                 raise ValueError(f"{path}:{line_no}: reviewed row requires source_group_id")
+            if row_source_type == "observed_telemetry":
+                if not SHA256_RE.fullmatch(source_group_id):
+                    raise ValueError(f"{path}:{line_no}: observed telemetry source_group_id must be SHA-256")
+                if not re.search(r"sha256:[0-9a-f]{64}(?![0-9a-f])", row_source_reference):
+                    raise ValueError(f"{path}:{line_no}: observed telemetry source_reference must bind to report SHA-256")
+                for field in ("candidate_id", "source_trace_id"):
+                    value = row.get(field)
+                    if not isinstance(value, str) or not SHA256_RE.fullmatch(value):
+                        raise ValueError(f"{path}:{line_no}: observed telemetry requires SHA-256 {field}")
+                if type(row.get("cycle")) is not int or row["cycle"] < 0:
+                    raise ValueError(f"{path}:{line_no}: observed telemetry requires a non-negative cycle")
+                if not user_input.startswith("Телеметрия NEURO CORE:\n"):
+                    raise ValueError(f"{path}:{line_no}: observed telemetry input must be a pre-decision telemetry snapshot")
+                if row["candidate_id"] in seen_candidate_ids:
+                    raise ValueError(f"{path}:{line_no}: duplicate evaluation candidate_id")
+                trace_key = (source_group_id, row["source_trace_id"])
+                if trace_key in seen_trace_ids:
+                    raise ValueError(f"{path}:{line_no}: duplicate evaluation trace in source group")
+                seen_candidate_ids.add(row["candidate_id"])
+                seen_trace_ids.add(trace_key)
         if status != "reviewed":
             source_group_id = row.get("source_group_id")
             if source_group_id is not None and (not isinstance(source_group_id, str) or not source_group_id.strip()):
