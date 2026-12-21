@@ -11,7 +11,7 @@ from pathlib import Path
 
 from sft_data import load_rows
 from sft_encoding import assistant_end_token_id, encode_example
-from classifier_data import validate_class_coverage
+from classifier_data import group_aware_split
 from validate_data import TASKS
 
 import torch
@@ -48,10 +48,6 @@ def main():
     rows = load_rows(args.train, allow_legacy=args.allow_legacy_seed_smoke)
     if len(rows) < args.min_examples:
         raise SystemExit(f"Only {len(rows)} training examples; minimum is {args.min_examples}.")
-    task_labels = [json.loads(row["messages"][2]["content"])["task"] for row in rows]
-    class_counts = dict(Counter(task_labels))
-    if not args.allow_legacy_seed_smoke:
-        validate_class_coverage([{"task": task} for task in task_labels], sorted(TASKS), minimum_per_class=2)
 
     random.seed(args.seed)
     torch.manual_seed(args.seed)
@@ -71,7 +67,26 @@ def main():
     tokenizer.padding_side = "right"
     end_token_id = assistant_end_token_id(tokenizer)
 
-    dataset = Dataset.from_list(rows)
+    train_indices, validation_indices = group_aware_split(
+        rows,
+        sorted(TASKS),
+        validation_fraction=0.2,
+        seed=args.seed,
+        min_train_per_class=2,
+        min_validation_per_class=1,
+    )
+    train_rows = [rows[index] for index in train_indices]
+    validation_rows = [rows[index] for index in validation_indices]
+    train_class_counts = dict(Counter(row["task"] for row in train_rows))
+    validation_class_counts = dict(Counter(row["task"] for row in validation_rows))
+    train_source_groups = sorted({row["source_group_id"] for row in train_rows})
+    validation_source_groups = sorted({row["source_group_id"] for row in validation_rows})
+    source_group_overlap = sorted(set(train_source_groups) & set(validation_source_groups))
+    if source_group_overlap:
+        raise RuntimeError(f"source-group leakage between SFT train and validation: {source_group_overlap}")
+
+    train_dataset = Dataset.from_list(train_rows)
+    validation_dataset = Dataset.from_list(validation_rows)
 
     def tokenize_batch(batch):
         encoded = [
@@ -83,11 +98,17 @@ def main():
             for key in ("input_ids", "attention_mask", "labels")
         }
 
-    tokenized = dataset.map(
+    tokenized_train = train_dataset.map(
         tokenize_batch,
         batched=True,
-        remove_columns=dataset.column_names,
-        desc="Tokenizing assistant-only targets",
+        remove_columns=train_dataset.column_names,
+        desc="Tokenizing assistant-only training targets",
+    )
+    tokenized_validation = validation_dataset.map(
+        tokenize_batch,
+        batched=True,
+        remove_columns=validation_dataset.column_names,
+        desc="Tokenizing assistant-only validation targets",
     )
     # Validate and tokenize every row before allocating the base model weights.
     model = AutoModelForCausalLM.from_pretrained(args.model_id, revision=args.revision)
@@ -100,8 +121,12 @@ def main():
         warmup_ratio=0.05,
         weight_decay=0.01,
         logging_steps=5,
+        evaluation_strategy="epoch",
         save_strategy="epoch",
         save_total_limit=2,
+        load_best_model_at_end=True,
+        metric_for_best_model="eval_loss",
+        greater_is_better=False,
         report_to=[],
         seed=args.seed,
         data_seed=args.seed,
@@ -112,7 +137,8 @@ def main():
     trainer = Trainer(
         model=model,
         args=training_args,
-        train_dataset=tokenized,
+        train_dataset=tokenized_train,
+        eval_dataset=tokenized_validation,
         data_collator=default_data_collator,
     )
     trainer.train()
@@ -134,9 +160,17 @@ def main():
         "training_dataset_sha256": hashlib.sha256(Path(args.train).read_bytes()).hexdigest(),
         "legacy_seed_smoke_opt_in": args.allow_legacy_seed_smoke,
         "training_reviewed": not args.allow_legacy_seed_smoke,
-        "training_examples": len(rows),
+        "training_examples": len(train_rows),
+        "validation_examples": len(validation_rows),
+        "total_reviewed_examples": len(rows),
         "minimum_training_examples": args.min_examples,
-        "class_counts": class_counts,
+        "training_class_counts": train_class_counts,
+        "validation_class_counts": validation_class_counts,
+        "training_source_group_count": len(train_source_groups),
+        "validation_source_group_count": len(validation_source_groups),
+        "source_group_overlap": source_group_overlap,
+        "best_validation_loss": trainer.state.best_metric,
+        "best_model_checkpoint": trainer.state.best_model_checkpoint,
         "max_length": args.max_length,
         "epochs": args.epochs,
         "per_device_train_batch_size": args.batch_size,
