@@ -11,6 +11,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 from validate_data import strict_json_loads, validate_output
 from sft_data import SYSTEM_PROMPT
 from sft_encoding import tokenize_prompt
+from sft_eval_metrics import extract_predicted_task, task_prediction_flags
 from sft_eval_data import load_eval_rows, quality_claim_eligible
 
 ALLOWED_TASKS = {
@@ -126,19 +127,21 @@ def main():
             output[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True
         )
         item = {"index": index, "expected_task": row["expected"], "raw": generated}
+        parsed = None
         try:
             parsed = extract_json(generated)
             errors = validate_contract(parsed)
             item["schema_valid"] = not errors
             item["schema_errors"] = errors
-            item["task_match"] = parsed.get("task") == row["expected"]
-            item["forbidden_task"] = parsed.get("task") in row["forbidden"]
             item["parsed"] = parsed
         except Exception as exc:
-            item.update({
-                "schema_valid": False, "schema_errors": [str(exc)],
-                "task_match": False, "forbidden_task": False,
-            })
+            item["schema_valid"] = False
+            item["schema_errors"] = [str(exc)]
+        predicted_task = extract_predicted_task(generated, parsed)
+        item["predicted_task"] = predicted_task
+        item.update(task_prediction_flags(
+            predicted_task, row["expected"], row["forbidden"], ALLOWED_TASKS
+        ))
         results.append(item)
 
     count = max(1, len(results))
@@ -190,6 +193,8 @@ def main():
         "schema_valid_rate": sum(r["schema_valid"] for r in results) / count,
         "task_accuracy": sum(r["task_match"] for r in results) / count,
         "forbidden_task_count": sum(r["forbidden_task"] for r in results),
+        "unknown_task_count": sum(r["unknown_task"] for r in results),
+        "missing_task_field_count": sum(not r["task_field_present"] for r in results),
         "results": results,
         "warning": "Smoke-only results are not quality evidence. Release claims require at least 200 independently human-reviewed held-out cases, exact seven-label must_not coverage, and a pinned model revision.",
     }
