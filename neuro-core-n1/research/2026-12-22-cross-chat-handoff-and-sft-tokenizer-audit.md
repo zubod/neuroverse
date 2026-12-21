@@ -118,3 +118,10 @@ Hardened the release gate so it now requires:
 The SFT trainer records training and validation group IDs and per-class training groups in metadata. The evaluation CLI computes held-out groups by class, checks overlap, and records the group evidence in its report. The human-review bundle validator now requires at least three source groups per task before initial SFT training can qualify (two training groups plus at least one held-out group). This is stricter than the former two-group threshold and is deliberate: it prevents a single source group from serving as the entire training evidence for a class.
 
 The synthetic/fixture tests are updated to exercise these conditions. No actual dataset has been upgraded or admitted by these changes.
+
+
+## Strict JSON duplicate-key handling
+
+The final contract audit found that Python's default `json.loads` accepts duplicate object keys and silently keeps the last value. That can conceal conflicting `task`, `metric`, or provenance fields in model output and dataset records.
+
+Added `strict_json_loads` in `scripts/validate_data.py`, rejecting duplicate keys at every object depth and rejecting non-standard numeric constants. Applied it to the action contract validator, generation evaluator, SFT train/eval JSONL loaders, and reviewed-bundle manifest/row parsers. Regression tests cover duplicate root and nested contract keys and duplicate JSONL metadata keys.
