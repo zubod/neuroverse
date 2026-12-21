@@ -1,11 +1,15 @@
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS_DIR))
 
-from sft_encoding import assistant_end_token_id, encode_example, tokenize_prompt
+from sft_encoding import (
+    assistant_end_token_id, encode_example, tokenize_prompt,
+    validate_model_tokenizer_compatibility,
+)
 
 
 class TinyTokenizer:
@@ -46,6 +50,15 @@ class ChatTemplateTokenizer(TinyTokenizer):
             text, add_special_tokens=add_special_tokens,
             truncation=truncation, return_tensors=return_tensors
         )
+
+
+class FakeModel:
+    def __init__(self, embedding_count):
+        self.config = SimpleNamespace(pad_token_id=None)
+        self.embedding_count = embedding_count
+
+    def get_input_embeddings(self):
+        return SimpleNamespace(num_embeddings=self.embedding_count)
 
 
 class SFTEncodingTests(unittest.TestCase):
@@ -102,6 +115,26 @@ class SFTEncodingTests(unittest.TestCase):
 
     def test_special_end_token_is_preferred(self):
         self.assertEqual(assistant_end_token_id(self.tokenizer), 3)
+
+    def test_model_tokenizer_compatibility_accepts_in_range_ids(self):
+        tokenizer = TinyTokenizer()
+        tokenizer.get_vocab = lambda: {"<|end|>": 3, "highest": 9}
+        tokenizer.pad_token_id = 0
+        model = FakeModel(10)
+        self.assertEqual(validate_model_tokenizer_compatibility(tokenizer, model), 10)
+        self.assertEqual(model.config.pad_token_id, 0)
+
+    def test_model_tokenizer_compatibility_rejects_out_of_range_vocab_id(self):
+        tokenizer = TinyTokenizer()
+        tokenizer.get_vocab = lambda: {"<|end|>": 3, "added_token": 10}
+        with self.assertRaisesRegex(ValueError, "exceeds model input embedding range"):
+            validate_model_tokenizer_compatibility(tokenizer, FakeModel(10))
+
+    def test_model_tokenizer_compatibility_rejects_out_of_range_pad_id(self):
+        tokenizer = TinyTokenizer()
+        tokenizer.pad_token_id = 10
+        with self.assertRaisesRegex(ValueError, "pad_token_id"):
+            validate_model_tokenizer_compatibility(tokenizer, FakeModel(10))
 
     def test_boolean_max_length_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "max_length"):
