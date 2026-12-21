@@ -68,6 +68,11 @@ def generation_stop_token_ids(tokenizer):
     return stop_ids
 
 
+def assistant_target_stop_token_ids(tokenizer):
+    """Return assistant-turn marker then EOS, without duplicate supervision."""
+    return generation_stop_token_ids(tokenizer)
+
+
 def _embedding_vocab_size(module):
     """Read vocabulary dimension from Embedding or Linear-like modules."""
     if module is None:
@@ -182,7 +187,12 @@ def encode_example(tokenizer, messages, max_length, end_token_id):
     answer_ids = tokenizer(answer, add_special_tokens=False)["input_ids"]
     if not isinstance(answer_ids, list) or not answer_ids:
         raise ValueError("assistant target tokenized to an empty sequence")
-    answer_ids = answer_ids + [end_token_id]
+    # Match the base model's chat termination convention: supervise the
+    # assistant-turn marker and, when distinct, the tokenizer EOS as well.
+    target_stop_ids = assistant_target_stop_token_ids(tokenizer)
+    if end_token_id not in target_stop_ids:
+        raise ValueError("end_token_id must be one of the tokenizer's configured stop IDs")
+    answer_ids = answer_ids + target_stop_ids
     if len(prompt_ids) + len(answer_ids) > max_length:
         raise ValueError(
             "complete prompt and assistant target exceed max_length; "
