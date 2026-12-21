@@ -231,3 +231,6 @@ The N1 action contract and reviewed JSONL/bundle inputs use a shared strict pars
 
 
 The generation evaluator extracts a recognizable `task` field even when the remainder of the model output is malformed. This prevents a broken JSON response containing a forbidden task from being silently counted as a safe non-prediction. Reports separately count forbidden tasks, unknown task labels, and missing task fields.
+
+
+The SFT preflight also checks tokenizer IDs against both the base model's input embeddings and causal-LM output head, and records the dimensions in training/evaluation metadata. The observed-telemetry training and blind-evaluation review notebooks explicitly stamp `reviewer_type: human`; their tests keep exports compatible with the strict data loaders. The SFT loader independently rejects duplicate normalized prompts, candidate IDs, and source traces within a source group.
