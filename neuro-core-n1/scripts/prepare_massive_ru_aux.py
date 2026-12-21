@@ -42,15 +42,14 @@ def _read_rows(path):
                     raise ValueError(f"{path}:{line_no}: invalid JSON row: {exc}") from exc
                 yield row
         return
-    if path.suffix.lower() == ".parquet":
-        try:
-            import pyarrow.parquet as pq
-        except ImportError as exc:
-            raise RuntimeError("Reading Parquet requires pyarrow; install it in the auxiliary environment") from exc
-        table = pq.read_table(path)
-        yield from table.to_pylist()
-        return
-    raise ValueError(f"unsupported input format: {path.suffix}")
+    # Accept only source JSONL, not Hugging Face's normalized Parquet export.
+    # The upstream HF builder can fill a missing language_identification value
+    # with "target"; that derived default is not an observed human judgment.
+    # Raw JSONL preserves whether each judgment actually supplied the field.
+    raise ValueError(
+        f"unsupported input format: {path.suffix}; use original MASSIVE JSONL "
+        "so missing judgment fields cannot be silently defaulted"
+    )
 
 
 def _valid_score(value, allowed):
