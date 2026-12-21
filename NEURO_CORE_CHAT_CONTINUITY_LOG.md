@@ -431,3 +431,35 @@ Commits:
 - Resume by rereading this log and checking the latest `feature/core-evolution` HEAD before making changes.
 - Continue the static end-to-end notebook audit: preflight → baseline → SFT → checkpoint reload/post-evaluation → Drive backup and artifact manifest. Fix only demonstrated defects on `feature/core-evolution`.
 - Do not modify `main`, Production, or original/recovery notebooks. Preserve AI-authored/AI-reviewed provenance and research-only status. Do not claim training or model quality until actual Colab runtime outputs exist.
+
+
+## 15. Main-branch preservation — 2026-12-22
+
+### 15.1 User request (verbatim)
+
+«Еще сохрани весь прогресс в основную ветку чтобы не потерять»
+
+### 15.2 Preservation and merge
+
+- Compared `main` with `feature/core-evolution`: feature contained 781 commits ahead and 0 behind; the common ancestor was the then-current main SHA `0b1a7e86878c173653cbba40b9f81237299a68d2977b9a4df86dee631a7e0521`.
+- Created a rollback branch before the merge: `backup/main-before-core-sync-2026-12-22`, pointing to the original main SHA above.
+- Opened PR #10, “Сохранить прогресс NEURO CORE в main”, from `feature/core-evolution` to `main`. GitHub reported the PR mergeable.
+- Merged PR #10 using a merge commit (preserving the feature branch history). Merge commit: `c19478c16da592868c86b58ebb27430c9a33568ce2912457122665bab2d18ea9`.
+- PR URL: https://github.com/zubod/neuroverse/pull/10
+- Main now contains the complete 781-commit feature history. The feature branch remains available and is one merge commit behind main; no feature work was discarded.
+- The rollback branch remains available and must not be deleted.
+
+### 15.3 Verification and deployment caveat
+
+- Verified after merge: comparing `main` to `feature/core-evolution` reports 0 commits ahead on feature and 1 commit behind (the merge commit only); no file differences were reported.
+- The last observed Vercel status on the feature head was failure with target URL indicating a Vercel build-rate limit (`upgradeToPro=build-rate-limit`). This is not a Python test failure, but a successful Vercel Preview/Production build has not been confirmed by this merge action.
+- GitHub Actions run #638 previously passed with 336 tests. It validates repository tests and notebook code structure/syntax, not actual Colab GPU preflight, baseline evaluation, or SFT training.
+- No Colab runtime was executed; no trained SFT checkpoint or measured model-quality result exists yet.
+- The merge changes `main`; if Vercel is configured to deploy from `main`, this may trigger a Production deployment. Verify deployment status separately before claiming Production is updated.
+
+### 15.4 Resume point
+
+- Continue development on `feature/core-evolution` and preserve the rollback branch.
+- If the branch needs to include the merge commit before new development, fast-forward it to `main` after confirming the tree is identical; do not force-push.
+- Continue the static notebook audit, then use Colab for pinned-model preflight → 200-case development baseline → 96-example experimental SFT → checkpoint reload/post-evaluation → verified artifact and Drive backup.
+- Maintain AI-authored/AI-reviewed provenance and research-only status. Do not claim model training or quality until runtime evidence is available.
