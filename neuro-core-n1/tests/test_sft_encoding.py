@@ -32,7 +32,7 @@ class SFTEncodingTests(unittest.TestCase):
     def test_assistant_only_labels_mask_prompt_and_padding(self):
         result = encode_example(self.tokenizer, self.messages, 100, 3)
         prompt_length = len(self.tokenizer(
-            "<|system|>\\nSYSTEM RULES\\n<|user|>\\nUSER REQUEST\\n<|assistant|>\\n",
+            "<|system|>\nSYSTEM RULES\n<|user|>\nUSER REQUEST\n<|assistant|>\n",
             add_special_tokens=False,
         )["input_ids"])
         self.assertTrue(all(x == -100 for x in result["labels"][:prompt_length]))
