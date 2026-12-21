@@ -103,6 +103,21 @@ class ExtractN1CandidatesTests(unittest.TestCase):
         for forbidden in ("private.example", "PRIVATE-DEVICE-IDENTIFIER", "PRIVATE TASK TITLE", "PRIVATE LOG DETAIL"):
             self.assertNotIn(forbidden, encoded)
 
+    def test_candidate_identity_is_bound_to_exact_report_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            first = Path(tmp) / "first.txt"
+            second = Path(tmp) / "second.txt"
+            original = self.make_report()
+            changed = self.make_report()
+            changed["memory"]["n1DecisionTrace"][0]["decisionContext"]["network"]["meanActivity"] = 0.19
+            write_report(first, original)
+            write_report(second, changed)
+            rows_a, summary_a = extract_candidates(first)
+            rows_b, summary_b = extract_candidates(second)
+        self.assertNotEqual(summary_a["source_report_sha256"], summary_b["source_report_sha256"])
+        self.assertNotEqual(rows_a[0]["candidate_id"], rows_b[0]["candidate_id"])
+        self.assertEqual(rows_a[0]["source_reference"].split("sha256:")[-1], summary_a["source_report_sha256"])
+
     def test_requires_report_version_10(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "report.txt"
