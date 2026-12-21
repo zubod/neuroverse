@@ -325,3 +325,77 @@ CI:
 - Next: verify the exact pinned tokenizer/model revision and hashes in Colab or another real runtime; confirm template, EOS and assistant-end IDs, vocabulary dimensions, tied embeddings, context limit; then run baseline evaluation and only then a small SFT experiment. Preserve artifacts and compare before/after metrics.
 
 ---
+
+
+## 13. New dialogue and engineering work — 2026-12-22 (pinned-model preflight)
+
+### 13.1 User request (verbatim)
+
+«Продолжай работу над языковой моделью нейро Кор . И не забывай вести запись сообщений из этого чата в [**NEURO_CORE_CHAT_CONTINUITY_LOG.md**](https://github.com/zubod/neuroverse/blob/feature/core-evolution/NEURO_CORE_CHAT_CONTINUITY_LOG.md?utm_source=chatgpt.com)»
+
+Assistant response summary:
+- Confirmed work continues on `feature/core-evolution`; `main`, Production, and original/recovery notebooks remain out of scope.
+- Set the next gate as verification of the exact pinned Mossez model/tokenizer before any SFT run.
+- Re-read this continuity log and inspected the current SFT code, notebook, tests, and CI workflow.
+
+### 13.2 Current repository state checked
+
+- Repository: `zubod/neuroverse`.
+- Branch: `feature/core-evolution`.
+- Latest code commit before this session's changes: `c4ead2ff66dd45211ea24e6f3c3c0df32a3b645e2b811b52d31d3f9fa21ebca1`.
+- Compared `main` to `feature/core-evolution`: 776 commits ahead, 0 behind.
+- Main SHA remains `0b1a7e86878c173653cbba40b9f81237299a68d2977b9a4df86dee631a7e0521`.
+- No writes to `main`, Production, or original/recovery notebooks.
+
+### 13.3 Pinned model documentation audit
+
+Reviewed the public Mossez model card at https://huggingface.co/mossez-systems/Mossez-100M-Instruct (web evidence: `turn657717search0`, `turn890043search0`).
+
+Documented properties relevant to the preflight:
+- 100,098,048 parameters; Llama-compatible decoder-only model.
+- 12 layers, hidden size 768, 12 query heads / 4 KV heads, intermediate size 2,048.
+- Context length 1,024; vocabulary 32,007.
+- Tied input/output embeddings.
+- Assistant-turn marker `<|end|>` has token ID 32,003; generation should stop on both this marker and tokenizer EOS.
+- Model card publishes tokenizer.json SHA-256 `e9551d84b9947f741763bf815a2d5f6bfcc47a3b67c73fcbf386223e8ed969be`.
+- Model is explicitly experimental and has weak instruction-following, repetition and termination problems; it is not production-ready or a safety layer.
+
+Important evidence boundary:
+- The public model card documents the candidate properties, but this session did not download/load the exact pinned revision `6cd0780140510ed618e05256fe178196d50e0ee9` in a real Python/GPU runtime.
+- The model card is not proof that the pinned revision in the notebook matches every current card detail. The new notebook preflight is designed to fail closed if the actual pinned files differ.
+- No baseline, SFT training, checkpoint, or model-quality result was produced in this session.
+
+### 13.4 Colab notebook preflight added
+
+Updated `neuro-core-n1/notebooks/N1_AI_CURATED_SFT_TRAINING.ipynb`:
+- Added a pre-training preflight for exact pinned model/tokenizer revision `6cd0780140510ed618e05256fe178196d50e0ee9`.
+- Checks presence of the real tokenizer chat template.
+- Checks vocabulary size 32,007, maximum token ID 32,006, and `<|end|>` ID 32,003.
+- Checks EOS and pad IDs are present and that EOS differs from assistant-end.
+- Downloads the pinned `tokenizer.json` and checks its SHA-256 against the model-card value.
+- Loads the pinned model on CPU and checks resolved commit, vocabulary size, 1,024 context, tied-embedding config, exact embedding shapes (32,007 × 768), and actual input/output weight pointer identity.
+- Exercises the actual system/user chat template before baseline or training.
+- Releases the preflight model and clears CUDA cache if applicable before later notebook stages.
+- Existing GPU-only gate remains; no training is started automatically by this code edit.
+
+Updated `neuro-core-n1/tests/test_ai_curated_notebook.py` to assert that the preflight guards remain present. The notebook's code cells are also syntax-compiled by the existing test.
+
+Commits:
+- `2c51baf9a63dd7763e4922b4df45f8edf2e2975b0e8f2a2dc7b2435a738e8cd8` — add pinned Mossez model/tokenizer preflight.
+- `3840ae4f9f1bac44de0a18186ae3882084eadf0cf7ab0a0ff8aab089a3cc94ad` — test the preflight guards.
+
+### 13.5 CI status at log update
+
+- GitHub Actions run #638, ID `50881303027`, triggered for notebook commit `2c51baf9...`.
+- All substantive job steps had completed successfully when inspected, including Python compilation, dataset validations, supervisor fixtures, and unit tests; the workflow was still in its final cleanup/in-progress state at the time of this log update.
+- Run URL: https://github.com/zubod/neuroverse/actions/runs/50881303027
+- Do not report the run as finally successful until GitHub reports `conclusion=success`.
+
+### 13.6 Next actions
+
+1. Confirm final conclusion and test count for CI run #638.
+2. If CI passes, re-check latest branch head and main comparison.
+3. In an actual Colab GPU runtime, run the new pinned-model preflight first. If any expected revision, tokenizer hash, template, vocabulary, context, or embedding assertion fails, stop and investigate; do not bypass the guard.
+4. Only after preflight passes, run the fixed 200-case AI-authored development baseline. Record the resolved model/tokenizer revision, dataset hashes, outputs, and metrics.
+5. Then, if baseline completes, run the small 96-row AI-authored SFT experiment, reload the saved checkpoint, evaluate on the same holdout, and preserve the complete artifact bundle and independent Drive backup.
+6. Continue to label the corpus AI-authored/AI-audited and all results research-only. Do not equate CI success with model quality.
