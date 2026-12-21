@@ -195,3 +195,19 @@ There is a material licensing conflict: the Hugging Face card declares MIT, whil
 
 Decision: do not download, train on, or redistribute this dataset unless the organizers clarify the controlling terms and grant the required permission. It remains on hold.
 
+
+
+## Historical NEURO CORE telemetry: usable as regression evidence, not as reviewed training data
+
+Two distinct reportVersion 1 diagnostic exports from 2026-12-19 were found in the user's Library. A second stored copy of the 15-cycle report was content-identical and was deduplicated; no raw report, device identifier, app URL, or user-agent was copied into the repository.
+
+Aggregate findings:
+- Run A: 15 observed cycles, 12 signal-history entries, all 12 using the same target set (12, 34, 56), intensity range 0.50–0.99, and mean activity delta about +0.0303. The app self-model reported 15/15 full successes, while the recent log still contained four skipped duplicate/general tasks; only two task objects were present in memory and 15 artifacts were counted.
+- Run B: 12 observed cycles, 12 signal-history entries, six distinct target sets, intensity range 0.28–0.62, and mean activity delta about +0.0239. The app self-model reported 0/12 full successes and a partial last outcome; three task objects and two artifacts were present, with five skipped duplicate/general tasks in the recent log.
+- In both runs, all 12 recorded signals were marked modelAccepted=true. This field records acceptance by the application, not independent proof that the action was safe or that the task achieved its intended objective.
+
+These reports are real observed telemetry, but both originate from the same owner's device/project and are not independent samples. They have no row-level human review record and must not enter the normal N1 training or blind-evaluation datasets. The first report's repeated target set and high intensity, together with the difference between the two self-model summaries, are useful regression evidence: a model-accepted signal and an app-reported success rate must not be treated as independent safety or quality proof.
+
+The report also exposed a missing layer in the research supervisor: core_supervisor_v4.py authorizes the task but does not validate numeric signal parameters. scripts/signal_guard.py now adds a separate fail-closed check for intensity (project cap 0.51), exactly three unique integer node indices in the 64-node network, and malformed/non-finite values. It blocks intensity 0.62 and 0.99 rather than clipping them. The 0.51 limit is a conservative software bound for the project, not a claim of biological safety. This guard remains research-only and is not connected to the live browser runtime.
+
+The current browser diagnostic exporter is reportVersion 9; future evidence collection should use that version, retain complete cycle-to-operation linkage, and continue to mark all new rows pending_review until an actual human review occurs.
