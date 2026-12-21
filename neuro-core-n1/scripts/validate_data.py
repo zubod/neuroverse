@@ -93,7 +93,7 @@ def main():
         if not line.strip():
             continue
         try:
-            row = json.loads(line)
+            row = strict_json_loads(line)
         except json.JSONDecodeError as exc:
             raise SystemExit(f"{path}:{line_no}: invalid JSON: {exc}") from exc
         if not isinstance(row, dict):
