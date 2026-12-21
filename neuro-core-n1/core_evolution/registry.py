@@ -140,8 +140,12 @@ class CapabilityRegistry:
         self._apply(event, replay=False)
 
     def _apply(self, event: dict[str, Any], replay: bool) -> None:
-        if not isinstance(event, dict) or event.get("sequence") != self._sequence + 1:
-            raise RegistryError("event sequence is missing or not monotonic")
+        if (
+            not isinstance(event, dict)
+            or type(event.get("sequence")) is not int
+            or event.get("sequence") != self._sequence + 1
+        ):
+            raise RegistryError("event sequence is missing, non-integer, or not monotonic")
         if event.get("previous_hash") != self._last_hash:
             raise RegistryError("event hash chain predecessor mismatch")
         if event.get("event_hash") != self._event_hash(event):
@@ -181,6 +185,12 @@ class CapabilityRegistry:
             if not isinstance(evidence, dict):
                 raise RegistryError("transition evidence must be an object")
             self._validate_gate(new, evidence, event.get("approval"), cid, record["proposal"])
+            if new == "active":
+                receipt_id = event["approval"]["receipt_id"]
+                for other_id, other_record in self._records.items():
+                    prior = other_record.get("approval")
+                    if isinstance(prior, dict) and prior.get("receipt_id") == receipt_id:
+                        raise RegistryError("approval receipt_id must be unique and single-use")
             record["state"] = new
             record["evidence"].append(evidence)
             if new == "active":
