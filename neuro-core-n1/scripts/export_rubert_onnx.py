@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import inspect
 from pathlib import Path
 
 import numpy as np
@@ -89,7 +90,7 @@ def export_and_validate(model_dir, validation_jsonl, output_dir, sample_count=64
         },
         opset_version=17,
         do_constant_folding=True,
-        dynamo=False,
+        **({"dynamo": False} if "dynamo" in inspect.signature(torch.onnx.export).parameters else {}),
     )
     onnx.checker.check_model(str(fp32_path))
     quantize_dynamic(
