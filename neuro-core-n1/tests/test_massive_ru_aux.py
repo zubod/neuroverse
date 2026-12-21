@@ -37,6 +37,28 @@ class MassiveRuAuxTests(unittest.TestCase):
         self.assertEqual(reason, "accepted")
         self.assertEqual(reviewers, 3)
 
+    def test_official_amazon_jsonl_judgment_list_schema_is_accepted(self):
+        # Mirrors the official Alexa/MASSIVE raw JSONL structure.
+        row = {
+            "id": "ru-raw-001", "locale": "ru-RU", "partition": "train",
+            "scenario": "alarm", "intent": "alarm_set",
+            "utt": "Разбуди меня завтра в семь утра",
+            "annot_utt": "Разбуди меня [date : завтра] в [time : семь утра]",
+            "worker_id": "translator-worker",
+            "slot_method": [{"slot": "time", "method": "translation"}],
+            "judgments": [
+                {"worker_id": "judge-32", "intent_score": 1, "slots_score": 1, "grammar_score": 4, "spelling_score": 2, "language_identification": "target"},
+                {"worker_id": "judge-8", "intent_score": 1, "slots_score": 1, "grammar_score": 4, "spelling_score": 2, "language_identification": "target"},
+                {"worker_id": "judge-28", "intent_score": 1, "slots_score": 1, "grammar_score": 4, "spelling_score": 2, "language_identification": "target"}
+            ]
+        }
+        ok, reason, reviewers = quality_decision(row)
+        self.assertTrue(ok, reason)
+        self.assertEqual(reviewers, 3)
+        record = make_aux_record(row, reviewers)
+        self.assertEqual(record["source_row_id"], "ru-raw-001")
+        self.assertFalse(record["n1_eight_class_training_eligible"])
+
     def test_reasonable_but_not_exact_intent_is_excluded(self):
         row = good_row()
         row["judgments"][2]["intent_score"] = 2
