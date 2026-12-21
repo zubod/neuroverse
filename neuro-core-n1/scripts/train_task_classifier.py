@@ -18,6 +18,7 @@ from transformers import AutoModel, AutoTokenizer
 from validate_data import TASKS, validate_output
 from classifier_data import group_aware_split, reject_unreviewed_training_row, validate_class_coverage, validate_sequence_length
 from classifier_prompt import SYSTEM_PROMPT
+from classifier_metrics import classification_metrics
 
 LABELS = sorted(TASKS)
 
@@ -209,7 +210,7 @@ def main():
     val_x = all_features[validation_indices].to(device)
     val_y = targets[validation_indices].to(device)
 
-    best_accuracy = -1.0
+    best_score = (-1.0, -1.0)
     best_state = None
     history = []
     for epoch in range(1, args.epochs + 1):
@@ -227,15 +228,27 @@ def main():
         head.eval()
         with torch.inference_mode():
             predictions = head(val_x).argmax(dim=1)
-            accuracy = float((predictions == val_y).float().mean())
+        validation_metrics = classification_metrics(
+            [LABELS[int(index)] for index in val_y.detach().cpu().tolist()],
+            [LABELS[int(index)] for index in predictions.detach().cpu().tolist()],
+            LABELS,
+        )
+        score = (
+            validation_metrics["macro_f1"],
+            validation_metrics["task_accuracy"],
+        )
         record = {
             "epoch": epoch,
             "train_loss": epoch_loss / len(train_y),
-            "validation_accuracy": accuracy,
+            "validation_accuracy": validation_metrics["task_accuracy"],
+            "validation_macro_f1": validation_metrics["macro_f1"],
+            "validation_macro_recall": validation_metrics["macro_recall"],
+            "validation_per_class": validation_metrics["per_class"],
         }
         history.append(record)
-        if accuracy > best_accuracy:
-            best_accuracy = accuracy
+        # Prioritize balanced task performance; use accuracy only as a tie-breaker.
+        if score > best_score:
+            best_score = score
             best_state = {
                 key: value.detach().cpu().clone()
                 for key, value in head.state_dict().items()
@@ -266,7 +279,8 @@ def main():
         "train_source_group_ids": train_source_groups,
         "validation_source_group_ids": validation_source_groups,
         "source_group_holdout_verified": True,
-        "best_validation_accuracy": best_accuracy,
+        "best_validation_macro_f1": best_score[0],
+        "best_validation_accuracy": best_score[1],
         "history": history,
         "trainable_parameters": hidden_size * len(LABELS),
         "backbone_frozen": True,
