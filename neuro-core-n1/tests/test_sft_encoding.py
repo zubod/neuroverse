@@ -8,6 +8,7 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 
 from sft_encoding import (
     assistant_end_token_id, encode_example, tokenize_prompt, generation_stop_token_ids,
+    assistant_target_stop_token_ids,
     validate_model_tokenizer_compatibility, model_context_limit,
 )
 
@@ -92,6 +93,20 @@ class SFTEncodingTests(unittest.TestCase):
         self.assertEqual(result["input_ids"][-1], 0)
         self.assertEqual(result["labels"][-1], -100)
         self.assertEqual(result["attention_mask"][-1], 0)
+
+    def test_training_target_supervises_assistant_end_then_distinct_eos(self):
+        result = encode_example(self.tokenizer, self.messages, 120, 3)
+        supervised = [value for value in result["labels"] if value != -100]
+        self.assertEqual(supervised[-2:], [3, 2])
+
+    def test_training_target_deduplicates_matching_end_and_eos(self):
+        self.tokenizer.eos_token_id = 3
+        result = encode_example(self.tokenizer, self.messages, 120, 3)
+        supervised = [value for value in result["labels"] if value != -100]
+        self.assertEqual(supervised[-1:], [3])
+
+    def test_assistant_target_stop_ids_match_generation_stop_ids(self):
+        self.assertEqual(assistant_target_stop_token_ids(self.tokenizer), [3, 2])
 
     def test_chat_template_is_rendered_then_tokenized_without_specials(self):
         tokenizer = ChatTemplateTokenizer()
