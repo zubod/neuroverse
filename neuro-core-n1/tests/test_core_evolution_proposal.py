@@ -95,6 +95,19 @@ class EvolutionProposalValidationTests(unittest.TestCase):
             with self.assertRaisesRegex(ProposalValidationError, "duplicate JSON key"):
                 load_proposal(path)
 
+    def test_malformed_metric_name_type_returns_validation_error(self):
+        proposal = valid_proposal()
+        proposal["success_metrics"][0]["metric"] = ["not", "a", "string"]
+        with self.assertRaises(ProposalValidationError):
+            validate_proposal(proposal)
+
+    def test_must_be_zero_metric_requires_zero_target(self):
+        proposal = valid_proposal()
+        proposal["success_metrics"][0]["comparison"] = "must_be_zero"
+        proposal["success_metrics"][0]["target"] = 1
+        with self.assertRaisesRegex(ProposalValidationError, "target must be 0"):
+            validate_proposal(proposal)
+
     def test_schema_with_unsupported_keyword_fails_closed(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "schema.json"
