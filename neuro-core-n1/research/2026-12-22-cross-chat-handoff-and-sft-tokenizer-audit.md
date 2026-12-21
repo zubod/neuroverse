@@ -66,7 +66,8 @@ Updated `scripts/sft_encoding.py`:
 1. Render chat-template prompts with `tokenize=False`.
 2. Tokenize the rendered string using `add_special_tokens=False`.
 3. Validate that tokenization returns a non-empty list of token IDs.
-4. Keep assistant-only target masking, the explicit assistant end token, and fail-closed overlength handling.
+4. Reuse the same helper in `evaluate.py`, including `add_special_tokens=False`, `truncation=False`, and tensor output for inference, so training and evaluation share the same prompt boundary.
+5. Keep assistant-only target masking, the explicit assistant end token, and fail-closed overlength handling.
 
 Added a regression fixture in `tests/test_sft_encoding.py` that simulates the problematic backend response from `tokenize=True` and verifies the SFT encoder never calls that path. Also added a boolean max-length rejection test. README now documents the SFT fix.
 
@@ -75,7 +76,7 @@ Commits:
 - `ea2a55e6e72059c9efdec4ce5fa2684afd85ef1206da2e49b836aaca9251265b` — SFT regression tests.
 - `52e027e1f87ec580562e012d793cbfcc11dcdaae99d85466757ce2a112bb3779` — README documentation.
 
-CI run #499 passed for the implementation commit; CI run #500 passed for the regression-test commit. These runs compile scripts, validate datasets/fixtures, and run the complete Python unittest discovery suite. They do not train or benchmark a model.
+CI runs #499–#502 passed for the first SFT fix and handoff record. During the shared train/eval refactor, runs #503 and #504 failed because the regression-test tokenizer doubles did not accept the new `truncation` argument; the failure was in the test fixtures, not a model-training run. The fixtures were corrected to accept and assert the shared tokenizer arguments; run #505 then passed the full test suite. A further test asserts tensor-mode argument forwarding. These CI runs compile scripts, validate datasets/fixtures, and run the complete Python unittest discovery suite. They do not train or benchmark a model.
 
 ## Next research sequence
 
