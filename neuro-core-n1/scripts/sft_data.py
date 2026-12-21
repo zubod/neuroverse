@@ -1,0 +1,45 @@
+"""Strict, dependency-light data loading for N1 causal-LM fine-tuning."""
+import json
+from pathlib import Path
+
+from classifier_data import reject_unreviewed_training_row
+from validate_data import validate_output
+
+SYSTEM_PROMPT = (
+    "Ты NEURO CORE N1. Анализируй только переданную телеметрию. "
+    "Выбирай только разрешённую задачу. Не выдумывай измерения. "
+    "Верни один JSON n1.v1 без пояснений."
+)
+
+
+def load_rows(path, allow_legacy=False):
+    """Load contract-valid rows; synthetic/pending data is never trainable."""
+    rows = []
+    for line_no, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            item = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"{path}:{line_no}: invalid JSON: {exc}") from exc
+        reject_unreviewed_training_row(item, allow_legacy=allow_legacy)
+        messages = item.get("messages")
+        if not isinstance(messages, list) or len(messages) != 3:
+            raise ValueError(f"{path}:{line_no}: expected exactly system/user/assistant messages")
+        if any(not isinstance(message, dict) for message in messages):
+            raise ValueError(f"{path}:{line_no}: every message must be an object")
+        if [message.get("role") for message in messages] != ["system", "user", "assistant"]:
+            raise ValueError(f"{path}:{line_no}: expected system/user/assistant order")
+        if any(not isinstance(message.get("content"), str) or not message["content"].strip()
+               for message in messages):
+            raise ValueError(f"{path}:{line_no}: message content must be non-empty text")
+        if messages[0]["content"] != SYSTEM_PROMPT:
+            raise ValueError(f"{path}:{line_no}: unexpected system prompt")
+        try:
+            validate_output(messages[2]["content"])
+        except ValueError as exc:
+            raise ValueError(f"{path}:{line_no}: invalid assistant target: {exc}") from exc
+        rows.append({"messages": messages})
+    if not rows:
+        raise ValueError(f"No training examples found in {path}")
+    return rows
