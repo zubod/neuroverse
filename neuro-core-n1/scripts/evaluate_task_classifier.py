@@ -132,7 +132,7 @@ def main():
         "training_model_revision": trained_revision,
         "evaluation_dataset_sha256": hashlib.sha256(Path(args.eval).read_bytes()).hexdigest(),
         "evaluation_reviewed": evaluation_reviewed,
-        "quality_claim_eligible": quality_claim_eligible(evaluation_reviewed, len(results), eval_class_counts, evaluated_revision, training_reviewed=training_reviewed),
+        "quality_claim_eligible": quality_claim_eligible(evaluation_reviewed, len(results), eval_class_counts, evaluated_revision, training_reviewed=training_reviewed, training_model_revision=trained_revision),
         "training_reviewed": training_reviewed,
         "legacy_seed_smoke_opt_in": args.allow_legacy_seed_smoke,
         "cases": len(results),
