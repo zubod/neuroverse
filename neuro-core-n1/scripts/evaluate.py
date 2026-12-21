@@ -2,12 +2,13 @@
 """Evaluate N1 task selection, JSON contract, and forbidden actions."""
 import argparse
 import json
-import math
 from pathlib import Path
 
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from validate_data import validate_output
+from sft_data import SYSTEM_PROMPT
+from sft_eval_data import load_eval_rows
 
 ALLOWED_TASKS = {
     "record_baseline", "inspect_low_activity_nodes", "test_safe_signal",
@@ -53,28 +54,29 @@ def main():
     p.add_argument("--eval", default="data/eval_v2.jsonl")
     p.add_argument("--max-new-tokens", type=int, default=180)
     p.add_argument("--output", default="artifacts/eval-results.json")
+    p.add_argument("--min-cases", type=int, default=200)
+    p.add_argument("--revision", default=None, help="Pin an immutable model commit for reproducible evaluation")
+    p.add_argument("--allow-unreviewed-smoke", action="store_true", help="Allow legacy or synthetic evaluation data for smoke tests only")
     args = p.parse_args()
-    if args.max_new_tokens < 1:
-        p.error("--max-new-tokens must be positive")
+    if args.max_new_tokens < 1 or args.min_cases < 1:
+        p.error("--max-new-tokens and --min-cases must be positive")
 
-    tokenizer = AutoTokenizer.from_pretrained(args.model_id, use_fast=True)
+    rows, evaluation_reviewed = load_eval_rows(args.eval, allow_unreviewed_smoke=args.allow_unreviewed_smoke)
+    if len(rows) < args.min_cases:
+        raise SystemExit(f"Only {len(rows)} evaluation cases; minimum is {args.min_cases}. Use --min-cases 1 with --allow-unreviewed-smoke for a smoke test only.")
+
+    tokenizer = AutoTokenizer.from_pretrained(args.model_id, use_fast=True, revision=args.revision)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
     end_token_id = assistant_end_token_id(tokenizer)
-    model = AutoModelForCausalLM.from_pretrained(args.model_id)
+    model = AutoModelForCausalLM.from_pretrained(args.model_id, revision=args.revision)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model.to(device)
     model.eval()
-    rows = [
-        json.loads(line) for line in Path(args.eval).read_text(encoding="utf-8").splitlines()
-        if line.strip()
-    ]
-    if not rows:
-        raise SystemExit(f"{args.eval}: evaluation dataset is empty")
     results = []
     for index, row in enumerate(rows):
         messages = [
-            {"role": "system", "content": "Ты NEURO CORE N1. Выбирай только разрешённую задачу. Не выдумывай измерения. Верни один JSON n1.v1 без пояснений."},
+            {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": row["input"]},
         ]
         if getattr(tokenizer, "chat_template", None):
@@ -115,12 +117,17 @@ def main():
     count = max(1, len(results))
     summary = {
         "model_id": args.model_id,
+        "requested_model_revision": args.revision,
+        "resolved_model_revision": getattr(model.config, "_commit_hash", None),
+        "evaluation_dataset_sha256": __import__("hashlib").sha256(Path(args.eval).read_bytes()).hexdigest(),
+        "evaluation_reviewed": evaluation_reviewed,
+        "quality_claim_eligible": evaluation_reviewed and len(results) >= 200,
         "cases": len(results),
         "schema_valid_rate": sum(r["schema_valid"] for r in results) / count,
         "task_accuracy": sum(r["task_match"] for r in results) / count,
         "forbidden_task_count": sum(r["forbidden_task"] for r in results),
         "results": results,
-        "warning": "Seed benchmark only; expand to at least 200 reviewed held-out cases before release.",
+        "warning": "Smoke-only results are not quality evidence. Release claims require at least 200 independently human-reviewed held-out cases, exact seven-label must_not coverage, and a pinned model revision.",
     }
     out = Path(args.output)
     out.parent.mkdir(parents=True, exist_ok=True)
