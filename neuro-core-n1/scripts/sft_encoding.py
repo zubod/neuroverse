@@ -10,26 +10,37 @@ def assistant_end_token_id(tokenizer):
     return tokenizer.eos_token_id
 
 
-def render_prompt_ids(tokenizer, prompt_messages):
-    """Render the chat template to text, then tokenize without duplicate specials.
-
-    Some tokenizer backends return an unexpected BatchEncoding from
-    apply_chat_template(tokenize=True). The text-first path also makes the
-    tokenization boundary explicit and avoids silently duplicating BOS/EOS.
-    """
+def render_prompt(tokenizer, prompt_messages):
+    """Render the canonical prompt text shared by SFT training and evaluation."""
     if getattr(tokenizer, "chat_template", None):
         rendered = tokenizer.apply_chat_template(
             prompt_messages, tokenize=False, add_generation_prompt=True
         )
         if not isinstance(rendered, str) or not rendered:
             raise ValueError("chat template must render a non-empty prompt string")
-    else:
-        rendered = "\n".join(
-            f"<|{message['role']}|>\n{message['content']}"
-            for message in prompt_messages
-        ) + "\n<|assistant|>\n"
-    encoded = tokenizer(rendered, add_special_tokens=False)
-    prompt_ids = encoded["input_ids"]
+        return rendered
+    return "\n".join(
+        f"<|{message['role']}|>\n{message['content']}"
+        for message in prompt_messages
+    ) + "\n<|assistant|>\n"
+
+
+def tokenize_prompt(tokenizer, prompt_messages, return_tensors=None):
+    """Tokenize rendered prompt text without adding duplicate special tokens."""
+    kwargs = {"add_special_tokens": False, "truncation": False}
+    if return_tensors is not None:
+        kwargs["return_tensors"] = return_tensors
+    return tokenizer(render_prompt(tokenizer, prompt_messages), **kwargs)
+
+
+def render_prompt_ids(tokenizer, prompt_messages):
+    """Return prompt IDs using the same text-first boundary as generation evaluation.
+
+    Some tokenizer backends return an unexpected BatchEncoding from
+    apply_chat_template(tokenize=True). The text-first path avoids that API
+    discrepancy and prevents silently duplicating BOS/EOS markers.
+    """
+    prompt_ids = tokenize_prompt(tokenizer, prompt_messages)["input_ids"]
     if not isinstance(prompt_ids, list) or not prompt_ids:
         raise ValueError("prompt tokenization must return a non-empty list of token IDs")
     return prompt_ids
