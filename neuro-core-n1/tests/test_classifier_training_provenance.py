@@ -11,20 +11,40 @@ from classifier_data import reject_unreviewed_training_row
 class ClassifierTrainingProvenanceTests(unittest.TestCase):
     def test_pending_review_candidate_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "pending-review"):
-            reject_unreviewed_training_row({
-                "synthetic": True,
-                "review_status": "pending_review",
-            })
+            reject_unreviewed_training_row({"synthetic": True, "review_status": "pending_review"})
 
     def test_synthetic_row_without_status_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "synthetic"):
             reject_unreviewed_training_row({"synthetic": True})
 
-    def test_explicitly_reviewed_row_is_accepted(self):
+    def test_reviewed_status_without_audit_record_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "requires reviewer"):
+            reject_unreviewed_training_row({"synthetic": False, "review_status": "reviewed"})
+
+    def test_reviewed_row_with_complete_audit_record_is_accepted(self):
         reject_unreviewed_training_row({
             "synthetic": False,
             "review_status": "reviewed",
+            "review": {
+                "reviewer": "human-reviewer",
+                "reviewed_at": "2026-12-21T15:00:00Z",
+                "rationale": "Checked task label and expected action against source telemetry.",
+                "source_reference": "review-session-001",
+            },
         })
+
+    def test_reviewed_row_with_invalid_timestamp_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "ISO-8601"):
+            reject_unreviewed_training_row({
+                "synthetic": False,
+                "review_status": "reviewed",
+                "review": {
+                    "reviewer": "human-reviewer",
+                    "reviewed_at": "yesterday",
+                    "rationale": "Checked.",
+                    "source_reference": "review-session-001",
+                },
+            })
 
     def test_legacy_seed_without_provenance_fields_remains_accepted(self):
         reject_unreviewed_training_row({"messages": []})
