@@ -17,7 +17,7 @@ EXPECTED_TRAIN_COUNTS = {
     "propose_recovery": 7,
     "summarize_cycle": 7,
 }
-EXPECTED_EVAL_COUNTS = {task: 25 for task in TASKS}
+EXPECTED_EVAL_COUNTS = {task: 25 for task in TASKS}\nSYSTEM_PROMPT = (\n    "Ты NEURO CORE N1. Анализируй только переданную телеметрию. "\n    "Выбирай только разрешённую задачу. Не выдумывай измерения. "\n    "Верни один JSON n1.v1 без пояснений."\n)
 
 
 def read_jsonl(path):
@@ -49,7 +49,7 @@ def audit_rows(train, evaluation):
             raise ValueError(f"train row {index} must contain three messages")
         if [item.get("role") for item in messages if isinstance(item, dict)] != ["system", "user", "assistant"]:
             raise ValueError(f"train row {index} has invalid message roles")
-        prompt = messages[1].get("content")
+        if messages[0].get("content") != SYSTEM_PROMPT:\n            raise ValueError(f"train row {index} has an unexpected system prompt")\n        prompt = messages[1].get("content")
         if not isinstance(prompt, str) or not prompt.strip():
             raise ValueError(f"train row {index} has an empty prompt")
         target = messages[2].get("content")
