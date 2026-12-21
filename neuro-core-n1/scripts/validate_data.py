@@ -19,11 +19,31 @@ METHODS = {"before_after", "threshold_check", "trend_check", "health_check", "ma
 RISKS = {"none", "low", "medium", "high"}
 
 
+def _reject_duplicate_keys(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON object key: {key}")
+        result[key] = value
+    return result
+
+
+def strict_json_loads(raw):
+    """Parse JSON while rejecting duplicate keys and non-standard constants."""
+    return json.loads(
+        raw,
+        object_pairs_hook=_reject_duplicate_keys,
+        parse_constant=lambda value: (_ for _ in ()).throw(
+            ValueError(f"invalid numeric constant: {value}")
+        ),
+    )
+
+
 def validate_output(raw):
     if not isinstance(raw, str):
         raise ValueError("assistant output must be text")
     try:
-        obj = json.loads(raw, parse_constant=lambda value: (_ for _ in ()).throw(ValueError(f"invalid numeric constant: {value}")))
+        obj = strict_json_loads(raw)
     except (json.JSONDecodeError, ValueError) as exc:
         raise ValueError(f"invalid JSON: {exc}") from exc
     if not isinstance(obj, dict):
