@@ -42,7 +42,7 @@ def replay(rows):
         seen.add(sid)
         if row["synthetic"] is not True or row["review_status"] != "pending_review":
             raise ValueError(f"{sid}: fixtures must remain synthetic/pending_review")
-        if row["provenance"] != "ai_authored_supervisor_contract_fixture_v1_2026-12-21":
+        if row["provenance"] != "ai_authored_supervisor_contract_fixture_v2_2026-12-21":
             raise ValueError(f"{sid}: provenance mismatch")
         state = row["state"]
         if not isinstance(state, dict) or set(state) != FIELDS:
@@ -64,7 +64,7 @@ def replay(rows):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--scenarios", default=str(ROOT / "data/recreated_candidates/supervisor_contract_fixtures_v1.jsonl"))
+    parser.add_argument("--scenarios", default=str(ROOT / "data/recreated_candidates/supervisor_contract_fixtures_v2.jsonl"))
     args = parser.parse_args()
     outcomes = replay(load_rows(args.scenarios))
     counts = {status: sum(item["status"] == status for item in outcomes) for status in ("ALLOW", "BLOCK", "STOP")}
