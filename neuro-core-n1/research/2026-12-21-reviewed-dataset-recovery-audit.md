@@ -99,3 +99,6 @@ Changes committed to `feature/core-evolution`:
 - GitHub Actions run **#107** completed successfully for the notebook hash-verification change: https://github.com/zubod/neuroverse/actions/runs/50798019720.
 
 This validates repository syntax and the test suite, not the contents of the ZIPs or the recovered datasets. The actual archive scan still needs to run in Colab with Drive mounted.
+
+
+A follow-up unit test now extracts and executes the notebook's Git-blob hash helper against a known SHA-256 test vector. This passed in GitHub Actions run **#109** for commit `9dc24050c23317ade227b54442a9c414e151a6458eeb76df3f97034b9e8f1a75`: https://github.com/zubod/neuroverse/actions/runs/50798200743. All workflow steps completed successfully. This confirms the hash-verification algorithm in CI; it does not mean the Colab archive scan has run.
