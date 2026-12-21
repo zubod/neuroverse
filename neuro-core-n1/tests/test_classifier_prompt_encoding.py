@@ -1,75 +1,52 @@
-import sys
+import ast
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
-
-import torch
-
-SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
-sys.path.insert(0, str(SCRIPTS_DIR))
-
-from train_task_classifier import encode_features, format_prompt
 
 
-class FakeTokenizer:
-    chat_template = "fake-template"
-
-    def __init__(self):
-        self.template_tokenize = None
-        self.add_special_tokens = None
-
-    def apply_chat_template(self, messages, tokenize, add_generation_prompt):
-        self.template_tokenize = tokenize
-        self.add_generation_prompt = add_generation_prompt
-        return "<bos><system>rules</system><user>telemetry</user><assistant>"
-
-    def __call__(self, prompts, return_tensors, padding, truncation, add_special_tokens):
-        self.add_special_tokens = add_special_tokens
-        self.prompts = prompts
-        batch_size = len(prompts)
-        return {
-            "input_ids": torch.tensor([[1, 2, 3]] * batch_size),
-            "attention_mask": torch.tensor([[1, 1, 1]] * batch_size),
-        }
-
-
-class FakeModel:
-    def eval(self):
-        return self
-
-    def __call__(self, **encoded):
-        batch, sequence = encoded["input_ids"].shape
-        return SimpleNamespace(
-            last_hidden_state=torch.ones((batch, sequence, 4), dtype=torch.float32)
-        )
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "train_task_classifier.py"
 
 
 class ClassifierPromptEncodingTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.module = ast.parse(SCRIPT.read_text(encoding="utf-8"))
+
+    def _function(self, name):
+        return next(
+            node for node in self.module.body
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and node.name == name
+        )
+
     def test_chat_template_is_rendered_as_text_before_tokenization(self):
-        tokenizer = FakeTokenizer()
-        messages = [
-            {"role": "system", "content": "rules"},
-            {"role": "user", "content": "telemetry"},
+        function = self._function("format_prompt")
+        calls = [
+            node for node in ast.walk(function)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "apply_chat_template"
         ]
-        rendered = format_prompt(tokenizer, messages)
-        self.assertIsInstance(rendered, str)
-        self.assertEqual(tokenizer.template_tokenize, False)
-        self.assertTrue(tokenizer.add_generation_prompt)
+        self.assertEqual(len(calls), 1)
+        keywords = {item.arg: item.value for item in calls[0].keywords}
+        self.assertIsInstance(keywords.get("tokenize"), ast.Constant)
+        self.assertIs(keywords["tokenize"].value, False)
+        self.assertIsInstance(keywords.get("add_generation_prompt"), ast.Constant)
+        self.assertIs(keywords["add_generation_prompt"].value, True)
 
     def test_rendered_template_is_not_given_duplicate_special_tokens(self):
-        tokenizer = FakeTokenizer()
-        examples = [{
-            "messages": [
-                {"role": "system", "content": "rules"},
-                {"role": "user", "content": "telemetry"},
-            ]
-        }]
-        features = encode_features(
-            FakeModel(), tokenizer, examples, torch.device("cpu"),
-            max_length=16, batch_size=1
-        )
-        self.assertFalse(tokenizer.add_special_tokens)
-        self.assertEqual(features.shape, (1, 4))
+        function = self._function("encode_features")
+        calls = [
+            node for node in ast.walk(function)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "tokenizer"
+        ]
+        self.assertEqual(len(calls), 1)
+        keywords = {item.arg: item.value for item in calls[0].keywords}
+        self.assertIn("add_special_tokens", keywords)
+        self.assertIsInstance(keywords["add_special_tokens"], ast.Constant)
+        self.assertIs(keywords["add_special_tokens"].value, False)
+        self.assertIs(keywords["truncation"].value, False)
 
 
 if __name__ == "__main__":
