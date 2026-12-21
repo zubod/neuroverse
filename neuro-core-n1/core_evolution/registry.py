@@ -271,7 +271,7 @@ class CapabilityRegistry:
                 observed = result.get("observed")
                 baseline = result.get("baseline")
                 uncertainty = result.get("uncertainty")
-                numeric = lambda value: type(value) in (int, float) and math.isfinite(value)
+                numeric = lambda value: type(value) is int or (type(value) is float and math.isfinite(value))
                 if not all(numeric(value) for value in (observed, baseline, uncertainty)):
                     raise RegistryError("metric results require finite numeric observed, baseline, and uncertainty")
                 if uncertainty < 0:
