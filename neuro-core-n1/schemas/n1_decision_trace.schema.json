@@ -6,6 +6,7 @@
   "required": [
     "traceVersion",
     "operationId",
+    "sourceGroupId",
     "cycle",
     "startedAt",
     "source_type",
@@ -457,6 +458,11 @@
         "object",
         "null"
       ]
+    },
+    "sourceGroupId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
     }
   }
 }
