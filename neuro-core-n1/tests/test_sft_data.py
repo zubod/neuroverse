@@ -57,8 +57,11 @@ class SFTDataTests(unittest.TestCase):
         return tmp.name
 
     def test_audited_human_reviewed_row_is_accepted(self):
-        rows = load_rows(self.write_rows([make_row()]))
+        row = make_row(source_group_id="group-1")
+        rows = load_rows(self.write_rows([row]))
         self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["task"], "record_baseline")
+        self.assertEqual(rows[0]["source_group_id"], "group-1")
 
     def test_legacy_seed_requires_explicit_smoke_opt_in(self):
         legacy = make_row()
