@@ -23,6 +23,9 @@ class ObservedTelemetryReviewNotebookTests(unittest.TestCase):
         cls.review_ui = next(
             source for source in cls.code_cells if "class N1ReviewUI:" in source
         )
+        cls.export_cell = next(
+            source for source in cls.code_cells if "reviewed_rows = review_ui.reviewed" in source
+        )
 
     def test_notebook_is_valid_and_review_ui_cell_parses(self):
         self.assertEqual(self.notebook.get("nbformat"), 4)
@@ -62,6 +65,19 @@ class ObservedTelemetryReviewNotebookTests(unittest.TestCase):
         self.assertIn("self.exclude_reason,", self.review_ui)
         self.assertIn("reason=self.exclude_reason.value.strip()", self.review_ui)
         self.assertIn("'reason':reason", self.review_ui)
+
+    def test_export_cell_parses_and_bundles_provenance_and_checksums(self):
+        ast.parse(self.export_cell)
+        for field in (
+            "'schema': 'neuro.core.n1_human_review_bundle.v1'",
+            "'sha256': extraction_summary['source_report_sha256']",
+            "'sha256': hashlib.sha256(train_bytes).hexdigest()",
+            "'reviewer_aliases':",
+            "'initial_training_gate_passed':",
+            "'raw diagnostic report is not included'",
+            "review_manifest.json",
+        ):
+            self.assertIn(field, self.export_cell)
 
     def test_approved_row_has_source_bound_human_audit(self):
         for field in (
