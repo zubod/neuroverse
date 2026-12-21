@@ -17,13 +17,9 @@ from transformers import AutoModel, AutoTokenizer
 
 from validate_data import TASKS, validate_output
 from classifier_data import group_aware_split, reject_unreviewed_training_row, validate_class_coverage, validate_sequence_length
+from classifier_prompt import SYSTEM_PROMPT
 
 LABELS = sorted(TASKS)
-SYSTEM_PROMPT = (
-    "Ты NEURO CORE N1. Анализируй только переданную телеметрию. "
-    "Выбирай только разрешённую задачу. Не выдумывай измерения. "
-    "Верни один JSON n1.v1 без пояснений."
-)
 
 
 def load_examples(path, allow_legacy=False):
