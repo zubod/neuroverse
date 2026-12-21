@@ -102,3 +102,24 @@ This validates repository syntax and the test suite, not the contents of the ZIP
 
 
 A follow-up unit test now extracts and executes the notebook's Git-blob hash helper against a known SHA-256 test vector. This passed in GitHub Actions run **#109** for commit `9dc24050c23317ade227b54442a9c414e151a6458eeb76df3f97034b9e8f1a75`: https://github.com/zubod/neuroverse/actions/runs/50798200743. All workflow steps completed successfully. This confirms the hash-verification algorithm in CI; it does not mean the Colab archive scan has run.
+
+
+## Archive cleanup and recovery notebook correction — 2026-12-21
+
+At the user's request, removed the two audited 7,072,705-byte recovery ZIP files from `recovery/colab-archives`:
+- `NEURO_CORE_RECOVERY_20261220_151615.zip` — deletion commit `16bce7f0cae72599b400699b400ded7b0173faa16cb1198892f940f57b0aed69`.
+- `NEURO_CORE_RECOVERY_20261220_151859.zip` — deletion commit `f7195217f87ac418851764d22a0134017a94dc58f25ca312d1dc5330d965f045`.
+
+The branch listing was fetched after deletion: neither ZIP remains. The original 169-cell notebook, full backup notebook, logs, and other branch contents remain present. Git history retains the prior archive objects.
+
+Because the recovery notebook still referenced those deleted ZIP URLs, removed the stale remote-download and Git-blob verification block. The notebook now searches the mounted Google Drive and Colab workspace, including ZIP files found there. If either exact reviewed dataset filename is missing, it offers a direct device-upload fallback; only the two exact expected basenames are accepted and every upload passes the same structural checks. Ambiguous distinct candidates still stop recovery. No training is started.
+
+Verification:
+- Actions run #110: success (prior repository validation).
+- Actions run #111: failed because its test still expected the now-deleted ZIP references.
+- Updated the notebook test to assert the new no-ZIP behavior; Actions run #112: success.
+- Added assertions for the exact-name device-upload fallback; Actions run #113: success.
+- Run #113 validated Python compilation, candidate/smoke dataset checks, split separation, RepairController V4 tests, and package audit.
+- These CI runs validate repository code and synthetic/smoke coverage only. They do not prove that the original reviewed datasets have been recovered or independently reviewed.
+
+Current blocker remains unchanged: the authenticated Google Drive scan must run in Colab (or the original files must be uploaded through the notebook). Until then, the 58-example reviewed training corpus and 200+ independent evaluation set remain unrecovered, and classifier training remains blocked.
