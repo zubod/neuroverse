@@ -5,6 +5,7 @@ This is the classifier-head approach tested in the earlier Colab experiments.
 The backbone stays frozen; only a linear 8-class head is optimized.
 """
 import argparse
+import hashlib
 import json
 import random
 from collections import Counter, defaultdict
@@ -120,7 +121,11 @@ def main():
     parser.add_argument("--learning-rate", type=float, default=1e-3)
     parser.add_argument("--validation-fraction", type=float, default=0.2)
     parser.add_argument("--min-examples", type=int, default=40)
-    parser.add_argument(\n        "--allow-legacy-seed-smoke", action="store_true",\n        help="Explicitly allow provenance-free historical seed rows for smoke tests only; never use for quality claims.",\n    )
+    parser.add_argument(
+        "--allow-legacy-seed-smoke",
+        action="store_true",
+        help="Allow provenance-free historical seed rows for smoke tests only; never use for quality claims.",
+    )
     parser.add_argument("--seed", type=int, default=17)
     args = parser.parse_args()
     if args.epochs < 1 or args.batch_size < 1 or args.max_length < 8:
@@ -227,7 +232,9 @@ def main():
     )
     tokenizer.save_pretrained(output / "tokenizer")
     metadata = {
-        "base_model": args.model_id,\n        "training_dataset_sha256": hashlib.sha256(Path(args.train).read_bytes()).hexdigest(),\n        "legacy_seed_smoke_opt_in": args.allow_legacy_seed_smoke,
+        "base_model": args.model_id,
+        "training_dataset_sha256": hashlib.sha256(Path(args.train).read_bytes()).hexdigest(),
+        "legacy_seed_smoke_opt_in": args.allow_legacy_seed_smoke,
         "training_examples": len(examples),
         "train_examples": len(train_indices),
         "validation_examples": len(validation_indices),
