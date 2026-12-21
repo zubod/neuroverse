@@ -28,6 +28,10 @@ def report(version=1, generated_at="2026-12-19T10:00:00Z"):
             "recentLog": [
                 {"title": "Повтор или общая задача пропущена", "detail": "PRIVATE LOG DETAIL"}
             ],
+            "n1DecisionTrace": [
+                {"traceVersion": 1, "operationId": "nvop-test", "finishedAt": "2026-12-19T10:01:00Z",
+                 "review_status": "pending_review", "synthetic": False}
+            ],
         },
         "network": {"meanActivity": 0.02, "activeNodes": 3},
     }
@@ -61,6 +65,19 @@ class HistoricalRuntimeAuditTests(unittest.TestCase):
     def test_report_version_9_is_supported(self):
         record = parse_report(self.write_report(report(version=9)))
         self.assertEqual(record["report_version"], 9)
+
+    def test_report_version_10_counts_pending_n1_traces(self):
+        record = parse_report(self.write_report(report(version=10)))
+        self.assertEqual(record["report_version"], 10)
+        self.assertEqual(record["n1_trace_count"], 1)
+        self.assertEqual(record["n1_trace_pending_review_count"], 1)
+        self.assertEqual(record["n1_trace_completed_count"], 1)
+
+    def test_non_array_n1_trace_is_rejected(self):
+        row = report(version=10)
+        row["memory"]["n1DecisionTrace"] = {}
+        with self.assertRaisesRegex(ValueError, "n1DecisionTrace must be an array"):
+            parse_report(self.write_report(row))
 
     def test_duplicate_reports_are_deduplicated(self):
         first = self.write_report(report())
