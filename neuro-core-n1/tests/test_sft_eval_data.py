@@ -63,6 +63,20 @@ def make_telemetry_eval_row(**overrides):
     return row
 
 
+def valid_release_group_args():
+    groups_by_class = {
+        task: [f"eval-{task}-a", f"eval-{task}-b"]
+        for task in TASKS
+    }
+    eval_groups = sorted({group for groups in groups_by_class.values() for group in groups})
+    train_groups = [f"train-group-{index}" for index in range(12)]
+    return {
+        "training_source_groups": train_groups,
+        "evaluation_source_groups": eval_groups,
+        "evaluation_groups_by_class": groups_by_class,
+    }
+
+
 class SFTEvalDataTests(unittest.TestCase):
     def write_rows(self, rows):
         tmp = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", delete=False)
@@ -131,18 +145,37 @@ class SFTEvalDataTests(unittest.TestCase):
 
     def test_quality_gate_requires_fixed_200_and_10_per_class(self):
         counts = {task: 10 for task in TASKS}
-        self.assertTrue(quality_claim_eligible(True, 200, counts, "immutable-commit", training_reviewed=True, training_model_revision="immutable-commit"))
-        self.assertFalse(quality_claim_eligible(True, 200, counts, None, training_reviewed=True, training_model_revision="immutable-commit"))
-        self.assertFalse(quality_claim_eligible(True, 199, counts, "immutable-commit", training_reviewed=True))
-        self.assertFalse(quality_claim_eligible(True, 200, {**counts, "record_baseline": 9}, "immutable-commit", training_reviewed=True))
-        self.assertFalse(quality_claim_eligible(False, 200, counts, "immutable-commit", training_reviewed=True, training_model_revision="immutable-commit"))
-        self.assertFalse(quality_claim_eligible(True, 200, counts, "eval-commit", training_reviewed=True, training_model_revision="train-commit"))
-        self.assertFalse(quality_claim_eligible(True, 200, counts, "immutable-commit", training_reviewed=True))
+        groups = valid_release_group_args()
+        self.assertTrue(quality_claim_eligible(
+            True, 200, counts, "immutable-commit",
+            training_reviewed=True, training_model_revision="immutable-commit", **groups
+        ))
+        self.assertFalse(quality_claim_eligible(True, 200, counts, None, training_reviewed=True, training_model_revision="immutable-commit", **groups))
+        self.assertFalse(quality_claim_eligible(True, 199, counts, "immutable-commit", training_reviewed=True, training_model_revision="immutable-commit", **groups))
+        self.assertFalse(quality_claim_eligible(True, 200, {**counts, "record_baseline": 9}, "immutable-commit", training_reviewed=True, training_model_revision="immutable-commit", **groups))
+        self.assertFalse(quality_claim_eligible(False, 200, counts, "immutable-commit", training_reviewed=True, training_model_revision="immutable-commit", **groups))
+        self.assertFalse(quality_claim_eligible(True, 200, counts, "eval-commit", training_reviewed=True, training_model_revision="train-commit", **groups))
 
     def test_quality_gate_requires_reviewed_training_metadata(self):
         counts = {task: 10 for task in TASKS}
-        self.assertFalse(quality_claim_eligible(True, 200, counts, "immutable-commit"))
-        self.assertFalse(quality_claim_eligible(True, 200, counts, "immutable-commit", training_reviewed=False, training_model_revision="immutable-commit"))
+        groups = valid_release_group_args()
+        self.assertFalse(quality_claim_eligible(True, 200, counts, "immutable-commit", **groups))
+        self.assertFalse(quality_claim_eligible(True, 200, counts, "immutable-commit", training_reviewed=False, training_model_revision="immutable-commit", **groups))
+
+    def test_quality_gate_requires_independent_source_groups(self):
+        counts = {task: 10 for task in TASKS}
+        groups = valid_release_group_args()
+        groups["training_source_groups"] = groups["evaluation_source_groups"][:2]
+        self.assertFalse(quality_claim_eligible(
+            True, 200, counts, "immutable-commit",
+            training_reviewed=True, training_model_revision="immutable-commit", **groups
+        ))
+        groups = valid_release_group_args()
+        groups["evaluation_source_groups"] = groups["evaluation_source_groups"][:8]
+        self.assertFalse(quality_claim_eligible(
+            True, 200, counts, "immutable-commit",
+            training_reviewed=True, training_model_revision="immutable-commit", **groups
+        ))
 
     def test_duplicate_inputs_are_rejected(self):
         row = make_eval_row()
