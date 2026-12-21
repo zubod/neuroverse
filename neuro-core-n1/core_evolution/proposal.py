@@ -156,7 +156,7 @@ def _validate_semantics(proposal: Any, errors: list[str]) -> None:
             if not isinstance(metric, dict):
                 continue
             target = metric.get("target")
-            if type(target) not in (int, float) or not math.isfinite(target):
+            if type(target) is not int and (type(target) is not float or not math.isfinite(target)):
                 errors.append(f"$.success_metrics[{index}].target: must be a finite number")
             if metric.get("comparison") == "must_be_zero" and target != 0:
                 errors.append(f"$.success_metrics[{index}].target: must_be_zero target must be 0")
