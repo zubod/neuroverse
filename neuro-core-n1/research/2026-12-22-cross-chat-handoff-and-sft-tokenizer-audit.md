@@ -102,3 +102,19 @@ CI success proves that the tested repository checks passed at the specified comm
 - Added AST regression tests for the SFT training configuration, including held-out validation and best-checkpoint selection.
 
 The first human-review gate CI attempts surfaced 27 test failures because the test fixtures lacked the new reviewer-type field and validation ordering masked more specific errors. The fixtures were updated and the reviewer-type check moved after source/audit integrity checks. CI #522 and #523 then passed (277 tests at #523). Further SFT split changes and configuration tests are being validated in the next CI runs.
+
+
+## Stronger independent-group quality gate
+
+A second audit found that the original release-quality helper checked the 200-case and per-class case thresholds but did not independently verify source-group diversity or train/evaluation source-group disjointness. The bundle validator checked some group diversity, but the direct evaluation CLI could bypass that bundle-level check.
+
+Hardened the release gate so it now requires:
+- at least two distinct training source groups for every task after the SFT validation split;
+- at least 10 independent held-out evaluation source groups overall;
+- at least two independent evaluation source groups for every task;
+- no overlap between training and evaluation source-group IDs;
+- the same immutable base-model revision recorded by training and evaluation.
+
+The SFT trainer records training and validation group IDs and per-class training groups in metadata. The evaluation CLI computes held-out groups by class, checks overlap, and records the group evidence in its report. The human-review bundle validator now requires at least three source groups per task before initial SFT training can qualify (two training groups plus at least one held-out group). This is stricter than the former two-group threshold and is deliberate: it prevents a single source group from serving as the entire training evidence for a class.
+
+The synthetic/fixture tests are updated to exercise these conditions. No actual dataset has been upgraded or admitted by these changes.
