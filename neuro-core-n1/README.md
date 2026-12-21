@@ -216,3 +216,10 @@ The frozen-backbone task classifier evaluates the validation split after every e
 Per-class precision, recall, F1, support, and predicted counts are recorded in the epoch history. Macro metrics include every configured label, assigning zero when a class has no validation support; the source-group split is expected to prevent that condition for eligible training data. The scoring helper rejects missing, non-numeric, boolean, or out-of-range scores.
 
 This improves class-balance awareness during checkpoint selection. It does not replace the separately reviewed 200+ case release evaluation, does not calibrate confidence, and does not establish language-generation quality. CI validates the selection logic; it does not train a model or measure model accuracy.
+
+
+## Causal-LM SFT validation and review provenance
+
+Normal SFT runs now split examples by `source_group_id` before tokenization. Every task must be represented in both train and validation, with at least two training examples per task and at least one held-out validation example per task. The source-group sets are checked for overlap. The Trainer evaluates at each epoch, saves at each epoch, and reloads the checkpoint with the lowest validation loss before final export. Validation loss is a checkpoint-selection signal, not proof of generation quality.
+
+A row marked `review_status: "reviewed"` must explicitly include `review.reviewer_type: "human"`. An AI expert audit must use a distinct reviewer type and cannot qualify data as human-reviewed, for either training or release evaluation. This is a provenance declaration enforced by the loader, not cryptographic proof of a reviewer's identity; source artifacts and review records still require independent audit. Synthetic and pending-review rows remain ineligible.
