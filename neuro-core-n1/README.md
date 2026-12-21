@@ -31,7 +31,7 @@ Do not select a final base model before the same benchmark is run:
 - **Jarvis-138M** is a Russian-first quality comparator with a custom PyTorch implementation and higher browser-export risk.
 - **Qwen2.5-0.5B-Instruct** is an optional teacher/reference, not a shipping candidate.
 
-See `CANDIDATE_REVIEW.md` and `CANDIDATE_MATRIX_V2.md`.
+See `CANDIDATE_REVIEW.md` and `CANDIDATE_MATRIX_V2.md`. Human review requirements for the recreated candidate corpus are documented in `research/REVIEW_PROTOCOL_RECREATED_CANDIDATES.md`.
 
 ## Dataset status
 
@@ -58,7 +58,7 @@ python scripts/validate_data.py data/eval_v2.jsonl --kind eval
 
 ## Current evidence boundary
 
-The checked-in reviewed seed is still small: `train_v2.jsonl` contains 18 examples and `eval_v2.jsonl` contains 12. Earlier Colab experiments used a larger 58-example training set, but that exact reviewed set is not currently present in this branch. Do not treat generated synthetic examples as a replacement. Before a meaningful model-quality comparison, restore the reviewed training set and curate at least 200 independently reviewed held-out cases.
+The checked-in historical seed is still small: `train_v2.jsonl` contains 18 examples and `eval_v2.jsonl` contains 12. These legacy rows lack the required row-level review audit record and are not eligible for normal classifier training. Earlier Colab experiments used a larger 58-example training set, but that exact reviewed set is not currently present in this branch. Do not treat generated synthetic examples as a replacement. Before a meaningful model-quality comparison, restore the reviewed training set and curate at least 200 independently reviewed held-out cases.
 
 The RepairController V4 is currently a tested Python research component, not an integrated production repair service. It is designed for one process and one controller instance per state file; multi-process concurrent access is not yet supported. The `operator_confirmed` argument is a caller-provided boolean, not cryptographic operator authentication. The integrity key must be supplied by a trusted host secret store. The controller does not itself execute a repair: a trusted host must run the repair procedure, verify the result, and then report the outcome.
 
@@ -84,7 +84,7 @@ The generator produces 256 training and 200 disjoint evaluation examples (25 per
 
 ## Frozen-backbone task classifier
 
-`scripts/train_task_classifier.py` reproduces the earlier Colab approach that performed better than free-form SFT in the small experiments: freeze the language-model backbone and train only an 8-class linear task-selection head. It requires at least 40 reviewed examples by default; the current 18-example seed can be used only by explicitly lowering the threshold for a smoke run. It also requires at least two reviewed examples for every one of the eight task classes so that no class disappears from either side of the stratified train/validation split.
+`scripts/train_task_classifier.py` reproduces the earlier Colab approach that performed better than free-form SFT in the small experiments: freeze the language-model backbone and train only an 8-class linear task-selection head. It requires at least 40 human-reviewed examples by default and rejects rows without an auditable review record. Historical seed rows without provenance are blocked unless `--allow-legacy-seed-smoke` is explicitly supplied for a pipeline smoke test; this opt-in must never be used for quality claims. Synthetic and pending-review rows remain blocked in all modes. It also requires at least two reviewed examples for every one of the eight task classes so that no class disappears from either side of the stratified train/validation split.
 
 `scripts/evaluate_task_classifier.py` evaluates the saved head on held-out task cases. It requires 200 cases by default and at least 10 examples for every task class; use `--min-cases 1 --min-per-class 1` only for a seed smoke test. The 12-case checked-in evaluation set is not a release benchmark. Raw softmax scores are uncalibrated.
 
