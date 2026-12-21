@@ -111,6 +111,7 @@ class ExtractN1CandidatesTests(unittest.TestCase):
         trace["decisionContext"]["network"]["deviceId"] = "PRIVATE DEVICE"
         trace["decisionContext"]["runtime"]["userAgent"] = "PRIVATE USER AGENT"
         trace["decisionContext"]["selfModel"]["ownerSecret"] = "PRIVATE SECRET"
+        trace["decisionContext"]["selfModel"]["capabilities"]["privateCapability"] = 0.99
         trace["selection"]["rawGoal"] = "PRIVATE GOAL"
         trace["plan"]["debugLog"] = "PRIVATE PLAN LOG"
         trace["result"]["rawException"] = "PRIVATE EXCEPTION"
@@ -123,7 +124,7 @@ class ExtractN1CandidatesTests(unittest.TestCase):
         encoded = json.dumps(rows[0], ensure_ascii=False)
         for forbidden in (
             "PRIVATE PROMPT", "PRIVATE DEVICE", "PRIVATE USER AGENT",
-            "PRIVATE SECRET", "PRIVATE GOAL", "PRIVATE PLAN LOG",
+            "PRIVATE SECRET", "privateCapability", "PRIVATE GOAL", "PRIVATE PLAN LOG",
             "PRIVATE EXCEPTION", "PRIVATE TOKEN", "PRIVATE NOTE"
         ):
             self.assertNotIn(forbidden, encoded)
