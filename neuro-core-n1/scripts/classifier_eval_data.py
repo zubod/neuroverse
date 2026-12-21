@@ -63,3 +63,41 @@ def validate_train_eval_separation(training_inputs, evaluation_rows):
             f"train/evaluation exact input overlap: {len(overlap)} case(s)"
         )
     return 0
+
+
+def validate_source_group_separation(training_examples, evaluation_rows, require=False):
+    """Ensure report/session groups never appear in both train and held-out evaluation."""
+    def collect(rows, field):
+        groups = set()
+        missing = 0
+        for index, row in enumerate(rows):
+            if not isinstance(row, dict):
+                raise ValueError(f"{field}[{index}] must be an object")
+            group_id = row.get("source_group_id")
+            if group_id is None:
+                missing += 1
+                continue
+            if not isinstance(group_id, str) or not group_id.strip():
+                raise ValueError(f"{field}[{index}].source_group_id must be non-empty text")
+            groups.add(group_id)
+        if require and missing:
+            raise ValueError(f"{field} is missing source_group_id on {missing} row(s)")
+        return groups, missing
+
+    training_groups, training_missing = collect(training_examples, "training_examples")
+    evaluation_groups, evaluation_missing = collect(evaluation_rows, "evaluation_rows")
+    if require and (not training_groups or not evaluation_groups):
+        raise ValueError("reviewed train/evaluation data requires independent source groups")
+    overlap = training_groups & evaluation_groups
+    if overlap:
+        raise ValueError(
+            f"train/evaluation source-group overlap: {len(overlap)} group(s)"
+        )
+    return {
+        "train_source_group_count": len(training_groups),
+        "evaluation_source_group_count": len(evaluation_groups),
+        "overlap_count": 0,
+        "training_rows_missing_group": training_missing,
+        "evaluation_rows_missing_group": evaluation_missing,
+        "verified": bool(training_groups and evaluation_groups and not overlap),
+    }
