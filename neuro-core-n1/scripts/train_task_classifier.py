@@ -25,13 +25,13 @@ SYSTEM_PROMPT = (
 )
 
 
-def load_examples(path):
+def load_examples(path, allow_legacy=False):
     examples = []
     for line_no, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
         if not line.strip():
             continue
         row = json.loads(line)
-        reject_unreviewed_training_row(row)
+        reject_unreviewed_training_row(row, allow_legacy=allow_legacy)
         messages = row.get("messages") if isinstance(row, dict) else None
         if not isinstance(messages, list) or len(messages) != 3:
             raise ValueError(f"{path}:{line_no}: expected system/user/assistant messages")
@@ -119,7 +119,7 @@ def main():
     parser.add_argument("--max-length", type=int, default=1024)
     parser.add_argument("--learning-rate", type=float, default=1e-3)
     parser.add_argument("--validation-fraction", type=float, default=0.2)
-    parser.add_argument("--min-examples", type=int, default=40)
+    parser.add_argument("--min-examples", type=int, default=40)\n    parser.add_argument(\n        "--allow-legacy-seed-smoke", action="store_true",\n        help="Explicitly allow provenance-free historical seed rows for smoke tests only; never use for quality claims.",\n    )
     parser.add_argument("--seed", type=int, default=17)
     args = parser.parse_args()
     if args.epochs < 1 or args.batch_size < 1 or args.max_length < 8:
@@ -132,7 +132,7 @@ def main():
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(args.seed)
 
-    examples = load_examples(args.train)
+    examples = load_examples(args.train, allow_legacy=args.allow_legacy_seed_smoke)
     if len(examples) < args.min_examples:
         raise SystemExit(
             f"Only {len(examples)} reviewed examples; need at least "
@@ -226,7 +226,7 @@ def main():
     )
     tokenizer.save_pretrained(output / "tokenizer")
     metadata = {
-        "base_model": args.model_id,
+        "base_model": args.model_id,\n        "training_dataset_sha256": hashlib.sha256(Path(args.train).read_bytes()).hexdigest(),\n        "legacy_seed_smoke_opt_in": args.allow_legacy_seed_smoke,
         "training_examples": len(examples),
         "train_examples": len(train_indices),
         "validation_examples": len(validation_indices),
