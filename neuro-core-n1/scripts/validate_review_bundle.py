@@ -99,16 +99,24 @@ def validate_review_bundle(path: Path):
     manifest = _json_bytes(files["review_manifest.json"], "review_manifest.json")
     if not isinstance(manifest, dict) or manifest.get("schema") != BUNDLE_SCHEMA:
         raise ValueError("unsupported review bundle manifest schema")
-    source = manifest.get("source_report")
-    if not isinstance(source, dict) or not HEX_256.fullmatch(str(source.get("sha256", ""))):
-        raise ValueError("manifest must bind a SHA-256 source diagnostic report")
-    if source.get("report_version") != 10:
-        raise ValueError("only diagnostic reportVersion 10 is supported")
-    candidate_count = source.get("candidate_count")
-    if type(candidate_count) is not int or candidate_count < 1:
-        raise ValueError("manifest source candidate_count must be a positive integer")
+    sources = manifest.get("source_reports")
+    if not isinstance(sources, list) or not sources:
+        raise ValueError("manifest must bind at least one source diagnostic report")
+    source_hashes = set()
+    candidate_count = 0
+    for source in sources:
+        if not isinstance(source, dict) or source.get("report_version") != 10:
+            raise ValueError("only diagnostic reportVersion 10 is supported")
+        source_hash = source.get("sha256")
+        if not isinstance(source_hash, str) or not HEX_256.fullmatch(source_hash) or source_hash in source_hashes:
+            raise ValueError("source report hashes must be unique SHA-256 values")
+        source_hashes.add(source_hash)
+        count = source.get("candidate_count")
+        if type(count) is not int or count < 0:
+            raise ValueError("source report candidate_count must be a non-negative integer")
+        candidate_count += count
 
-    artifact = manifest.get("artifacts", {}).get("train_reviewed.jsonl")
+        artifact = manifest.get("artifacts", {}).get("train_reviewed.jsonl")
     if not isinstance(artifact, dict):
         raise ValueError("manifest lacks train_reviewed.jsonl artifact metadata")
     raw_train = files["train_reviewed.jsonl"]
@@ -146,7 +154,7 @@ def validate_review_bundle(path: Path):
         if type(row.get("cycle")) is not int or row["cycle"] < 0:
             raise ValueError(f"{label}: cycle must be a non-negative integer")
         reference = row.get("source_reference", "")
-        if f"sha256:{source['sha256']}" not in reference:
+        if not isinstance(reference, str) or not any(f"sha256:{source_hash}" in reference for source_hash in source_hashes):
             raise ValueError(f"{label}: source_reference does not bind to manifest report hash")
 
         messages = row.get("messages")
@@ -227,7 +235,7 @@ def validate_review_bundle(path: Path):
         "reviewer_aliases": sorted(aliases),
         "excluded_examples": len(excluded),
         "skipped_examples": len(skipped),
-        "source_report_sha256": source["sha256"],
+        "source_report_sha256s": sorted(source_hashes),
         "training_dataset_sha256": digest,
         "eligible_for_initial_research_training": gate,
         "training_performed": False,
