@@ -54,6 +54,7 @@ def load_eval_rows(path, allow_unreviewed_smoke=False):
 
         status = row.get("review_status")
         synthetic = row.get("synthetic")
+        source_group_id = None
         if synthetic is True or status != "reviewed":
             review_eligible = False
             if not allow_unreviewed_smoke:
