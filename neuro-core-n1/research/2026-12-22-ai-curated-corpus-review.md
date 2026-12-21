@@ -59,3 +59,18 @@ The audit is fallible and may share the generator's blind spots. It does not cer
 - Create a more diverse training v2 with multiple distinct reasoning/target patterns per task, varied telemetry states, missing/conflicting data, no-op/observe decisions, safe and blocked signal scenarios, runtime failure variants, and recovery preconditions.
 - Keep a separate fixed evaluation set; do not train on or tune directly against its labels.
 - Continue to record AI authorship honestly. No human-review metadata is to be fabricated.
+
+
+## Follow-up: training corpus v2
+
+A second training corpus was created without changing v1:
+
+- `data/ai_curated/train_ai_reviewed_v2.jsonl`: 96 rows, 12 per task.
+- It preserves the original 64 rows and adds 32 scenario-specific rows (4 per task).
+- Each task now has 8 distinct `reason` patterns and 8 distinct `hypothesis` patterns, up from 4 in v1.
+- Each task has 8 distinct source groups; all prompts and groups remain disjoint from the 200-row evaluation set.
+- `data/ai_curated/manifest_v2.json` records counts, source separation, authorship, and limitations.
+- `tests/test_ai_curated_corpus_v2.py` validates schema acceptance, class balance, target diversity, source-group split behavior, train/evaluation separation, and explicit AI provenance.
+- The Colab SFT notebook now targets v2 and writes outputs to `artifacts/ai_curated_v2`.
+
+This is a material improvement in target coverage, but 96 examples are still a small synthetic research corpus. It is not evidence that the model will generalize to unseen real telemetry. The fixed 200-case AI-authored holdout remains a development regression set, not a blind benchmark. The v2 corpus may be used for experimental training with `--allow-ai-reviewed`; the resulting checkpoint must remain labeled AI-trained and research-only.
