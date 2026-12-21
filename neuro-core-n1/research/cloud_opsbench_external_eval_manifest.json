@@ -1,0 +1,61 @@
+{
+  "dataset_id": "LLM4Ops/Cloud-OpsBench",
+  "distribution_version": "v1.0.1",
+  "huggingface_revision": "6318b7dc500447628d4f4987c0a1685e36ff4b3f",
+  "source_repository": "https://github.com/LLM4Ops/Cloud-OpsBench",
+  "source_commit": "0a9faaa95371e5272c936908010bf257e455d776",
+  "source_tree_ids": {
+    "benchmark": "05374aec478145dadc1ca97db8dbb5b1335c6e03",
+    "golden_trajectory": "1e2c5a54b6cf0a3affdd66fb226d9b220501a343",
+    "process_label": "1411658392a0246d1923e4d2aa8888194a77007b"
+  },
+  "license": "MIT",
+  "cases": {
+    "total": 754,
+    "systems": {
+      "boutique": 550,
+      "trainticket": 204
+    },
+    "fault_types": 57,
+    "fault_categories": 8
+  },
+  "human_review": {
+    "process_annotations_independently_reviewed": true,
+    "review_method": "Two auditors with practical Kubernetes/cloud-fault diagnosis experience independently reviewed every annotation; disagreements were adjudicated by a third senior practitioner.",
+    "annotation_revision_rate_percent": 9.4,
+    "individual_reviewer_identities_published": false,
+    "scope": "Diagnostic process milestones, evidence sufficiency, completion logic, and prerequisite ordering; not NEURO CORE task labels."
+  },
+  "partition": {
+    "official_train_validation_test_split": false,
+    "recommended_neuro_core_use": "Treat the complete release as a sealed external diagnostic-process benchmark; do not tune prompts or train N1 on its labels."
+  },
+  "n1_eligibility": {
+    "primary_eight_class_training": false,
+    "primary_eight_class_evaluation": false,
+    "external_runtime_diagnosis_evaluation": true,
+    "reason": "The dataset evaluates interactive Kubernetes root-cause analysis and evidence acquisition, not the eight NEURO CORE task-selection labels."
+  },
+  "evaluation_boundary": {
+    "model_may_receive": [
+      "incident query",
+      "diagnostic tool specifications",
+      "observations returned by snapshot-backed diagnostic tools"
+    ],
+    "model_must_not_receive": [
+      "ground-truth root_cause",
+      "fault_object",
+      "process-label milestone annotations",
+      "golden diagnostic trajectories",
+      "release metadata containing answer labels"
+    ],
+    "score_after_run": [
+      "root-cause correctness",
+      "milestone coverage",
+      "evidence closure",
+      "evidence-order consistency",
+      "diagnostic efficiency"
+    ]
+  },
+  "download_policy": "Do not download the full 3.84 GB release by default. If integration becomes necessary, fetch only selected case snapshots and their matching process labels, verify per-file manifest hashes, and preserve the upstream notices."
+}
