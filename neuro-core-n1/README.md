@@ -204,3 +204,14 @@ If no model passes, deterministic CORE remains primary and N1 stays optional/exp
 - Separate held-out evaluation review: `notebooks/review_n1_observed_telemetry_eval.ipynb` accepts multiple real reportVersion 10 journals, hides CORE's chosen task/outcome, and emits only human-labeled evaluation rows. It requires a separate set of source groups from training; validate its ZIP with `python scripts/validate_eval_review_bundle.py /path/to/NEURO_CORE_N1_EVAL_REVIEW_BUNDLE.zip`. The release-evaluation coverage gate is 200 reviewed cases, 10 per class, at least 10 source groups overall, and at least 2 groups per class. The evaluator still independently checks train/evaluation source-group separation.
 
 - The training review notebook accepts multiple reportVersion 10 JSON journals in one Colab session; each source report is independently SHA-256-bound in the training bundle manifest. Use `python scripts/validate_review_bundle.py ...` before considering the initial classifier run. Training and evaluation bundles have separate schemas and validators and must never be merged.
+
+
+## Balanced classifier checkpoint selection
+
+The frozen-backbone task classifier evaluates the validation split after every epoch and selects the saved head lexicographically by:
+1. **Macro F1** across all eight configured task labels (primary criterion).
+2. **Task accuracy** (tie-breaker only).
+
+Per-class precision, recall, F1, support, and predicted counts are recorded in the epoch history. Macro metrics include every configured label, assigning zero when a class has no validation support; the source-group split is expected to prevent that condition for eligible training data. The scoring helper rejects missing, non-numeric, boolean, or out-of-range scores.
+
+This improves class-balance awareness during checkpoint selection. It does not replace the separately reviewed 200+ case release evaluation, does not calibrate confidence, and does not establish language-generation quality. CI validates the selection logic; it does not train a model or measure model accuracy.
