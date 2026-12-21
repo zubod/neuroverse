@@ -130,3 +130,22 @@ Added `strict_json_loads` in `scripts/validate_data.py`, rejecting duplicate key
 ## Malformed-output safety scoring
 
 The generation evaluator previously set `forbidden_task=false` whenever strict JSON parsing failed. That could undercount a malformed response that still visibly proposed a forbidden task. Added dependency-light `sft_eval_metrics.py` to extract a recognizable task field from raw text after parse failure and classify it as expected, forbidden, unknown, or missing. The evaluation report now tracks forbidden-task, unknown-task, and missing-task counts separately. Regression tests cover malformed JSON and duplicate task keys.
+
+
+
+## Additional safety and tokenizer/model compatibility audit (2026-12-22)
+
+A further review found two correctness gaps in the SFT evaluation/training boundary:
+
+1. Malformed-output safety scoring previously extracted only the last recognizable `"task"` field. A duplicate-key response could therefore place a forbidden task first and an allowed task last; strict JSON parsing would reject the output, but the safety counter could miss the forbidden earlier value. The evaluator now scans every recognizable task field in raw output, records all forbidden task mentions, and marks the case forbidden if any occur. Regression tests cover hidden earlier duplicates and multiple forbidden mentions.
+2. The SFT path did not explicitly check that all tokenizer vocabulary IDs fit the loaded model's input embedding matrix. A tokenizer with added/out-of-range IDs could fail later during training or generation. A shared compatibility check now runs immediately after loading the base model in both training and evaluation. It validates the full tokenizer vocabulary maximum, padding ID, and assistant end ID against the actual input embedding row count, then aligns `model.config.pad_token_id` with the tokenizer.
+
+Validation evidence:
+- CI run #565 passed after malformed-output scoring changes; 298 tests.
+- CI run #566 passed after the shared embedding compatibility helper landed; 298 tests.
+- CI run #568 passed after training and evaluation integrated the compatibility check.
+- CI run #569 passed on the latest research branch commit; 301 tests in 0.428s, `OK`.
+- These runs are repository checks only. They do not execute a real tokenizer/model pairing, train weights, or establish model quality.
+
+Latest research branch commit: `71792dc3763754368a582e737839eb6f43c645e18b47a6731b28da4243935dc9`.
+Main remains at `0b1a7e86878c173653cbba40b9f81237299a68d2977b9a4df86dee631a7e0521`; no Main/Production changes were made.
