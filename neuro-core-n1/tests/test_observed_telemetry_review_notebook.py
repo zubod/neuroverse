@@ -93,6 +93,7 @@ class ObservedTelemetryReviewNotebookTests(unittest.TestCase):
     def test_approved_row_has_source_bound_human_audit(self):
         for field in (
             "'reviewer':reviewer",
+            "'reviewer_type':'human'",
             "'reviewed_at':datetime.now(timezone.utc).isoformat()",
             "'rationale':rationale",
             "'source_reference':source_reference",
