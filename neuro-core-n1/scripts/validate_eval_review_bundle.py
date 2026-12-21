@@ -112,11 +112,18 @@ def validate_eval_review_bundle(path: Path):
     if len(raw_rows) > source_candidate_count:
         raise ValueError("evaluation row count exceeds source candidate count")
 
+    reviewed_candidate_ids = set()
     for index, row in enumerate(raw_rows, 1):
         if not isinstance(row, dict):
             raise ValueError(f"eval_reviewed.jsonl:{index}: row must be an object")
+        candidate_id = row.get("candidate_id")
+        if not isinstance(candidate_id, str) or not HEX_256.fullmatch(candidate_id):
+            raise ValueError(f"eval_reviewed.jsonl:{index}: candidate_id must be SHA-256")
+        if candidate_id in reviewed_candidate_ids:
+            raise ValueError(f"eval_reviewed.jsonl:{index}: duplicate candidate_id")
+        reviewed_candidate_ids.add(candidate_id)
         reference = row.get("source_reference", "")
-        if not any(f"sha256:{report_hash}" in reference for report_hash in report_hashes):
+        if not isinstance(reference, str) or not any(f"sha256:{report_hash}" in reference for report_hash in report_hashes):
             raise ValueError(f"eval_reviewed.jsonl:{index}: source_reference is not bound to a manifest report")
 
     with tempfile.TemporaryDirectory() as tmp:
