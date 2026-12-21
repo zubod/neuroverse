@@ -36,6 +36,19 @@ class RegistryError(ValueError):
     """Invalid registry operation or event log."""
 
 
+def _strict_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise RegistryError(f"duplicate JSON event key: {key}")
+        result[key] = value
+    return result
+
+
+def _reject_json_constant(value: str) -> None:
+    raise RegistryError(f"non-standard JSON event constant: {value}")
+
+
 def _nonempty(value: Any, field: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise RegistryError(f"{field} must be a non-empty string")
@@ -57,7 +70,12 @@ class CapabilityRegistry:
     @staticmethod
     def _event_hash(event: dict[str, Any]) -> str:
         payload = {key: value for key, value in event.items() if key != "event_hash"}
-        canonical = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        try:
+            canonical = json.dumps(
+                payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
+            )
+        except (TypeError, ValueError) as exc:
+            raise RegistryError(f"event is not strict JSON: {exc}") from exc
         return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
     def _load(self) -> None:
@@ -68,7 +86,9 @@ class CapabilityRegistry:
                 if not line.strip():
                     continue
                 try:
-                    event = json.loads(line)
+                    event = json.loads(
+                        line, object_pairs_hook=_strict_json_object, parse_constant=_reject_json_constant
+                    )
                     self._apply(event, replay=True)
                 except Exception as exc:
                     raise RegistryError(f"invalid event at line {line_number}: {exc}") from exc
