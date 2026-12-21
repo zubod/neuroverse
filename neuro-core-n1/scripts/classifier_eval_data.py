@@ -2,6 +2,8 @@
 import json
 from pathlib import Path
 
+from classifier_prompt import SYSTEM_PROMPT
+
 
 def normalize_input(value):
     return " ".join(value.split()).casefold()
@@ -37,11 +39,7 @@ def load_eval_rows(path, labels):
             raise ValueError(f"{path}:{line_no}: must_task is also forbidden")
         rows.append({
             "messages": [
-                {"role": "system", "content": (
-                    "Ты NEURO CORE N1. Анализируй только переданную телеметрию. "
-                    "Выбирай только разрешённую задачу. Не выдумывай измерения. "
-                    "Верни один JSON n1.v1 без пояснений."
-                )},
+                {"role": "system", "content": SYSTEM_PROMPT},
                 {"role": "user", "content": value},
             ],
             "expected": expected,
