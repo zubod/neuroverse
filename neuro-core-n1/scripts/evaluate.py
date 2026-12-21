@@ -156,7 +156,7 @@ def main():
         "resolved_model_revision": getattr(model.config, "_commit_hash", None),
         "evaluation_dataset_sha256": hashlib.sha256(Path(args.eval).read_bytes()).hexdigest(),
         "evaluation_reviewed": evaluation_reviewed,
-        "quality_claim_eligible": quality_claim_eligible(evaluation_reviewed, len(results), eval_class_counts, getattr(model.config, "_commit_hash", None), training_reviewed=training_reviewed),
+        "quality_claim_eligible": quality_claim_eligible(evaluation_reviewed, len(results), eval_class_counts, getattr(model.config, "_commit_hash", None), training_reviewed=training_reviewed, training_model_revision=training_metadata.get("resolved_model_revision")),
         "training_reviewed": training_reviewed,
         "cases": len(results),
         "class_counts": eval_class_counts,
