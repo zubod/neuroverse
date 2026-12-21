@@ -94,7 +94,7 @@ def main():
                 messages, tokenize=False, add_generation_prompt=True
             )
         else:
-            prompt = "\\n".join(f"<|{m['role']}|>\\n{m['content']}" for m in messages) + "\\n<|assistant|>\\n"
+            prompt = "\n".join(f"<|{m['role']}|>\n{m['content']}" for m in messages) + "\n<|assistant|>\n"
         encoded = tokenizer(prompt, return_tensors="pt", truncation=False)
         input_length = int(encoded["input_ids"].shape[1])
         if input_length > args.max_input_length:
