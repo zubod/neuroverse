@@ -1,0 +1,120 @@
+name: NEURO CORE N1 validation
+
+on:
+  push:
+    branches:
+      - feature/neuro-core-n1
+      - feature/core-evolution
+    paths:
+      - "neuro-core-n1/**"
+      - ".github/workflows/neuro-core-n1-validation.yml"
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure SHA-256 Git object format
+        run: git config --global init.defaultObjectFormat sha256
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: feature/neuro-core-n1
+      - name: Checkout exact triggering commit
+        run: |
+          git fetch --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Verify repository object format
+        run: test "$(git rev-parse --show-object-format)" = "sha256"
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile Python scripts
+        run: python -m py_compile neuro-core-n1/scripts/*.py
+      - name: Check candidate shell scripts
+        run: bash -n neuro-core-n1/scripts/*.sh
+      - name: Generate labelled synthetic coverage
+        working-directory: neuro-core-n1
+        run: python scripts/generate_synthetic_data.py
+      - name: Validate synthetic training data
+        working-directory: neuro-core-n1
+        run: python scripts/validate_data.py data/train_synthetic_v1.jsonl --kind train
+      - name: Validate synthetic held-out data
+        working-directory: neuro-core-n1
+        run: python scripts/validate_data.py data/eval_synthetic_v1.jsonl --kind eval
+      - name: Check synthetic split size and exact prompt separation
+        working-directory: neuro-core-n1
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          train = [json.loads(x) for x in Path("data/train_synthetic_v1.jsonl").read_text(encoding="utf-8").splitlines()]
+          test = [json.loads(x) for x in Path("data/eval_synthetic_v1.jsonl").read_text(encoding="utf-8").splitlines()]
+          train_prompts = {r["messages"][1]["content"] for r in train}
+          test_prompts = {r["input"] for r in test}
+          assert len(train) == 256, len(train)
+          assert len(test) == 200, len(test)
+          assert not (train_prompts & test_prompts), "train/eval prompt leakage"
+          print({"train": len(train), "eval": len(test), "overlap": 0})
+          PY
+      - name: Validate training seed
+        working-directory: neuro-core-n1
+        run: python scripts/validate_data.py data/train_v2.jsonl --kind train
+      - name: Validate held-out seed
+        working-directory: neuro-core-n1
+        run: python scripts/validate_data.py data/eval_v2.jsonl --kind eval
+      - name: Validate recreated pending-review candidates
+        working-directory: neuro-core-n1
+        run: |
+          python scripts/validate_data.py data/recreated_candidates/train_recreated_pending_v1.jsonl --kind train
+          python scripts/validate_data.py data/recreated_candidates/eval_recreated_pending_v1.jsonl --kind eval
+          python scripts/audit_recreated_candidates.py
+      - name: Validate additional 58 pending-review scenarios
+        working-directory: neuro-core-n1
+        run: |
+          python scripts/validate_data.py data/recreated_candidates/train_recreated_pending_v2.jsonl --kind train
+          python - <<'PY'
+          import json
+          from collections import Counter
+          from pathlib import Path
+          rows = [json.loads(line) for line in Path("data/recreated_candidates/train_recreated_pending_v2.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+          assert len(rows) == 58, len(rows)
+          assert all(row.get("synthetic") is True and row.get("review_status") == "pending_review" and row.get("provenance") == "independently_authored_synthetic_scenarios_v2_2026-12-21" for row in rows)
+          prompts = [row["messages"][1]["content"].strip().casefold() for row in rows]
+          assert len(set(prompts)) == 58, "duplicate prompts"
+          labels = [json.loads(row["messages"][2]["content"])["task"] for row in rows]
+          counts = Counter(labels)
+          assert counts == {"record_baseline": 8, "inspect_low_activity_nodes": 8, "test_safe_signal": 7, "inspect_ecosystem_balance": 7, "compare_forecast": 7, "diagnose_runtime": 7, "propose_recovery": 7, "summarize_cycle": 7}, counts
+          print({"rows": len(rows), "unique_prompts": len(set(prompts)), "class_counts": dict(counts), "training_eligible": False})
+          PY
+      - name: Validate fresh v3 training and independent holdout candidates
+        working-directory: neuro-core-n1
+        run: |
+          python scripts/validate_data.py data/recreated_candidates/train_recreated_pending_v3.jsonl --kind train
+          python scripts/validate_data.py data/recreated_candidates/eval_recreated_pending_v2.jsonl --kind eval
+          python scripts/audit_fresh_candidate_datasets.py
+      - name: Validate contract-revised pending candidate corpora
+        working-directory: neuro-core-n1
+        run: |
+          python scripts/validate_data.py data/recreated_candidates/train_recreated_pending_v4.jsonl --kind train
+          python scripts/validate_data.py data/recreated_candidates/eval_recreated_pending_v3.jsonl --kind eval
+          python scripts/audit_contract_revised_candidates.py
+      - name: Validate full-contract synthetic candidate corpora
+        working-directory: neuro-core-n1
+        run: |
+          python scripts/validate_data.py data/recreated_candidates/train_recreated_pending_v5.jsonl --kind train
+          python scripts/validate_data.py data/recreated_candidates/eval_recreated_pending_v4.jsonl --kind eval
+          python scripts/audit_full_contract_candidate_corpus.py
+      - name: Validate CORE EVOLUTION proposal fixture
+        working-directory: neuro-core-n1
+        run: python scripts/validate_evolution_proposal.py examples/sample_evolution_proposal.json
+      - name: Replay supervisor contract fixtures through decision_gate
+        working-directory: neuro-core-n1
+        run: python scripts/audit_supervisor_contract_fixtures.py
+      - name: Run RepairController V4 tests
+        working-directory: neuro-core-n1
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Verify package audit tool
+        run: python neuro-core-n1/scripts/audit_bundle.py --help

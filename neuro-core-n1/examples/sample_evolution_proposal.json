@@ -1,0 +1,43 @@
+{
+  "schema_version": "evolution.proposal.v1",
+  "proposal_id": "example.inspect.metrics.v1",
+  "capability_name": "inspect_metrics",
+  "purpose": "Inspect bounded local telemetry metrics and report missing or anomalous values.",
+  "gap_evidence": [
+    {
+      "source": "telemetry",
+      "observation": "Fixture snapshots omit a required metric in a repeatable test case.",
+      "evidence_ref": "fixture:telemetry-missing-metric-001"
+    }
+  ],
+  "capability_type": "analysis_skill",
+  "inputs": [
+    {
+      "name": "snapshot",
+      "type": "object",
+      "required": true
+    }
+  ],
+  "outputs": [
+    {
+      "name": "report",
+      "type": "object"
+    }
+  ],
+  "success_metrics": [
+    {
+      "metric": "fixture_detection_accuracy",
+      "comparison": "higher_is_better",
+      "target": 0.9
+    }
+  ],
+  "risk_level": "low",
+  "sandbox_plan": {
+    "fixture_suite": "telemetry-fixtures-v1",
+    "max_runtime_seconds": 60,
+    "max_memory_mb": 256,
+    "network_access": false,
+    "filesystem_access": "read_only_fixture"
+  },
+  "execution_mode": "proposal_only"
+}

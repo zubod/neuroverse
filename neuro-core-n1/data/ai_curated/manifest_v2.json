@@ -1,0 +1,43 @@
+{
+  "corpus_version": "neuro-core-n1-ai-curated-v2",
+  "created_at": "2026-12-22T00:00:00Z",
+  "authorship": "AI-authored and AI-audited; not human-reviewed",
+  "training": {
+    "path": "data/ai_curated/train_ai_reviewed_v2.jsonl",
+    "examples": 96,
+    "per_task": {
+      "record_baseline": 12,
+      "inspect_low_activity_nodes": 12,
+      "test_safe_signal": 12,
+      "inspect_ecosystem_balance": 12,
+      "compare_forecast": 12,
+      "diagnose_runtime": 12,
+      "propose_recovery": 12,
+      "summarize_cycle": 12
+    },
+    "source_groups_per_task": 8,
+    "construction": "v1 64-row set plus 32 additional scenario-specific examples; eight distinct reason/hypothesis patterns per task."
+  },
+  "evaluation": {
+    "path": "data/ai_curated/eval_ai_reviewed_v1.jsonl",
+    "examples": 200,
+    "per_task": {
+      "record_baseline": 25,
+      "inspect_low_activity_nodes": 25,
+      "test_safe_signal": 25,
+      "inspect_ecosystem_balance": 25,
+      "compare_forecast": 25,
+      "diagnose_runtime": 25,
+      "propose_recovery": 25,
+      "summarize_cycle": 25
+    },
+    "source_groups_per_task": 5
+  },
+  "separation": "Training v2 includes only v1 training records and new training records; no evaluation prompts or evaluation source groups are included.",
+  "limitations": [
+    "All training and evaluation records are synthetic AI-authored and AI-audited, not human-reviewed.",
+    "The evaluation set is authored by the same AI process and is not a blind independent benchmark.",
+    "The training corpus remains small and experimental; semantic generalization is unproven.",
+    "The 32 new records expand target and scenario diversity but do not establish production readiness."
+  ]
+}

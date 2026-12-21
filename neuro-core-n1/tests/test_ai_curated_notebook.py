@@ -1,0 +1,53 @@
+import json
+import unittest
+from pathlib import Path
+
+
+class AICuratedNotebookTests(unittest.TestCase):
+    def test_colab_notebook_is_valid_and_code_cells_compile(self):
+        path = Path(__file__).resolve().parents[1] / "notebooks" / "N1_AI_CURATED_SFT_TRAINING.ipynb"
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(notebook.get("nbformat"), 4)
+        code_cells = [cell for cell in notebook["cells"] if cell.get("cell_type") == "code"]
+        self.assertGreaterEqual(len(code_cells), 6)
+        for index, cell in enumerate(code_cells):
+            compile("".join(cell.get("source", [])), f"{path}:cell-{index}", "exec")
+
+    def test_notebook_preflights_exact_pinned_model_and_tokenizer(self):
+        path = Path(__file__).resolve().parents[1] / "notebooks" / "N1_AI_CURATED_SFT_TRAINING.ipynb"
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+        source = "\n".join(
+            "".join(cell.get("source", []))
+            for cell in notebook["cells"] if cell.get("cell_type") == "code"
+        )
+        for required in (
+            "MODEL_REVISION = '6cd0780140510ed618e05256fe178196d50e0ee9'",
+            "EXPECTED_TOKENIZER_SHA256",
+            "tokenizer.chat_template",
+            "vocab.get('<|end|>') == 32003",
+            "model.config.vocab_size == 32007",
+            "model.config.max_position_embeddings == 1024",
+            "model.config.tie_word_embeddings is True",
+            "input_embeddings.data_ptr() == output_embeddings.data_ptr()",
+            "Pinned model/tokenizer preflight: PASS",
+        ):
+            self.assertIn(required, source)
+
+    def test_notebook_uses_isolated_feature_branch_and_explicit_ai_opt_in(self):
+        path = Path(__file__).resolve().parents[1] / "notebooks" / "N1_AI_CURATED_SFT_TRAINING.ipynb"
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+        source = "\n".join(
+            "".join(cell.get("source", []))
+            for cell in notebook["cells"] if cell.get("cell_type") == "code"
+        )
+        self.assertIn("feature/core-evolution", source)
+        self.assertIn("--allow-ai-reviewed", source)
+        self.assertIn("train_ai_reviewed_v2.jsonl", source)
+        self.assertIn("len(train_rows) == 96", source)
+        self.assertIn("training_reviewed') is False", source)
+        self.assertIn("quality_claim_eligible') is False", source)
+        self.assertNotIn("git', '-C', str(REPO), 'reset', '--hard", source)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

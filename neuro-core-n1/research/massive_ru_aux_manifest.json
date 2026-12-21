@@ -1,0 +1,76 @@
+{
+  "dataset_id": "Amazon MASSIVE",
+  "dataset_revision": "1.1",
+  "source_archive_url": "https://amazon-massive-nlu-dataset.s3.amazonaws.com/amazon-massive-dataset-1.1.tar.gz",
+  "source_file": "1.1/data/ru-RU.jsonl",
+  "official_source_repository": "https://github.com/alexa/massive",
+  "metadata_mirror": {
+    "dataset_id": "AmazonScience/massive",
+    "revision": "6d9e43756289aa637fe5927c51a9e4329528deec",
+    "note": "This mirror revision contains converted Parquet files; it is not the raw JSONL input used by the adapter."
+  },
+  "locale": "ru-RU",
+  "license": "CC-BY-4.0",
+  "paper": "https://aclanthology.org/2023.acl-long.235/",
+  "split_counts": {
+    "train": 11514,
+    "validation": 2033,
+    "test": 2974
+  },
+  "label_space": {
+    "intents": 60,
+    "slots": 55,
+    "domains": 18
+  },
+  "annotation_provenance": {
+    "utterances": "Human-created English SLURP utterances localized into Russian by professional translators.",
+    "judgments": "Multiple obfuscated Mechanical Turk worker judgments per localized utterance, represented as a list of objects in official raw JSONL.",
+    "available_fields": [
+      "worker_id",
+      "intent_score",
+      "slots_score",
+      "grammar_score",
+      "spelling_score",
+      "language_identification"
+    ],
+    "review_timestamp": "Not supplied at row level; must remain null and must not be invented.",
+    "reviewer_identity": "Worker IDs are obfuscated; preserve only distinct reviewer counts in derived artifacts."
+  },
+  "strict_quality_filter": {
+    "minimum_distinct_judges": 2,
+    "intent_score": "Every judgment must be 1 (exact intent match); 0 and 2 are excluded.",
+    "slots_score": "Every judgment must be 1 or 2 (2 means no slots in the utterance).",
+    "grammar_score": "Every judgment must be at least 3.",
+    "spelling_score": "Every judgment must be 2.",
+    "language_identification": "Every judgment must be target."
+  },
+  "model_candidate": {
+    "model_id": "cointegrated/rubert-tiny2",
+    "model_revision": "e8ed3b0c8bbf4fb6984c3de043bf7d2f4e5969ae",
+    "license": "MIT",
+    "parameters": 29400000,
+    "weight_file_size_approx": "118 MB",
+    "vocabulary_size": 83828,
+    "max_sequence_length": 2048,
+    "role": "Russian encoder candidate for auxiliary intent adaptation and later frozen N1 task classification; not a generative LLM."
+  },
+  "training_policy": {
+    "scope": "separate auxiliary Russian NLU experiment only",
+    "use_train": true,
+    "use_validation": true,
+    "use_test": "sealed external NLU evaluation only",
+    "map_to_neuro_core_eight_tasks": false,
+    "eligible_for_primary_n1_training_gate": false,
+    "reason": "The dataset's 60 general assistant intents are not NEURO CORE's eight telemetry-driven task labels, and its row-level review timestamps are not provided."
+  },
+  "privacy": "Dataset card declares the corpus free of personal or sensitive information. Do not retain worker IDs in derived training artifacts.",
+  "input_policy": {
+    "accepted_format": "official MASSIVE 1.1 raw JSONL only",
+    "rejected_formats": [
+      "Hugging Face normalized Parquet"
+    ],
+    "rationale": "The training adapter uses the official Amazon release archive. The pinned Hugging Face mirror revision contains converted Parquet and is metadata/reference only, not the raw source used for provenance.",
+    "required_field": "judgments must be a list of objects with explicit language_identification values",
+    "integrity": "The preparation summary records SHA-256 for every raw JSONL input file."
+  }
+}

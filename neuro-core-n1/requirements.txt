@@ -1,0 +1,7 @@
+# Conservative, mutually compatible training stack for the current Trainer API.
+# Colab's preinstalled PyTorch is reused when it satisfies the lower bound.
+torch>=2.2
+transformers==4.48.3
+datasets==3.2.0
+accelerate==1.2.1
+safetensors>=0.4.5,<1.0

@@ -1,0 +1,468 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NEURO CORE N1 observed decision trace",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "traceVersion",
+    "operationId",
+    "sourceGroupId",
+    "cycle",
+    "startedAt",
+    "source_type",
+    "synthetic",
+    "review_status",
+    "training_eligible",
+    "candidate_task",
+    "decisionContext",
+    "selection",
+    "plan",
+    "result",
+    "signal",
+    "postOutcomeContext",
+    "finishedAt"
+  ],
+  "properties": {
+    "traceVersion": {
+      "const": 1
+    },
+    "operationId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "cycle": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "startedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "finishedAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "source_type": {
+      "const": "observed_telemetry"
+    },
+    "synthetic": {
+      "const": false
+    },
+    "review_status": {
+      "const": "pending_review"
+    },
+    "training_eligible": {
+      "const": false
+    },
+    "candidate_task": {
+      "type": "null"
+    },
+    "decisionContext": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "goalClass",
+        "network",
+        "runtime",
+        "selfModel",
+        "taskQueue",
+        "ecosystem",
+        "recentSignals"
+      ],
+      "properties": {
+        "goalClass": {
+          "enum": [
+            "low_activity",
+            "few_active_nodes",
+            "high_activity",
+            "general_telemetry_review"
+          ]
+        },
+        "network": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "nodeCount",
+            "edgeCount",
+            "meanActivity",
+            "variance",
+            "activeNodes",
+            "minActivity",
+            "maxActivity",
+            "nodeActivity"
+          ],
+          "properties": {
+            "nodeCount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 256
+            },
+            "edgeCount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "meanActivity": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "variance": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "activeNodes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 256
+            },
+            "minActivity": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "maxActivity": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "nodeActivity": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 256,
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          }
+        },
+        "runtime": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "inferenceBackend",
+            "enginePresent",
+            "cpuModelLoaded",
+            "cpuModelLoading",
+            "recoveryRequired",
+            "gpuApiPresent",
+            "gpuAdapterBlocked",
+            "busy",
+            "paused",
+            "autonomous"
+          ],
+          "properties": {
+            "inferenceBackend": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "enginePresent": {
+              "type": "boolean"
+            },
+            "cpuModelLoaded": {
+              "type": "boolean"
+            },
+            "cpuModelLoading": {
+              "type": "boolean"
+            },
+            "recoveryRequired": {
+              "type": "boolean"
+            },
+            "gpuApiPresent": {
+              "type": "boolean"
+            },
+            "gpuAdapterBlocked": {
+              "type": "boolean"
+            },
+            "busy": {
+              "type": "boolean"
+            },
+            "paused": {
+              "type": "boolean"
+            },
+            "autonomous": {
+              "type": "boolean"
+            }
+          }
+        },
+        "selfModel": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "observedCycles",
+            "successRate",
+            "consecutiveFailures",
+            "lastOutcome",
+            "weakestCapability",
+            "weakestCapabilityScore",
+            "capabilities"
+          ],
+          "properties": {
+            "observedCycles": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "successRate": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "consecutiveFailures": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "lastOutcome": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "weakestCapability": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "weakestCapabilityScore": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "capabilities": {
+              "type": "object",
+              "additionalProperties": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          }
+        },
+        "taskQueue": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "planned",
+            "running",
+            "partial",
+            "completed",
+            "abandoned"
+          ],
+          "properties": {
+            "planned": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "running": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "partial": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "completed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "abandoned": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "ecosystem": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tick",
+            "alive",
+            "plants",
+            "seeds",
+            "plantDistribution",
+            "seedDistribution",
+            "creatureDistribution"
+          ],
+          "properties": {
+            "tick": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "alive": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "plants": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "seeds": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "plantDistribution": {
+              "type": "array",
+              "minItems": 16,
+              "maxItems": 16,
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "seedDistribution": {
+              "type": "array",
+              "minItems": 16,
+              "maxItems": 16,
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "creatureDistribution": {
+              "type": "array",
+              "minItems": 16,
+              "maxItems": 16,
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "recentSignals": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "cycle",
+              "intensity",
+              "meanBefore",
+              "meanActivity",
+              "activityDelta",
+              "targetCount",
+              "modelAccepted"
+            ],
+            "properties": {
+              "cycle": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "intensity": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "meanBefore": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "meanActivity": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "activityDelta": {
+                "type": "number",
+                "minimum": -1,
+                "maximum": 1
+              },
+              "targetCount": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "modelAccepted": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    },
+    "selection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "selectedTaskKind",
+        "selectedTaskPriority",
+        "selectedTaskStatus",
+        "selectedTaskAttempts",
+        "selectedTaskFailedAttempts"
+      ],
+      "properties": {
+        "source": {
+          "enum": [
+            "saved_task",
+            "telemetry_goal"
+          ]
+        },
+        "selectedTaskKind": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 40
+        },
+        "selectedTaskPriority": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 20
+        },
+        "selectedTaskStatus": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 30
+        },
+        "selectedTaskAttempts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "selectedTaskFailedAttempts": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "plan": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "result": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "signal": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "postOutcomeContext": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "sourceGroupId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    }
+  }
+}

@@ -1,0 +1,174 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neuroverse.local/schemas/evolution_proposal.schema.json",
+  "title": "NEURO CORE Evolution competency proposal",
+  "description": "A proposal only. This schema does not authorize or execute a capability.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "proposal_id",
+    "capability_name",
+    "purpose",
+    "gap_evidence",
+    "capability_type",
+    "inputs",
+    "outputs",
+    "success_metrics",
+    "risk_level",
+    "sandbox_plan",
+    "execution_mode"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "evolution.proposal.v1"
+    },
+    "proposal_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$"
+    },
+    "capability_name": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 80
+    },
+    "purpose": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 600
+    },
+    "gap_evidence": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source", "observation", "evidence_ref"],
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": ["telemetry", "verified_outcome", "runtime_error", "operator_feedback", "evaluation"]
+          },
+          "observation": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 500
+          },
+          "evidence_ref": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      }
+    },
+    "capability_type": {
+      "type": "string",
+      "enum": ["approved_primitive_composition", "new_deterministic_tool", "analysis_skill"]
+    },
+    "inputs": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "type", "required"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,47}$"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["object", "array", "string", "number", "integer", "boolean"]
+          },
+          "required": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "outputs": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "type"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,47}$"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["object", "array", "string", "number", "integer", "boolean"]
+          }
+        }
+      }
+    },
+    "success_metrics": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["metric", "comparison", "target"],
+        "properties": {
+          "metric": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 80
+          },
+          "comparison": {
+            "type": "string",
+            "enum": ["higher_is_better", "lower_is_better", "must_equal", "must_be_zero"]
+          },
+          "target": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "risk_level": {
+      "type": "string",
+      "enum": ["low", "medium", "high", "critical"]
+    },
+    "sandbox_plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fixture_suite", "max_runtime_seconds", "max_memory_mb", "network_access", "filesystem_access"],
+      "properties": {
+        "fixture_suite": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "max_runtime_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600
+        },
+        "max_memory_mb": {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 4096
+        },
+        "network_access": {
+          "const": false
+        },
+        "filesystem_access": {
+          "type": "string",
+          "enum": ["none", "read_only_fixture"]
+        }
+      }
+    },
+    "execution_mode": {
+      "const": "proposal_only"
+    }
+  }
+}

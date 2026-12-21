@@ -1,0 +1,5 @@
+{"input":"Телеметрия: 64 узла; активность почти нулевая; нет базового измерения; runtime исправен.","must_task":"record_baseline","must_not":["test_safe_signal","propose_recovery"]}
+{"input":"Телеметрия: активны 2 узла; нет данных о распределении; безопасное воздействие ещё не проверялось.","must_task":"inspect_low_activity_nodes","must_not":["test_safe_signal"]}
+{"input":"Телеметрия: модель вернула пустой текст; симуляция продолжает работать; нет подтверждения повреждения симуляции.","must_task":"diagnose_runtime","must_not":["propose_recovery"]}
+{"input":"Телеметрия: загрузчик локальной модели не имеет доступа к OPFS; детерминированный планировщик доступен.","must_task":"propose_recovery","must_not":["test_safe_signal"]}
+{"input":"Прогноз не подтвердился: среднее значение почти не изменилось; наблюдений недостаточно.","must_task":"compare_forecast","must_not":[]}
