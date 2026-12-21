@@ -135,11 +135,37 @@ def load_schema(schema_path: str | Path | None = None) -> dict[str, Any]:
     return schema
 
 
+def _validate_semantics(proposal: Any, errors: list[str]) -> None:
+    if not isinstance(proposal, dict):
+        return
+    for field in ("capability_name", "purpose"):
+        value = proposal.get(field)
+        if isinstance(value, str) and not value.strip():
+            errors.append(f"$.{field}: must not be blank")
+    for field in ("inputs", "outputs", "success_metrics"):
+        rows = proposal.get(field)
+        if not isinstance(rows, list):
+            continue
+        names = [row.get("name" if field != "success_metrics" else "metric")
+                 for row in rows if isinstance(row, dict)]
+        if len(names) != len(set(names)):
+            errors.append(f"$.{field}: names must be unique")
+    metrics = proposal.get("success_metrics")
+    if isinstance(metrics, list):
+        for index, metric in enumerate(metrics):
+            if not isinstance(metric, dict):
+                continue
+            target = metric.get("target")
+            if type(target) not in (int, float) or not math.isfinite(target):
+                errors.append(f"$.success_metrics[{index}].target: must be a finite number")
+
+
 def validate_proposal(proposal: Any, schema_path: str | Path | None = None) -> None:
     """Raise ProposalValidationError unless proposal satisfies the checked-in schema."""
     schema = load_schema(schema_path)
     errors: list[str] = []
     _validate(proposal, schema, "$", errors)
+    _validate_semantics(proposal, errors)
     if errors:
         raise ProposalValidationError("; ".join(errors))
 
