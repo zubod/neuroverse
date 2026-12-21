@@ -56,8 +56,6 @@ def reject_unreviewed_training_row(row, allow_legacy=False):
         if row.get("synthetic") is not False:
             raise ValueError("reviewed row must explicitly set synthetic to false")
         review = row.get("review")
-        if not isinstance(review, dict) or review.get("reviewer_type") != "human":
-            raise ValueError("reviewed training row requires explicit reviewer_type=human; AI expert review is not human review")
         required = ("reviewer", "reviewed_at", "rationale", "source_reference", "source_type")
         if not isinstance(review, dict) or any(
             not isinstance(review.get(key), str) or not review[key].strip()
@@ -90,6 +88,8 @@ def reject_unreviewed_training_row(row, allow_legacy=False):
                 raise ValueError("observed telemetry source_reference must bind to a report SHA-256")
             if type(row.get("cycle")) is not int or row["cycle"] < 0:
                 raise ValueError("observed telemetry row requires a non-negative integer cycle")
+        if review.get("reviewer_type") != "human":
+            raise ValueError("reviewed training row requires explicit reviewer_type=human; AI expert review is not human review")
 
 
 
