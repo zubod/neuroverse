@@ -249,7 +249,7 @@ def main():
         },
         "status": "research_checkpoint_not_mobile_release",
         "reproducibility_note": "Pin requested_model_revision to an immutable commit; resolved_model_revision records the fetched commit when exposed by Transformers.",
-        "warning": "Legacy seed opt-in is for pipeline smoke tests only. Never use synthetic or pending-review rows for training or quality claims.",
+        "warning": "AI-authored synthetic rows are permitted only with --allow-ai-reviewed for experimental training; pending-review rows remain blocked, and AI-authored data cannot support human-reviewed or release-quality claims. Legacy seed opt-in is smoke-test only.",
     }
     Path(args.output_dir, "n1_training_metadata.json").write_text(
         json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8"
