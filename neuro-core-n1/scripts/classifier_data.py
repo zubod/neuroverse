@@ -1,5 +1,6 @@
 """Dependency-free checks for reviewed classifier training data."""
-from collections import Counter
+import random
+from collections import Counter, defaultdict
 from datetime import datetime
 
 
@@ -86,3 +87,126 @@ def validate_sequence_length(sequence_length, max_length):
             f"tokenized prompt length {sequence_length} exceeds max_length {max_length}; "
             "increase --max-length rather than truncating system or user instructions"
         )
+
+
+def group_aware_split(examples, labels, validation_fraction=0.2, seed=17,
+                      min_train_per_class=2, min_validation_per_class=1):
+    """Split by independent source group; never place one report in both splits."""
+    labels = list(labels)
+    if not labels or len(set(labels)) != len(labels):
+        raise ValueError("labels must be a non-empty sequence of unique values")
+    if (isinstance(validation_fraction, bool)
+            or not isinstance(validation_fraction, (int, float))
+            or not 0 < validation_fraction < 1):
+        raise ValueError("validation_fraction must be between 0 and 1")
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise ValueError("seed must be an integer")
+    for value, name in ((min_train_per_class, "min_train_per_class"),
+                        (min_validation_per_class, "min_validation_per_class")):
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            raise ValueError(f"{name} must be a positive integer")
+
+    groups = defaultdict(list)
+    for index, row in enumerate(examples):
+        if not isinstance(row, dict):
+            raise ValueError(f"example {index} must be an object")
+        task = row.get("task")
+        if task not in labels:
+            raise ValueError(f"example {index} has unknown task label: {task!r}")
+        group_id = row.get("source_group_id")
+        if not isinstance(group_id, str) or not group_id.strip():
+            raise ValueError(f"example {index} requires a non-empty source_group_id")
+        groups[group_id].append(index)
+    if len(groups) < 2:
+        raise ValueError("group-held-out validation requires at least two independent source groups")
+
+    group_labels = {
+        group_id: {examples[index]["task"] for index in indices}
+        for group_id, indices in groups.items()
+    }
+    remaining_groups = {
+        label: sum(label in values for values in group_labels.values())
+        for label in labels
+    }
+    insufficient = {label: count for label, count in remaining_groups.items() if count < 2}
+    if insufficient:
+        detail = ", ".join(f"{label}={count} groups" for label, count in insufficient.items())
+        raise ValueError(
+            "each task must appear in at least two independent source groups "
+            f"for held-out validation: {detail}"
+        )
+
+    rng = random.Random(seed)
+    group_order = list(groups)
+    rng.shuffle(group_order)
+    target_validation_size = max(1, round(len(examples) * validation_fraction))
+    validation_groups = set()
+    validation_size = 0
+    uncovered = set(labels)
+
+    while uncovered:
+        candidates = [
+            group_id for group_id in group_order
+            if group_id not in validation_groups
+            and group_labels[group_id] & uncovered
+            and all(remaining_groups[label] > 1 for label in group_labels[group_id])
+        ]
+        if not candidates:
+            missing = ", ".join(sorted(uncovered))
+            raise ValueError(f"cannot build group-held-out validation coverage for: {missing}")
+        candidates.sort(key=lambda group_id: (
+            -len(group_labels[group_id] & uncovered),
+            abs(target_validation_size - (validation_size + len(groups[group_id]))),
+            -len(groups[group_id]),
+            group_order.index(group_id),
+        ))
+        chosen = candidates[0]
+        validation_groups.add(chosen)
+        validation_size += len(groups[chosen])
+        for label in group_labels[chosen]:
+            remaining_groups[label] -= 1
+        uncovered -= group_labels[chosen]
+
+    while validation_size < target_validation_size:
+        candidates = [
+            group_id for group_id in group_order
+            if group_id not in validation_groups
+            and all(remaining_groups[label] > 1 for label in group_labels[group_id])
+        ]
+        if not candidates:
+            break
+        candidates.sort(key=lambda group_id: (
+            abs(target_validation_size - (validation_size + len(groups[group_id]))),
+            -len(group_labels[group_id]),
+            group_order.index(group_id),
+        ))
+        chosen = candidates[0]
+        if abs(target_validation_size - (validation_size + len(groups[chosen]))) >= abs(target_validation_size - validation_size):
+            break
+        validation_groups.add(chosen)
+        validation_size += len(groups[chosen])
+        for label in group_labels[chosen]:
+            remaining_groups[label] -= 1
+
+    train_indices = [
+        index for group_id, indices in groups.items()
+        if group_id not in validation_groups for index in indices
+    ]
+    validation_indices = [
+        index for group_id, indices in groups.items()
+        if group_id in validation_groups for index in indices
+    ]
+    train_counts = Counter(examples[index]["task"] for index in train_indices)
+    validation_counts = Counter(examples[index]["task"] for index in validation_indices)
+    missing_train = {label: train_counts.get(label, 0) for label in labels
+                     if train_counts.get(label, 0) < min_train_per_class}
+    missing_validation = {label: validation_counts.get(label, 0) for label in labels
+                          if validation_counts.get(label, 0) < min_validation_per_class}
+    if missing_train:
+        raise ValueError(f"training split lacks minimum class support: {missing_train}")
+    if missing_validation:
+        raise ValueError(f"validation split lacks minimum class support: {missing_validation}")
+
+    rng.shuffle(train_indices)
+    rng.shuffle(validation_indices)
+    return train_indices, validation_indices
