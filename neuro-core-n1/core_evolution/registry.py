@@ -186,6 +186,9 @@ class CapabilityRegistry:
                 raise RegistryError("transition evidence must be an object")
             self._validate_gate(new, evidence, event.get("approval"), cid, record["proposal"])
             if new == "active":
+                approved_evidence = record["evidence"][-1] if record["evidence"] else {}
+                if approved_evidence.get("approval_request_id") != event["approval"].get("approval_request_id"):
+                    raise RegistryError("activation receipt does not match approved request")
                 receipt_id = event["approval"]["receipt_id"]
                 for other_id, other_record in self._records.items():
                     prior = other_record.get("approval")
@@ -213,6 +216,11 @@ class CapabilityRegistry:
                 raise RegistryError("screening must report policy_check=pass")
             if evidence.get("rejected_findings") != []:
                 raise RegistryError("screening must report no rejected findings")
+        if target == "approved":
+            _nonempty(evidence.get("approval_request_id"), "approval_request_id")
+            _nonempty(evidence.get("reviewer_id"), "reviewer_id")
+            if evidence.get("reviewer_type") != "human_operator" or evidence.get("decision") != "approve":
+                raise RegistryError("approval review must be issued by a human_operator")
         if target == "sandboxed":
             _nonempty(evidence.get("sandbox_run_id"), "sandbox_run_id")
             if evidence.get("network_access") is not False:
@@ -285,7 +293,8 @@ class CapabilityRegistry:
             if not isinstance(approval, dict) or approval.get("approved") is not True:
                 raise RegistryError("activation requires explicit approval receipt")
             required_approval_fields = {
-                "approved", "approver_id", "approver_type", "receipt_id", "capability_id"
+                "approved", "approver_id", "approver_type", "receipt_id",
+                "capability_id", "approval_request_id"
             }
             if set(approval) != required_approval_fields:
                 raise RegistryError("approval receipt contains missing or unexpected fields")
@@ -293,6 +302,7 @@ class CapabilityRegistry:
             if approval.get("approver_type") != "human_operator":
                 raise RegistryError("model or automated agent cannot approve activation")
             _nonempty(approval.get("receipt_id"), "approval.receipt_id")
+            _nonempty(approval.get("approval_request_id"), "approval.approval_request_id")
             if approval.get("capability_id") != capability_id:
                 raise RegistryError("approval must bind to the exact capability_id")
 
