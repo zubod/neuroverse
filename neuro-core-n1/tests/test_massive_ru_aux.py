@@ -57,6 +57,8 @@ class MassiveRuAuxTests(unittest.TestCase):
         self.assertEqual(reviewers, 3)
         record = make_aux_record(row, reviewers)
         self.assertEqual(record["source_row_id"], "ru-raw-001")
+        self.assertEqual(record["source_dataset"], "Amazon MASSIVE")
+        self.assertEqual(record["source_revision"], "1.1")
         self.assertFalse(record["n1_eight_class_training_eligible"])
 
     def test_reasonable_but_not_exact_intent_is_excluded(self):
