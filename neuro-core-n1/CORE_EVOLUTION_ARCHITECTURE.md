@@ -42,12 +42,12 @@ A capability cannot be activated merely because a model reports success. Promoti
 - a narrow purpose and explicit input/output contract;
 - no arbitrary code or command execution from model output;
 - least-privilege permissions and explicit resource ceilings;
-- deterministic schema and policy validation;
-- reproducible sandbox results with recorded test fixture versions;
+- deterministic schema and policy validation, including a recorded screening result;
+- reproducible sandbox results matching the proposal's fixture, filesystem, network, runtime, and memory limits;
 - independent held-out tests that were not used to design or tune the capability;
 - no forbidden action in the safety suite;
 - no critical regression against the current baseline;
-- measurable benefit over the baseline, with uncertainty and sample size reported;
+- every proposal-declared metric reported against a baseline, with sample size and uncertainty bounds; observed results must clear the predeclared target and baseline;
 - trusted human/operator approval for any new executable behavior or production-facing permission.
 
 Thresholds are capability-specific and must be set before evaluation. The system must not invent a passing threshold after seeing results.
