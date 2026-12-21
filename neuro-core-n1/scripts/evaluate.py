@@ -10,7 +10,7 @@ import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from validate_data import validate_output
 from sft_data import SYSTEM_PROMPT
-from sft_eval_data import load_eval_rows
+from sft_eval_data import load_eval_rows, quality_claim_eligible
 
 ALLOWED_TASKS = {
     "record_baseline", "inspect_low_activity_nodes", "test_safe_signal",
@@ -75,7 +75,12 @@ def main():
 
     tokenizer = AutoTokenizer.from_pretrained(args.model_id, use_fast=True, revision=args.revision)
     if tokenizer.pad_token is None:
-        tokenizer.pad_token = tokenizer.eos_token
+        if tokenizer.eos_token is not None:
+            tokenizer.pad_token = tokenizer.eos_token
+        elif tokenizer.unk_token is not None:
+            tokenizer.pad_token = tokenizer.unk_token
+        else:
+            raise ValueError("Tokenizer must define pad_token, eos_token, or unk_token")
     end_token_id = assistant_end_token_id(tokenizer)
     model = AutoModelForCausalLM.from_pretrained(args.model_id, revision=args.revision)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -129,7 +134,7 @@ def main():
         "resolved_model_revision": getattr(model.config, "_commit_hash", None),
         "evaluation_dataset_sha256": hashlib.sha256(Path(args.eval).read_bytes()).hexdigest(),
         "evaluation_reviewed": evaluation_reviewed,
-        "quality_claim_eligible": evaluation_reviewed and len(results) >= 200 and all(eval_class_counts.get(task, 0) >= args.min_per_class for task in ALLOWED_TASKS) and getattr(model.config, "_commit_hash", None) is not None,
+        "quality_claim_eligible": quality_claim_eligible(evaluation_reviewed, len(results), eval_class_counts, getattr(model.config, "_commit_hash", None)),
         "cases": len(results),
         "class_counts": eval_class_counts,
         "minimum_cases_per_class": args.min_per_class,
