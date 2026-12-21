@@ -148,7 +148,7 @@ def _validate_semantics(proposal: Any, errors: list[str]) -> None:
             continue
         names = [row.get("name" if field != "success_metrics" else "metric")
                  for row in rows if isinstance(row, dict)]
-        if len(names) != len(set(names)):
+        if all(isinstance(name, str) for name in names) and len(names) != len(set(names)):
             errors.append(f"$.{field}: names must be unique")
     metrics = proposal.get("success_metrics")
     if isinstance(metrics, list):
@@ -158,6 +158,8 @@ def _validate_semantics(proposal: Any, errors: list[str]) -> None:
             target = metric.get("target")
             if type(target) not in (int, float) or not math.isfinite(target):
                 errors.append(f"$.success_metrics[{index}].target: must be a finite number")
+            if metric.get("comparison") == "must_be_zero" and target != 0:
+                errors.append(f"$.success_metrics[{index}].target: must_be_zero target must be 0")
 
 
 def validate_proposal(proposal: Any, schema_path: str | Path | None = None) -> None:
