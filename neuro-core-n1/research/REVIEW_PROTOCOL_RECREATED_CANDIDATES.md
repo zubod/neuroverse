@@ -32,7 +32,7 @@ The synthetic candidate rows must never be promoted by simply flipping `syntheti
 }
 ```
 
-`source_type` must be `observed_telemetry` or `human_authored`. Do not use a model-generated decision, automated schema check, CI pass, synthetic candidate, or this template itself as source evidence. Do not invent a reviewer or source reference. Keep original synthetic candidate files immutable; create a separately named reviewed dataset from independent source material.
+The training row itself must also contain the same `source_type` and `source_reference` values; the loader requires an exact match between the row and its review object. `source_reference` must identify the original source record, not merely the review event. `source_type` must be `observed_telemetry` or `human_authored`. Do not use a model-generated decision, automated schema check, CI pass, synthetic candidate, or this template itself as source evidence. Do not invent a reviewer or source reference. Keep original synthetic candidate files immutable; create a separately named reviewed dataset from independent source material.
 
 ## Dataset-level checks before training
 
