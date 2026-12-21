@@ -141,10 +141,9 @@ def render_prompt(tokenizer, prompt_messages):
         if not isinstance(rendered, str) or not rendered:
             raise ValueError("chat template must render a non-empty prompt string")
         return rendered
-    return "\n".join(
-        f"<|{message['role']}|>\n{message['content']}"
-        for message in prompt_messages
-    ) + "\n<|assistant|>\n"
+    raise ValueError(
+        "tokenizer has no chat_template; refusing to invent an unverified conversation format"
+    )
 
 
 def tokenize_prompt(tokenizer, prompt_messages, return_tensors=None):
