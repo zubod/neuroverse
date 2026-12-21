@@ -145,13 +145,41 @@ def main():
     training_metadata_path = Path(args.model_id) / "n1_training_metadata.json"
     training_metadata = json.loads(training_metadata_path.read_text(encoding="utf-8")) if training_metadata_path.exists() else {}
     training_reviewed = training_metadata.get("training_reviewed") is True and training_metadata.get("legacy_seed_smoke_opt_in") is False
+    training_source_groups = training_metadata.get("training_source_groups", [])
+    evaluation_groups_by_class = {
+        task: sorted({
+            row["source_group_id"] for row in rows
+            if row["expected"] == task and isinstance(row.get("source_group_id"), str)
+        })
+        for task in ALLOWED_TASKS
+    }
+    evaluation_source_groups = sorted({
+        row["source_group_id"] for row in rows
+        if isinstance(row.get("source_group_id"), str)
+    })
+    source_group_overlap = sorted(set(training_source_groups) & set(evaluation_source_groups)) if isinstance(training_source_groups, list) else []
+    release_eligible = quality_claim_eligible(
+        evaluation_reviewed,
+        len(results),
+        eval_class_counts,
+        getattr(model.config, "_commit_hash", None),
+        training_reviewed=training_reviewed,
+        training_model_revision=training_metadata.get("resolved_model_revision"),
+        training_source_groups=training_source_groups,
+        evaluation_source_groups=evaluation_source_groups,
+        evaluation_groups_by_class=evaluation_groups_by_class,
+    )
     summary = {
         "model_id": args.model_id,
         "requested_model_revision": args.revision,
         "resolved_model_revision": getattr(model.config, "_commit_hash", None),
         "evaluation_dataset_sha256": hashlib.sha256(Path(args.eval).read_bytes()).hexdigest(),
         "evaluation_reviewed": evaluation_reviewed,
-        "quality_claim_eligible": quality_claim_eligible(evaluation_reviewed, len(results), eval_class_counts, getattr(model.config, "_commit_hash", None), training_reviewed=training_reviewed, training_model_revision=training_metadata.get("resolved_model_revision")),
+        "quality_claim_eligible": release_eligible,
+        "training_source_group_count": len(training_source_groups) if isinstance(training_source_groups, list) else 0,
+        "evaluation_source_group_count": len(evaluation_source_groups),
+        "evaluation_groups_by_class": evaluation_groups_by_class,
+        "source_group_overlap": source_group_overlap,
         "training_reviewed": training_reviewed,
         "cases": len(results),
         "class_counts": eval_class_counts,
