@@ -22,6 +22,8 @@ class AICuratedNotebookTests(unittest.TestCase):
         )
         self.assertIn("feature/core-evolution", source)
         self.assertIn("--allow-ai-reviewed", source)
+        self.assertIn("train_ai_reviewed_v2.jsonl", source)
+        self.assertIn("len(train_rows) == 96", source)
         self.assertIn("training_reviewed') is False", source)
         self.assertIn("quality_claim_eligible') is False", source)
         self.assertNotIn("git', '-C', str(REPO), 'reset', '--hard", source)
