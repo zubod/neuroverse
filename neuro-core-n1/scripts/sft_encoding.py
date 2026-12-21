@@ -1,6 +1,44 @@
 """Dependency-light assistant-only causal-LM tokenization helpers."""
 
 
+def model_context_limit(model_or_config):
+    """Resolve a conservative text context limit across common HF config layouts."""
+    config = getattr(model_or_config, "config", model_or_config)
+    if config is None:
+        return None
+
+    candidates = []
+    get_text_config = getattr(config, "get_text_config", None)
+    if callable(get_text_config):
+        try:
+            text_config = get_text_config()
+        except (TypeError, ValueError, AttributeError):
+            text_config = None
+        if text_config is not None:
+            candidates.append(text_config)
+    for attribute in ("text_config", "language_config", "decoder_config"):
+        nested = getattr(config, attribute, None)
+        if nested is not None:
+            candidates.append(nested)
+    candidates.append(config)
+
+    context_fields = (
+        "max_position_embeddings",
+        "n_positions",
+        "max_seq_len",
+        "max_sequence_length",
+        "seq_length",
+        "context_length",
+    )
+    for candidate in candidates:
+        for field in context_fields:
+            value = getattr(candidate, field, None)
+            if (isinstance(value, int) and not isinstance(value, bool)
+                    and 0 < value < 1_000_000_000):
+                return value
+    return None
+
+
 def assistant_end_token_id(tokenizer):
     vocab = tokenizer.get_vocab()
     if "<|end|>" in vocab:
