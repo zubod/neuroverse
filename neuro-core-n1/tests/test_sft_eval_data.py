@@ -69,11 +69,16 @@ def valid_release_group_args():
         for task in TASKS
     }
     eval_groups = sorted({group for groups in groups_by_class.values() for group in groups})
-    train_groups = [f"train-group-{index}" for index in range(12)]
+    train_groups_by_class = {
+        task: [f"train-{task}-a", f"train-{task}-b"]
+        for task in TASKS
+    }
+    train_groups = sorted({group for groups in train_groups_by_class.values() for group in groups})
     return {
         "training_source_groups": train_groups,
         "evaluation_source_groups": eval_groups,
         "evaluation_groups_by_class": groups_by_class,
+        "training_groups_by_class": train_groups_by_class,
     }
 
 
@@ -161,6 +166,15 @@ class SFTEvalDataTests(unittest.TestCase):
         groups = valid_release_group_args()
         self.assertFalse(quality_claim_eligible(True, 200, counts, "immutable-commit", **groups))
         self.assertFalse(quality_claim_eligible(True, 200, counts, "immutable-commit", training_reviewed=False, training_model_revision="immutable-commit", **groups))
+
+    def test_quality_gate_requires_two_train_groups_per_task(self):
+        counts = {task: 10 for task in TASKS}
+        groups = valid_release_group_args()
+        groups["training_groups_by_class"]["record_baseline"] = ["train-record_baseline-a"]
+        self.assertFalse(quality_claim_eligible(
+            True, 200, counts, "immutable-commit",
+            training_reviewed=True, training_model_revision="immutable-commit", **groups
+        ))
 
     def test_quality_gate_requires_independent_source_groups(self):
         counts = {task: 10 for task in TASKS}
