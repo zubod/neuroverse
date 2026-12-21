@@ -7,12 +7,14 @@ them to CORE's eight tasks, and never invents missing review timestamps.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from collections import Counter, defaultdict
 from pathlib import Path
 
-DATASET_ID = "AmazonScience/massive"
-DATASET_REVISION = "6d9e43756289aa637fe5927c51a9e4329528deec"
+DATASET_ID = "Amazon MASSIVE"
+DATASET_REVISION = "1.1"
+SOURCE_ARCHIVE_URL = "https://amazon-massive-nlu-dataset.s3.amazonaws.com/amazon-massive-dataset-1.1.tar.gz"
 LICENSE = "CC-BY-4.0"
 REQUIRED_JUDGMENT_FIELDS = {
     "worker_id", "intent_score", "slots_score", "grammar_score",
@@ -27,6 +29,14 @@ def _unique_object(pairs):
             raise ValueError(f"duplicate JSON key: {key}")
         result[key] = value
     return result
+
+
+def _sha256_file(path):
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def _read_rows(path):
@@ -120,6 +130,7 @@ def make_aux_record(row, reviewer_count):
         "source_revision": DATASET_REVISION,
         "source_reference": f"{DATASET_ID}@{DATASET_REVISION}:ru-RU:{partition}:{row_id}",
         "license": LICENSE,
+        "source_url": SOURCE_ARCHIVE_URL,
         "locale": "ru-RU",
         "partition": partition,
         "source_row_id": row_id,
@@ -168,6 +179,8 @@ def prepare(inputs, min_judges=2):
     summary = {
         "source_dataset": DATASET_ID,
         "source_revision": DATASET_REVISION,
+        "source_archive_url": SOURCE_ARCHIVE_URL,
+        "source_input_sha256": {str(Path(path)): _sha256_file(path) for path in inputs},
         "license": LICENSE,
         "quality_filter": "strict_unanimous_exact_intent_v1",
         "minimum_distinct_judges": min_judges,
