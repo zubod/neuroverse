@@ -80,6 +80,7 @@ class RegistryTests(unittest.TestCase):
                                   "capability_id": self.cid})
         events = [json.loads(line) for line in self.path.read_text(encoding="utf-8").splitlines()]
         events[-1]["approval"]["capability_id"] = "different-capability"
+        events[-1]["event_hash"] = CapabilityRegistry._event_hash(events[-1])
         self.path.write_text(
             "".join(json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n" for event in events),
             encoding="utf-8",
