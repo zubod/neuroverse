@@ -177,3 +177,13 @@ If no model passes, deterministic CORE remains primary and N1 stays optional/exp
 - Classifier checkpoints record the requested and resolved backbone revision; evaluation checks that the loaded backbone matches the training revision when that metadata is available.
 - `run_candidate_baselines.sh` explicitly opts into synthetic evaluation smoke mode and asserts that results are not quality-claim eligible.
 - `run_candidate_experiments.sh` no longer fine-tunes on synthetic data. It runs baseline smoke tests only until a genuinely reviewed training corpus is available.
+
+
+## Research evidence and auxiliary tools
+
+- External dataset scouting and licensing/provenance decisions: research/2026-12-21-external-dataset-scout.md and research/2026-12-21-external-source-deep-audit.md.
+- Pinned Cloud-OpsBench diagnostic-process evaluation candidate: research/cloud_opsbench_external_eval_manifest.json. It is an external diagnosis benchmark, not an eight-class N1 training corpus.
+- AgentProcessBench process-quality benchmark candidate: research/agent_process_bench_external_eval_manifest.json. Source benchmark licenses remain to be audited before reuse.
+- scripts/audit_reflex_alert_trace.py validates the ByteDance Reflex JSONL and reports privacy-safe aggregates plus leakage-safe job components; it is auxiliary telemetry research only.
+- scripts/audit_historical_runtime_reports.py sanitizes reportVersion 1/9 diagnostic exports into audit-only summaries; outputs remain pending_review and training-ineligible.
+- scripts/signal_guard.py validates signal intensity and target indices after task-level authorization; research-only, not wired to the live browser runtime.
