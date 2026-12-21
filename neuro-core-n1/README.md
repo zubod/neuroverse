@@ -187,3 +187,4 @@ If no model passes, deterministic CORE remains primary and N1 stays optional/exp
 - scripts/audit_reflex_alert_trace.py validates the ByteDance Reflex JSONL and reports privacy-safe aggregates plus leakage-safe job components; it is auxiliary telemetry research only.
 - scripts/audit_historical_runtime_reports.py sanitizes reportVersion 1/9 diagnostic exports into audit-only summaries; outputs remain pending_review and training-ineligible.
 - scripts/signal_guard.py validates signal intensity and target indices after task-level authorization; research-only, not wired to the live browser runtime.
+- Russian auxiliary foundation: research/massive_ru_aux_manifest.json pins the human-judged MASSIVE ru-RU splits and MIT-licensed RuBERT-tiny2 encoder candidate; scripts/prepare_massive_ru_aux.py applies a strict quality filter. This remains separate from the primary eight-class N1 training gate.
