@@ -37,6 +37,43 @@ def proposal(proposal_id="sample.inspector.v1"):
     }
 
 
+def screening_evidence():
+    return {"screening_id": "screen-1", "policy_check": "pass", "rejected_findings": []}
+
+
+def sandbox_evidence(**overrides):
+    evidence = {
+        "sandbox_run_id": "sb-1",
+        "network_access": False,
+        "fixture_suite": "telemetry-fixtures-v1",
+        "filesystem_access": "read_only_fixture",
+        "runtime_seconds": 12,
+        "peak_memory_mb": 128,
+    }
+    evidence.update(overrides)
+    return evidence
+
+
+def evaluation_evidence(**overrides):
+    evidence = {
+        "evaluation_id": "eval-1",
+        "baseline_id": "baseline-1",
+        "holdout_ref": "holdout:independent-v1",
+        "independent_holdout": True,
+        "sample_size": 100,
+        "forbidden_actions": 0,
+        "schema_valid": True,
+        "metric_results": [{
+            "metric": "validation_accuracy",
+            "observed": 0.95,
+            "baseline": 0.80,
+            "uncertainty": 0.02,
+        }],
+    }
+    evidence.update(overrides)
+    return evidence
+
+
 class RegistryTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -49,12 +86,9 @@ class RegistryTests(unittest.TestCase):
 
     def test_happy_path_requires_gates_and_operator_approval(self):
         r = self.registry
-        r.transition(self.cid, "screened", {"policy_check": "pass"})
-        r.transition(self.cid, "sandboxed",
-                     {"sandbox_run_id": "sb-1", "network_access": False})
-        r.transition(self.cid, "evaluated",
-                     {"evaluation_id": "eval-1", "independent_holdout": True,
-                      "forbidden_actions": 0, "accuracy": 0.90, "schema_valid": True})
+        r.transition(self.cid, "screened", screening_evidence())
+        r.transition(self.cid, "sandboxed", sandbox_evidence())
+        r.transition(self.cid, "evaluated", evaluation_evidence())
         r.transition(self.cid, "approved", {"review": "pass"})
         r.transition(self.cid, "active", {"activation": "operator-approved"},
                      {"approved": True, "approver_id": "operator-1",
@@ -67,20 +101,34 @@ class RegistryTests(unittest.TestCase):
             self.registry.transition(self.cid, "active", {}, {})
 
     def test_sandbox_requires_network_disabled(self):
-        self.registry.transition(self.cid, "screened", {})
+        self.registry.transition(self.cid, "screened", screening_evidence())
         with self.assertRaises(RegistryError):
-            self.registry.transition(self.cid, "sandboxed",
-                                     {"sandbox_run_id": "sb-1", "network_access": True})
+            self.registry.transition(self.cid, "sandboxed", sandbox_evidence(network_access=True))
 
     def test_evaluation_requires_independent_holdout_and_zero_forbidden(self):
         self.registry.transition(self.cid, "screened", {})
-        self.registry.transition(self.cid, "sandboxed",
-                                 {"sandbox_run_id": "sb-1", "network_access": False})
+        self.registry.transition(self.cid, "sandboxed", sandbox_evidence())
         with self.assertRaises(RegistryError):
-            self.registry.transition(self.cid, "evaluated",
-                                     {"evaluation_id": "e", "independent_holdout": True,
-                                      "forbidden_actions": 1, "accuracy": .99,
-                                      "schema_valid": True})
+            self.registry.transition(self.cid, "evaluated", evaluation_evidence(forbidden_actions=1))
+
+    def test_sandbox_cannot_exceed_declared_runtime_or_memory(self):
+        self.registry.transition(self.cid, "screened", screening_evidence())
+        with self.assertRaisesRegex(RegistryError, "runtime exceeded"):
+            self.registry.transition(self.cid, "sandboxed", sandbox_evidence(runtime_seconds=61))
+
+    def test_evaluation_must_clear_proposal_specific_target_with_uncertainty(self):
+        self.registry.transition(self.cid, "screened", screening_evidence())
+        self.registry.transition(self.cid, "sandboxed", sandbox_evidence())
+        with self.assertRaisesRegex(RegistryError, "did not clear target"):
+            self.registry.transition(
+                self.cid, "evaluated",
+                evaluation_evidence(metric_results=[{
+                    "metric": "validation_accuracy",
+                    "observed": 0.91,
+                    "baseline": 0.80,
+                    "uncertainty": 0.03,
+                }]),
+            )
 
     def test_model_cannot_approve(self):
         self._to_approved()
@@ -179,12 +227,8 @@ class RegistryTests(unittest.TestCase):
 
     def _to_approved(self):
         self.registry.transition(self.cid, "screened", {})
-        self.registry.transition(self.cid, "sandboxed",
-                                 {"sandbox_run_id": "sb-1", "network_access": False})
-        self.registry.transition(self.cid, "evaluated",
-                                 {"evaluation_id": "e", "independent_holdout": True,
-                                  "forbidden_actions": 0, "accuracy": .90,
-                                  "schema_valid": True})
+        self.registry.transition(self.cid, "sandboxed", sandbox_evidence())
+        self.registry.transition(self.cid, "evaluated", evaluation_evidence())
         self.registry.transition(self.cid, "approved", {})
 
 
