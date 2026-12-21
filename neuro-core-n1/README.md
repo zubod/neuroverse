@@ -148,3 +148,12 @@ If no model passes, deterministic CORE remains primary and N1 stays optional/exp
 - Missing, malformed, oversized, or low-confidence output falls back to deterministic planning.
 - A model suggestion is not marked as completed work until the deterministic executor verifies it.
 - Training and evaluation examples must not contain secrets, user identifiers, or private account data.
+
+
+## Recent training-pipeline safeguards
+
+- Both SFT and frozen-backbone classifier tokenization reject overlong prompts instead of silently truncating system instructions or user telemetry.
+- SFT tokenization is completed and validated before allocating the base-model weights, so an overlong dataset fails before the larger model download/load step.
+- Classifier checkpoints record the requested and resolved backbone revision; evaluation checks that the loaded backbone matches the training revision when that metadata is available.
+- `run_candidate_baselines.sh` explicitly opts into synthetic evaluation smoke mode and asserts that results are not quality-claim eligible.
+- `run_candidate_experiments.sh` no longer fine-tunes on synthetic data. It runs baseline smoke tests only until a genuinely reviewed training corpus is available.
