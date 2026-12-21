@@ -5,10 +5,21 @@ from pathlib import Path
 SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS_DIR))
 
-from classifier_data import reject_unreviewed_training_row
+from classifier_data import reject_unreviewed_training_row, validate_sequence_length
 
 
 class ClassifierTrainingProvenanceTests(unittest.TestCase):
+    def test_sequence_length_guard_accepts_within_limit(self):
+        validate_sequence_length(128, 128)
+
+    def test_sequence_length_guard_rejects_silent_truncation(self):
+        with self.assertRaisesRegex(ValueError, "rather than truncating"):
+            validate_sequence_length(129, 128)
+
+    def test_sequence_length_guard_rejects_invalid_limits(self):
+        with self.assertRaisesRegex(ValueError, "positive integer"):
+            validate_sequence_length(10, True)
+
     def test_pending_review_candidate_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "pending-review"):
             reject_unreviewed_training_row({"synthetic": True, "review_status": "pending_review"})
