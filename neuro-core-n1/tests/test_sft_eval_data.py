@@ -72,16 +72,18 @@ class SFTEvalDataTests(unittest.TestCase):
 
     def test_quality_gate_requires_fixed_200_and_10_per_class(self):
         counts = {task: 10 for task in TASKS}
-        self.assertTrue(quality_claim_eligible(True, 200, counts, "immutable-commit", training_reviewed=True))
-        self.assertFalse(quality_claim_eligible(True, 200, counts, None, training_reviewed=True))
+        self.assertTrue(quality_claim_eligible(True, 200, counts, "immutable-commit", training_reviewed=True, training_model_revision="immutable-commit"))
+        self.assertFalse(quality_claim_eligible(True, 200, counts, None, training_reviewed=True, training_model_revision="immutable-commit"))
         self.assertFalse(quality_claim_eligible(True, 199, counts, "immutable-commit", training_reviewed=True))
         self.assertFalse(quality_claim_eligible(True, 200, {**counts, "record_baseline": 9}, "immutable-commit", training_reviewed=True))
-        self.assertFalse(quality_claim_eligible(False, 200, counts, "immutable-commit", training_reviewed=True))
+        self.assertFalse(quality_claim_eligible(False, 200, counts, "immutable-commit", training_reviewed=True, training_model_revision="immutable-commit"))
+        self.assertFalse(quality_claim_eligible(True, 200, counts, "eval-commit", training_reviewed=True, training_model_revision="train-commit"))
+        self.assertFalse(quality_claim_eligible(True, 200, counts, "immutable-commit", training_reviewed=True))
 
     def test_quality_gate_requires_reviewed_training_metadata(self):
         counts = {task: 10 for task in TASKS}
         self.assertFalse(quality_claim_eligible(True, 200, counts, "immutable-commit"))
-        self.assertFalse(quality_claim_eligible(True, 200, counts, "immutable-commit", training_reviewed=False))
+        self.assertFalse(quality_claim_eligible(True, 200, counts, "immutable-commit", training_reviewed=False, training_model_revision="immutable-commit"))
 
     def test_duplicate_inputs_are_rejected(self):
         row = make_eval_row()
