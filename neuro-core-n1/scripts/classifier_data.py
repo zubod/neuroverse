@@ -52,11 +52,11 @@ def reject_unreviewed_training_row(row, allow_legacy=False):
         if row.get("synthetic") is not False:
             raise ValueError("reviewed row must explicitly set synthetic to false")
         review = row.get("review")
-        required = ("reviewer", "reviewed_at", "rationale", "source_reference")
+        required = ("reviewer", "reviewed_at", "rationale", "source_reference", "source_type")
         if not isinstance(review, dict) or any(
             not isinstance(review.get(key), str) or not review[key].strip()
             for key in required
         ):
             raise ValueError("reviewed row requires reviewer, reviewed_at, rationale, and source_reference")
-        if not _valid_iso_timestamp(review["reviewed_at"]):
+        if review["source_type"] not in {"observed_telemetry", "human_authored"}:\n            raise ValueError("review source_type must be observed_telemetry or human_authored")\n        if not _valid_iso_timestamp(review["reviewed_at"]):
             raise ValueError("reviewed_at must be a timezone-aware ISO-8601 timestamp")
