@@ -34,7 +34,11 @@ def load_rows(path, allow_legacy=False):
             validate_output(messages[2]["content"])
         except ValueError as exc:
             raise ValueError(f"{path}:{line_no}: invalid assistant target: {exc}") from exc
-        rows.append({"messages": messages})
+        task = json.loads(messages[2]["content"])["task"]
+        source_group_id = item.get("source_group_id") or item.get("source_reference")
+        if not isinstance(source_group_id, str) or not source_group_id.strip():
+            raise ValueError(f"{path}:{line_no}: reviewed row requires source_group_id or source_reference")
+        rows.append({"messages": messages, "task": task, "source_group_id": source_group_id})
     if not rows:
         raise ValueError(f"No training examples found in {path}")
     return rows
