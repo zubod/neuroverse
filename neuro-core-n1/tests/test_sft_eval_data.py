@@ -22,6 +22,7 @@ def make_eval_row(**overrides):
         "source_reference": "eval-source-1",
         "source_type": "human_authored",
         "review": {
+            "reviewer_type": "human",
             "reviewer": "reviewer-1",
             "reviewed_at": "2026-12-21T12:00:00Z",
             "rationale": "Checked against independently authored source.",
@@ -50,6 +51,7 @@ def make_telemetry_eval_row(**overrides):
         "source_trace_id": "d" * 64,
         "cycle": 4,
         "review": {
+            "reviewer_type": "human",
             "reviewer": "reviewer-01",
             "reviewed_at": "2026-12-21T12:00:00Z",
             "rationale": "Проверены признаки runtime и причины выбора диагностической задачи.",
@@ -74,6 +76,12 @@ class SFTEvalDataTests(unittest.TestCase):
         rows, reviewed = load_eval_rows(self.write_rows([make_eval_row()]))
         self.assertTrue(reviewed)
         self.assertEqual(rows[0]["expected"], "record_baseline")
+
+    def test_ai_expert_review_is_not_human_review(self):
+        row = make_eval_row()
+        row["review"]["reviewer_type"] = "ai_expert"
+        with self.assertRaisesRegex(ValueError, "AI expert review is not human review"):
+            load_eval_rows(self.write_rows([row]))
 
     def test_observed_telemetry_eval_requires_hashed_trace_provenance(self):
         rows, reviewed = load_eval_rows(self.write_rows([make_telemetry_eval_row()]))
