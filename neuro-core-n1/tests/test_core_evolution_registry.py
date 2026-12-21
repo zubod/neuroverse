@@ -106,7 +106,7 @@ class RegistryTests(unittest.TestCase):
             self.registry.transition(self.cid, "sandboxed", sandbox_evidence(network_access=True))
 
     def test_evaluation_requires_independent_holdout_and_zero_forbidden(self):
-        self.registry.transition(self.cid, "screened", {})
+        self.registry.transition(self.cid, "screened", screening_evidence())
         self.registry.transition(self.cid, "sandboxed", sandbox_evidence())
         with self.assertRaises(RegistryError):
             self.registry.transition(self.cid, "evaluated", evaluation_evidence(forbidden_actions=1))
@@ -226,7 +226,7 @@ class RegistryTests(unittest.TestCase):
             self.registry.transition(self.cid, "active", {}, {})
 
     def _to_approved(self):
-        self.registry.transition(self.cid, "screened", {})
+        self.registry.transition(self.cid, "screened", screening_evidence())
         self.registry.transition(self.cid, "sandboxed", sandbox_evidence())
         self.registry.transition(self.cid, "evaluated", evaluation_evidence())
         self.registry.transition(self.cid, "approved", {})
