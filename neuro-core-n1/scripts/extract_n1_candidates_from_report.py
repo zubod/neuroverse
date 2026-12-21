@@ -218,7 +218,8 @@ def validate_trace(trace):
 
 def extract_candidates(path):
     path = Path(path)
-    raw = path.read_text(encoding="utf-8-sig")
+    raw_bytes = path.read_bytes()
+    raw = raw_bytes.decode("utf-8-sig")
     start = raw.find("{")
     if start < 0:
         raise ValueError("diagnostic report JSON object not found")
@@ -233,9 +234,7 @@ def extract_candidates(path):
     traces = memory["n1DecisionTrace"]
     if not traces:
         raise ValueError("report contains no N1 decision traces")
-    source_group = hashlib.sha256(
-        f"reportVersion10|{generated_at}".encode("utf-8")
-    ).hexdigest()
+    source_group = hashlib.sha256(raw_bytes).hexdigest()
     rows = []
     seen = set()
     incomplete_trace_count = 0
@@ -254,7 +253,7 @@ def extract_candidates(path):
             "schema": "neuro.core.n1_pending_candidate.v1",
             "candidate_id": candidate_id,
             "source_type": "observed_telemetry",
-            "source_reference": f"NEURO CORE diagnostic reportVersion 10 at {generated_at}",
+            "source_reference": f"NEURO CORE diagnostic reportVersion 10 sha256:{source_group}",
             "source_group_id": source_group,
             "source_report_version": 10,
             "source_report_generated_at": generated_at,
@@ -285,6 +284,7 @@ def extract_candidates(path):
         "source_report_version": 10,
         "source_report_generated_at": generated_at,
         "source_group_id": source_group,
+        "source_report_sha256": source_group,
         "candidate_count": len(rows),
         "incomplete_trace_count": incomplete_trace_count,
         "review_status": "pending_review",
