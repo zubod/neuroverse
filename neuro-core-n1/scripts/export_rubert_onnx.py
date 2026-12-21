@@ -132,7 +132,7 @@ def export_and_validate(model_dir, validation_jsonl, output_dir, sample_count=64
         "top1_agreement_with_pytorch": agreement,
         "max_absolute_logit_difference": max_abs_diff,
         "min_top1_agreement": min_top1_agreement,
-        "mobile_parity_gate_passed": agreement >= min_top1_agreement,
+        "onnx_pytorch_parity_gate_passed": agreement >= min_top1_agreement,
         "browser_runtime_integration": "not tested",
         "n1_eight_class_checkpoint": False,
         "artifacts": {
