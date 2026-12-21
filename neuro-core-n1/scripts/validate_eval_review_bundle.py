@@ -165,13 +165,15 @@ def validate_eval_review_bundle(path: Path):
         if (not isinstance(row, dict) or not isinstance(row.get("candidate_id"), str)
                 or not HEX_256.fullmatch(row["candidate_id"]) or len(row.get("reason", "")) < 15):
             raise ValueError("excluded row lacks a valid candidate_id or meaningful reason")
+        if row["candidate_id"] in reviewed_candidate_ids or row["candidate_id"] in excluded_ids:
+            raise ValueError("duplicate candidate_id across reviewed/excluded decisions")
         excluded_ids.add(row["candidate_id"])
     skipped_ids = set()
     for candidate_id in skipped:
         if not isinstance(candidate_id, str) or not HEX_256.fullmatch(candidate_id):
             raise ValueError("skipped entry must be a SHA-256 candidate_id")
-        if candidate_id in skipped_ids or candidate_id in excluded_ids:
-            raise ValueError("duplicate candidate_id across excluded/skipped decisions")
+        if candidate_id in skipped_ids or candidate_id in excluded_ids or candidate_id in reviewed_candidate_ids:
+            raise ValueError("duplicate candidate_id across review decisions")
         skipped_ids.add(candidate_id)
     if review.get("excluded_examples") != len(excluded):
         raise ValueError("manifest excluded_examples does not match data")
