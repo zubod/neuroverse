@@ -42,12 +42,45 @@ def _parse_time(value, field):
     return parsed
 
 
+class _JobComponents:
+    """Union-find that keeps jobs sharing a pseudonymous node token together."""
+
+    def __init__(self):
+        self.parent = {}
+        self.size = {}
+
+    def add(self, job_id):
+        self.parent[job_id] = job_id
+        self.size[job_id] = 1
+
+    def find(self, job_id):
+        while self.parent[job_id] != job_id:
+            self.parent[job_id] = self.parent[self.parent[job_id]]
+            job_id = self.parent[job_id]
+        return job_id
+
+    def union(self, left, right):
+        left_root, right_root = self.find(left), self.find(right)
+        if left_root == right_root:
+            return
+        if self.size[left_root] < self.size[right_root]:
+            left_root, right_root = right_root, left_root
+        self.parent[right_root] = left_root
+        self.size[left_root] += self.size[right_root]
+
+    def summary(self):
+        sizes = [size for job_id, size in self.size.items() if self.find(job_id) == job_id]
+        return len(sizes), max(sizes, default=0)
+
+
 def audit_jsonl(path):
     path = Path(path)
     if not path.is_file():
         raise FileNotFoundError(path)
 
     seen_jobs = set()
+    node_first_job = {}
+    components = _JobComponents()
     jobs = 0
     events = 0
     nodes = set()
@@ -57,6 +90,14 @@ def audit_jsonl(path):
     jobs_with_events = 0
     events_outside_job_window = 0
     unmatched_event_nodes = 0
+
+    def register_node(node_token, job_id):
+        nodes.add(node_token)
+        previous_job = node_first_job.get(node_token)
+        if previous_job is None:
+            node_first_job[node_token] = job_id
+        else:
+            components.union(job_id, previous_job)
 
     with path.open("r", encoding="utf-8") as handle:
         for line_no, line in enumerate(handle, 1):
@@ -73,6 +114,7 @@ def audit_jsonl(path):
             if not isinstance(job_id, str) or not job_id.strip() or job_id in seen_jobs:
                 raise ValueError(f"{path}:{line_no}: missing or duplicate job_id")
             seen_jobs.add(job_id)
+            components.add(job_id)
 
             start = _parse_time(row["start_time"], "start_time")
             end = _parse_time(row["end_time"], "end_time")
@@ -92,7 +134,7 @@ def audit_jsonl(path):
                     raise ValueError(f"{path}:{line_no}: invalid node token")
                 if not isinstance(status, str) or status not in {"normal", "faulty"}:
                     raise ValueError(f"{path}:{line_no}: unsupported node-health label")
-                nodes.add(node_token)
+                register_node(node_token, job_id)
                 health_counts[status] += 1
 
             job_events = row["events"]
@@ -108,6 +150,7 @@ def audit_jsonl(path):
                     raise ValueError(f"{path}:{line_no}: event node token must be non-empty")
                 if node_token not in status_map:
                     unmatched_event_nodes += 1
+                register_node(node_token, job_id)
                 event_time = _parse_time(event["event_time"], "event_time")
                 if event_time < start or event_time > end:
                     events_outside_job_window += 1
@@ -121,6 +164,7 @@ def audit_jsonl(path):
     if jobs == 0:
         raise ValueError("dataset is empty")
 
+    component_count, largest_component = components.summary()
     return {
         "source": DATASET_ID,
         "dataset_revision": DATASET_REVISION,
@@ -128,13 +172,16 @@ def audit_jsonl(path):
         "license": LICENSE,
         "jobs": jobs,
         "events": events,
-        "unique_pseudonymous_nodes": len(nodes),
+        "distinct_node_tokens_across_release": len(nodes),
         "jobs_with_events": jobs_with_events,
         "node_health_counts": dict(sorted(health_counts.items())),
         "gpu_generation_job_counts": dict(sorted(gpu_counts.items())),
         "distinct_event_types": len(event_types),
         "events_outside_job_window": events_outside_job_window,
         "events_with_node_token_missing_from_job_status": unmatched_event_nodes,
+        "job_components_linked_by_reused_node_tokens": component_count,
+        "largest_linked_job_component": largest_component,
+        "split_recommendation": "keep each linked job component in one split",
         "health_labels_documented_as_ground_truth": True,
         "human_review_status": "not established by the dataset card",
         "labels_are_core_task_labels": False,
