@@ -22,7 +22,7 @@ The following recovery materials exist:
 - `recovery/colab-archives/NEURO_CORE_RECOVERY_20261220_151615.zip`
 - `recovery/colab-archives/NEURO_CORE_RECOVERY_20261220_151859.zip`
 
-The two ZIP files are present in GitHub, each 7,072,705 bytes. Their binary payloads have not yet been inspected, so this audit does **not** claim that the datasets are absent inside those archives.
+The two ZIP files were inspected from their binary payloads (each 7,072,705 bytes). Both contain only eight environment files: installed package information, a manifest, and standard runtime sample CSV/JSON files. Neither contains a reviewed JSONL corpus. The ZIP contents therefore do not recover either required dataset.
 
 The separate branch `recovery/neuro-core-kaggle-progress-2026-12-21` preserves the 169-cell Kaggle notebook snapshot and a handoff document. Its tracked data directory contains only the seed files (`train_v2.jsonl`, `eval_v2.jsonl`, and older smoke files).
 
