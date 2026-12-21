@@ -24,6 +24,8 @@ LABELS = sorted(TASKS)
 
 def load_examples(path, allow_legacy=False):
     examples = []
+    seen_candidate_ids = set()
+    seen_trace_keys = set()
     for line_no, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
         if not line.strip():
             continue
@@ -47,6 +49,21 @@ def load_examples(path, allow_legacy=False):
             group_id = f"legacy-row-{line_no}"
         if not isinstance(group_id, str) or not group_id.strip():
             raise ValueError(f"{path}:{line_no}: reviewed row requires source_group_id or source_reference")
+        candidate_id = row.get("candidate_id")
+        if candidate_id is not None:
+            if not isinstance(candidate_id, str) or not candidate_id.strip():
+                raise ValueError(f"{path}:{line_no}: candidate_id must be non-empty text")
+            if candidate_id in seen_candidate_ids:
+                raise ValueError(f"{path}:{line_no}: duplicate candidate_id {candidate_id!r}")
+            seen_candidate_ids.add(candidate_id)
+        source_trace_id = row.get("source_trace_id")
+        if source_trace_id is not None:
+            if not isinstance(source_trace_id, str) or not source_trace_id.strip():
+                raise ValueError(f"{path}:{line_no}: source_trace_id must be non-empty text")
+            trace_key = (group_id, source_trace_id)
+            if trace_key in seen_trace_keys:
+                raise ValueError(f"{path}:{line_no}: duplicate source trace in the same report group")
+            seen_trace_keys.add(trace_key)
         examples.append({"messages": messages[:2], "task": target, "source_group_id": group_id})
     if not examples:
         raise ValueError(f"{path}: no examples")
