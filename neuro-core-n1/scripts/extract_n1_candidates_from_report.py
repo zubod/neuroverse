@@ -161,6 +161,85 @@ def validate_context(context, field):
             raise ValueError(f"{field}.recentSignals[{index}].modelAccepted must be boolean")
 
 
+
+def project_context(context):
+    """Return only the validated, explicitly allow-listed telemetry fields."""
+    network = context["network"]
+    runtime = context["runtime"]
+    self_model = context["selfModel"]
+    task_queue = context["taskQueue"]
+    ecosystem = context["ecosystem"]
+    return {
+        "goalClass": context["goalClass"],
+        "network": {key: network[key] for key in (
+            "nodeCount", "edgeCount", "meanActivity", "variance", "activeNodes",
+            "minActivity", "maxActivity", "nodeActivity"
+        )},
+        "runtime": {key: runtime[key] for key in (
+            "inferenceBackend", "enginePresent", "cpuModelLoaded", "cpuModelLoading",
+            "recoveryRequired", "gpuApiPresent", "gpuAdapterBlocked", "busy",
+            "paused", "autonomous"
+        )},
+        "selfModel": {
+            key: self_model[key] for key in (
+                "observedCycles", "successRate", "consecutiveFailures", "lastOutcome",
+                "weakestCapability", "weakestCapabilityScore"
+            )
+        } | {"capabilities": dict(self_model["capabilities"])},
+        "taskQueue": {key: task_queue[key] for key in (
+            "planned", "running", "partial", "completed", "abandoned"
+        )},
+        "ecosystem": {
+            key: ecosystem[key] for key in (
+                "tick", "alive", "plants", "seeds", "plantDistribution",
+                "seedDistribution", "creatureDistribution"
+            )
+        },
+        "recentSignals": [
+            {key: signal[key] for key in (
+                "cycle", "intensity", "meanBefore", "meanActivity", "activityDelta",
+                "targetCount", "modelAccepted"
+            )}
+            for signal in context["recentSignals"]
+        ],
+    }
+
+
+def project_selection(selection):
+    return {key: selection.get(key) for key in (
+        "source", "selectedTaskKind", "selectedTaskPriority", "selectedTaskStatus",
+        "selectedTaskAttempts", "selectedTaskFailedAttempts"
+    )}
+
+
+def project_plan(plan):
+    return {
+        "taskCount": plan["taskCount"],
+        "taskKinds": list(plan["taskKinds"]),
+        "planningAccepted": plan["planningAccepted"],
+        "noveltyVerified": plan["noveltyVerified"],
+    }
+
+
+def project_result(result):
+    keys = (
+        "outcome", "cycleCompleted", "modelUnavailable", "planningModelAccepted",
+        "signalModelAccepted", "codeGenerationCompleted", "codeFallbackUsed",
+        "feedbackMeasured", "feedbackUseful", "feedbackApplied",
+        "taskExecutionVerified", "taskExecutionStatus", "failureClass"
+    )
+    return {key: result[key] for key in keys}
+
+
+def project_signal(signal):
+    if signal is None:
+        return None
+    return {key: signal[key] for key in (
+        "intensity", "meanBefore", "meanActivity", "activityDelta",
+        "targetCount", "modelAccepted"
+    )}
+
+
 def validate_trace(trace):
     if not isinstance(trace, dict):
         raise ValueError("trace must be an object")
@@ -235,12 +314,12 @@ def validate_trace(trace):
         "cycle": cycle,
         "started_at": started_at,
         "finished_at": finished_at,
-        "decision_context": trace["decisionContext"],
-        "selection": selection,
-        "plan": plan,
-        "result": result,
-        "signal": signal,
-        "post_context": trace["postOutcomeContext"],
+        "decision_context": project_context(trace["decisionContext"]),
+        "selection": project_selection(selection),
+        "plan": project_plan(plan),
+        "result": project_result(result),
+        "signal": project_signal(signal),
+        "post_context": project_context(trace["postOutcomeContext"]),
     }
 
 
