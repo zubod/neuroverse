@@ -123,13 +123,43 @@ def load_eval_rows(path, allow_unreviewed_smoke=False):
 
 
 
-def quality_claim_eligible(reviewed, case_count, class_counts, resolved_model_revision, training_reviewed=False, training_model_revision=None):
-    """Apply non-overridable release evidence thresholds."""
+def quality_claim_eligible(
+    reviewed,
+    case_count,
+    class_counts,
+    resolved_model_revision,
+    training_reviewed=False,
+    training_model_revision=None,
+    training_source_groups=None,
+    evaluation_source_groups=None,
+    evaluation_groups_by_class=None,
+):
+    """Apply release thresholds, including independent source-group separation."""
+    if not isinstance(training_source_groups, (list, tuple, set)):
+        return False
+    if not isinstance(evaluation_source_groups, (list, tuple, set)):
+        return False
+    if not isinstance(evaluation_groups_by_class, dict):
+        return False
+    train_groups = {item for item in training_source_groups if isinstance(item, str) and item.strip()}
+    eval_groups = {item for item in evaluation_source_groups if isinstance(item, str) and item.strip()}
+    if len(train_groups) != len(training_source_groups) or len(eval_groups) != len(evaluation_source_groups):
+        return False
+    groups_valid = (
+        len(eval_groups) >= 10
+        and not (train_groups & eval_groups)
+        and all(
+            isinstance(evaluation_groups_by_class.get(task), (list, tuple, set))
+            and len(set(evaluation_groups_by_class[task])) >= 2
+            for task in TASKS
+        )
+    )
     return (
         reviewed is True
         and training_reviewed is True
         and case_count >= 200
         and all(class_counts.get(task, 0) >= 10 for task in TASKS)
+        and groups_valid
         and isinstance(resolved_model_revision, str)
         and bool(resolved_model_revision.strip())
         and isinstance(training_model_revision, str)
