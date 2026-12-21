@@ -37,6 +37,8 @@ class ReviewedDatasetRecoveryNotebookTests(unittest.TestCase):
         self.assertIn("train_eval_exact_overlap", source)
         self.assertIn("training_started", source)
         self.assertIn('os.walk("/content")', source)
+        self.assertIn("files.upload()", source)
+        self.assertIn("device_upload:", source)
         self.assertNotIn("NEURO_CORE_RECOVERY_20261220_151615.zip", source)
         self.assertNotIn("NEURO_CORE_RECOVERY_20261220_151859.zip", source)
         self.assertNotIn("raw.githubusercontent.com/zubod/neuroverse/recovery/colab-archives", source)
