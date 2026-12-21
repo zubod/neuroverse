@@ -27,3 +27,9 @@ Do not describe these data as reviewed, validated human labels, or release evide
 - Evaluation rows are synthetic and must not be used to claim benchmark performance.
 - Human review is required before any record can be promoted to a reviewed corpus.
 - The previous seed files `train_v2.jsonl` and `eval_v2.jsonl` are unchanged.
+
+## Training safety gate
+
+The classifier training loader now rejects rows explicitly marked `synthetic: true` or carrying a `review_status` other than `reviewed`. Legacy seed files without provenance fields remain available for smoke tests. A unit test covers pending-review rejection, synthetic rejection, explicitly reviewed acceptance, and legacy compatibility.
+
+This gate prevents these candidate files from being accidentally passed to the classifier trainer as reviewed training data. It does not perform human review or promote any row.
