@@ -48,6 +48,26 @@ def assistant_end_token_id(tokenizer):
     return tokenizer.eos_token_id
 
 
+def generation_stop_token_ids(tokenizer):
+    """Return all distinct assistant-turn/EOS stop IDs for causal generation."""
+    candidates = []
+    assistant_end = assistant_end_token_id(tokenizer)
+    if assistant_end is not None:
+        candidates.append(assistant_end)
+    eos_id = getattr(tokenizer, "eos_token_id", None)
+    if eos_id is not None:
+        candidates.append(eos_id)
+    stop_ids = []
+    for token_id in candidates:
+        if isinstance(token_id, bool) or not isinstance(token_id, int) or token_id < 0:
+            raise ValueError("generation stop token IDs must be non-negative integers")
+        if token_id not in stop_ids:
+            stop_ids.append(token_id)
+    if not stop_ids:
+        raise ValueError("Tokenizer has no assistant-end or EOS token ID")
+    return stop_ids
+
+
 def _embedding_vocab_size(module):
     """Read vocabulary dimension from Embedding or Linear-like modules."""
     if module is None:
@@ -97,10 +117,14 @@ def validate_model_tokenizer_compatibility(tokenizer, model):
             f"0..{output_count - 1}; resize the language-model head deliberately or use a compatible base model"
         )
 
-    for name, token_id in (
+    special_ids = [
         ("pad_token_id", getattr(tokenizer, "pad_token_id", None)),
         ("assistant_end_token_id", assistant_end_token_id(tokenizer)),
-    ):
+    ]
+    eos_id = getattr(tokenizer, "eos_token_id", None)
+    if eos_id is not None:
+        special_ids.append(("eos_token_id", eos_id))
+    for name, token_id in special_ids:
         if isinstance(token_id, bool) or not isinstance(token_id, int) or not 0 <= token_id < input_count or token_id >= output_count:
             raise ValueError(f"{name} is outside model input embedding range")
     if hasattr(model, "config"):
