@@ -91,3 +91,14 @@ CI runs #499–#502 passed for the first SFT fix and handoff record. During the 
 ## Evidence boundary
 
 CI success proves that the tested repository checks passed at the specified commits. It does not prove that the datasets are human-reviewed, that any model was trained successfully, that the model reasons reliably, or that mobile deployment works.
+
+
+## Additional hardening in the current continuation
+
+- Human-review provenance is now explicit: reviewed training and release-evaluation rows must carry `review.reviewer_type = "human"`. A ChatGPT/AI expert audit is recorded separately and cannot be promoted to human-reviewed status. The code checks this after other audit/source checks so more specific validation errors remain visible. This is a declared review type, not cryptographic identity verification.
+- SFT data loading now retains each target task and source-group ID. Normal SFT training uses the same source-group-held-out split logic as the classifier, requires all eight classes in both partitions, enforces minimum support, and asserts no source-group overlap.
+- The Trainer now evaluates and saves each epoch, then reloads the checkpoint with the lowest validation loss before final save. Validation loss is used only for checkpoint selection; generation quality still requires a separate independent evaluation.
+- Legacy provenance-free smoke training has a separate deterministic row split and is always tagged non-reviewed; it cannot qualify for a quality claim.
+- Added AST regression tests for the SFT training configuration, including held-out validation and best-checkpoint selection.
+
+The first human-review gate CI attempts surfaced 27 test failures because the test fixtures lacked the new reviewer-type field and validation ordering masked more specific errors. The fixtures were updated and the reviewer-type check moved after source/audit integrity checks. CI #522 and #523 then passed (277 tests at #523). Further SFT split changes and configuration tests are being validated in the next CI runs.
