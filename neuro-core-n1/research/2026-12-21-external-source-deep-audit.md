@@ -93,7 +93,7 @@ The released health labels are described as ground truth in job metadata, but th
 - Potential use: test or train a small normal/faulty node-health detector that supplies bounded evidence to the deterministic CORE diagnosis stage.
 - Not eligible for direct N1 eight-class task-selection training, the blind N1 evaluation set, or any claim of human-reviewed task labels.
 - Preserve pseudonymous node tokens and job grouping only within this source's evaluation scope; do not treat tokens as unlinkable. Keep all source labels separate from CORE action labels.
-- Before any training, inspect event and health-label distributions, check for leakage between jobs, pin hashes, and build job-disjoint splits. No model training was run as part of this audit.
+- Before any training, inspect event and health-label distributions, pin hashes, and prevent leakage across jobs. Because pseudonymous node tokens may recur across jobs, a simple random job split is not sufficient: jobs sharing a node token must remain in the same connected split component. `scripts/audit_reflex_alert_trace.py` validates the JSONL schema, reports aggregate-only statistics, and computes these connected components without emitting tokens or job IDs. Its tests are in `tests/test_reflex_alert_trace_audit.py`. No model training was run as part of this audit.
 
 ## ARISE incident-triage datasets: hold pending rights and annotation audit
 
