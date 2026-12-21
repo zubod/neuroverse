@@ -75,7 +75,7 @@ def make_bundle(path, rows=None):
     gate = len(rows) >= 40 and all(counts[t] >= 3 and groups[t] >= 2 for t in TASKS)
     manifest = {
         "schema": "neuro.core.n1_human_review_bundle.v1",
-        "source_report": {"sha256": report_hash, "report_version": 10, "candidate_count": 100},
+        "source_reports": [{"sha256": report_hash, "report_version": 10, "candidate_count": 100}],
         "artifacts": {"train_reviewed.jsonl": {"sha256": hashlib.sha256(train).hexdigest(), "rows": len(rows)}},
         "review": {
             "reviewed_examples": len(rows), "reviewer_aliases": ["reviewer-01"],
