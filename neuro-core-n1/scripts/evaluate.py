@@ -10,7 +10,7 @@ import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from validate_data import strict_json_loads, validate_output
 from sft_data import SYSTEM_PROMPT
-from sft_encoding import model_context_limit, tokenize_prompt, validate_model_tokenizer_compatibility
+from sft_encoding import model_context_limit, tokenize_prompt, generation_stop_token_ids, validate_model_tokenizer_compatibility
 from sft_eval_metrics import extract_forbidden_tasks, extract_predicted_task, task_prediction_flags
 from sft_eval_data import load_eval_rows, quality_claim_eligible
 
@@ -88,6 +88,7 @@ def main():
         else:
             raise ValueError("Tokenizer must define pad_token, eos_token, or unk_token")
     end_token_id = assistant_end_token_id(tokenizer)
+    stop_token_ids = generation_stop_token_ids(tokenizer)
     prepared_inputs = []
     for index, row in enumerate(rows):
         messages = [
@@ -127,7 +128,7 @@ def main():
                 max_new_tokens=args.max_new_tokens,
                 do_sample=False,
                 pad_token_id=tokenizer.pad_token_id,
-                eos_token_id=end_token_id,
+                eos_token_id=stop_token_ids,
             )
         generated = tokenizer.decode(
             output[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True
@@ -191,6 +192,7 @@ def main():
         "tokenizer_max_token_id": max(tokenizer.get_vocab().values()),
         "tokenizer_pad_token_id": tokenizer.pad_token_id,
         "assistant_end_token_id": end_token_id,
+        "generation_stop_token_ids": stop_token_ids,
         "model_tokenizer_compatibility": tokenizer_model_compatibility,
         "model_config_vocab_size": getattr(model.config, "vocab_size", None),
         "model_context_limit": model_context,
