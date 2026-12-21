@@ -114,7 +114,7 @@ class CapabilityRegistry:
             evidence = event.get("evidence")
             if not isinstance(evidence, dict):
                 raise RegistryError("transition evidence must be an object")
-            self._validate_gate(new, evidence, event.get("approval"))
+            self._validate_gate(new, evidence, event.get("approval"), cid)
             record["state"] = new
             record["evidence"].append(evidence)
             if new == "active":
@@ -126,7 +126,7 @@ class CapabilityRegistry:
         self._sequence += 1
 
     @staticmethod
-    def _validate_gate(target: str, evidence: dict[str, Any], approval: Any) -> None:
+    def _validate_gate(target: str, evidence: dict[str, Any], approval: Any, capability_id: str) -> None:
         if target == "sandboxed":
             _nonempty(evidence.get("sandbox_run_id"), "sandbox_run_id")
             if evidence.get("network_access") is not False:
@@ -149,8 +149,8 @@ class CapabilityRegistry:
             if approval.get("approver_type") != "human_operator":
                 raise RegistryError("model or automated agent cannot approve activation")
             _nonempty(approval.get("receipt_id"), "approval.receipt_id")
-            if approval.get("capability_id") is None:
-                raise RegistryError("approval must bind to capability_id")
+            if approval.get("capability_id") != capability_id:
+                raise RegistryError("approval must bind to the exact capability_id")
 
     def propose(self, proposal: dict[str, Any], capability_id: str | None = None) -> str:
         if not isinstance(proposal, dict):
