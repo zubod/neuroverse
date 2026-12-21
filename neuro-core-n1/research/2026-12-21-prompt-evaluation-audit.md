@@ -5,7 +5,7 @@ Date: 2026-12-21
 ## Scope and preservation
 
 - Source notebook: `recovery/colab-archives:notebook17a125ac1a.ipynb`
-- Notebook blob SHA: `e7c14a59643410985b6ef214391e9d5b7fb64e9fc88acbd929af4de634109e5`
+- Notebook blob SHA: `e7c14a59643410985b6ef214391e9d5b7fb64e9fc88acbd929af4de63435ad25`
 - Notebook structure: 169 cells (159 code, 10 Markdown).
 - This audit is additive. It does not modify the recovery notebook, datasets, model weights, or production NEUROVERSE runtime.
 - Research branch: `feature/core-evolution`.
