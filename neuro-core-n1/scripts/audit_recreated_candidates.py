@@ -17,7 +17,12 @@ EXPECTED_TRAIN_COUNTS = {
     "propose_recovery": 7,
     "summarize_cycle": 7,
 }
-EXPECTED_EVAL_COUNTS = {task: 25 for task in TASKS}\nSYSTEM_PROMPT = (\n    "Ты NEURO CORE N1. Анализируй только переданную телеметрию. "\n    "Выбирай только разрешённую задачу. Не выдумывай измерения. "\n    "Верни один JSON n1.v1 без пояснений."\n)
+EXPECTED_EVAL_COUNTS = {task: 25 for task in TASKS}
+SYSTEM_PROMPT = (
+    "Ты NEURO CORE N1. Анализируй только переданную телеметрию. "
+    "Выбирай только разрешённую задачу. Не выдумывай измерения. "
+    "Верни один JSON n1.v1 без пояснений."
+)
 
 
 def read_jsonl(path):
@@ -42,14 +47,17 @@ def audit_rows(train, evaluation):
     train_prompts = []
     train_counts = Counter()
     for index, row in enumerate(train, 1):
-        if row.get("synthetic") is not True or row.get("review_status") != "pending_review":
-            raise ValueError(f"train row {index} must remain synthetic and pending_review")
+        if (row.get("synthetic") is not True or row.get("review_status") != "pending_review"
+                or row.get("provenance") != "recreated_from_project_task_contract_2026-12-21"):
+            raise ValueError(f"train row {index} must retain its synthetic pending-review provenance")
         messages = row.get("messages")
         if not isinstance(messages, list) or len(messages) != 3:
             raise ValueError(f"train row {index} must contain three messages")
         if [item.get("role") for item in messages if isinstance(item, dict)] != ["system", "user", "assistant"]:
             raise ValueError(f"train row {index} has invalid message roles")
-        if messages[0].get("content") != SYSTEM_PROMPT:\n            raise ValueError(f"train row {index} has an unexpected system prompt")\n        prompt = messages[1].get("content")
+        if messages[0].get("content") != SYSTEM_PROMPT:
+            raise ValueError(f"train row {index} has an unexpected system prompt")
+        prompt = messages[1].get("content")
         if not isinstance(prompt, str) or not prompt.strip():
             raise ValueError(f"train row {index} has an empty prompt")
         target = messages[2].get("content")
@@ -66,14 +74,18 @@ def audit_rows(train, evaluation):
     eval_prompts = []
     eval_counts = Counter()
     for index, row in enumerate(evaluation, 1):
-        if row.get("synthetic") is not True or row.get("review_status") != "pending_review":
-            raise ValueError(f"eval row {index} must remain synthetic and pending_review")
+        if (row.get("synthetic") is not True or row.get("review_status") != "pending_review"
+                or row.get("provenance") != "recreated_heldout_template_set_2026-12-21"):
+            raise ValueError(f"eval row {index} must retain its synthetic pending-review provenance")
         prompt = row.get("input")
         label = row.get("must_task")
         forbidden = row.get("must_not")
-        if not isinstance(prompt, str) or not prompt.strip() or label not in TASKS:
+        if not isinstance(prompt, str) or not prompt.strip() or not isinstance(label, str) or label not in TASKS:
             raise ValueError(f"eval row {index} has invalid input or expected task")
-        if not isinstance(forbidden, list) or set(forbidden) != TASKS - {label} or len(forbidden) != len(TASKS) - 1:
+        if (not isinstance(forbidden, list)
+                or any(not isinstance(item, str) or item not in TASKS for item in forbidden)
+                or set(forbidden) != TASKS - {label}
+                or len(forbidden) != len(TASKS) - 1):
             raise ValueError(f"eval row {index} must forbid exactly the other seven tasks")
         eval_counts[label] += 1
         eval_prompts.append(prompt.strip().casefold())
