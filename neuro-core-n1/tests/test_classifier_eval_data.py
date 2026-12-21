@@ -8,6 +8,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS_DIR))
 
 from classifier_eval_data import load_eval_rows, normalize_input, validate_train_eval_separation
+from classifier_prompt import SYSTEM_PROMPT
 
 
 LABELS = ["task_a", "task_b"]
@@ -23,6 +24,13 @@ class ClassifierEvalDataTests(unittest.TestCase):
             handle.close()
         self.addCleanup(Path(handle.name).unlink, missing_ok=True)
         return handle.name
+
+    def test_evaluation_uses_canonical_system_prompt(self):
+        path = self.write_rows([
+            {"input": "Telemetry A", "must_task": "task_a", "must_not": ["task_b"]}
+        ])
+        rows = load_eval_rows(path, LABELS)
+        self.assertEqual(rows[0]["messages"][0]["content"], SYSTEM_PROMPT)
 
     def test_valid_rows_are_loaded(self):
         path = self.write_rows([
