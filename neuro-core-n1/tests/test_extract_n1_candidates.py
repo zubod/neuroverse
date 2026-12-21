@@ -105,6 +105,34 @@ class ExtractN1CandidatesTests(unittest.TestCase):
         for forbidden in ("private.example", "PRIVATE-DEVICE-IDENTIFIER", "PRIVATE TASK TITLE", "PRIVATE LOG DETAIL"):
             self.assertNotIn(forbidden, encoded)
 
+    def test_unknown_nested_private_fields_are_not_exported(self):
+        trace = valid_trace("safe-projection")
+        trace["decisionContext"]["privatePrompt"] = "PRIVATE PROMPT"
+        trace["decisionContext"]["network"]["deviceId"] = "PRIVATE DEVICE"
+        trace["decisionContext"]["runtime"]["userAgent"] = "PRIVATE USER AGENT"
+        trace["decisionContext"]["selfModel"]["ownerSecret"] = "PRIVATE SECRET"
+        trace["selection"]["rawGoal"] = "PRIVATE GOAL"
+        trace["plan"]["debugLog"] = "PRIVATE PLAN LOG"
+        trace["result"]["rawException"] = "PRIVATE EXCEPTION"
+        trace["signal"]["privateToken"] = "PRIVATE TOKEN"
+        trace["postOutcomeContext"]["ecosystem"]["privateNote"] = "PRIVATE NOTE"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "report.txt"
+            write_report(path, self.make_report([trace]))
+            rows, _ = extract_candidates(path)
+        encoded = json.dumps(rows[0], ensure_ascii=False)
+        for forbidden in (
+            "PRIVATE PROMPT", "PRIVATE DEVICE", "PRIVATE USER AGENT",
+            "PRIVATE SECRET", "PRIVATE GOAL", "PRIVATE PLAN LOG",
+            "PRIVATE EXCEPTION", "PRIVATE TOKEN", "PRIVATE NOTE"
+        ):
+            self.assertNotIn(forbidden, encoded)
+        self.assertNotIn("deviceId", rows[0]["input_context"]["network"])
+        self.assertNotIn("userAgent", rows[0]["input_context"]["runtime"])
+        self.assertNotIn("rawGoal", rows[0]["selection_context"])
+        self.assertNotIn("debugLog", rows[0]["observed_plan"])
+        self.assertNotIn("rawException", rows[0]["observed_result"])
+
     def test_candidate_identity_is_bound_to_exact_report_bytes(self):
         with tempfile.TemporaryDirectory() as tmp:
             first = Path(tmp) / "first.txt"
