@@ -172,7 +172,7 @@ class CapabilityRegistry:
             self._records[cid] = {
                 "capability_id": cid, "name": name, "purpose": purpose,
                 "state": "proposed", "version": 1, "proposal": proposal,
-                "evidence": [], "approval": None,
+                "evidence": [], "approval": None, "approval_request_id": None,
             }
         elif kind == "transition":
             if cid not in self._records:
@@ -186,8 +186,7 @@ class CapabilityRegistry:
                 raise RegistryError("transition evidence must be an object")
             self._validate_gate(new, evidence, event.get("approval"), cid, record["proposal"])
             if new == "active":
-                approved_evidence = record["evidence"][-1] if record["evidence"] else {}
-                if approved_evidence.get("approval_request_id") != event["approval"].get("approval_request_id"):
+                if record.get("approval_request_id") != event["approval"].get("approval_request_id"):
                     raise RegistryError("activation receipt does not match approved request")
                 receipt_id = event["approval"]["receipt_id"]
                 for other_id, other_record in self._records.items():
@@ -196,6 +195,8 @@ class CapabilityRegistry:
                         raise RegistryError("approval receipt_id must be unique and single-use")
             record["state"] = new
             record["evidence"].append(evidence)
+            if new == "approved":
+                record["approval_request_id"] = evidence["approval_request_id"]
             if new == "active":
                 record["approval"] = event["approval"]
             if new in {"suspended", "deprecated"}:
