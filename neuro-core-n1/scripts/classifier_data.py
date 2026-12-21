@@ -62,3 +62,17 @@ def reject_unreviewed_training_row(row, allow_legacy=False):
             raise ValueError("review source_type must be observed_telemetry or human_authored")
         if not _valid_iso_timestamp(review["reviewed_at"]):
             raise ValueError("reviewed_at must be a timezone-aware ISO-8601 timestamp")
+
+
+
+def validate_sequence_length(sequence_length, max_length):
+    """Reject overlong prompts instead of silently removing task instructions."""
+    if isinstance(max_length, bool) or not isinstance(max_length, int) or max_length < 1:
+        raise ValueError("max_length must be a positive integer")
+    if isinstance(sequence_length, bool) or not isinstance(sequence_length, int) or sequence_length < 0:
+        raise ValueError("sequence_length must be a non-negative integer")
+    if sequence_length > max_length:
+        raise ValueError(
+            f"tokenized prompt length {sequence_length} exceeds max_length {max_length}; "
+            "increase --max-length rather than truncating system or user instructions"
+        )
