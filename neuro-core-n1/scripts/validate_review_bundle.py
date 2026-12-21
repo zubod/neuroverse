@@ -19,7 +19,7 @@ from pathlib import Path
 
 from classifier_data import reject_unreviewed_training_row
 from classifier_prompt import SYSTEM_PROMPT
-from validate_data import TASKS, validate_output
+from validate_data import TASKS, strict_json_loads, validate_output
 
 BUNDLE_SCHEMA = "neuro.core.n1_human_review_bundle.v1"
 MAX_FILE_BYTES = 50 * 1024 * 1024
@@ -29,7 +29,7 @@ HEX_256 = re.compile(r"^[0-9a-f]{64}$")
 
 def _json_bytes(raw: bytes, label: str):
     try:
-        return json.loads(raw.decode("utf-8"))
+        return strict_json_loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError(f"{label} is not valid UTF-8 JSON") from exc
 
