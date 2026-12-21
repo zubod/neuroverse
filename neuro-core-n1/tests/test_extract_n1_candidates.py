@@ -13,9 +13,9 @@ def valid_context():
     return {
         "goalClass": "low_activity",
         "network": {
-            "nodeCount": 64, "edgeCount": 120, "meanActivity": 0.08, "variance": 0.01,
-            "activeNodes": 8, "minActivity": 0.0, "maxActivity": 0.4,
-            "nodeActivity": [0.08] * 64,
+            "nodeCount": 64, "edgeCount": 120, "meanActivity": 0.07, "variance": 0.0,
+            "activeNodes": 0, "minActivity": 0.07, "maxActivity": 0.07,
+            "nodeActivity": [0.07] * 64,
         },
         "runtime": {
             "inferenceBackend": "webllm", "enginePresent": True, "cpuModelLoaded": False,
@@ -31,7 +31,7 @@ def valid_context():
         "taskQueue": {"planned": 2, "running": 0, "partial": 1, "completed": 4, "abandoned": 0},
         "ecosystem": {
             "tick": 100, "alive": 15, "plants": 300, "seeds": 12,
-            "plantDistribution": [18] * 16, "seedDistribution": [1] * 16,
+            "plantDistribution": [19] * 12 + [18] * 4, "seedDistribution": [1] * 12 + [0] * 4,
             "creatureDistribution": [1] * 15 + [0],
         },
         "recentSignals": [
