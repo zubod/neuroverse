@@ -39,7 +39,7 @@ def _valid_iso_timestamp(value):
     return parsed.tzinfo is not None and parsed.utcoffset() is not None
 
 
-def reject_unreviewed_training_row(row, allow_legacy=False):
+def reject_unreviewed_training_row(row, allow_legacy=False, allow_ai_reviewed=False):
     """Reject synthetic/pending rows and reviewed claims without an audit trail.
 
     Provenance-free historical seed rows are available only through an explicit
@@ -48,6 +48,33 @@ def reject_unreviewed_training_row(row, allow_legacy=False):
     if not isinstance(row, dict):
         raise ValueError("training row must be an object")
     status = row.get("review_status")
+    if status == "ai_reviewed":
+        if not allow_ai_reviewed:
+            raise ValueError("AI-reviewed data requires explicit --allow-ai-reviewed opt-in")
+        if row.get("synthetic") is not True:
+            raise ValueError("AI-reviewed generated rows must explicitly set synthetic=true")
+        review = row.get("review")
+        required = ("reviewer", "reviewed_at", "rationale", "source_reference", "source_type")
+        if not isinstance(review, dict) or any(
+            not isinstance(review.get(key), str) or not review[key].strip()
+            for key in required
+        ):
+            raise ValueError("AI-reviewed row requires a complete audit record")
+        if review.get("reviewer_type") != "ai":
+            raise ValueError("AI-reviewed row must explicitly set reviewer_type=ai")
+        if review.get("reviewer") != "OpenAI-ChatGPT":
+            raise ValueError("AI-reviewed row reviewer identity must be explicit and consistent")
+        if review.get("source_type") != "ai_authored" or row.get("source_type") != "ai_authored":
+            raise ValueError("AI-reviewed rows must declare source_type=ai_authored")
+        if row.get("source_reference") != review.get("source_reference"):
+            raise ValueError("AI-reviewed row source reference mismatch")
+        if not _valid_iso_timestamp(review.get("reviewed_at")):
+            raise ValueError("AI review timestamp must be timezone-aware ISO-8601")
+        if len(review["rationale"].strip()) < 30:
+            raise ValueError("AI review rationale must contain at least 30 characters")
+        if not isinstance(row.get("source_group_id"), str) or not row["source_group_id"].strip():
+            raise ValueError("AI-reviewed row requires a non-empty source_group_id")
+        return
     if row.get("synthetic") is True or (status is not None and status != "reviewed"):
         raise ValueError("synthetic or pending-review data cannot be used for classifier training")
     if status is None and not allow_legacy:
