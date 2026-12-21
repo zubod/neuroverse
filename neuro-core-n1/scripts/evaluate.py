@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Evaluate N1 task selection, JSON contract, and forbidden actions."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
@@ -119,7 +120,7 @@ def main():
         "model_id": args.model_id,
         "requested_model_revision": args.revision,
         "resolved_model_revision": getattr(model.config, "_commit_hash", None),
-        "evaluation_dataset_sha256": __import__("hashlib").sha256(Path(args.eval).read_bytes()).hexdigest(),
+        "evaluation_dataset_sha256": hashlib.sha256(Path(args.eval).read_bytes()).hexdigest(),
         "evaluation_reviewed": evaluation_reviewed,
         "quality_claim_eligible": evaluation_reviewed and len(results) >= 200 and getattr(model.config, "_commit_hash", None) is not None,
         "cases": len(results),
