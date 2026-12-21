@@ -123,3 +123,23 @@ Verification:
 - These CI runs validate repository code and synthetic/smoke coverage only. They do not prove that the original reviewed datasets have been recovered or independently reviewed.
 
 Current blocker remains unchanged: the authenticated Google Drive scan must run in Colab (or the original files must be uploaded through the notebook). Until then, the 58-example reviewed training corpus and 200+ independent evaluation set remain unrecovered, and classifier training remains blocked.
+
+
+## Independent evaluation safeguards — 2026-12-21
+
+Strengthened the classifier evaluation path before any reviewed-data training is attempted:
+- Added `scripts/classifier_eval_data.py` to reject duplicate evaluation inputs after whitespace/case normalization.
+- Rejects malformed `must_not` lists, repeated forbidden labels, and contradictory labels where `must_task` is also forbidden.
+- Adds an exact normalized train/evaluation input-overlap gate. Any overlap stops evaluation; a clean split is recorded as `train_eval_exact_overlap: 0` in the report.
+- `evaluate_task_classifier.py` now loads the training set explicitly (default seed path for smoke runs) and checks it against the held-out evaluation file before model inference.
+- Updated the reviewed Colab notebook and the Kaggle synthetic smoke notebook to pass the exact training path to the evaluator.
+
+Tests cover valid evaluation rows, duplicate normalized inputs, contradictory/duplicate forbidden labels, overlapping train/evaluation inputs, and a clean disjoint split.
+
+GitHub Actions:
+- #119 success — evaluator import cleanup.
+- #120 success — new held-out validation tests.
+- #121 success — Kaggle notebook overlap-guard wiring.
+- Earlier recovery checks #112, #113, #114 and report validation #115 also completed successfully.
+
+These are software safeguards only. They do not establish dataset provenance, human review, model accuracy, or readiness for deployment. No classifier training or release was performed.
