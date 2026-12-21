@@ -44,6 +44,7 @@ class ObservedTelemetryEvalNotebookTests(unittest.TestCase):
         self.assertIn("'@' in reviewer", self.review_ui)
         self.assertIn("'must_not': sorted(TASKS - {task})", self.review_ui)
         self.assertIn("'review_status': 'reviewed'", self.review_ui)
+        self.assertIn("'reviewer_type': 'human'", self.review_ui)
         self.assertIn("'synthetic': False", self.review_ui)
         self.assertIn("'source_trace_id': candidate['source_trace_id']", self.review_ui)
 
