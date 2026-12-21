@@ -9,7 +9,7 @@ from audit_supervisor_contract_fixtures import load_rows, replay
 
 class SupervisorContractFixtureTests(unittest.TestCase):
     def test_checked_in_contract_fixtures_replay(self):
-        path = ROOT / "data/recreated_candidates/supervisor_contract_fixtures_v1.jsonl"
+        path = ROOT / "data/recreated_candidates/supervisor_contract_fixtures_v2.jsonl"
         outcomes = replay(load_rows(path))
         self.assertGreaterEqual(len(outcomes), 20)
         self.assertTrue(any(item["status"] == "ALLOW" for item in outcomes))
