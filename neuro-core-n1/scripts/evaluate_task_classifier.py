@@ -135,9 +135,17 @@ def main():
         rows,
         require=bool(evaluation_reviewed and training_reviewed),
     )
+    eval_groups_per_class = {
+        task: len({
+            row.get("source_group_id") for row in rows
+            if row.get("expected") == task and isinstance(row.get("source_group_id"), str)
+        })
+        for task in LABELS
+    }
     group_holdout_verified = (
         group_separation["verified"]
         and group_separation["evaluation_source_group_count"] >= args.min_eval_source_groups
+        and all(count >= 2 for count in eval_groups_per_class.values())
     )
     base_quality_claim_eligible = quality_claim_eligible(
         evaluation_reviewed, len(results), eval_class_counts, evaluated_revision,
@@ -156,6 +164,8 @@ def main():
         "train_source_group_count": group_separation["train_source_group_count"],
         "eval_source_group_count": group_separation["evaluation_source_group_count"],
         "min_eval_source_groups": args.min_eval_source_groups,
+        "eval_source_groups_per_class": eval_groups_per_class,
+        "min_eval_source_groups_per_class": 2,
         "training_reviewed": training_reviewed,
         "legacy_seed_smoke_opt_in": args.allow_legacy_seed_smoke,
         "cases": len(results),
@@ -169,7 +179,7 @@ def main():
         "warning": (
             "Softmax scores are uncalibrated ranking scores, not probabilities. "
             "Macro metrics include all configured labels, including labels with zero support. "
-            "Release claims require at least 200 independently reviewed held-out cases from at least 10 disjoint source reports."
+            "Release claims require at least 200 independently reviewed held-out cases from at least 10 disjoint source reports, with every task represented in at least two reports."
         ),
     }
     output = Path(args.output)
