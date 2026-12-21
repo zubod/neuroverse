@@ -62,6 +62,17 @@ class HistoricalRuntimeAuditTests(unittest.TestCase):
         self.assertFalse(record["training_eligible"])
         self.assertNotIn("task", record)
 
+    def test_source_report_hash_is_retained_without_raw_private_fields(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self.write_report(report())
+            record = parse_report(path)
+            import hashlib
+            expected = hashlib.sha256(path.read_bytes()).hexdigest()
+        self.assertEqual(record["source_report_sha256"], expected)
+        self.assertIn("sha256:" + expected, record["source_reference"])
+        encoded = json.dumps(record, ensure_ascii=False)
+        self.assertNotIn("PRIVATE-DEVICE-IDENTIFIER", encoded)
+
     def test_report_version_9_is_supported(self):
         record = parse_report(self.write_report(report(version=9)))
         self.assertEqual(record["report_version"], 9)
