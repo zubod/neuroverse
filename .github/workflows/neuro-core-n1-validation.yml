@@ -95,6 +95,12 @@ jobs:
           python scripts/validate_data.py data/recreated_candidates/train_recreated_pending_v3.jsonl --kind train
           python scripts/validate_data.py data/recreated_candidates/eval_recreated_pending_v2.jsonl --kind eval
           python scripts/audit_fresh_candidate_datasets.py
+      - name: Validate contract-revised pending candidate corpora
+        working-directory: neuro-core-n1
+        run: |
+          python scripts/validate_data.py data/recreated_candidates/train_recreated_pending_v4.jsonl --kind train
+          python scripts/validate_data.py data/recreated_candidates/eval_recreated_pending_v3.jsonl --kind eval
+          python scripts/audit_contract_revised_candidates.py
       - name: Validate CORE EVOLUTION proposal fixture
         working-directory: neuro-core-n1
         run: python scripts/validate_evolution_proposal.py examples/sample_evolution_proposal.json
