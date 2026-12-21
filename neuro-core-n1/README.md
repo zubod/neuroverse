@@ -122,7 +122,7 @@ python scripts/evaluate_task_classifier.py --model-id mossez-systems/Mossez-100M
 
 ## Training
 
-The starter script uses Hugging Face Transformers and trains only on assistant response tokens. It does not download or commit model weights automatically. Pass a verified base model ID only after license and compatibility review.
+The starter script uses Hugging Face Transformers and trains only on assistant response tokens. It supervises both the assistant-turn marker (`<|end|>`) and the tokenizer EOS token when they are distinct, matching the pinned Mossez model's documented termination convention; both IDs are recorded in training metadata. It does not download or commit model weights automatically. Pass a verified base model ID only after license and compatibility review.
 
 ```bash
 python -m venv .venv
