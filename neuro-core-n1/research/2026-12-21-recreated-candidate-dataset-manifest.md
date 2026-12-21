@@ -30,6 +30,6 @@ Do not describe these data as reviewed, validated human labels, or release evide
 
 ## Training safety gate
 
-The classifier training loader now rejects rows explicitly marked `synthetic: true` or carrying a `review_status` other than `reviewed`. Legacy seed files without provenance fields remain available for smoke tests. A unit test covers pending-review rejection, synthetic rejection, explicitly reviewed acceptance, and legacy compatibility.
+The classifier training loader rejects synthetic/pending rows and requires an auditable human review record for every row marked `reviewed`: reviewer, timezone-aware timestamp, rationale, source reference, and source type (`observed_telemetry` or `human_authored`). Provenance-free historical seed rows are rejected by default and require an explicit `--allow-legacy-seed-smoke` opt-in for pipeline smoke tests only. A reusable audit script checks candidate row counts, class balance, schema, exact forbidden-label complements, provenance flags, duplicate prompts, and train/evaluation separation. CI runs this audit and unit tests.
 
-This gate prevents these candidate files from being accidentally passed to the classifier trainer as reviewed training data. It does not perform human review or promote any row.
+This gate prevents these candidate files from being accidentally passed to the classifier trainer as reviewed training data. It does not perform human review or promote any row. The original candidate JSONL files remain synthetic and pending-review; do not flip their provenance flags to make them trainable. Any reviewed dataset must be newly authored from independent observed telemetry or human-authored sources.
