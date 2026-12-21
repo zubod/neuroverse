@@ -20,18 +20,18 @@ Reject or rewrite an item if any check fails. Rewritten items require a fresh re
 
 ## Required row-level audit record
 
-Only after a human has completed the checks, the row may be changed to `review_status: "reviewed"` and `synthetic: false`. Add a `review` object:
+The synthetic candidate rows must never be promoted by simply flipping `synthetic` to false. Use them as a checklist only. A new training row must be independently authored from observed telemetry or a genuine human-authored source, with the original synthetic candidate retained unchanged. Only then may that new row be marked `review_status: "reviewed"` and `synthetic: false`. Add a `review` object:
 
 ```json
 {
   "reviewer": "human reviewer handle or role",
   "reviewed_at": "2026-12-21T15:00:00Z",
   "rationale": "Brief evidence-based reason for accepting the task and target.",
-  "source_reference": "Stable reference to the human review record"
+  "source_reference": "Stable reference to the human review record",\n  "source_type": "observed_telemetry"
 }
 ```
 
-Do not use a model-generated decision, automated schema check, CI pass, or this template itself as human review evidence. Do not invent a reviewer or source reference. Keep original synthetic candidate files immutable; create a separately named reviewed dataset after review.
+`source_type` must be `observed_telemetry` or `human_authored`. Do not use a model-generated decision, automated schema check, CI pass, synthetic candidate, or this template itself as source evidence. Do not invent a reviewer or source reference. Keep original synthetic candidate files immutable; create a separately named reviewed dataset from independent source material.
 
 ## Dataset-level checks before training
 
