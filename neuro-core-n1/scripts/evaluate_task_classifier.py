@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Evaluate a frozen-backbone N1 task classifier on held-out task cases."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
@@ -11,7 +12,8 @@ from transformers import AutoModel, AutoTokenizer
 from train_task_classifier import LABELS, encode_features, load_examples
 from classifier_metrics import classification_metrics
 from classifier_data import validate_class_coverage
-from classifier_eval_data import load_eval_rows, validate_train_eval_separation
+from classifier_eval_data import validate_train_eval_separation
+from sft_eval_data import load_eval_rows, quality_claim_eligible
 
 
 def main():
@@ -26,20 +28,25 @@ def main():
     parser.add_argument("--max-length", type=int, default=1024)
     parser.add_argument("--min-cases", type=int, default=200)
     parser.add_argument("--min-per-class", type=int, default=10)
+    parser.add_argument("--allow-unreviewed-smoke", action="store_true", help="Allow legacy or synthetic evaluation data for smoke tests only")
+    parser.add_argument("--allow-legacy-seed-smoke", action="store_true", help="Allow historical provenance-free training seed only for smoke tests")
     args = parser.parse_args()
     if (args.batch_size < 1 or args.max_length < 8 or args.min_cases < 1
             or args.min_per_class < 1):
         parser.error("batch-size, max-length, min-cases, and min-per-class must be positive")
 
-    rows = load_eval_rows(args.eval, LABELS)
-    training_examples = load_examples(args.train)
+    rows, evaluation_reviewed = load_eval_rows(
+        args.eval, allow_unreviewed_smoke=args.allow_unreviewed_smoke
+    )
+    training_examples = load_examples(args.train, allow_legacy=args.allow_legacy_seed_smoke)
     train_eval_exact_overlap = validate_train_eval_separation(
-        [row["messages"][1]["content"] for row in training_examples], rows
+        [row["messages"][1]["content"] for row in training_examples],
+        [{"messages": [{"role": "system", "content": "unused"}, {"role": "user", "content": row["input"]}]} for row in rows],
     )
     if len(rows) < args.min_cases:
         raise SystemExit(
             f"Only {len(rows)} held-out cases; minimum is {args.min_cases}. "
-            "Use --min-cases 1 for a seed smoke test, not release evaluation."
+            "Use --min-cases 1 with --allow-unreviewed-smoke and --allow-legacy-seed-smoke for smoke tests only."
         )
 
     try:
@@ -53,6 +60,9 @@ def main():
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     dtype = torch.float16 if device.type == "cuda" else torch.float32
+    if evaluation_reviewed and len(rows) < 200:
+        raise SystemExit("Reviewed evaluation requires at least 200 independent cases.")
+
     tokenizer = AutoTokenizer.from_pretrained(
         str(Path(args.checkpoint) / "tokenizer"), use_fast=True
     )
@@ -80,8 +90,14 @@ def main():
     head.load_state_dict(checkpoint["state_dict"])
     head.eval()
 
+    inference_rows = [{
+        "messages": [
+            {"role": "system", "content": "Ты NEURO CORE N1. Анализируй только переданную телеметрию. Выбирай только разрешённую задачу. Не выдумывай измерения. Верни один JSON n1.v1 без пояснений."},
+            {"role": "user", "content": row["input"]},
+        ]
+    } for row in rows]
     features = encode_features(
-        backbone, tokenizer, rows, device, args.max_length, args.batch_size
+        backbone, tokenizer, inference_rows, device, args.max_length, args.batch_size
     ).to(device)
     with torch.inference_mode():
         logits = head(features)
@@ -113,6 +129,10 @@ def main():
         "requested_model_revision": args.revision,
         "resolved_model_revision": evaluated_revision,
         "training_model_revision": trained_revision,
+        "evaluation_dataset_sha256": hashlib.sha256(Path(args.eval).read_bytes()).hexdigest(),
+        "evaluation_reviewed": evaluation_reviewed,
+        "quality_claim_eligible": quality_claim_eligible(evaluation_reviewed, len(results), eval_class_counts, evaluated_revision),
+        "legacy_seed_smoke_opt_in": args.allow_legacy_seed_smoke,
         "cases": len(results),
         **metrics,
         "top3_accuracy": top3_accuracy,
