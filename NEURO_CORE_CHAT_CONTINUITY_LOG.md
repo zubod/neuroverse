@@ -252,3 +252,76 @@ CI history:
 3. Confirm the pinned Mossez tokenizer has a chat template and both stop tokens behave correctly in the actual model.
 4. Execute the prepared GPU notebook only after those checks; record baseline, training, and post-SFT metrics and artifact hashes.
 5. Keep all commits on `feature/core-evolution`; verify main remains untouched.
+
+
+## 12. New dialogue and engineering work — 2026-12-22 (continuation)
+
+### 12.1 User request (verbatim)
+
+«Продолжай работу над языковой моделью нейро Кор . И не забывай вести запись сообщений из этого чата в [**NEURO_CORE_CHAT_CONTINUITY_LOG.md**](https://github.com/zubod/neuroverse/blob/feature/core-evolution/NEURO_CORE_CHAT_CONTINUITY_LOG.md?utm_source=chatgpt.com)»
+
+Assistant response summary:
+- Confirmed continuation on `feature/core-evolution`, after reading this continuity log first.
+- Reaffirmed that `main` and Production remain untouched.
+- Explained that the next gate is verification of the actual pinned base model/tokenizer before any GPU training run.
+
+### 12.2 Model card / SFT termination audit
+
+Reviewed the pinned Mossez candidate's public model documentation and the local SFT encoding path.
+
+Public model card states:
+- Mossez-100M-Instruct has 100,098,048 parameters, a 1,024-token context window, and a 32,007-token vocabulary.
+- The tokenizer adds role/FIM tokens including the assistant-turn marker at ID 32,003.
+- Its documented generation example stops on both tokenizer EOS and assistant-turn marker.
+- The model card describes the model as experimental, with weak instruction following and known termination/repetition problems; it is not production-ready.
+- The model card's training-lineage description says assistant termination and final EOS were both supervised.
+
+Important implementation finding:
+- Existing N1 SFT generation already stopped on both assistant-turn marker and tokenizer EOS.
+- But `encode_example()` supervised only the assistant-turn marker at the end of each answer. If EOS is a distinct token, it was not included in the target sequence. This was inconsistent with the documented termination convention and meant the fine-tuning target did not explicitly teach both endings.
+
+### 12.3 Corrective code changes
+
+Updated on `feature/core-evolution`:
+- `neuro-core-n1/scripts/sft_encoding.py`
+  - Added `assistant_target_stop_token_ids(tokenizer)`.
+  - Assistant target encoding now appends both distinct assistant-turn and EOS stop IDs, deduplicating if they are the same.
+  - Fails if the passed assistant-end ID is not in the tokenizer's validated stop-ID set.
+- `neuro-core-n1/tests/test_sft_encoding.py`
+  - Added tests that both IDs are supervised in order when distinct.
+  - Added test that identical IDs are not duplicated.
+  - Added test that training target stop IDs match generation stop IDs.
+- `neuro-core-n1/scripts/train.py`
+  - Training metadata now records `assistant_target_stop_token_ids` separately.
+- `neuro-core-n1/README.md`
+  - Documents dual termination-token supervision and metadata.
+
+Commits:
+- `90fa361b414734669e6d047bfc43e21f20467d87ca5968edcc3711e3f4018c12` — dual stop-token target supervision.
+- `9a05efa98dcbf5987acdfcf2294d20b5d56e5617ca4ebbdf45ac5551aa63587d` — regression tests.
+- `51d393a5fbfc315354a8ebe72c828122a31deae1425a8dc81a8020111ab5e167` — training metadata.
+- `88f3bc62cee10c913e2d198acea12b562a35ed7c627b29d59f0a615b6e80ce2b` — README documentation.
+
+CI:
+- Workflow run #636, ID `50880590118`, passed.
+- 336 Python unit tests passed.
+- Link: https://github.com/zubod/neuroverse/actions/runs/50880590118
+- The tested code commit is `51d393a5fbfc315354a8ebe72c828122a31deae1425a8dc81a8020111ab5e167`; the subsequent README-only commit does not alter runtime code.
+
+### 12.4 Current branch / safety state
+
+- Repository: `zubod/neuroverse`.
+- Branch remains `feature/core-evolution`.
+- Latest comparison observed after code work: feature branch 771 commits ahead of `main`, 0 behind.
+- `main` base SHA remains `0b1a7e86878c173653cbba40b9f81237299a68d2977b9a4df86dee631a7e0521`.
+- No writes were made to `main`, Production, or original/recovery notebooks.
+
+### 12.5 Remaining verification and limitations
+
+- Public model card documentation supports the 1,024 context / 32,007 vocabulary / dual termination behavior, but the exact pinned revision `6cd0780140510ed618e05256fe178196d50e0ee9` has not yet been loaded in a real runtime during this chat.
+- The prepared Colab notebook still has not been run on a GPU here.
+- No SFT checkpoint has been trained or validated.
+- Unit tests validate encoding behavior with fixtures; they do not prove the actual downloaded tokenizer's template, token IDs, model dimensions, or generation behavior.
+- Next: verify the exact pinned tokenizer/model revision and hashes in Colab or another real runtime; confirm template, EOS and assistant-end IDs, vocabulary dimensions, tied embeddings, context limit; then run baseline evaluation and only then a small SFT experiment. Preserve artifacts and compare before/after metrics.
+
+---
