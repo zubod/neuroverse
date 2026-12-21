@@ -88,6 +88,12 @@ class RegistryTests(unittest.TestCase):
         with self.assertRaisesRegex(RegistryError, "exact capability_id"):
             CapabilityRegistry(self.path)
 
+    def test_stale_registry_instance_cannot_append_over_newer_state(self):
+        stale = CapabilityRegistry(self.path)
+        self.registry.propose(proposal(), "cap-002")
+        with self.assertRaisesRegex(RegistryError, "changed on disk"):
+            stale.propose(proposal(), "cap-003")
+
     def test_restart_replays_event_log(self):
         restored = CapabilityRegistry(self.path)
         self.assertEqual(restored.get(self.cid)["state"], "proposed")
