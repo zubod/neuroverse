@@ -102,6 +102,30 @@ class SFTEvalDataTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "AI expert review is not human review"):
             load_eval_rows(self.write_rows([row]))
 
+    def test_ai_reviewed_generated_eval_requires_opt_in_and_is_not_human_reviewed(self):
+        row = make_eval_row(
+            synthetic=True,
+            review_status="ai_reviewed",
+            source_type="ai_authored",
+            source_reference="ai-eval-batch-2026-12-22",
+            source_group_id="ai-eval-group-1",
+        )
+        row["review"] = {
+            "reviewer_type": "ai",
+            "reviewer": "OpenAI-ChatGPT",
+            "reviewed_at": "2026-12-22T00:00:00Z",
+            "rationale": "Проверены правильность целевой задачи, полный список альтернатив и отсутствие двусмысленности.",
+            "source_reference": "ai-eval-batch-2026-12-22",
+            "source_type": "ai_authored",
+        }
+        path = self.write_rows([row])
+        with self.assertRaisesRegex(ValueError, "explicit --allow-ai-reviewed"):
+            load_eval_rows(path)
+        rows, human_reviewed = load_eval_rows(path, allow_ai_reviewed=True)
+        self.assertFalse(human_reviewed)
+        self.assertEqual(rows[0]["expected"], "record_baseline")
+        self.assertEqual(rows[0]["source_group_id"], "ai-eval-group-1")
+
     def test_observed_telemetry_eval_requires_hashed_trace_provenance(self):
         rows, reviewed = load_eval_rows(self.write_rows([make_telemetry_eval_row()]))
         self.assertTrue(reviewed)
