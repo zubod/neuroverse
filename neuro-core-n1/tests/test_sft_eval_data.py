@@ -167,6 +167,24 @@ class SFTEvalDataTests(unittest.TestCase):
         self.assertFalse(quality_claim_eligible(True, 200, counts, "immutable-commit", **groups))
         self.assertFalse(quality_claim_eligible(True, 200, counts, "immutable-commit", training_reviewed=False, training_model_revision="immutable-commit", **groups))
 
+    def test_quality_gate_requires_two_eval_groups_per_task(self):
+        counts = {task: 10 for task in TASKS}
+        groups = valid_release_group_args()
+        groups["evaluation_groups_by_class"]["record_baseline"] = ["eval-record_baseline-a"]
+        self.assertFalse(quality_claim_eligible(
+            True, 200, counts, "immutable-commit",
+            training_reviewed=True, training_model_revision="immutable-commit", **groups
+        ))
+
+    def test_quality_gate_rejects_group_ids_not_in_declared_sets(self):
+        counts = {task: 10 for task in TASKS}
+        groups = valid_release_group_args()
+        groups["evaluation_groups_by_class"]["record_baseline"] = ["outside-a", "outside-b"]
+        self.assertFalse(quality_claim_eligible(
+            True, 200, counts, "immutable-commit",
+            training_reviewed=True, training_model_revision="immutable-commit", **groups
+        ))
+
     def test_quality_gate_requires_two_train_groups_per_task(self):
         counts = {task: 10 for task in TASKS}
         groups = valid_release_group_args()
