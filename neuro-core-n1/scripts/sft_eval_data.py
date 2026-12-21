@@ -19,7 +19,7 @@ def _valid_timestamp(value):
     return parsed.tzinfo is not None and parsed.utcoffset() is not None
 
 
-def load_eval_rows(path, allow_unreviewed_smoke=False):
+def load_eval_rows(path, allow_unreviewed_smoke=False, allow_ai_reviewed=False):
     rows = []
     seen = set()
     seen_candidate_ids = set()
@@ -55,7 +55,33 @@ def load_eval_rows(path, allow_unreviewed_smoke=False):
         status = row.get("review_status")
         synthetic = row.get("synthetic")
         source_group_id = None
-        if synthetic is True or status != "reviewed":
+        if status == "ai_reviewed":
+            review_eligible = False
+            if not allow_ai_reviewed:
+                raise ValueError(f"{path}:{line_no}: AI-reviewed evaluation requires explicit --allow-ai-reviewed opt-in")
+            if synthetic is not True:
+                raise ValueError(f"{path}:{line_no}: AI-reviewed evaluation rows must set synthetic=true")
+            review = row.get("review")
+            required = ("reviewer", "reviewed_at", "rationale", "source_reference", "source_type")
+            if not isinstance(review, dict) or any(
+                not isinstance(review.get(key), str) or not review[key].strip()
+                for key in required
+            ):
+                raise ValueError(f"{path}:{line_no}: AI-reviewed evaluation requires a complete audit record")
+            if review.get("reviewer_type") != "ai" or review.get("reviewer") != "OpenAI-ChatGPT":
+                raise ValueError(f"{path}:{line_no}: AI reviewer identity must be explicit")
+            if review.get("source_type") != "ai_authored" or row.get("source_type") != "ai_authored":
+                raise ValueError(f"{path}:{line_no}: AI-reviewed evaluation must declare ai_authored source")
+            if row.get("source_reference") != review.get("source_reference"):
+                raise ValueError(f"{path}:{line_no}: AI evaluation source reference mismatch")
+            if not _valid_timestamp(review["reviewed_at"]):
+                raise ValueError(f"{path}:{line_no}: AI review timestamp must be timezone-aware ISO-8601")
+            if len(review["rationale"].strip()) < 30:
+                raise ValueError(f"{path}:{line_no}: AI review rationale must contain at least 30 characters")
+            source_group_id = row.get("source_group_id")
+            if not isinstance(source_group_id, str) or not source_group_id.strip():
+                raise ValueError(f"{path}:{line_no}: AI-reviewed evaluation requires source_group_id")
+        elif synthetic is True or status != "reviewed":
             review_eligible = False
             if not allow_unreviewed_smoke:
                 raise ValueError(
