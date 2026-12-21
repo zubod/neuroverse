@@ -4,7 +4,7 @@ from pathlib import Path
 
 from classifier_data import reject_unreviewed_training_row
 from classifier_prompt import SYSTEM_PROMPT
-from validate_data import validate_output
+from validate_data import strict_json_loads, validate_output
 
 
 def load_rows(path, allow_legacy=False):
@@ -14,7 +14,7 @@ def load_rows(path, allow_legacy=False):
         if not line.strip():
             continue
         try:
-            item = json.loads(line)
+            item = strict_json_loads(line)
         except json.JSONDecodeError as exc:
             raise ValueError(f"{path}:{line_no}: invalid JSON: {exc}") from exc
         reject_unreviewed_training_row(item, allow_legacy=allow_legacy)
@@ -34,7 +34,7 @@ def load_rows(path, allow_legacy=False):
             validate_output(messages[2]["content"])
         except ValueError as exc:
             raise ValueError(f"{path}:{line_no}: invalid assistant target: {exc}") from exc
-        task = json.loads(messages[2]["content"])["task"]
+        task = strict_json_loads(messages[2]["content"])["task"]
         source_group_id = item.get("source_group_id") or item.get("source_reference")
         if not isinstance(source_group_id, str) or not source_group_id.strip():
             if allow_legacy and item.get("review_status") is None and item.get("synthetic") is not True:
