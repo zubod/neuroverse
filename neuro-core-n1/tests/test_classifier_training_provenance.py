@@ -33,7 +33,20 @@ class ClassifierTrainingProvenanceTests(unittest.TestCase):
             },
         })
 
-    def test_reviewed_row_with_timezone_free_timestamp_is_rejected(self):\n        with self.assertRaisesRegex(ValueError, "ISO-8601"):\n            reject_unreviewed_training_row({\n                "synthetic": False,\n                "review_status": "reviewed",\n                "review": {\n                    "reviewer": "human-reviewer",\n                    "reviewed_at": "2026-12-21T15:00:00",\n                    "rationale": "Checked.",\n                    "source_reference": "review-session-001",\n                },\n            })\n\n    def test_reviewed_row_with_invalid_timestamp_is_rejected(self):
+    def test_reviewed_row_with_timezone_free_timestamp_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "timezone-aware"):
+            reject_unreviewed_training_row({
+                "synthetic": False,
+                "review_status": "reviewed",
+                "review": {
+                    "reviewer": "human-reviewer",
+                    "reviewed_at": "2026-12-21T15:00:00",
+                    "rationale": "Checked.",
+                    "source_reference": "review-session-001",
+                },
+            })
+
+    def test_reviewed_row_with_invalid_timestamp_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "ISO-8601"):
             reject_unreviewed_training_row({
                 "synthetic": False,
@@ -46,8 +59,24 @@ class ClassifierTrainingProvenanceTests(unittest.TestCase):
                 },
             })
 
-    def test_legacy_seed_without_provenance_fields_remains_accepted(self):
-        reject_unreviewed_training_row({"messages": []})
+    def test_reviewed_row_must_explicitly_be_non_synthetic(self):
+        with self.assertRaisesRegex(ValueError, "synthetic to false"):
+            reject_unreviewed_training_row({
+                "review_status": "reviewed",
+                "review": {
+                    "reviewer": "human-reviewer",
+                    "reviewed_at": "2026-12-21T15:00:00Z",
+                    "rationale": "Checked.",
+                    "source_reference": "review-session-001",
+                },
+            })
+
+    def test_legacy_seed_without_provenance_is_rejected_by_default(self):
+        with self.assertRaisesRegex(ValueError, "lacks human review provenance"):
+            reject_unreviewed_training_row({"messages": []})
+
+    def test_legacy_seed_requires_explicit_smoke_opt_in(self):
+        reject_unreviewed_training_row({"messages": []}, allow_legacy=True)
 
 
 if __name__ == "__main__":
