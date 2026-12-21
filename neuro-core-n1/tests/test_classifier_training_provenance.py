@@ -39,6 +39,7 @@ class ClassifierTrainingProvenanceTests(unittest.TestCase):
             "source_reference": "source-record-001",
             "source_type": "human_authored",
             "review": {
+                "reviewer_type": "human",
                 "reviewer": "human-reviewer",
                 "reviewed_at": "2026-12-21T15:00:00Z",
                 "rationale": "Checked task label and expected action against source telemetry.",
@@ -58,6 +59,7 @@ class ClassifierTrainingProvenanceTests(unittest.TestCase):
             "source_trace_id": "d" * 64,
             "cycle": 3,
             "review": {
+                "reviewer_type": "human",
                 "reviewer": "reviewer-01",
                 "reviewed_at": "2026-12-21T15:00:00Z",
                 "rationale": "Проверены признаки телеметрии и альтернативные классы задач.",
@@ -77,6 +79,7 @@ class ClassifierTrainingProvenanceTests(unittest.TestCase):
             "source_reference": "source-record-004",
             "source_type": "human_authored",
             "review": {
+                "reviewer_type": "human",
                 "reviewer": "reviewer-01",
                 "reviewed_at": "2026-12-21T15:00:00Z",
                 "rationale": "Too short.",
@@ -94,6 +97,7 @@ class ClassifierTrainingProvenanceTests(unittest.TestCase):
             "source_reference": "source-record-005",
             "source_type": "human_authored",
             "review": {
+                "reviewer_type": "human",
                 "reviewer": "reviewer@example.com",
                 "reviewed_at": "2026-12-21T15:00:00Z",
                 "rationale": "A sufficiently detailed rationale for this human label.",
@@ -110,6 +114,7 @@ class ClassifierTrainingProvenanceTests(unittest.TestCase):
                 "synthetic": False,
                 "review_status": "reviewed",
                 "review": {
+                    "reviewer_type": "human",
                     "reviewer": "human-reviewer",
                     "reviewed_at": "2026-12-21T15:00:00Z",
                     "rationale": "Checked.",
@@ -126,6 +131,7 @@ class ClassifierTrainingProvenanceTests(unittest.TestCase):
                 "source_reference": "source-record-002",
                 "source_type": "observed_telemetry",
                 "review": {
+                    "reviewer_type": "human",
                     "reviewer": "human-reviewer",
                     "reviewed_at": "2026-12-21T15:00:00",
                     "rationale": "Checked.",
@@ -143,6 +149,7 @@ class ClassifierTrainingProvenanceTests(unittest.TestCase):
                 "source_reference": "source-record-003",
                 "source_type": "observed_telemetry",
                 "review": {
+                    "reviewer_type": "human",
                     "reviewer": "human-reviewer",
                     "reviewed_at": "yesterday",
                     "rationale": "Checked.",
@@ -157,6 +164,7 @@ class ClassifierTrainingProvenanceTests(unittest.TestCase):
             reject_unreviewed_training_row({
                 "review_status": "reviewed",
                 "review": {
+                    "reviewer_type": "human",
                     "reviewer": "human-reviewer",
                     "reviewed_at": "2026-12-21T15:00:00Z",
                     "rationale": "Checked.",
