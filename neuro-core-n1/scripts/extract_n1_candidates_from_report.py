@@ -169,6 +169,9 @@ def validate_trace(trace):
     operation_id = trace.get("operationId")
     if not isinstance(operation_id, str) or not operation_id or len(operation_id) > 100:
         raise ValueError("operationId is invalid")
+    source_group_raw = trace.get("sourceGroupId")
+    if not isinstance(source_group_raw, str) or not source_group_raw.strip() or len(source_group_raw) > 100:
+        raise ValueError("sourceGroupId is invalid")
     cycle = _integer(trace.get("cycle"), "trace.cycle", 1)
     started_at = _timestamp(trace.get("startedAt"), "trace.startedAt")
     finished_at = _timestamp(trace.get("finishedAt"), "trace.finishedAt")
@@ -228,6 +231,7 @@ def validate_trace(trace):
 
     return {
         "operation_id": operation_id,
+        "source_group_raw": source_group_raw,
         "cycle": cycle,
         "started_at": started_at,
         "finished_at": finished_at,
@@ -270,15 +274,18 @@ def extract_candidates(path):
         if trace["operation_id"] in seen:
             raise ValueError(f"duplicate operationId in N1 trace: {trace['operation_id']}")
         seen.add(trace["operation_id"])
+        source_group_id = hashlib.sha256(trace["source_group_raw"].encode("utf-8")).hexdigest()
+        source_groups.add(source_group_id)
         candidate_id = hashlib.sha256(
-            f"{source_group}|{trace['operation_id']}".encode("utf-8")
+            f"{source_group_id}|{trace['operation_id']}".encode("utf-8")
         ).hexdigest()
         rows.append({
             "schema": "neuro.core.n1_pending_candidate.v1",
             "candidate_id": candidate_id,
             "source_type": "observed_telemetry",
             "source_reference": f"NEURO CORE diagnostic reportVersion 10 sha256:{source_group}",
-            "source_group_id": source_group,
+            "source_group_id": source_group_id,
+            "source_report_id": source_report_id,
             "source_report_version": 10,
             "source_report_generated_at": generated_at,
             "source_trace_id": trace["operation_id"],
