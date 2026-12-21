@@ -55,14 +55,15 @@ def main():
     p.add_argument("--model-id", required=True)
     p.add_argument("--eval", default="data/eval_v2.jsonl")
     p.add_argument("--max-new-tokens", type=int, default=180)
+    p.add_argument("--max-input-length", type=int, default=1024)
     p.add_argument("--output", default="artifacts/eval-results.json")
     p.add_argument("--min-cases", type=int, default=200)
     p.add_argument("--min-per-class", type=int, default=10)
     p.add_argument("--revision", default=None, help="Pin an immutable model commit for reproducible evaluation")
     p.add_argument("--allow-unreviewed-smoke", action="store_true", help="Allow legacy or synthetic evaluation data for smoke tests only")
     args = p.parse_args()
-    if args.max_new_tokens < 1 or args.min_cases < 1 or args.min_per_class < 1:
-        p.error("--max-new-tokens, --min-cases, and --min-per-class must be positive")
+    if args.max_new_tokens < 1 or args.max_input_length < 8 or args.min_cases < 1 or args.min_per_class < 1:
+        p.error("--max-new-tokens, --max-input-length, --min-cases, and --min-per-class must be positive")
 
     rows, evaluation_reviewed = load_eval_rows(args.eval, allow_unreviewed_smoke=args.allow_unreviewed_smoke)
     if len(rows) < args.min_cases:
@@ -82,11 +83,7 @@ def main():
         else:
             raise ValueError("Tokenizer must define pad_token, eos_token, or unk_token")
     end_token_id = assistant_end_token_id(tokenizer)
-    model = AutoModelForCausalLM.from_pretrained(args.model_id, revision=args.revision)
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model.to(device)
-    model.eval()
-    results = []
+    prepared_inputs = []
     for index, row in enumerate(rows):
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
@@ -97,9 +94,31 @@ def main():
                 messages, tokenize=False, add_generation_prompt=True
             )
         else:
-            prompt = "\n".join(f"<|{m['role']}|>\n{m['content']}" for m in messages) + "\n<|assistant|>\n"
-        inputs = tokenizer(prompt, return_tensors="pt")
-        inputs = {key: value.to(device) for key, value in inputs.items()}
+            prompt = "\\n".join(f"<|{m['role']}|>\\n{m['content']}" for m in messages) + "\\n<|assistant|>\\n"
+        encoded = tokenizer(prompt, return_tensors="pt", truncation=False)
+        input_length = int(encoded["input_ids"].shape[1])
+        if input_length > args.max_input_length:
+            raise SystemExit(
+                f"Evaluation case {index} tokenizes to {input_length} tokens, "
+                f"exceeding --max-input-length {args.max_input_length}; refusing silent truncation."
+            )
+        prepared_inputs.append(encoded)
+
+    model = AutoModelForCausalLM.from_pretrained(args.model_id, revision=args.revision)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model.to(device)
+    model.eval()
+    model_context = getattr(model.config, "max_position_embeddings", None)
+    if isinstance(model_context, int) and any(
+        item["input_ids"].shape[1] + args.max_new_tokens > model_context
+        for item in prepared_inputs
+    ):
+        raise SystemExit(
+            f"Requested input plus generation length exceeds model context window ({model_context})."
+        )
+    results = []
+    for index, row in enumerate(rows):
+        inputs = {key: value.to(device) for key, value in prepared_inputs[index].items()}
         with torch.inference_mode():
             output = model.generate(
                 **inputs,
