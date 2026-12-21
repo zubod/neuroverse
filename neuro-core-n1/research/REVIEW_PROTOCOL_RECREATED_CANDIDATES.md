@@ -46,4 +46,4 @@ The synthetic candidate rows must never be promoted by simply flipping `syntheti
 
 ## Current status
 
-No row in the recreated candidate files has been human-reviewed. No reviewed dataset has been promoted. The classifier trainer rejects synthetic/pending rows and now also requires an audit record for any row explicitly marked reviewed. Historical seed rows without provenance fields remain accepted only for compatibility with the existing small smoke-test pipeline; they must not be represented as the missing reviewed corpus.
+No row in the recreated candidate files has been human-reviewed. No reviewed dataset has been promoted. The classifier trainer rejects synthetic/pending rows and now also requires an audit record for any row explicitly marked reviewed. Historical seed rows without provenance fields are rejected by default. They can be loaded only with the explicit legacy smoke-test opt-in, and must never be represented as the missing reviewed corpus.
