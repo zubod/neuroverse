@@ -5,6 +5,7 @@ from pathlib import Path
 from core_evolution.proposal import (
     ProposalValidationError,
     load_proposal,
+    load_schema,
     validate_proposal,
 )
 
@@ -92,6 +93,15 @@ class EvolutionProposalValidationTests(unittest.TestCase):
             path.write_text('{"schema_version":"evolution.proposal.v1","schema_version":"bad"}', encoding="utf-8")
             with self.assertRaisesRegex(ProposalValidationError, "duplicate JSON key"):
                 load_proposal(path)
+
+    def test_schema_with_unsupported_keyword_fails_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "schema.json"
+            schema = load_schema()
+            schema["properties"]["purpose"]["format"] = "custom-format"
+            path.write_text(json.dumps(schema), encoding="utf-8")
+            with self.assertRaisesRegex(ProposalValidationError, "unsupported JSON Schema keywords"):
+                validate_proposal(valid_proposal(), path)
 
     def test_nonstandard_json_constants_are_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
