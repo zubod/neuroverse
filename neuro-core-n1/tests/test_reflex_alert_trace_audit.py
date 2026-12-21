@@ -67,6 +67,19 @@ class ReflexAlertTraceAuditTests(unittest.TestCase):
         self.assertEqual(report["events_with_node_token_missing_from_job_status"], 1)
         self.assertEqual(report["events_outside_job_window"], 1)
 
+    def test_reused_node_tokens_keep_jobs_in_one_split_component(self):
+        first = sample_job(job_id="job-a")
+        second = sample_job(job_id="job-b")
+        second["ip_status"] = {"node-a": "faulty"}
+        second["events"] = [{"ip": "node-a", "event_time": "2026-01-01T00:02:00Z", "event": "failed_to_forward"}]
+        third = sample_job(job_id="job-c")
+        third["ip_status"] = {"node-c": "normal"}
+        third["events"] = [{"ip": "node-c", "event_time": "2026-01-01T00:03:00Z", "event": "other"}]
+        report = audit_jsonl(self.write_rows([first, second, third]))
+        self.assertEqual(report["job_components_linked_by_reused_node_tokens"], 2)
+        self.assertEqual(report["largest_linked_job_component"], 2)
+        self.assertEqual(report["split_recommendation"], "keep each linked job component in one split")
+
     def test_duplicate_json_keys_are_rejected(self):
         raw = '{"job_id":"a","job_id":"b"}'
         with self.assertRaisesRegex(ValueError, "duplicate JSON key"):
