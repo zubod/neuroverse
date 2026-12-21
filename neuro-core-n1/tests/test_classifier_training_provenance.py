@@ -36,11 +36,13 @@ class ClassifierTrainingProvenanceTests(unittest.TestCase):
         reject_unreviewed_training_row({
             "synthetic": False,
             "review_status": "reviewed",
+            "source_reference": "source-record-001",
+            "source_type": "observed_telemetry",
             "review": {
                 "reviewer": "human-reviewer",
                 "reviewed_at": "2026-12-21T15:00:00Z",
                 "rationale": "Checked task label and expected action against source telemetry.",
-                "source_reference": "review-session-001",
+                "source_reference": "source-record-001",
                 "source_type": "observed_telemetry",
             },
         })
@@ -64,11 +66,14 @@ class ClassifierTrainingProvenanceTests(unittest.TestCase):
             reject_unreviewed_training_row({
                 "synthetic": False,
                 "review_status": "reviewed",
+                "source_reference": "source-record-002",
+                "source_type": "observed_telemetry",
                 "review": {
                     "reviewer": "human-reviewer",
                     "reviewed_at": "2026-12-21T15:00:00",
                     "rationale": "Checked.",
-                    "source_reference": "review-session-001",
+                    "source_reference": "source-record-002",
+                    "source_type": "observed_telemetry",
                 "source_type": "observed_telemetry",
                 },
             })
@@ -78,11 +83,14 @@ class ClassifierTrainingProvenanceTests(unittest.TestCase):
             reject_unreviewed_training_row({
                 "synthetic": False,
                 "review_status": "reviewed",
+                "source_reference": "source-record-003",
+                "source_type": "observed_telemetry",
                 "review": {
                     "reviewer": "human-reviewer",
                     "reviewed_at": "yesterday",
                     "rationale": "Checked.",
-                    "source_reference": "review-session-001",
+                    "source_reference": "source-record-003",
+                    "source_type": "observed_telemetry",
                 "source_type": "observed_telemetry",
                 },
             })
