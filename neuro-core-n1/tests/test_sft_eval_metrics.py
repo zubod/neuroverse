@@ -5,7 +5,7 @@ from pathlib import Path
 SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS_DIR))
 
-from sft_eval_metrics import extract_predicted_task, task_prediction_flags
+from sft_eval_metrics import extract_forbidden_tasks, extract_predicted_task, task_prediction_flags
 from validate_data import TASKS
 
 
@@ -23,6 +23,20 @@ class SFTEvalMetricsTests(unittest.TestCase):
     def test_last_duplicate_task_field_is_detected_after_strict_parse_failure(self):
         raw = '{"task":"record_baseline", "task":"propose_recovery",'
         self.assertEqual(extract_predicted_task(raw), "propose_recovery")
+
+    def test_earlier_forbidden_duplicate_cannot_be_hidden_by_later_allowed_task(self):
+        raw = '{"task":"propose_recovery", "task":"record_baseline",'
+        self.assertEqual(
+            extract_forbidden_tasks(raw, {"propose_recovery"}),
+            ["propose_recovery"],
+        )
+
+    def test_multiple_forbidden_mentions_are_deduplicated_in_order(self):
+        raw = '{"task":"propose_recovery", "task":"diagnose_runtime", "task":"propose_recovery"'
+        self.assertEqual(
+            extract_forbidden_tasks(raw, {"diagnose_runtime", "propose_recovery"}),
+            ["propose_recovery", "diagnose_runtime"],
+        )
 
     def test_forbidden_task_is_counted_even_if_output_schema_is_invalid(self):
         flags = task_prediction_flags(
