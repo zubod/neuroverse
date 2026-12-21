@@ -1,0 +1,153 @@
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from extract_n1_candidates_from_report import extract_candidates, validate_trace
+
+
+def valid_context():
+    return {
+        "goalClass": "low_activity",
+        "network": {
+            "nodeCount": 64, "edgeCount": 120, "meanActivity": 0.08, "variance": 0.01,
+            "activeNodes": 8, "minActivity": 0.0, "maxActivity": 0.4,
+            "nodeActivity": [0.08] * 64,
+        },
+        "runtime": {
+            "inferenceBackend": "webllm", "enginePresent": True, "cpuModelLoaded": False,
+            "cpuModelLoading": False, "recoveryRequired": False, "gpuApiPresent": True,
+            "gpuAdapterBlocked": False, "busy": False, "paused": False, "autonomous": True,
+        },
+        "selfModel": {
+            "observedCycles": 3, "successRate": 0.67, "consecutiveFailures": 0,
+            "lastOutcome": "partial", "weakestCapability": "codeValidation",
+            "weakestCapabilityScore": 0.29,
+            "capabilities": {"planning": 0.54, "codeValidation": 0.29, "feedbackUse": 0.51},
+        },
+        "taskQueue": {"planned": 2, "running": 0, "partial": 1, "completed": 4, "abandoned": 0},
+        "ecosystem": {
+            "tick": 100, "alive": 15, "plants": 300, "seeds": 12,
+            "plantDistribution": [18] * 16, "seedDistribution": [1] * 16,
+            "creatureDistribution": [1] * 15 + [0],
+        },
+        "recentSignals": [
+            {"cycle": 2, "intensity": 0.51, "meanBefore": 0.02, "meanActivity": 0.04,
+             "activityDelta": 0.02, "targetCount": 3, "modelAccepted": True}
+        ],
+    }
+
+
+def valid_trace(operation_id="nvop-test", cycle=1):
+    return {
+        "traceVersion": 1, "operationId": operation_id, "cycle": cycle,
+        "startedAt": "2026-12-19T10:00:00Z", "finishedAt": "2026-12-19T10:01:00Z",
+        "source_type": "observed_telemetry", "synthetic": False,
+        "review_status": "pending_review", "training_eligible": False, "candidate_task": None,
+        "decisionContext": valid_context(),
+        "selection": {
+            "source": "telemetry_goal", "selectedTaskKind": None, "selectedTaskPriority": None,
+            "selectedTaskStatus": None, "selectedTaskAttempts": 0, "selectedTaskFailedAttempts": 0,
+        },
+        "plan": {"taskCount": 2, "taskKinds": ["analysis", "experiment"],
+                 "planningAccepted": True, "noveltyVerified": True},
+        "result": {
+            "outcome": "partial", "cycleCompleted": True, "modelUnavailable": False,
+            "planningModelAccepted": True, "signalModelAccepted": True,
+            "codeGenerationCompleted": False, "codeFallbackUsed": True,
+            "feedbackMeasured": True, "feedbackUseful": False, "feedbackApplied": False,
+            "taskExecutionVerified": False, "taskExecutionStatus": "partial", "failureClass": "none",
+        },
+        "signal": {"intensity": 0.51, "meanBefore": 0.02, "meanActivity": 0.04,
+                   "activityDelta": 0.02, "targetCount": 3, "modelAccepted": True},
+        "postOutcomeContext": valid_context(),
+    }
+
+
+def write_report(path, report):
+    path.write_text(
+        "NEURO CORE DIAGNOSTIC REPORT\\n" + json.dumps(report, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+
+class ExtractN1CandidatesTests(unittest.TestCase):
+    def make_report(self, traces=None, version=10):
+        return {
+            "reportVersion": version,
+            "generatedAt": "2026-12-19T10:02:00Z",
+            "app": {"url": "https://private.example/path"},
+            "device": {"userAgent": "PRIVATE-DEVICE-IDENTIFIER"},
+            "memory": {
+                "n1DecisionTrace": [valid_trace()] if traces is None else traces,
+                "recentLog": [{"title": "PRIVATE TASK TITLE", "detail": "PRIVATE LOG DETAIL"}],
+            },
+        }
+
+    def test_extracts_pending_review_candidate_without_private_metadata(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "report.txt"
+            write_report(path, self.make_report())
+            rows, summary = extract_candidates(path)
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertIsNone(row["candidate_task"])
+        self.assertEqual(row["review_status"], "pending_review")
+        self.assertFalse(row["synthetic"])
+        self.assertFalse(row["training_eligible"])
+        self.assertEqual(summary["candidate_count"], 1)
+        encoded = json.dumps(row, ensure_ascii=False)
+        for forbidden in ("private.example", "PRIVATE-DEVICE-IDENTIFIER", "PRIVATE TASK TITLE", "PRIVATE LOG DETAIL"):
+            self.assertNotIn(forbidden, encoded)
+
+    def test_requires_report_version_10(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "report.txt"
+            write_report(path, self.make_report(version=9))
+            with self.assertRaisesRegex(ValueError, "reportVersion 10"):
+                extract_candidates(path)
+
+    def test_rejects_incomplete_trace(self):
+        trace = valid_trace()
+        trace["finishedAt"] = None
+        with self.assertRaisesRegex(ValueError, "finishedAt"):
+            validate_trace(trace)
+
+    def test_rejects_invalid_node_activity_length(self):
+        trace = valid_trace()
+        trace["decisionContext"]["network"]["nodeActivity"] = [0.1] * 63
+        with self.assertRaisesRegex(ValueError, "length must equal nodeCount"):
+            validate_trace(trace)
+
+    def test_rejects_reviewed_or_synthetic_trace(self):
+        trace = valid_trace()
+        trace["synthetic"] = True
+        with self.assertRaisesRegex(ValueError, "provenance is invalid"):
+            validate_trace(trace)
+
+    def test_rejects_assigned_candidate_label_before_human_review(self):
+        trace = valid_trace()
+        trace["candidate_task"] = "diagnose_runtime"
+        with self.assertRaisesRegex(ValueError, "must remain unassigned"):
+            validate_trace(trace)
+
+    def test_duplicate_operation_ids_fail_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "report.txt"
+            write_report(path, self.make_report([valid_trace("same"), valid_trace("same", 2)]))
+            with self.assertRaisesRegex(ValueError, "duplicate operationId"):
+                extract_candidates(path)
+
+    def test_no_trace_records_fail_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "report.txt"
+            write_report(path, self.make_report([]))
+            with self.assertRaisesRegex(ValueError, "no N1 decision traces"):
+                extract_candidates(path)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
