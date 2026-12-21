@@ -33,6 +33,34 @@ def make_eval_row(**overrides):
     return row
 
 
+def make_telemetry_eval_row(**overrides):
+    task = "diagnose_runtime"
+    source_hash = "a" * 64
+    source_reference = f"NEURO CORE diagnostic reportVersion 10 sha256:{source_hash}"
+    row = {
+        "input": "Телеметрия NEURO CORE:\\n" + json.dumps({"runtime": {"recoveryRequired": True}}),
+        "must_task": task,
+        "must_not": sorted(TASKS - {task}),
+        "synthetic": False,
+        "review_status": "reviewed",
+        "source_reference": source_reference,
+        "source_type": "observed_telemetry",
+        "source_group_id": "b" * 64,
+        "candidate_id": "c" * 64,
+        "source_trace_id": "d" * 64,
+        "cycle": 4,
+        "review": {
+            "reviewer": "reviewer-01",
+            "reviewed_at": "2026-12-21T12:00:00Z",
+            "rationale": "Проверены признаки runtime и причины выбора диагностической задачи.",
+            "source_reference": source_reference,
+            "source_type": "observed_telemetry",
+        },
+    }
+    row.update(overrides)
+    return row
+
+
 class SFTEvalDataTests(unittest.TestCase):
     def write_rows(self, rows):
         tmp = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", delete=False)
@@ -46,6 +74,21 @@ class SFTEvalDataTests(unittest.TestCase):
         rows, reviewed = load_eval_rows(self.write_rows([make_eval_row()]))
         self.assertTrue(reviewed)
         self.assertEqual(rows[0]["expected"], "record_baseline")
+
+    def test_observed_telemetry_eval_requires_hashed_trace_provenance(self):
+        rows, reviewed = load_eval_rows(self.write_rows([make_telemetry_eval_row()]))
+        self.assertTrue(reviewed)
+        self.assertEqual(rows[0]["source_group_id"], "b" * 64)
+        row = make_telemetry_eval_row()
+        row.pop("candidate_id")
+        with self.assertRaisesRegex(ValueError, "requires SHA-256 candidate_id"):
+            load_eval_rows(self.write_rows([row]))
+
+    def test_observed_telemetry_eval_rejects_reviewer_email(self):
+        row = make_telemetry_eval_row()
+        row["review"]["reviewer"] = "reviewer@example.com"
+        with self.assertRaisesRegex(ValueError, "pseudonym"):
+            load_eval_rows(self.write_rows([row]))
 
     def test_legacy_eval_requires_smoke_opt_in(self):
         row = make_eval_row()
