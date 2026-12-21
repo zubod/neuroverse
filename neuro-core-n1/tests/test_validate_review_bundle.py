@@ -29,7 +29,7 @@ def make_row(index, task, group):
         "verification": {"method": "before_after", "minimum_observations": 1},
         "risk": "low", "confidence": 0.75,
     }
-    source_hash = "a" * 64
+    source_hash = ("a" if index % 2 == 0 else "b") * 64
     source_reference = f"NEURO CORE diagnostic reportVersion 10 sha256:{source_hash}"
     return {
         "schema": "neuro.core.n1_training_row.v1",
@@ -75,7 +75,10 @@ def make_bundle(path, rows=None):
     gate = len(rows) >= 40 and all(counts[t] >= 3 and groups[t] >= 2 for t in TASKS)
     manifest = {
         "schema": "neuro.core.n1_human_review_bundle.v1",
-        "source_reports": [{"sha256": report_hash, "report_version": 10, "candidate_count": 100}],
+        "source_reports": [
+            {"sha256": "a" * 64, "report_version": 10, "candidate_count": 150},
+            {"sha256": "b" * 64, "report_version": 10, "candidate_count": 150},
+        ],
         "artifacts": {"train_reviewed.jsonl": {"sha256": hashlib.sha256(train).hexdigest(), "rows": len(rows)}},
         "review": {
             "reviewed_examples": len(rows), "reviewer_aliases": ["reviewer-01"],
