@@ -399,3 +399,35 @@ Commits:
 4. Only after preflight passes, run the fixed 200-case AI-authored development baseline. Record the resolved model/tokenizer revision, dataset hashes, outputs, and metrics.
 5. Then, if baseline completes, run the small 96-row AI-authored SFT experiment, reload the saved checkpoint, evaluate on the same holdout, and preserve the complete artifact bundle and independent Drive backup.
 6. Continue to label the corpus AI-authored/AI-audited and all results research-only. Do not equate CI success with model quality.
+
+
+---
+
+## 14. Dialogue checkpoint — 2026-12-22 (Colab execution planning and pause)
+
+### 14.1 User messages (verbatim)
+
+«Много времени займет работа в колаб?»
+
+«Хорошо сохрани этот чат и запомни всю логику продолжим завтра»
+
+### 14.2 Assistant guidance and agreed execution sequence
+
+- Estimated a first end-to-end Colab session at approximately 35–115 minutes, depending on GPU availability, model download/startup, runtime throughput, and artifact backup time. This is a planning estimate, not a measured benchmark or guarantee.
+- Indicative breakdown:
+  - GPU runtime startup and pinned model/tokenizer preflight: 5–15 minutes.
+  - Baseline evaluation on 200 AI-authored development cases: 5–20 minutes.
+  - Small SFT run on 96 AI-authored examples: 15–45 minutes.
+  - Checkpoint reload and post-training evaluation: 5–20 minutes.
+  - Artifact integrity checks and backup: 5–15 minutes.
+- Recommended reserving about two hours, with execution gated in order: preflight first; baseline only if preflight passes; SFT only after baseline completes; then reload, post-evaluation, and verified backup.
+- Colab disconnection resilience should be supported by checkpointed stages and durable artifact storage; do not assume the runtime will remain connected.
+- No Colab cell was executed in this dialogue. No model weights were downloaded, no baseline was measured, and no SFT checkpoint was trained. The times above remain estimates only.
+
+### 14.3 Pause and next-session handoff
+
+- User asked to preserve this dialogue and its full NEURO CORE logic and continue tomorrow (2026-12-23).
+- Memory context was updated for continuity. This repository log is the durable project-side record of the exchange.
+- Resume by rereading this log and checking the latest `feature/core-evolution` HEAD before making changes.
+- Continue the static end-to-end notebook audit: preflight → baseline → SFT → checkpoint reload/post-evaluation → Drive backup and artifact manifest. Fix only demonstrated defects on `feature/core-evolution`.
+- Do not modify `main`, Production, or original/recovery notebooks. Preserve AI-authored/AI-reviewed provenance and research-only status. Do not claim training or model quality until actual Colab runtime outputs exist.
