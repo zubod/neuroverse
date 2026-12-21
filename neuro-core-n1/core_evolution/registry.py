@@ -284,6 +284,11 @@ class CapabilityRegistry:
         if target == "active":
             if not isinstance(approval, dict) or approval.get("approved") is not True:
                 raise RegistryError("activation requires explicit approval receipt")
+            required_approval_fields = {
+                "approved", "approver_id", "approver_type", "receipt_id", "capability_id"
+            }
+            if set(approval) != required_approval_fields:
+                raise RegistryError("approval receipt contains missing or unexpected fields")
             _nonempty(approval.get("approver_id"), "approval.approver_id")
             if approval.get("approver_type") != "human_operator":
                 raise RegistryError("model or automated agent cannot approve activation")
