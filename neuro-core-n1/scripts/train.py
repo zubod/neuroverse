@@ -89,6 +89,18 @@ def main():
     parser.add_argument("--revision", default=None, help="Pin an immutable model commit for reproducible runs")
     parser.add_argument("--allow-legacy-seed-smoke", action="store_true", help="Allow provenance-free historical seed rows for smoke tests only; synthetic data remains blocked")
     args = parser.parse_args()
+    if args.max_length < 8 or args.min_examples < 1 or args.epochs <= 0 or args.batch_size < 1 or args.grad_accumulation < 1 or args.learning_rate <= 0:
+        parser.error("max-length/min-examples/batch-size/grad-accumulation must be positive, epochs and learning-rate must be > 0")
+    if not args.allow_legacy_seed_smoke and args.min_examples < 40:
+        parser.error("normal reviewed-data runs require --min-examples >= 40")
+
+    rows = load_rows(args.train, allow_legacy=args.allow_legacy_seed_smoke)
+    if len(rows) < args.min_examples:
+        raise SystemExit(f"Only {len(rows)} training examples; minimum is {args.min_examples}.")
+    task_labels = [json.loads(row["messages"][2]["content"])["task"] for row in rows]
+    class_counts = dict(Counter(task_labels))
+    if not args.allow_legacy_seed_smoke:
+        validate_class_coverage([{"task": task} for task in task_labels], sorted(TASKS), minimum_per_class=2)
 
     random.seed(args.seed)
     torch.manual_seed(args.seed)
@@ -109,13 +121,6 @@ def main():
     end_token_id = assistant_end_token_id(tokenizer)
 
     model = AutoModelForCausalLM.from_pretrained(args.model_id, revision=args.revision)
-    rows = load_rows(args.train, allow_legacy=args.allow_legacy_seed_smoke)
-    if len(rows) < args.min_examples:
-        raise SystemExit(f"Only {len(rows)} training examples; minimum is {args.min_examples}.")
-    task_labels = [json.loads(row["messages"][2]["content"])["task"] for row in rows]
-    class_counts = dict(Counter(task_labels))
-    if not args.allow_legacy_seed_smoke:
-        validate_class_coverage([{"task": task} for task in task_labels], sorted(TASKS), minimum_per_class=2)
     dataset = Dataset.from_list(rows)
 
     def tokenize_batch(batch):
