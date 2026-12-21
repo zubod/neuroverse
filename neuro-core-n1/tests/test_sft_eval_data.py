@@ -7,7 +7,7 @@ from pathlib import Path
 SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS_DIR))
 
-from sft_eval_data import load_eval_rows
+from sft_eval_data import load_eval_rows, quality_claim_eligible
 from validate_data import TASKS
 
 
@@ -69,6 +69,14 @@ class SFTEvalDataTests(unittest.TestCase):
         row = make_eval_row(must_not=["test_safe_signal"])
         with self.assertRaisesRegex(ValueError, "exactly the other seven"):
             load_eval_rows(self.write_rows([row]), allow_unreviewed_smoke=True)
+
+    def test_quality_gate_requires_fixed_200_and_10_per_class(self):
+        counts = {task: 10 for task in TASKS}
+        self.assertTrue(quality_claim_eligible(True, 200, counts, "immutable-commit"))
+        self.assertFalse(quality_claim_eligible(True, 200, counts, None))
+        self.assertFalse(quality_claim_eligible(True, 199, counts, "immutable-commit"))
+        self.assertFalse(quality_claim_eligible(True, 200, {**counts, "record_baseline": 9}, "immutable-commit"))
+        self.assertFalse(quality_claim_eligible(False, 200, counts, "immutable-commit"))
 
     def test_duplicate_inputs_are_rejected(self):
         row = make_eval_row()
