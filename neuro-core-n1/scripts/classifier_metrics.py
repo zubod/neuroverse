@@ -57,3 +57,18 @@ def classification_metrics(expected, predicted, labels):
             "rows_expected_columns_predicted": matrix,
         },
     }
+
+
+def checkpoint_score(metrics):
+    """Prefer balanced class performance; accuracy is only a tie-breaker."""
+    if not isinstance(metrics, dict):
+        raise ValueError("metrics must be a mapping")
+    values = []
+    for key in ("macro_f1", "task_accuracy"):
+        value = metrics.get(key)
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError(f"{key} must be a numeric score")
+        if not 0.0 <= value <= 1.0:
+            raise ValueError(f"{key} must be between 0 and 1")
+        values.append(float(value))
+    return tuple(values)
