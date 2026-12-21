@@ -55,5 +55,13 @@
     "eligible_for_primary_n1_training_gate": false,
     "reason": "The dataset's 60 general assistant intents are not NEURO CORE's eight telemetry-driven task labels, and its row-level review timestamps are not provided."
   },
-  "privacy": "Dataset card declares the corpus free of personal or sensitive information. Do not retain worker IDs in derived training artifacts."
+  "privacy": "Dataset card declares the corpus free of personal or sensitive information. Do not retain worker IDs in derived training artifacts.",
+  "input_policy": {
+    "accepted_format": "original source JSONL only",
+    "rejected_formats": [
+      "Hugging Face normalized Parquet"
+    ],
+    "rationale": "The Hugging Face dataset builder may default a missing judgment.language_identification field to 'target'. The raw JSONL adapter must observe the original field rather than accept a derived default as a human judgment.",
+    "required_field": "judgments[].language_identification must be explicitly present in every source judgment"
+  }
 }
