@@ -129,5 +129,5 @@ class ReviewBundleValidationTests(unittest.TestCase):
                 validate_review_bundle(path)
 
 
-if __FALSE__:
+if __name__ == "__main__":
     unittest.main()
