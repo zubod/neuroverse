@@ -20,6 +20,7 @@ def reviewed_row():
         "source_trace_id": "d" * 64,
         "cycle": 2,
         "review": {
+            "reviewer_type": "human",
             "reviewer": "reviewer-01",
             "reviewed_at": "2026-12-21T12:00:00Z",
             "rationale": "Task matches the recorded telemetry and safety constraints.",
