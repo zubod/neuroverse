@@ -109,3 +109,55 @@ ARISE advertises microservice telemetry windows paired with incident tickets, pl
 4. The Reflex source may support a separate telemetry health detector; it must not be confused with the eight-way N1 language model.
 5. No model training was run as part of this source audit.
 6. The strict provenance gates remain unchanged.
+
+
+## Cloud-OpsBench: strongest external diagnostic-process evaluation candidate
+
+Sources:
+- Dataset: https://huggingface.co/datasets/LLM4Ops/Cloud-OpsBench
+- Paper: https://arxiv.org/html/2603.00468v3
+- Canonical implementation: https://github.com/LLM4Ops/Cloud-OpsBench
+
+### Why it is unusually valuable
+
+The current v1.0.1 distribution contains 754 runtime-verified incident cases across 57 fault types, eight fault categories, and two Kubernetes microservice workloads (550 Online Boutique, 204 TrainTicket). The release contains 27,104 files and is approximately 3.84 GB. The Hugging Face card declares MIT; original notices for embedded third-party source files remain applicable.
+
+Unlike ordinary synthetic benchmark rows, each case was realized and verified in a live Kubernetes testbed, then frozen as a state snapshot. Its process annotations are not simply accepted from an automatic labeler: two auditors with practical Kubernetes/cloud-fault diagnosis experience independently review every annotation, and a third senior practitioner adjudicates disagreements. The paper reports that 9.4% of annotations were revised after this review and then automatically revalidated. The individual reviewer identities are not published, so we preserve the published methodology rather than inventing reviewer IDs.
+
+The process labels encode milestones, prerequisite ordering, admissible tool uses, and evidence patterns. The paper explicitly distinguishes this process-level ground truth from a single prescribed expert command sequence. The benchmark can therefore evaluate whether an agent gathers adequate evidence, not just whether it guesses the right root cause.
+
+### Limits for NEURO CORE
+
+- The labels concern Kubernetes root-cause diagnosis and evidence acquisition, not NEURO CORE's eight task-selection classes.
+- The cases are English and operationally specific to Online Boutique and TrainTicket.
+- The release has no official train/validation/test split.
+- Golden trajectories are separate auxiliary artifacts; the paper's human-review statement specifically establishes the review of process annotations, not that every golden trajectory is a human-authored demonstration.
+- This is not a replacement for the missing balanced, row-level reviewed eight-class N1 training/evaluation corpora.
+
+### Decision and safe use
+
+- Do not use the release to train N1 or tune its prompts.
+- Reserve it as a sealed external benchmark for the future diagnose_runtime capability of the integrated CORE.
+- During evaluation, expose only the incident query, diagnostic tool definitions, and observations returned by the snapshot-backed interface. Keep root-cause labels, fault-object labels, milestone files, and golden trajectories hidden until scoring.
+- Score outcome correctness and process quality separately: root-cause accuracy, milestone coverage, evidence closure, evidence-order consistency, and efficiency.
+- The dataset is large; do not download all 3.84 GB. If integration becomes necessary, fetch only selected case snapshots and their matching process labels, verify manifest hashes, and retain source notices.
+- A machine-readable pinned manifest is stored at research/cloud_opsbench_external_eval_manifest.json.
+
+This is the best current external human-reviewed process-evaluation source found for runtime diagnosis, but it does not unblock N1's primary eight-class training gate.
+
+## UCI Incident Management Process Enriched Event Log
+
+Source: https://archive.ics.uci.edu/dataset/498/incident%2Bmanagement%2Bprocess%2Benriched%2Bevent%2Blog
+DOI: https://doi.org/10.24432/C57S4H
+
+The UCI release contains 141,712 event rows across 24,918 incidents and 36 attributes. It was extracted from the audit system of a ServiceNow instance used by an IT company, enriched with relational data, and anonymized. The dataset is CC-BY-4.0. It records an eight-level incident-state process, reassignment/reopen/update counts, SLA status, timestamps, categories, urgency, priority, and anonymized actor/group/location identifiers.
+
+This is genuine observed process history, not a human-reviewed NEURO CORE decision corpus. The repository description explicitly says textual-information attributes are not included; missing values mean unknown information, and duplicate rows can occur because not all process attributes are represented. It can support a separate structured process-transition experiment, but it cannot train the Russian-first N1 language model directly.
+
+If used later:
+- preserve complete incident sequences and split by incident ID, never by individual event row;
+- exclude anonymized person, caller, assignment, and location identifiers from model features;
+- avoid using resolved_at or closed_at as predictors when forecasting completion, because closed_at is the target and resolved_at is highly correlated with it;
+- keep the process-transition experiment separate from the N1 eight-class task corpus.
+
+Decision: retain as an auxiliary process-mining candidate only; do not import or train it in the current N1 pipeline.
