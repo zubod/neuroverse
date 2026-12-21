@@ -7,6 +7,7 @@ from pathlib import Path
 SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS_DIR))
 
+from classifier_prompt import SYSTEM_PROMPT as CANONICAL_SYSTEM_PROMPT
 from sft_data import SYSTEM_PROMPT, load_rows
 
 
@@ -43,6 +44,9 @@ def make_row(**overrides):
 
 
 class SFTDataTests(unittest.TestCase):
+    def test_sft_uses_canonical_classifier_prompt(self):
+        self.assertEqual(SYSTEM_PROMPT, CANONICAL_SYSTEM_PROMPT)
+
     def write_rows(self, rows):
         tmp = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", delete=False)
         with tmp:
