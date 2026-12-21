@@ -58,5 +58,7 @@ def reject_unreviewed_training_row(row, allow_legacy=False):
             for key in required
         ):
             raise ValueError("reviewed row requires reviewer, reviewed_at, rationale, and source_reference")
-        if review["source_type"] not in {"observed_telemetry", "human_authored"}:\n            raise ValueError("review source_type must be observed_telemetry or human_authored")\n        if not _valid_iso_timestamp(review["reviewed_at"]):
+        if review["source_type"] not in {"observed_telemetry", "human_authored"}:
+            raise ValueError("review source_type must be observed_telemetry or human_authored")
+        if not _valid_iso_timestamp(review["reviewed_at"]):
             raise ValueError("reviewed_at must be a timezone-aware ISO-8601 timestamp")
