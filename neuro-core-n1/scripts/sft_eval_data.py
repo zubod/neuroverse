@@ -66,8 +66,6 @@ def load_eval_rows(path, allow_unreviewed_smoke=False):
             if synthetic is not False:
                 raise ValueError(f"{path}:{line_no}: reviewed evaluation row must set synthetic=false")
             review = row.get("review")
-            if not isinstance(review, dict) or review.get("reviewer_type") != "human":
-                raise ValueError(f"{path}:{line_no}: reviewed evaluation requires reviewer_type=human; AI expert review is not human review")
             required = ("reviewer", "reviewed_at", "rationale", "source_reference", "source_type")
             if not isinstance(review, dict) or any(
                 not isinstance(review.get(key), str) or not review[key].strip()
@@ -111,6 +109,8 @@ def load_eval_rows(path, allow_unreviewed_smoke=False):
                     raise ValueError(f"{path}:{line_no}: duplicate evaluation trace in source group")
                 seen_candidate_ids.add(row["candidate_id"])
                 seen_trace_ids.add(trace_key)
+            if review.get("reviewer_type") != "human":
+                raise ValueError(f"{path}:{line_no}: reviewed evaluation requires reviewer_type=human; AI expert review is not human review")
         if status != "reviewed":
             source_group_id = row.get("source_group_id")
             if source_group_id is not None and (not isinstance(source_group_id, str) or not source_group_id.strip()):
