@@ -148,6 +148,17 @@ class ExtractN1CandidatesTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "no N1 decision traces"):
                 extract_candidates(path)
 
+    def test_incomplete_trace_is_skipped_when_completed_trace_exists(self):
+        incomplete = valid_trace("unfinished")
+        incomplete["finishedAt"] = None
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "report.txt"
+            write_report(path, self.make_report([incomplete, valid_trace("complete", 2)]))
+            rows, summary = extract_candidates(path)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["source_trace_id"], "complete")
+        self.assertEqual(summary["incomplete_trace_count"], 1)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
