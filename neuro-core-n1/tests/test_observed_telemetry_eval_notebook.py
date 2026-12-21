@@ -17,7 +17,8 @@ class ObservedTelemetryEvalNotebookTests(unittest.TestCase):
             if cell.get("cell_type") == "code"
         ]
         for source in cls.code_cells:
-            ast.parse(source)
+            python_only = "\n".join(line for line in source.splitlines() if not line.startswith("!"))
+            ast.parse(python_only)
         cls.setup = next(source for source in cls.code_cells if "source_reports = {}" in source)
         cls.review_ui = next(source for source in cls.code_cells if "class N1EvalReviewUI:" in source)
         cls.export = next(source for source in cls.code_cells if "reviewed_rows = eval_review_ui.reviewed" in source)
