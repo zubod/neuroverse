@@ -131,7 +131,7 @@ class ReviewBundleValidationTests(unittest.TestCase):
     def test_full_initial_gate_requires_40_rows_and_two_groups_per_task(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "bundle.zip"
-            rows = [make_row(i, TASKS[i % len(TASKS)], i % 2) for i in range(40)]
+            rows = [make_row(i, TASKS[i % len(TASKS)], (i // len(TASKS)) % 2) for i in range(40)]
             make_bundle(path, rows)
             report = validate_review_bundle(path)
             self.assertTrue(report["eligible_for_initial_research_training"])
