@@ -81,6 +81,7 @@ def make_bundle(path, rows=None):
             "reviewed_examples": len(rows), "reviewer_aliases": ["reviewer-01"],
             "task_counts": counts, "source_groups_per_task": groups,
             "initial_training_gate_passed": gate,
+            "excluded_examples": 0, "skipped_examples": 0,
         },
     }
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
@@ -125,6 +126,27 @@ class ReviewBundleValidationTests(unittest.TestCase):
             manifest["review"]["task_counts"]["record_baseline"] = 99
             rewrite_zip(path, {"review_manifest.json": json.dumps(manifest).encode()})
             with self.assertRaisesRegex(ValueError, "SHA-256|task_counts"):
+                validate_review_bundle(path)
+
+    def test_full_initial_gate_requires_40_rows_and_two_groups_per_task(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "bundle.zip"
+            rows = [make_row(i, TASKS[i % len(TASKS)], i % 2) for i in range(40)]
+            make_bundle(path, rows)
+            report = validate_review_bundle(path)
+            self.assertTrue(report["eligible_for_initial_research_training"])
+            self.assertEqual(report["reviewed_examples"], 40)
+            self.assertTrue(all(value >= 2 for value in report["source_groups_per_task"].values()))
+
+    def test_manifest_excluded_and_skipped_counts_are_checked(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "bundle.zip"
+            make_bundle(path)
+            with zipfile.ZipFile(path, "r") as archive:
+                manifest = json.loads(archive.read("review_manifest.json"))
+            manifest["review"]["skipped_examples"] = 1
+            rewrite_zip(path, {"review_manifest.json": json.dumps(manifest).encode()})
+            with self.assertRaisesRegex(ValueError, "skipped_examples"):
                 validate_review_bundle(path)
 
     def test_duplicate_candidate_ids_are_rejected(self):
