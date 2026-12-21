@@ -16,7 +16,7 @@ from torch import nn
 from transformers import AutoModel, AutoTokenizer
 
 from validate_data import TASKS, validate_output
-from classifier_data import reject_unreviewed_training_row, validate_class_coverage, validate_sequence_length
+from classifier_data import group_aware_split, reject_unreviewed_training_row, validate_class_coverage, validate_sequence_length
 
 LABELS = sorted(TASKS)
 SYSTEM_PROMPT = (
@@ -46,33 +46,27 @@ def load_examples(path, allow_legacy=False):
         target = json.loads(messages[-1]["content"])["task"]
         if target not in LABELS:
             raise ValueError(f"{path}:{line_no}: unknown task label {target}")
-        examples.append({"messages": messages[:2], "task": target})
+        group_id = row.get("source_group_id") or row.get("source_reference")
+        if group_id is None and allow_legacy:
+            group_id = f"legacy-row-{line_no}"
+        if not isinstance(group_id, str) or not group_id.strip():
+            raise ValueError(f"{path}:{line_no}: reviewed row requires source_group_id or source_reference")
+        examples.append({"messages": messages[:2], "task": target, "source_group_id": group_id})
     if not examples:
         raise ValueError(f"{path}: no examples")
     return examples
 
 
 def stratified_split(examples, validation_fraction=0.2, seed=17):
-    groups = defaultdict(list)
-    for index, row in enumerate(examples):
-        groups[row["task"]].append(index)
-    rng = random.Random(seed)
-    train_indices, validation_indices = [], []
-    for label in LABELS:
-        indices = groups[label][:]
-        rng.shuffle(indices)
-        if len(indices) >= 2:
-            count = max(1, round(len(indices) * validation_fraction))
-            count = min(count, len(indices) - 1)
-        else:
-            count = 0
-        validation_indices.extend(indices[:count])
-        train_indices.extend(indices[count:])
-    rng.shuffle(train_indices)
-    rng.shuffle(validation_indices)
-    if not validation_indices:
-        raise ValueError("Need at least one class with two examples for validation")
-    return train_indices, validation_indices
+    """Compatibility wrapper around strict source-group-held-out splitting."""
+    return group_aware_split(
+        examples,
+        LABELS,
+        validation_fraction=validation_fraction,
+        seed=seed,
+        min_train_per_class=2,
+        min_validation_per_class=1,
+    )
 
 
 def format_prompt(tokenizer, messages):
@@ -151,6 +145,10 @@ def main():
     train_indices, validation_indices = stratified_split(
         examples, args.validation_fraction, args.seed
     )
+    train_source_groups = sorted({examples[index]["source_group_id"] for index in train_indices})
+    validation_source_groups = sorted({examples[index]["source_group_id"] for index in validation_indices})
+    if set(train_source_groups) & set(validation_source_groups):
+        raise SystemExit("Source-group leakage detected between train and validation splits.")
 
     tokenizer = AutoTokenizer.from_pretrained(args.model_id, use_fast=True, revision=args.revision)
     if tokenizer.pad_token is None:
@@ -248,6 +246,10 @@ def main():
         "train_examples": len(train_indices),
         "validation_examples": len(validation_indices),
         "class_counts": class_counts,
+        "source_group_count": len(set(row["source_group_id"] for row in examples)),
+        "train_source_group_ids": train_source_groups,
+        "validation_source_group_ids": validation_source_groups,
+        "source_group_holdout_verified": True,
         "best_validation_accuracy": best_accuracy,
         "history": history,
         "trainable_parameters": hidden_size * len(LABELS),
