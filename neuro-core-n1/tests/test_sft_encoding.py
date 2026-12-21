@@ -82,13 +82,13 @@ class SFTEncodingTests(unittest.TestCase):
 
     def test_shared_prompt_tokenizer_disables_special_tokens_and_truncation(self):
         tokenizer = ChatTemplateTokenizer()
-        encoded = tokenize_prompt(tokenizer, self.messages[:-1])
+        encoded = tokenize_prompt(tokenizer, self.messages[:-1], return_tensors="pt")
         self.assertTrue(encoded["input_ids"])
         self.assertEqual(tokenizer.template_calls, [(False, True)])
         self.assertEqual(tokenizer.call_options, [{
             "add_special_tokens": False,
             "truncation": False,
-            "return_tensors": None,
+            "return_tensors": "pt",
         }])
 
     def test_long_prompt_is_rejected_not_truncated(self):
