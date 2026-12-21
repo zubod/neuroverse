@@ -40,6 +40,8 @@ class ObservedTelemetryEvalNotebookTests(unittest.TestCase):
 
     def test_eval_label_requires_human_reason_and_exact_forbidden_classes(self):
         self.assertIn("len(rationale) < 30", self.review_ui)
+        self.assertIn("len(reviewer) < 2", self.review_ui)
+        self.assertIn("'@' in reviewer", self.review_ui)
         self.assertIn("'must_not': sorted(TASKS - {task})", self.review_ui)
         self.assertIn("'review_status': 'reviewed'", self.review_ui)
         self.assertIn("'synthetic': False", self.review_ui)
