@@ -104,11 +104,11 @@ The starter script uses Hugging Face Transformers and trains only on assistant r
 python -m venv .venv
 . .venv/bin/activate
 pip install -r requirements.txt
-python scripts/train.py --model-id <verified-model-id> --train data/train_v2.jsonl --output-dir artifacts/n1-checkpoint
+python scripts/train.py --model-id <verified-model-id> --train data/train_v2.jsonl --allow-legacy-seed-smoke --output-dir artifacts/n1-checkpoint
 python scripts/evaluate.py --model-id artifacts/n1-checkpoint --eval data/eval_v2.jsonl
 ```
 
-The first checkpoint is a research artifact, not a deployable mobile model. Quantization/export is a separate stage and must be measured.
+The SFT loader now rejects synthetic and pending-review rows and requires the same auditable human-review provenance as classifier training. The legacy opt-in shown above is only for pipeline smoke tests with the historical seed; it is not valid evidence of model quality. For a real run, omit that flag and provide independently sourced, audited rows. Pin `--revision` to an immutable base-model commit. The run writes a dataset SHA-256, resolved model revision, seed, deterministic-training setting, hyperparameters, and runtime package versions to `n1_training_metadata.json`. The first checkpoint is a research artifact, not a deployable mobile model. Quantization/export is a separate stage and must be measured.
 
 An optional Colab notebook is available at `notebooks/N1_Colab_Training.ipynb`. It runs the small seed-set experiment for both candidates; it does not produce a release artifact.
 
