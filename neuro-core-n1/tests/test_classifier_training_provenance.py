@@ -34,6 +34,20 @@ class ClassifierTrainingProvenanceTests(unittest.TestCase):
             },
         })
 
+    def test_reviewed_row_with_synthetic_source_type_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "source_type"):
+            reject_unreviewed_training_row({
+                "synthetic": False,
+                "review_status": "reviewed",
+                "review": {
+                    "reviewer": "human-reviewer",
+                    "reviewed_at": "2026-12-21T15:00:00Z",
+                    "rationale": "Checked.",
+                    "source_reference": "review-session-001",
+                    "source_type": "synthetic_template",
+                },
+            })
+
     def test_reviewed_row_with_timezone_free_timestamp_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "timezone-aware"):
             reject_unreviewed_training_row({
