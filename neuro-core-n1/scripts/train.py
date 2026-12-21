@@ -94,6 +94,18 @@ def main():
     validation_class_counts = dict(Counter(row["task"] for row in validation_rows))
     train_source_groups = sorted({row["source_group_id"] for row in train_rows})
     validation_source_groups = sorted({row["source_group_id"] for row in validation_rows})
+    training_groups_by_class = {
+        task: sorted({row["source_group_id"] for row in train_rows if row["task"] == task})
+        for task in sorted(TASKS)
+    }
+    insufficient_training_groups = {
+        task: len(groups) for task, groups in training_groups_by_class.items() if len(groups) < 2
+    }
+    if insufficient_training_groups and not args.allow_legacy_seed_smoke:
+        raise SystemExit(
+            "Normal SFT training requires at least two independent training source groups per task "
+            f"after the held-out split: {insufficient_training_groups}"
+        )
     source_group_overlap = sorted(set(train_source_groups) & set(validation_source_groups))
     if source_group_overlap:
         raise RuntimeError(f"source-group leakage between SFT train and validation: {source_group_overlap}")
@@ -182,6 +194,7 @@ def main():
         "split_method": split_method,
         "training_source_group_count": len(train_source_groups),
         "training_source_groups": train_source_groups,
+        "training_groups_by_class": training_groups_by_class,
         "validation_source_group_count": len(validation_source_groups),
         "validation_source_groups": validation_source_groups,
         "source_group_overlap": source_group_overlap,
