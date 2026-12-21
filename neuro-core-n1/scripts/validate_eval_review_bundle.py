@@ -18,7 +18,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from sft_eval_data import load_eval_rows
-from validate_data import TASKS
+from validate_data import TASKS, strict_json_loads
 
 BUNDLE_SCHEMA = "neuro.core.n1_human_eval_bundle.v1"
 MAX_FILE_BYTES = 50 * 1024 * 1024
@@ -59,7 +59,7 @@ def _read_zip(path: Path):
 
 def _json(raw: bytes, label: str):
     try:
-        return json.loads(raw.decode("utf-8"))
+        return strict_json_loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError(f"{label} is not valid UTF-8 JSON") from exc
 
