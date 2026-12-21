@@ -7,7 +7,7 @@ from classifier_prompt import SYSTEM_PROMPT
 from validate_data import strict_json_loads, validate_output
 
 
-def load_rows(path, allow_legacy=False):
+def load_rows(path, allow_legacy=False, allow_ai_reviewed=False):
     """Load contract-valid rows; synthetic/pending data is never trainable."""
     rows = []
     seen_inputs = set()
@@ -20,7 +20,7 @@ def load_rows(path, allow_legacy=False):
             item = strict_json_loads(line)
         except json.JSONDecodeError as exc:
             raise ValueError(f"{path}:{line_no}: invalid JSON: {exc}") from exc
-        reject_unreviewed_training_row(item, allow_legacy=allow_legacy)
+        reject_unreviewed_training_row(item, allow_legacy=allow_legacy, allow_ai_reviewed=allow_ai_reviewed)
         messages = item.get("messages")
         if not isinstance(messages, list) or len(messages) != 3:
             raise ValueError(f"{path}:{line_no}: expected exactly system/user/assistant messages")
