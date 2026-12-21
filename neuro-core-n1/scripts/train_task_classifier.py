@@ -243,6 +243,7 @@ def main():
         "tokenizer_padding_side": tokenizer.padding_side,
         "training_dataset_sha256": hashlib.sha256(Path(args.train).read_bytes()).hexdigest(),
         "legacy_seed_smoke_opt_in": args.allow_legacy_seed_smoke,
+        "training_reviewed": not args.allow_legacy_seed_smoke,
         "training_examples": len(examples),
         "train_examples": len(train_indices),
         "validation_examples": len(validation_indices),
