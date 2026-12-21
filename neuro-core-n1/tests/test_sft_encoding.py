@@ -7,7 +7,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS_DIR))
 
 from sft_encoding import (
-    assistant_end_token_id, encode_example, tokenize_prompt,
+    assistant_end_token_id, encode_example, tokenize_prompt, generation_stop_token_ids,
     validate_model_tokenizer_compatibility, model_context_limit,
 )
 
@@ -155,6 +155,28 @@ class SFTEncodingTests(unittest.TestCase):
         model.get_output_embeddings = lambda: None
         with self.assertRaisesRegex(ValueError, "output embedding size is unavailable"):
             validate_model_tokenizer_compatibility(tokenizer, model)
+
+    def test_generation_stop_ids_include_distinct_assistant_end_and_eos(self):
+        tokenizer = TinyTokenizer()
+        tokenizer.eos_token_id = 2
+        self.assertEqual(generation_stop_token_ids(tokenizer), [3, 2])
+
+    def test_generation_stop_ids_deduplicate_matching_end_and_eos(self):
+        tokenizer = TinyTokenizer()
+        tokenizer.eos_token_id = 3
+        self.assertEqual(generation_stop_token_ids(tokenizer), [3])
+
+    def test_generation_stop_ids_reject_invalid_eos(self):
+        tokenizer = TinyTokenizer()
+        tokenizer.eos_token_id = True
+        with self.assertRaisesRegex(ValueError, "non-negative integers"):
+            generation_stop_token_ids(tokenizer)
+
+    def test_model_tokenizer_compatibility_rejects_out_of_range_eos(self):
+        tokenizer = TinyTokenizer()
+        tokenizer.eos_token_id = 10
+        with self.assertRaisesRegex(ValueError, "eos_token_id"):
+            validate_model_tokenizer_compatibility(tokenizer, FakeModel(10))
 
     def test_model_context_limit_reads_top_level_config(self):
         self.assertEqual(model_context_limit(SimpleNamespace(max_position_embeddings=4096)), 4096)
