@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """Audit the ByteDance Reflex alert-trace source without promoting it into N1 labels.
 
-This tool validates a locally downloaded JSONL release and emits aggregate counts
-only. It never writes raw node tokens, IP-like identifiers, event payloads, or job
-IDs into the report. It is an auxiliary telemetry-source audit, not a trainer.
+Validates a locally downloaded JSONL release and emits aggregate counts only.
+The report omits raw node tokens, IP-like identifiers, event strings, and job IDs.
+This is an auxiliary telemetry-source auditor, not a trainer.
 """
 from __future__ import annotations
 
 import argparse
 import json
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 DATASET_ID = "bytedance-research/llm-training-alert-trace"
@@ -34,9 +34,12 @@ def _parse_time(value, field):
     if not isinstance(value, str) or not value:
         raise ValueError(f"{field} must be a non-empty timestamp string")
     try:
-        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError as exc:
         raise ValueError(f"{field} is not a valid ISO-like timestamp") from exc
+    if parsed.tzinfo is not None:
+        return parsed.astimezone(timezone.utc).replace(tzinfo=None)
+    return parsed
 
 
 def audit_jsonl(path):
@@ -50,7 +53,7 @@ def audit_jsonl(path):
     nodes = set()
     health_counts = Counter()
     gpu_counts = Counter()
-    event_counts = Counter()
+    event_types = set()
     jobs_with_events = 0
     events_outside_job_window = 0
     unmatched_event_nodes = 0
@@ -87,7 +90,7 @@ def audit_jsonl(path):
             for node_token, status in status_map.items():
                 if not isinstance(node_token, str) or not node_token:
                     raise ValueError(f"{path}:{line_no}: invalid node token")
-                if status not in {"normal", "faulty"}:
+                if not isinstance(status, str) or status not in {"normal", "faulty"}:
                     raise ValueError(f"{path}:{line_no}: unsupported node-health label")
                 nodes.add(node_token)
                 health_counts[status] += 1
@@ -102,7 +105,7 @@ def audit_jsonl(path):
                     raise ValueError(f"{path}:{line_no}: unexpected event schema")
                 node_token = event["ip"]
                 if not isinstance(node_token, str) or not node_token:
-                    raise ValueError(f"{path}:{line_no}: event ip token must be non-empty")
+                    raise ValueError(f"{path}:{line_no}: event node token must be non-empty")
                 if node_token not in status_map:
                     unmatched_event_nodes += 1
                 event_time = _parse_time(event["event_time"], "event_time")
@@ -111,7 +114,7 @@ def audit_jsonl(path):
                 event_type = event["event"]
                 if not isinstance(event_type, str) or not event_type.strip():
                     raise ValueError(f"{path}:{line_no}: event type must be non-empty")
-                event_counts[event_type] += 1
+                event_types.add(event_type)
                 events += 1
             jobs += 1
 
@@ -129,14 +132,15 @@ def audit_jsonl(path):
         "jobs_with_events": jobs_with_events,
         "node_health_counts": dict(sorted(health_counts.items())),
         "gpu_generation_job_counts": dict(sorted(gpu_counts.items())),
-        "event_type_counts": dict(sorted(event_counts.items())),
+        "distinct_event_types": len(event_types),
         "events_outside_job_window": events_outside_job_window,
         "events_with_node_token_missing_from_job_status": unmatched_event_nodes,
-        "labels_are_human_reviewed": False,
+        "health_labels_documented_as_ground_truth": True,
+        "human_review_status": "not established by the dataset card",
         "labels_are_core_task_labels": False,
         "n1_eight_class_training_eligible": False,
         "intended_use": "separate auxiliary telemetry-health research only",
-        "privacy_note": "node tokens are pseudonymous and may recur; aggregate report omits tokens and job IDs",
+        "privacy_note": "node tokens are pseudonymous and may recur; aggregate report omits tokens, event strings, and job IDs",
     }
 
 
