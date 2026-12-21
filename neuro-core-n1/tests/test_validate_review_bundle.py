@@ -36,7 +36,7 @@ def make_row(index, task, group):
         "task": task,
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": "Телеметрия NEURO CORE:\\n{}"},
+            {"role": "user", "content": "Телеметрия NEURO CORE:\n{}"},
             {"role": "assistant", "content": json.dumps(output, ensure_ascii=False)},
         ],
         "source_type": "observed_telemetry",
@@ -68,7 +68,7 @@ def rewrite_zip(path, replacements):
 
 def make_bundle(path, rows=None):
     rows = rows or [make_row(i, task, i % 2) for i, task in enumerate(TASKS)]
-    train = "".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\\n" for row in rows).encode()
+    train = "".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in rows).encode()
     report_hash = "a" * 64
     counts = {task: sum(row["task"] == task for row in rows) for task in TASKS}
     groups = {task: len({row["source_group_id"] for row in rows if row["task"] == task}) for task in TASKS}
@@ -103,7 +103,7 @@ class ReviewBundleValidationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "bundle.zip"
             make_bundle(path)
-            rewrite_zip(path, {"train_reviewed.jsonl": b"{}\\n"})
+            rewrite_zip(path, {"train_reviewed.jsonl": b"{}\n"})
             with self.assertRaisesRegex(ValueError, "SHA-256"):
                 validate_review_bundle(path)
 
