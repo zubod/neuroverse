@@ -289,7 +289,7 @@ def extract_candidates(path):
             "source_report_id": source_report_id,
             "source_report_version": 10,
             "source_report_generated_at": generated_at,
-            "source_trace_id": trace["operation_id"],
+            "source_trace_id": hashlib.sha256(trace["operation_id"].encode("utf-8")).hexdigest(),
             "cycle": trace["cycle"],
             "started_at": trace["started_at"],
             "finished_at": trace["finished_at"],
