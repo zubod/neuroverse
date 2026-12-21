@@ -13,6 +13,26 @@ class AICuratedNotebookTests(unittest.TestCase):
         for index, cell in enumerate(code_cells):
             compile("".join(cell.get("source", [])), f"{path}:cell-{index}", "exec")
 
+    def test_notebook_preflights_exact_pinned_model_and_tokenizer(self):
+        path = Path(__file__).resolve().parents[1] / "notebooks" / "N1_AI_CURATED_SFT_TRAINING.ipynb"
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+        source = "\n".join(
+            "".join(cell.get("source", []))
+            for cell in notebook["cells"] if cell.get("cell_type") == "code"
+        )
+        for required in (
+            "MODEL_REVISION = '6cd0780140510ed618e05256fe178196d50e0ee9'",
+            "EXPECTED_TOKENIZER_SHA256",
+            "tokenizer.chat_template",
+            "vocab.get('<|end|>') == 32003",
+            "model.config.vocab_size == 32007",
+            "model.config.max_position_embeddings == 1024",
+            "model.config.tie_word_embeddings is True",
+            "input_embeddings.data_ptr() == output_embeddings.data_ptr()",
+            "Pinned model/tokenizer preflight: PASS",
+        ):
+            self.assertIn(required, source)
+
     def test_notebook_uses_isolated_feature_branch_and_explicit_ai_opt_in(self):
         path = Path(__file__).resolve().parents[1] / "notebooks" / "N1_AI_CURATED_SFT_TRAINING.ipynb"
         notebook = json.loads(path.read_text(encoding="utf-8"))
