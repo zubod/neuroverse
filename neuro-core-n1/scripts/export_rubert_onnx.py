@@ -136,7 +136,7 @@ def export_and_validate(model_dir, validation_jsonl, output_dir, sample_count=64
         "browser_runtime_integration": "not tested",
         "n1_eight_class_checkpoint": False,
         "artifacts": {
-            "fp32_onnx": fp32_path.name,
+            "fp32_onnx": "temporary parity reference; removed after a passing gate",
             "int8_onnx": int8_path.name,
         },
     }
@@ -148,6 +148,7 @@ def export_and_validate(model_dir, validation_jsonl, output_dir, sample_count=64
         raise RuntimeError(
             f"ONNX INT8 parity gate failed: {agreement:.3f} < {min_top1_agreement:.3f}"
         )
+    fp32_path.unlink()
     return report
 
 
