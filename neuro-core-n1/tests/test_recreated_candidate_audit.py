@@ -27,7 +27,7 @@ class RecreatedCandidateAuditTests(unittest.TestCase):
     def test_synthetic_candidate_cannot_be_relabelled_as_reviewed(self):
         train = [dict(row) for row in self.train]
         train[0]["synthetic"] = False
-        with self.assertRaisesRegex(ValueError, "remain synthetic"):
+        with self.assertRaisesRegex(ValueError, "synthetic pending-review provenance"):
             audit_rows(train, self.evaluation)
 
     def test_eval_must_forbid_exactly_the_other_seven_tasks(self):
