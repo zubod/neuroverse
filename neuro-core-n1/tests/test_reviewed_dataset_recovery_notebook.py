@@ -36,6 +36,9 @@ class ReviewedDatasetRecoveryNotebookTests(unittest.TestCase):
         self.assertIn("eval_reviewed_v1.jsonl", source)
         self.assertIn("train_eval_exact_overlap", source)
         self.assertIn("training_started", source)
+        self.assertIn("NEURO_CORE_RECOVERY_20261220_151615.zip", source)
+        self.assertIn("NEURO_CORE_RECOVERY_20261220_151859.zip", source)
+        self.assertIn("git_blob_sha256", source)
         self.assertNotIn("train_task_classifier.py", source)
         self.assertNotIn("subprocess.run", source)
 
