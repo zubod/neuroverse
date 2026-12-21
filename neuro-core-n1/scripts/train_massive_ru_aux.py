@@ -57,10 +57,14 @@ def _load_split(path, split_name):
             raise ValueError(f"{split_name}: unexpected source dataset or revision")
         if row["locale"] != "ru-RU":
             raise ValueError(f"{split_name}: non-Russian row found")
+        if row["license"] != "CC-BY-4.0":
+            raise ValueError(f"{split_name}: unexpected dataset license")
         if row["source_type"] != "external_expert_labeled" or row["human_judged"] is not True:
             raise ValueError(f"{split_name}: external human-judgment provenance missing")
-        if row["review_timestamp"] is not None:
-            raise ValueError(f"{split_name}: source review timestamp must remain null")
+        if type(row["distinct_judges"]) is not int or row["distinct_judges"] < 2:
+            raise ValueError(f"{split_name}: insufficient distinct human judges")
+        if row["review_timestamp"] is not None or row["review_timestamp_provided"] is not False:
+            raise ValueError(f"{split_name}: source review timestamp must remain explicitly unavailable")
         if row["review_status"] != "external_human_judged":
             raise ValueError(f"{split_name}: unexpected review status")
         if row["n1_eight_class_training_eligible"] is not False:
@@ -204,8 +208,8 @@ def main():
         predictions = np.argmax(logits, axis=-1)
         return {
             "accuracy": accuracy_score(labels, predictions),
-            "macro_f1": f1_score(labels, predictions, average="macro", zero_division=0),
-            "weighted_f1": f1_score(labels, predictions, average="weighted", zero_division=0),
+            "macro_f1": f1_score(labels, predictions, labels=list(range(len(label2id))), average="macro", zero_division=0),
+            "weighted_f1": f1_score(labels, predictions, labels=list(range(len(label2id))), average="weighted", zero_division=0),
         }
 
     output_dir = Path(args.output_dir)
