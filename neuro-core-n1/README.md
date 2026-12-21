@@ -228,3 +228,6 @@ A row marked `review_status: "reviewed"` must explicitly include `review.reviewe
 ## Strict JSON parsing
 
 The N1 action contract and reviewed JSONL/bundle inputs use a shared strict parser that rejects duplicate keys (including nested objects) and non-standard numeric constants such as NaN/Infinity. This prevents a model or data row from presenting conflicting values that different parsers might interpret differently.
+
+
+The generation evaluator extracts a recognizable `task` field even when the remainder of the model output is malformed. This prevents a broken JSON response containing a forbidden task from being silently counted as a safe non-prediction. Reports separately count forbidden tasks, unknown task labels, and missing task fields.
