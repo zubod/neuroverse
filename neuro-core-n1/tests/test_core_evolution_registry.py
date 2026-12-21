@@ -192,6 +192,16 @@ class RegistryTests(unittest.TestCase):
         with self.assertRaisesRegex(RegistryError, "changed on disk"):
             stale.propose(proposal("sample.inspector.v3"), "cap-003")
 
+    def test_same_size_external_edit_is_detected_before_append(self):
+        self.registry.propose(proposal("sample.inspector.v2"), "cap-002")
+        stale = CapabilityRegistry(self.path)
+        original = self.path.read_text(encoding="utf-8")
+        tampered = original.replace("report anomalies.", "report anomalies!", 1)
+        self.assertEqual(len(original), len(tampered))
+        self.path.write_text(tampered, encoding="utf-8")
+        with self.assertRaisesRegex(RegistryError, "changed on disk"):
+            stale.propose(proposal("sample.inspector.v3"), "cap-003")
+
     def test_restart_replays_event_log(self):
         restored = CapabilityRegistry(self.path)
         self.assertEqual(restored.get(self.cid)["state"], "proposed")
