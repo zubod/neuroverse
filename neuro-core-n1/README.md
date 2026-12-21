@@ -185,7 +185,7 @@ If no model passes, deterministic CORE remains primary and N1 stays optional/exp
 - Pinned Cloud-OpsBench diagnostic-process evaluation candidate: research/cloud_opsbench_external_eval_manifest.json. It is an external diagnosis benchmark, not an eight-class N1 training corpus.
 - AgentProcessBench process-quality benchmark candidate: research/agent_process_bench_external_eval_manifest.json. Source benchmark licenses remain to be audited before reuse.
 - scripts/audit_reflex_alert_trace.py validates the ByteDance Reflex JSONL and reports privacy-safe aggregates plus leakage-safe job components; it is auxiliary telemetry research only.
-- scripts/audit_historical_runtime_reports.py sanitizes reportVersion 1/9 diagnostic exports into audit-only summaries; outputs remain pending_review and training-ineligible.
+- scripts/audit_historical_runtime_reports.py sanitizes reportVersion 1/9/10 diagnostic exports into audit-only summaries; outputs remain pending_review and training-ineligible.
 - scripts/signal_guard.py validates signal intensity and target indices after task-level authorization; research-only, not wired to the live browser runtime.
 - Russian auxiliary foundation: research/massive_ru_aux_manifest.json pins the human-judged MASSIVE ru-RU splits and MIT-licensed RuBERT-tiny2 encoder candidate; scripts/prepare_massive_ru_aux.py applies a strict quality filter. This remains separate from the primary eight-class N1 training gate.
 - The optional MASSIVE experiment uses requirements-massive-aux.txt and scripts/train_massive_ru_aux.py. It fine-tunes RuBERT-tiny2 only on the original 60 Russian intent labels; the official test split remains held out and the result is not an N1 eight-class checkpoint.
