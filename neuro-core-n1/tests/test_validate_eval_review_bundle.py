@@ -17,7 +17,7 @@ def make_row(index, task, group):
     source_hash = "a" * 64
     source_reference = f"NEURO CORE diagnostic reportVersion 10 sha256:{source_hash}"
     return {
-        "input": "Телеметрия NEURO CORE:\n" + json.dumps({"runtime": {"recoveryRequired": True}}),
+        "input": "Телеметрия NEURO CORE:\n" + json.dumps({"runtime": {"recoveryRequired": True}, "observed_cycle": index}),
         "must_task": task,
         "must_not": sorted(TASKS - {task}),
         "source_type": "observed_telemetry",
