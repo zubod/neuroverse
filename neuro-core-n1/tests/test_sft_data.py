@@ -63,6 +63,26 @@ class SFTDataTests(unittest.TestCase):
         self.assertEqual(rows[0]["task"], "record_baseline")
         self.assertEqual(rows[0]["source_group_id"], "group-1")
 
+    def test_duplicate_training_inputs_are_rejected(self):
+        first = make_row(source_group_id="group-1")
+        second = make_row(source_group_id="group-2")
+        with self.assertRaisesRegex(ValueError, "duplicate normalized training input"):
+            load_rows(self.write_rows([first, second]))
+
+    def test_duplicate_candidate_ids_are_rejected(self):
+        first = make_row(source_group_id="group-1", candidate_id="candidate-1")
+        second = make_row(source_group_id="group-2", candidate_id="candidate-1")
+        second["messages"][1]["content"] = "Другой независимый запрос для обучения."
+        with self.assertRaisesRegex(ValueError, "duplicate candidate_id"):
+            load_rows(self.write_rows([first, second]))
+
+    def test_duplicate_trace_within_source_group_is_rejected(self):
+        first = make_row(source_group_id="group-1", source_trace_id="trace-1")
+        second = make_row(source_group_id="group-1", source_trace_id="trace-1")
+        second["messages"][1]["content"] = "Другой запрос из того же источника."
+        with self.assertRaisesRegex(ValueError, "duplicate source trace"):
+            load_rows(self.write_rows([first, second]))
+
     def test_duplicate_jsonl_metadata_keys_are_rejected(self):
         tmp = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", delete=False)
         with tmp:
