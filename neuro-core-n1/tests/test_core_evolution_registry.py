@@ -54,6 +54,15 @@ def sandbox_evidence(**overrides):
     return evidence
 
 
+def approval_evidence():
+    return {
+        "approval_request_id": "approval-request-1",
+        "reviewer_id": "operator-1",
+        "reviewer_type": "human_operator",
+        "decision": "approve",
+    }
+
+
 def evaluation_evidence(**overrides):
     evidence = {
         "evaluation_id": "eval-1",
@@ -89,11 +98,12 @@ class RegistryTests(unittest.TestCase):
         r.transition(self.cid, "screened", screening_evidence())
         r.transition(self.cid, "sandboxed", sandbox_evidence())
         r.transition(self.cid, "evaluated", evaluation_evidence())
-        r.transition(self.cid, "approved", {"review": "pass"})
+        r.transition(self.cid, "approved", approval_evidence())
         r.transition(self.cid, "active", {"activation": "operator-approved"},
                      {"approved": True, "approver_id": "operator-1",
                       "approver_type": "human_operator", "receipt_id": "receipt-1",
-                      "capability_id": self.cid})
+                      "capability_id": self.cid,
+                      "approval_request_id": "approval-request-1"})
         self.assertEqual(r.get(self.cid)["state"], "active")
 
     def test_cannot_skip_lifecycle(self):
@@ -160,7 +170,8 @@ class RegistryTests(unittest.TestCase):
             self.registry.transition(self.cid, "active", {},
                                      {"approved": True, "approver_id": "agent",
                                       "approver_type": "model", "receipt_id": "r",
-                                      "capability_id": self.cid})
+                                      "capability_id": self.cid,
+                                      "approval_request_id": "approval-request-1"})
 
     def test_activation_receipt_rejects_unexpected_fields(self):
         self._to_approved()
@@ -170,6 +181,7 @@ class RegistryTests(unittest.TestCase):
             "approver_type": "human_operator",
             "receipt_id": "receipt-extra",
             "capability_id": self.cid,
+            "approval_request_id": "approval-request-1",
             "model_claim": "self-approved",
         }
         with self.assertRaisesRegex(RegistryError, "unexpected fields"):
@@ -188,7 +200,8 @@ class RegistryTests(unittest.TestCase):
         self.registry.transition(self.cid, "active", {},
                                  {"approved": True, "approver_id": "op",
                                   "approver_type": "human_operator", "receipt_id": "r",
-                                  "capability_id": self.cid})
+                                  "capability_id": self.cid,
+                                  "approval_request_id": "approval-request-1"})
         events = [json.loads(line) for line in self.path.read_text(encoding="utf-8").splitlines()]
         events[-1]["approval"]["capability_id"] = "different-capability"
         events[-1]["event_hash"] = CapabilityRegistry._event_hash(events[-1])
@@ -283,6 +296,7 @@ class RegistryTests(unittest.TestCase):
             "approver_type": "human_operator",
             "receipt_id": "single-use-receipt",
             "capability_id": self.cid,
+            "approval_request_id": "approval-request-1",
         }
         self.registry.transition(self.cid, "active", {}, receipt)
         self.registry.transition(self.cid, "suspended", {"reason": "test"})
@@ -310,7 +324,7 @@ class RegistryTests(unittest.TestCase):
         self.registry.transition(self.cid, "screened", screening_evidence())
         self.registry.transition(self.cid, "sandboxed", sandbox_evidence())
         self.registry.transition(self.cid, "evaluated", evaluation_evidence())
-        self.registry.transition(self.cid, "approved", {})
+        self.registry.transition(self.cid, "approved", approval_evidence())
 
 
 if __name__ == "__main__":
