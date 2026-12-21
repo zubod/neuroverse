@@ -211,6 +211,20 @@ class RegistryTests(unittest.TestCase):
         with self.assertRaises(RegistryError):
             self.registry.propose(proposal(), self.cid)
 
+    def test_event_log_duplicate_json_keys_are_rejected(self):
+        with self.path.open("a", encoding="utf-8") as stream:
+            stream.write('{"sequence":2,"sequence":2}\n')
+        with self.assertRaisesRegex(RegistryError, "duplicate JSON event key"):
+            CapabilityRegistry(self.path)
+
+    def test_non_finite_evidence_is_rejected_before_append(self):
+        evidence = screening_evidence()
+        evidence["unexpected"] = float("nan")
+        with self.assertRaisesRegex(RegistryError, "strict JSON"):
+            self.registry.transition(self.cid, "screened", evidence)
+        restored = CapabilityRegistry(self.path)
+        self.assertEqual(restored.get(self.cid)["state"], "proposed")
+
     def test_log_content_tampering_detected_even_when_sequence_is_unchanged(self):
         events = [json.loads(line) for line in self.path.read_text(encoding="utf-8").splitlines()]
         events[0]["proposal"]["purpose"] = "silently altered purpose"
