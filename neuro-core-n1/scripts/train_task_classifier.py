@@ -104,6 +104,9 @@ def encode_features(model, tokenizer, examples, device, max_length, batch_size):
             return_tensors="pt",
             padding=True,
             truncation=False,
+            # The rendered chat template already contains its control tokens.
+            # Adding tokenizer defaults here can duplicate BOS/EOS markers.
+            add_special_tokens=False,
         )
         validate_sequence_length(int(encoded["input_ids"].shape[1]), max_length)
         encoded = {key: value for key, value in encoded.items()}
