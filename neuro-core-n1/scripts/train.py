@@ -10,7 +10,7 @@ import random
 from pathlib import Path
 
 from sft_data import load_rows
-from sft_encoding import assistant_end_token_id, encode_example, model_context_limit, validate_model_tokenizer_compatibility
+from sft_encoding import assistant_end_token_id, encode_example, generation_stop_token_ids, model_context_limit, validate_model_tokenizer_compatibility
 from classifier_data import group_aware_split
 from validate_data import TASKS
 
@@ -69,6 +69,7 @@ def main():
             raise ValueError("Tokenizer must define pad_token, eos_token, or unk_token")
     tokenizer.padding_side = "right"
     end_token_id = assistant_end_token_id(tokenizer)
+    stop_token_ids = generation_stop_token_ids(tokenizer)
 
     if args.allow_legacy_seed_smoke:
         # Legacy smoke data is not eligible for quality claims; isolate each row
@@ -229,6 +230,7 @@ def main():
         "fp16": bool(torch.cuda.is_available()),
         "training_objective": "assistant_only_causal_lm",
         "assistant_end_token_id": end_token_id,
+        "generation_stop_token_ids": stop_token_ids,
         "assistant_end_token": tokenizer.convert_ids_to_tokens(end_token_id),
         "tokenizer_name_or_path": getattr(tokenizer, "name_or_path", None),
         "tokenizer_revision": args.revision,
