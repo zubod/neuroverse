@@ -65,6 +65,8 @@ def main():
     p.add_argument("--allow-unreviewed-smoke", action="store_true", help="Allow legacy or synthetic evaluation data for smoke tests only")
     p.add_argument("--allow-ai-reviewed", action="store_true", help="Evaluate on explicitly AI-authored and AI-audited holdout data; results are research-only and not human-reviewed quality claims")
     args = p.parse_args()
+    if args.allow_ai_reviewed and args.allow_unreviewed_smoke:
+        p.error("--allow-ai-reviewed and --allow-unreviewed-smoke are mutually exclusive provenance modes")
     if args.max_new_tokens < 1 or args.max_input_length < 8 or args.min_cases < 1 or args.min_per_class < 1:
         p.error("--max-new-tokens, --max-input-length, --min-cases, and --min-per-class must be positive")
 
