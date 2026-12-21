@@ -1,0 +1,84 @@
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPTS_DIR))
+
+from sft_data import SYSTEM_PROMPT, load_rows
+
+
+def make_row(**overrides):
+    row = {
+        "synthetic": False,
+        "review_status": "reviewed",
+        "review": {
+            "reviewer": "reviewer-1",
+            "reviewed_at": "2026-12-21T12:00:00Z",
+            "rationale": "Independently checked source and label.",
+            "source_reference": "source-record-1",
+            "source_type": "human_authored",
+        },
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": "Нужно зафиксировать исходную активность до эксперимента."},
+            {"role": "assistant", "content": json.dumps({
+                "version": "n1.v1",
+                "task": "record_baseline",
+                "reason": "Нет подтверждённого исходного замера.",
+                "hypothesis": "Наблюдение создаст точку сравнения.",
+                "expected": {"metric": "activity_mean", "direction": "observe", "target": None},
+                "verification": {"method": "before_after", "minimum_observations": 2},
+                "risk": "none",
+                "confidence": 0.9,
+            }, ensure_ascii=False)},
+        ],
+    }
+    row.update(overrides)
+    return row
+
+
+class SFTDataTests(unittest.TestCase):
+    def write_rows(self, rows):
+        tmp = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", delete=False)
+        with tmp:
+            for row in rows:
+                tmp.write(json.dumps(row, ensure_ascii=False) + "\n")
+        self.addCleanup(Path(tmp.name).unlink, missing_ok=True)
+        return tmp.name
+
+    def test_audited_human_reviewed_row_is_accepted(self):
+        rows = load_rows(self.write_rows([make_row()]))
+        self.assertEqual(len(rows), 1)
+
+    def test_legacy_seed_requires_explicit_smoke_opt_in(self):
+        legacy = make_row()
+        for key in ("synthetic", "review_status", "review"):
+            legacy.pop(key)
+        path = self.write_rows([legacy])
+        with self.assertRaisesRegex(ValueError, "lacks human review provenance"):
+            load_rows(path)
+        self.assertEqual(len(load_rows(path, allow_legacy=True)), 1)
+
+    def test_synthetic_rows_are_rejected_even_with_legacy_opt_in(self):
+        synthetic = make_row(synthetic=True, review_status="pending_review")
+        with self.assertRaisesRegex(ValueError, "synthetic or pending-review"):
+            load_rows(self.write_rows([synthetic]), allow_legacy=True)
+
+    def test_invalid_assistant_json_is_rejected(self):
+        row = make_row()
+        row["messages"][2]["content"] = "not json"
+        with self.assertRaisesRegex(ValueError, "invalid assistant target"):
+            load_rows(self.write_rows([row]))
+
+    def test_unexpected_system_prompt_is_rejected(self):
+        row = make_row()
+        row["messages"][0]["content"] = "other prompt"
+        with self.assertRaisesRegex(ValueError, "unexpected system prompt"):
+            load_rows(self.write_rows([row]))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
