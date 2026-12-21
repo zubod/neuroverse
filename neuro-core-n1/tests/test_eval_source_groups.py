@@ -61,7 +61,7 @@ class EvalSourceGroupTests(unittest.TestCase):
 
     def test_source_type_must_match_review_receipt(self):
         row = reviewed_eval_row()
-        row["source_type"] = "human_authored"
+        row["source_type"] = "observed_telemetry"
         with self.assertRaisesRegex(ValueError, "source_type must match"):
             load_eval_rows(self.write_rows([row]))
 
