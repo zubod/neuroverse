@@ -118,7 +118,7 @@ def group_aware_split(examples, labels, validation_fraction=0.2, seed=17,
             raise ValueError(f"example {index} requires a non-empty source_group_id")
         groups[group_id].append(index)
     if len(groups) < 2:
-        raise ValueError("group-held-out validation requires at least two independent source groups")
+        raise ValueError("group-held-out validation requires at least two distinct source groups")
 
     group_labels = {
         group_id: {examples[index]["task"] for index in indices}
@@ -132,7 +132,7 @@ def group_aware_split(examples, labels, validation_fraction=0.2, seed=17,
     if insufficient:
         detail = ", ".join(f"{label}={count} groups" for label, count in insufficient.items())
         raise ValueError(
-            "each task must appear in at least two independent source groups "
+            "each task must appear in at least two distinct source groups "
             f"for held-out validation: {detail}"
         )
 
