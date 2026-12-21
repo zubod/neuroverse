@@ -861,7 +861,7 @@ async function downloadFullCoreDiagnostics(){
  const button=$('#agentDownloadFullDiagnostics'),status=$('#agentDiagnosticsStatus');if(button)button.disabled=true;
  try{
   const report=collectCoreDiagnostics();report.gpu.adapterProbe='Новый GPU-запрос не выполнялся при сборе отчёта.';
-  const raw='NEURO CORE FULL DIAGNOSTIC REPORT\\n'+JSON.stringify(report,null,2);
+  const raw='NEURO CORE FULL DIAGNOSTIC REPORT\n'+JSON.stringify(report,null,2);
   const blob=new Blob([raw],{type:'application/json;charset=utf-8'}),url=URL.createObjectURL(blob),anchor=document.createElement('a');
   anchor.href=url;anchor.download='neuro-core-diagnostics-v'+report.reportVersion+'-'+Date.now()+'.json';
   document.body.appendChild(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
