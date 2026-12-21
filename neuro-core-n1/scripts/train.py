@@ -10,7 +10,7 @@ import random
 from pathlib import Path
 
 from sft_data import load_rows
-from sft_encoding import assistant_end_token_id, encode_example
+from sft_encoding import assistant_end_token_id, encode_example, validate_model_tokenizer_compatibility
 from classifier_data import group_aware_split
 from validate_data import TASKS
 
@@ -137,6 +137,7 @@ def main():
     )
     # Validate and tokenize every row before allocating the base model weights.
     model = AutoModelForCausalLM.from_pretrained(args.model_id, revision=args.revision)
+    validate_model_tokenizer_compatibility(tokenizer, model)
     training_args = TrainingArguments(
         output_dir=args.output_dir,
         num_train_epochs=args.epochs,
