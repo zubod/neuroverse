@@ -289,6 +289,19 @@ class RegistryTests(unittest.TestCase):
         with self.assertRaisesRegex(RegistryError, "non-integer"):
             CapabilityRegistry(self.path)
 
+    def test_activation_receipt_must_match_approved_request(self):
+        self._to_approved()
+        receipt = {
+            "approved": True,
+            "approver_id": "operator",
+            "approver_type": "human_operator",
+            "receipt_id": "receipt-wrong-request",
+            "capability_id": self.cid,
+            "approval_request_id": "different-request",
+        }
+        with self.assertRaisesRegex(RegistryError, "does not match approved request"):
+            self.registry.transition(self.cid, "active", {}, receipt)
+
     def test_activation_receipt_is_single_use(self):
         self._to_approved()
         receipt = {
