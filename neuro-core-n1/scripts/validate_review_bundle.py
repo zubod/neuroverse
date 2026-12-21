@@ -223,7 +223,7 @@ def validate_review_bundle(path: Path):
     gate = (
         len(rows) >= 40
         and all(counts.get(task, 0) >= 3 for task in TASKS)
-        and all(len(groups_by_task[task]) >= 2 for task in TASKS)
+        and all(len(groups_by_task[task]) >= 3 for task in TASKS)
     )
     if review_meta.get("initial_training_gate_passed") is not gate:
         raise ValueError("manifest initial training gate flag does not match verified data")
