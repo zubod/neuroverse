@@ -10,6 +10,7 @@ import random
 from pathlib import Path
 
 from sft_data import load_rows
+from sft_encoding import assistant_end_token_id, encode_example
 from classifier_data import validate_class_coverage
 from validate_data import TASKS
 
@@ -22,56 +23,6 @@ from transformers import (
     TrainingArguments,
     default_data_collator,
 )
-
-
-def assistant_end_token_id(tokenizer):
-    vocab = tokenizer.get_vocab()
-    if "<|end|>" in vocab:
-        return vocab["<|end|>"]
-    if tokenizer.eos_token_id is None:
-        raise ValueError("Tokenizer has neither <|end|> nor eos_token_id")
-    return tokenizer.eos_token_id
-
-
-def encode_example(tokenizer, messages, max_length, end_token_id):
-    prompt_messages = messages[:-1]
-    answer = messages[-1]["content"]
-
-    if getattr(tokenizer, "chat_template", None):
-        prompt_ids = tokenizer.apply_chat_template(
-            prompt_messages, tokenize=True, add_generation_prompt=True
-        )
-    else:
-        prompt = "\n".join(
-            f"<|{m['role']}|>\n{m['content']}" for m in prompt_messages
-        ) + "\n<|assistant|>\n"
-        prompt_ids = tokenizer(prompt, add_special_tokens=False)["input_ids"]
-
-    answer_ids = tokenizer(answer, add_special_tokens=False)["input_ids"]
-    # Use the chat-template assistant terminator when the tokenizer defines it.
-    # Some models (including Mossez) use <|end|>, not the generic EOS token.
-    answer_ids = answer_ids + [end_token_id]
-
-    # Keep the end of the prompt and the complete answer whenever possible.
-    if not answer_ids:
-        raise ValueError("assistant target tokenized to an empty sequence")
-    if len(answer_ids) >= max_length:
-        raise ValueError("assistant target exceeds max_length; increase --max-length")
-    prompt_ids = prompt_ids[-(max_length - len(answer_ids)):]
-
-    input_ids = prompt_ids + answer_ids
-    labels = ([-100] * len(prompt_ids)) + answer_ids[:]
-    attention_mask = [1] * len(input_ids)
-    pad_id = tokenizer.pad_token_id
-    pad_count = max_length - len(input_ids)
-    input_ids += [pad_id] * pad_count
-    labels += [-100] * pad_count
-    attention_mask += [0] * pad_count
-    return {
-        "input_ids": input_ids,
-        "attention_mask": attention_mask,
-        "labels": labels,
-    }
 
 
 def main():
@@ -120,7 +71,6 @@ def main():
     tokenizer.padding_side = "right"
     end_token_id = assistant_end_token_id(tokenizer)
 
-    model = AutoModelForCausalLM.from_pretrained(args.model_id, revision=args.revision)
     dataset = Dataset.from_list(rows)
 
     def tokenize_batch(batch):
@@ -139,6 +89,8 @@ def main():
         remove_columns=dataset.column_names,
         desc="Tokenizing assistant-only targets",
     )
+    # Validate and tokenize every row before allocating the base model weights.
+    model = AutoModelForCausalLM.from_pretrained(args.model_id, revision=args.revision)
     training_args = TrainingArguments(
         output_dir=args.output_dir,
         num_train_epochs=args.epochs,
@@ -199,6 +151,11 @@ def main():
         "training_objective": "assistant_only_causal_lm",
         "assistant_end_token_id": end_token_id,
         "assistant_end_token": tokenizer.convert_ids_to_tokens(end_token_id),
+        "tokenizer_name_or_path": getattr(tokenizer, "name_or_path", None),
+        "tokenizer_revision": args.revision,
+        "tokenizer_padding_side": tokenizer.padding_side,
+        "tokenizer_pad_token_id": tokenizer.pad_token_id,
+        "world_size": getattr(training_args, "world_size", 1),
         "environment": {
             "python": platform.python_version(),
             "torch": torch.__version__,
