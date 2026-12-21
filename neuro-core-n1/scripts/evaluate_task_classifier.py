@@ -12,7 +12,7 @@ from transformers import AutoModel, AutoTokenizer
 from train_task_classifier import LABELS, SYSTEM_PROMPT, encode_features, load_examples
 from classifier_metrics import classification_metrics
 from classifier_data import validate_class_coverage
-from classifier_eval_data import validate_train_eval_separation
+from classifier_eval_data import validate_source_group_separation, validate_train_eval_separation
 from sft_eval_data import load_eval_rows, quality_claim_eligible
 
 
@@ -28,11 +28,12 @@ def main():
     parser.add_argument("--max-length", type=int, default=1024)
     parser.add_argument("--min-cases", type=int, default=200)
     parser.add_argument("--min-per-class", type=int, default=10)
+    parser.add_argument("--min-eval-source-groups", type=int, default=10)
     parser.add_argument("--allow-unreviewed-smoke", action="store_true", help="Allow legacy or synthetic evaluation data for smoke tests only")
     parser.add_argument("--allow-legacy-seed-smoke", action="store_true", help="Allow historical provenance-free training seed only for smoke tests")
     args = parser.parse_args()
     if (args.batch_size < 1 or args.max_length < 8 or args.min_cases < 1
-            or args.min_per_class < 1):
+            or args.min_per_class < 1 or args.min_eval_source_groups < 1):
         parser.error("batch-size, max-length, min-cases, and min-per-class must be positive")
 
     rows, evaluation_reviewed = load_eval_rows(
@@ -124,7 +125,24 @@ def main():
         [item["predicted"] for item in results],
         LABELS,
     )
-    training_reviewed = training_metadata.get("training_reviewed") is True and training_metadata.get("legacy_seed_smoke_opt_in") is False
+    training_reviewed = (
+        training_metadata.get("training_reviewed") is True
+        and training_metadata.get("legacy_seed_smoke_opt_in") is False
+        and training_metadata.get("source_group_holdout_verified") is True
+    )
+    group_separation = validate_source_group_separation(
+        training_examples,
+        rows,
+        require=bool(evaluation_reviewed and training_reviewed),
+    )
+    group_holdout_verified = (
+        group_separation["verified"]
+        and group_separation["evaluation_source_group_count"] >= args.min_eval_source_groups
+    )
+    base_quality_claim_eligible = quality_claim_eligible(
+        evaluation_reviewed, len(results), eval_class_counts, evaluated_revision,
+        training_reviewed=training_reviewed, training_model_revision=trained_revision
+    )
     summary = {
         "model_id": args.model_id,
         "requested_model_revision": args.revision,
@@ -132,7 +150,12 @@ def main():
         "training_model_revision": trained_revision,
         "evaluation_dataset_sha256": hashlib.sha256(Path(args.eval).read_bytes()).hexdigest(),
         "evaluation_reviewed": evaluation_reviewed,
-        "quality_claim_eligible": quality_claim_eligible(evaluation_reviewed, len(results), eval_class_counts, evaluated_revision, training_reviewed=training_reviewed, training_model_revision=trained_revision),
+        "quality_claim_eligible": bool(base_quality_claim_eligible and group_holdout_verified),
+        "base_quality_claim_eligible_before_group_gate": base_quality_claim_eligible,
+        "source_group_separation_verified": group_holdout_verified,
+        "train_source_group_count": group_separation["train_source_group_count"],
+        "eval_source_group_count": group_separation["evaluation_source_group_count"],
+        "min_eval_source_groups": args.min_eval_source_groups,
         "training_reviewed": training_reviewed,
         "legacy_seed_smoke_opt_in": args.allow_legacy_seed_smoke,
         "cases": len(results),
@@ -146,7 +169,7 @@ def main():
         "warning": (
             "Softmax scores are uncalibrated ranking scores, not probabilities. "
             "Macro metrics include all configured labels, including labels with zero support. "
-            "Release claims require at least 200 independently reviewed held-out cases."
+            "Release claims require at least 200 independently reviewed held-out cases from at least 10 disjoint source reports."
         ),
     }
     output = Path(args.output)
