@@ -73,7 +73,7 @@ def make_bundle(path, rows=None):
     report_hash = "a" * 64
     counts = {task: sum(row["task"] == task for row in rows) for task in TASKS}
     groups = {task: len({row["source_group_id"] for row in rows if row["task"] == task}) for task in TASKS}
-    gate = len(rows) >= 40 and all(counts[t] >= 3 and groups[t] >= 2 for t in TASKS)
+    gate = len(rows) >= 40 and all(counts[t] >= 3 and groups[t] >= 3 for t in TASKS)
     manifest = {
         "schema": "neuro.core.n1_human_review_bundle.v1",
         "source_reports": [
@@ -141,7 +141,7 @@ class ReviewBundleValidationTests(unittest.TestCase):
             report = validate_review_bundle(path)
             self.assertTrue(report["eligible_for_initial_research_training"])
             self.assertEqual(report["reviewed_examples"], 40)
-            self.assertTrue(all(value >= 2 for value in report["source_groups_per_task"].values()))
+            self.assertTrue(all(value >= 3 for value in report["source_groups_per_task"].values()))
 
     def test_manifest_excluded_and_skipped_counts_are_checked(self):
         with tempfile.TemporaryDirectory() as tmp:
