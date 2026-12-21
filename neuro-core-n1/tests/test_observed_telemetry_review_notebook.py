@@ -26,6 +26,9 @@ class ObservedTelemetryReviewNotebookTests(unittest.TestCase):
         cls.export_cell = next(
             source for source in cls.code_cells if "reviewed_rows = review_ui.reviewed" in source
         )
+        cls.setup_cell = next(
+            source for source in cls.code_cells if "source_reports = {}" in source
+        )
 
     def test_notebook_is_valid_and_review_ui_cell_parses(self):
         self.assertEqual(self.notebook.get("nbformat"), 4)
@@ -72,7 +75,8 @@ class ObservedTelemetryReviewNotebookTests(unittest.TestCase):
         ast.parse(self.export_cell)
         for field in (
             "'schema': 'neuro.core.n1_human_review_bundle.v1'",
-            "'sha256': extraction_summary['source_report_sha256']",
+            "'source_reports': [",
+            "for summary in extraction_summary['source_reports']",
             "'sha256': hashlib.sha256(train_bytes).hexdigest()",
             "'reviewer_aliases':",
             "'initial_training_gate_passed':",
@@ -80,6 +84,11 @@ class ObservedTelemetryReviewNotebookTests(unittest.TestCase):
             "review_manifest.json",
         ):
             self.assertIn(field, self.export_cell)
+
+    def test_multiple_source_reports_are_imported_without_silent_drops(self):
+        self.assertIn("for uploaded_name, content in uploaded.items()", self.setup_cell)
+        self.assertIn("Duplicate candidate across uploaded reports", self.setup_cell)
+        self.assertIn("source_reports[summary['source_report_sha256']]", self.setup_cell)
 
     def test_approved_row_has_source_bound_human_audit(self):
         for field in (
