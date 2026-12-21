@@ -43,7 +43,7 @@ class GroupAwareClassifierSplitTests(unittest.TestCase):
             {"task": task, "source_group_id": "one-report"}
             for task in ("task_a", "task_b") for _ in range(4)
         ]
-        with self.assertRaisesRegex(ValueError, "at least two independent source groups"):
+        with self.assertRaisesRegex(ValueError, "at least two distinct source groups"):
             group_aware_split(rows, ["task_a", "task_b"])
 
     def test_each_class_must_appear_in_two_groups(self):
