@@ -10,7 +10,7 @@ import random
 from pathlib import Path
 
 from sft_data import load_rows
-from sft_encoding import assistant_end_token_id, encode_example, validate_model_tokenizer_compatibility
+from sft_encoding import assistant_end_token_id, encode_example, model_context_limit, validate_model_tokenizer_compatibility
 from classifier_data import group_aware_split
 from validate_data import TASKS
 
@@ -139,6 +139,14 @@ def main():
     # Validate and tokenize every row before allocating the base model weights.
     model = AutoModelForCausalLM.from_pretrained(args.model_id, revision=args.revision)
     tokenizer_model_compatibility = validate_model_tokenizer_compatibility(tokenizer, model)
+    resolved_context_limit = model_context_limit(model)
+    if resolved_context_limit is None:
+        raise ValueError("model text context limit is unavailable; refusing to train without a verified limit")
+    if args.max_length > resolved_context_limit:
+        raise ValueError(
+            f"--max-length {args.max_length} exceeds model text context limit "
+            f"{resolved_context_limit}; choose a smaller value explicitly"
+        )
     training_args = TrainingArguments(
         output_dir=args.output_dir,
         num_train_epochs=args.epochs,
@@ -205,6 +213,7 @@ def main():
         "best_validation_loss": trainer.state.best_metric,
         "best_model_checkpoint": trainer.state.best_model_checkpoint,
         "max_length": args.max_length,
+        "model_context_limit": resolved_context_limit,
         "epochs": args.epochs,
         "per_device_train_batch_size": args.batch_size,
         "gradient_accumulation_steps": args.grad_accumulation,
