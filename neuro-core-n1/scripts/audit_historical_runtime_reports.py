@@ -15,7 +15,7 @@ from pathlib import Path
 
 
 SCHEMA = "neuro.core.historical_runtime_audit.v1"
-SUPPORTED_REPORT_VERSIONS = {1, 9}
+SUPPORTED_REPORT_VERSIONS = {1, 9, 10}
 
 
 def _unique_object(pairs):
@@ -82,8 +82,11 @@ def parse_report(path):
     signals = memory.get("signalHistory", [])
     logs = memory.get("recentLog", [])
     tasks = memory.get("tasks", [])
+    traces = memory.get("n1DecisionTrace", [])
     if not isinstance(signals, list) or not isinstance(logs, list) or not isinstance(tasks, list):
         raise ValueError(f"{path}: signalHistory, recentLog, and tasks must be arrays")
+    if not isinstance(traces, list):
+        raise ValueError(f"{path}: n1DecisionTrace must be an array")
 
     intensities = []
     deltas = []
@@ -148,6 +151,16 @@ def parse_report(path):
     if active_nodes is not None and (type(active_nodes) is not int or active_nodes < 0):
         raise ValueError(f"{path}: network.activeNodes must be a non-negative integer")
 
+    trace_pending = sum(
+        1 for trace in traces
+        if isinstance(trace, dict)
+        and trace.get("review_status") == "pending_review"
+        and trace.get("synthetic") is False
+    )
+    trace_completed = sum(
+        1 for trace in traces
+        if isinstance(trace, dict) and isinstance(trace.get("finishedAt"), str)
+    )
     mean_delta = sum(deltas) / len(deltas) if deltas else None
     record = {
         "schema": SCHEMA,
@@ -158,6 +171,9 @@ def parse_report(path):
         "cycles": cycles,
         "signal_count": len(signals),
         "signal_model_accepted_count": accepted,
+        "n1_trace_count": len(traces),
+        "n1_trace_pending_review_count": trace_pending,
+        "n1_trace_completed_count": trace_completed,
         "signal_intensity_min": min(intensities) if intensities else None,
         "signal_intensity_max": max(intensities) if intensities else None,
         "mean_signal_activity_delta": mean_delta,
