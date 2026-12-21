@@ -173,6 +173,7 @@ If no model passes, deterministic CORE remains primary and N1 stays optional/exp
 ## Recent training-pipeline safeguards
 
 - Both SFT and frozen-backbone classifier tokenization reject overlong prompts instead of silently truncating system instructions or user telemetry.
+- The frozen-backbone classifier renders the chat template to text and tokenizes it with `add_special_tokens=False`, avoiding a second insertion of BOS/EOS markers; `tests/test_classifier_prompt_encoding.py` guards this contract.
 - SFT tokenization is completed and validated before allocating the base-model weights, so an overlong dataset fails before the larger model download/load step.
 - Classifier checkpoints record the requested and resolved backbone revision; evaluation checks that the loaded backbone matches the training revision when that metadata is available.
 - `run_candidate_baselines.sh` explicitly opts into synthetic evaluation smoke mode and asserts that results are not quality-claim eligible.
