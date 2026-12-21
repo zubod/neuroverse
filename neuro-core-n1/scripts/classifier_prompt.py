@@ -1,4 +1,4 @@
-"""Canonical N1 classifier system prompt. Keep this shared by training and review tools."""
+"""Canonical N1 system prompt shared by classifier and causal-LM training/evaluation."""
 
 SYSTEM_PROMPT = (
     "Ты NEURO CORE N1. Анализируй только переданную телеметрию. "
