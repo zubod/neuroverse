@@ -262,9 +262,10 @@ def extract_candidates(path):
     traces = memory["n1DecisionTrace"]
     if not traces:
         raise ValueError("report contains no N1 decision traces")
-    source_group = hashlib.sha256(raw_bytes).hexdigest()
+    source_report_id = hashlib.sha256(raw_bytes).hexdigest()
     rows = []
     seen = set()
+    source_groups = set()
     incomplete_trace_count = 0
     for raw_trace in traces:
         if not isinstance(raw_trace, dict) or not raw_trace.get("finishedAt"):
@@ -283,12 +284,12 @@ def extract_candidates(path):
             "schema": "neuro.core.n1_pending_candidate.v1",
             "candidate_id": candidate_id,
             "source_type": "observed_telemetry",
-            "source_reference": f"NEURO CORE diagnostic reportVersion 10 sha256:{source_group}",
+            "source_reference": f"NEURO CORE diagnostic reportVersion 10 sha256:{source_report_id}",
             "source_group_id": source_group_id,
             "source_report_id": source_report_id,
             "source_report_version": 10,
             "source_report_generated_at": generated_at,
-            "source_trace_id": hashlib.sha256(trace["operation_id"].encode("utf-8")).hexdigest(),
+            "source_trace_id": trace["operation_id"],
             "cycle": trace["cycle"],
             "started_at": trace["started_at"],
             "finished_at": trace["finished_at"],
@@ -306,16 +307,19 @@ def extract_candidates(path):
             "limitations": [
                 "N1 task label has not been assigned by a human",
                 "observed model acceptance is not independent proof of safety or success",
-                "all traces from one report belong to one correlated project/device source",
+                "session groups are not independent devices or independent human reviewers",
             ],
         })
 
+    if not rows:
+        raise ValueError("report contains no completed N1 decision traces")
     outcomes = Counter(row["observed_result"]["outcome"] for row in rows)
     summary = {
         "source_report_version": 10,
         "source_report_generated_at": generated_at,
-        "source_group_id": source_group,
-        "source_report_sha256": source_group,
+        "source_report_id": source_report_id,
+        "source_report_sha256": source_report_id,
+        "source_group_count": len(source_groups),
         "candidate_count": len(rows),
         "incomplete_trace_count": incomplete_trace_count,
         "review_status": "pending_review",
