@@ -133,6 +133,7 @@ def main():
         "training_dataset_path": str(Path(args.train)),
         "training_dataset_sha256": hashlib.sha256(Path(args.train).read_bytes()).hexdigest(),
         "legacy_seed_smoke_opt_in": args.allow_legacy_seed_smoke,
+        "training_reviewed": not args.allow_legacy_seed_smoke,
         "training_examples": len(rows),
         "minimum_training_examples": args.min_examples,
         "class_counts": class_counts,
