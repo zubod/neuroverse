@@ -137,7 +137,7 @@ def main():
     )
     # Validate and tokenize every row before allocating the base model weights.
     model = AutoModelForCausalLM.from_pretrained(args.model_id, revision=args.revision)
-    validate_model_tokenizer_compatibility(tokenizer, model)
+    tokenizer_model_compatibility = validate_model_tokenizer_compatibility(tokenizer, model)
     training_args = TrainingArguments(
         output_dir=args.output_dir,
         num_train_epochs=args.epochs,
@@ -220,6 +220,10 @@ def main():
         "tokenizer_revision": args.revision,
         "tokenizer_padding_side": tokenizer.padding_side,
         "tokenizer_pad_token_id": tokenizer.pad_token_id,
+        "tokenizer_vocab_size": len(tokenizer),
+        "tokenizer_max_token_id": max(tokenizer.get_vocab().values()),
+        "model_tokenizer_compatibility": tokenizer_model_compatibility,
+        "model_config_vocab_size": getattr(model.config, "vocab_size", None),
         "world_size": getattr(training_args, "world_size", 1),
         "environment": {
             "python": platform.python_version(),
