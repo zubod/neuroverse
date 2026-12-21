@@ -67,14 +67,27 @@ def main():
     tokenizer.padding_side = "right"
     end_token_id = assistant_end_token_id(tokenizer)
 
-    train_indices, validation_indices = group_aware_split(
-        rows,
-        sorted(TASKS),
-        validation_fraction=0.2,
-        seed=args.seed,
-        min_train_per_class=2,
-        min_validation_per_class=1,
-    )
+    if args.allow_legacy_seed_smoke:
+        # Legacy smoke data is not eligible for quality claims; isolate each row
+        # and use a deterministic row split because it has no trustworthy groups.
+        indices = list(range(len(rows)))
+        random.Random(args.seed).shuffle(indices)
+        validation_size = max(1, round(len(indices) * 0.2))
+        validation_indices = indices[:validation_size]
+        train_indices = indices[validation_size:]
+        if not train_indices:
+            raise SystemExit("Legacy smoke split requires at least two rows.")
+        split_method = "deterministic_row_split_legacy_smoke_only"
+    else:
+        train_indices, validation_indices = group_aware_split(
+            rows,
+            sorted(TASKS),
+            validation_fraction=0.2,
+            seed=args.seed,
+            min_train_per_class=2,
+            min_validation_per_class=1,
+        )
+        split_method = "source_group_held_out"
     train_rows = [rows[index] for index in train_indices]
     validation_rows = [rows[index] for index in validation_indices]
     train_class_counts = dict(Counter(row["task"] for row in train_rows))
@@ -166,6 +179,7 @@ def main():
         "minimum_training_examples": args.min_examples,
         "training_class_counts": train_class_counts,
         "validation_class_counts": validation_class_counts,
+        "split_method": split_method,
         "training_source_group_count": len(train_source_groups),
         "validation_source_group_count": len(validation_source_groups),
         "source_group_overlap": source_group_overlap,
