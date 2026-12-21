@@ -10,18 +10,35 @@ def assistant_end_token_id(tokenizer):
     return tokenizer.eos_token_id
 
 
+def _embedding_vocab_size(module):
+    """Read vocabulary dimension from Embedding or Linear-like modules."""
+    if module is None:
+        return None
+    for attribute in ("num_embeddings", "out_features"):
+        value = getattr(module, attribute, None)
+        if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+            return value
+    weight = getattr(module, "weight", None)
+    shape = getattr(weight, "shape", None)
+    if shape is not None and len(shape) >= 1:
+        value = shape[0]
+        if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+            return value
+    return None
+
+
 def validate_model_tokenizer_compatibility(tokenizer, model):
-    """Fail before training/generation if tokenizer IDs exceed model embeddings."""
+    """Fail before training/generation if tokenizer IDs exceed input or output vocab."""
     get_embeddings = getattr(model, "get_input_embeddings", None)
-    embeddings = get_embeddings() if callable(get_embeddings) else None
-    embedding_count = getattr(embeddings, "num_embeddings", None)
-    if embedding_count is None:
-        weight = getattr(embeddings, "weight", None)
-        shape = getattr(weight, "shape", None)
-        if shape is not None and len(shape) >= 1:
-            embedding_count = shape[0]
-    if not isinstance(embedding_count, int) or isinstance(embedding_count, bool) or embedding_count < 1:
+    input_count = _embedding_vocab_size(get_embeddings() if callable(get_embeddings) else None)
+    if input_count is None:
         raise ValueError("model input embedding size is unavailable; cannot validate tokenizer IDs")
+    get_output_embeddings = getattr(model, "get_output_embeddings", None)
+    output_count = _embedding_vocab_size(
+        get_output_embeddings() if callable(get_output_embeddings) else None
+    )
+    if output_count is None:
+        raise ValueError("model output embedding size is unavailable; cannot validate tokenizer IDs")
 
     vocab = tokenizer.get_vocab()
     token_ids = list(vocab.values()) if isinstance(vocab, dict) else []
@@ -31,21 +48,26 @@ def validate_model_tokenizer_compatibility(tokenizer, model):
     ):
         raise ValueError("tokenizer vocabulary must expose non-negative integer token IDs")
     maximum_token_id = max(token_ids)
-    if maximum_token_id >= embedding_count:
+    if maximum_token_id >= input_count:
         raise ValueError(
             f"tokenizer token ID {maximum_token_id} exceeds model input embedding range "
-            f"0..{embedding_count - 1}; resize embeddings deliberately or use a compatible base model"
+            f"0..{input_count - 1}; resize embeddings deliberately or use a compatible base model"
+        )
+    if maximum_token_id >= output_count:
+        raise ValueError(
+            f"tokenizer token ID {maximum_token_id} exceeds model output vocabulary range "
+            f"0..{output_count - 1}; resize the language-model head deliberately or use a compatible base model"
         )
 
     for name, token_id in (
         ("pad_token_id", getattr(tokenizer, "pad_token_id", None)),
         ("assistant_end_token_id", assistant_end_token_id(tokenizer)),
     ):
-        if isinstance(token_id, bool) or not isinstance(token_id, int) or not 0 <= token_id < embedding_count:
+        if isinstance(token_id, bool) or not isinstance(token_id, int) or not 0 <= token_id < input_count or token_id >= output_count:
             raise ValueError(f"{name} is outside model input embedding range")
     if hasattr(model, "config"):
         model.config.pad_token_id = tokenizer.pad_token_id
-    return embedding_count
+    return {"input_embeddings": input_count, "output_vocabulary": output_count}
 
 
 def render_prompt(tokenizer, prompt_messages):
