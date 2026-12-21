@@ -1,5 +1,5 @@
 # Isolated auxiliary Russian NLU experiment; not the primary N1 training environment.
-torch>=2.3
+# Colab already provides a CUDA-matched PyTorch build; do not upgrade it here.
 transformers>=4.44,<5
 datasets>=2.20,<4
 huggingface_hub>=0.24
