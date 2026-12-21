@@ -1,9 +1,14 @@
 import ast
+import sys
 import unittest
 from pathlib import Path
 
 
 TRAIN_SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "train.py"
+SCRIPTS_DIR = TRAIN_SCRIPT.parent
+sys.path.insert(0, str(SCRIPTS_DIR))
+from classifier_data import group_aware_split
+from validate_data import TASKS
 
 
 class SFTTrainingConfigurationTests(unittest.TestCase):
@@ -45,6 +50,33 @@ class SFTTrainingConfigurationTests(unittest.TestCase):
         self.assertIs(ast.literal_eval(keywords["load_best_model_at_end"]), True)
         self.assertEqual(ast.literal_eval(keywords["metric_for_best_model"]), "eval_loss")
         self.assertIs(ast.literal_eval(keywords["greater_is_better"]), False)
+
+    def test_group_split_leaves_two_train_groups_and_one_validation_group_per_task(self):
+        rows = []
+        for task in sorted(TASKS):
+            for group_index in range(3):
+                for example_index in range(2):
+                    rows.append({
+                        "task": task,
+                        "source_group_id": f"{task}-source-{group_index}",
+                    })
+        train_indices, validation_indices = group_aware_split(
+            rows, sorted(TASKS), seed=17,
+            min_train_per_class=2, min_validation_per_class=1,
+        )
+        train = [rows[index] for index in train_indices]
+        validation = [rows[index] for index in validation_indices]
+        self.assertFalse(
+            {row["source_group_id"] for row in train}
+            & {row["source_group_id"] for row in validation}
+        )
+        for task in TASKS:
+            self.assertGreaterEqual(
+                len({row["source_group_id"] for row in train if row["task"] == task}), 2
+            )
+            self.assertGreaterEqual(
+                len({row["source_group_id"] for row in validation if row["task"] == task}), 1
+            )
 
     def test_legacy_smoke_split_is_explicitly_separate(self):
         source = TRAIN_SCRIPT.read_text(encoding="utf-8")
