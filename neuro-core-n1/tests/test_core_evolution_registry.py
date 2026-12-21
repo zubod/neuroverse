@@ -162,6 +162,19 @@ class RegistryTests(unittest.TestCase):
                                       "approver_type": "model", "receipt_id": "r",
                                       "capability_id": self.cid})
 
+    def test_activation_receipt_rejects_unexpected_fields(self):
+        self._to_approved()
+        receipt = {
+            "approved": True,
+            "approver_id": "operator",
+            "approver_type": "human_operator",
+            "receipt_id": "receipt-extra",
+            "capability_id": self.cid,
+            "model_claim": "self-approved",
+        }
+        with self.assertRaisesRegex(RegistryError, "unexpected fields"):
+            self.registry.transition(self.cid, "active", {}, receipt)
+
     def test_approval_must_bind_to_same_capability(self):
         self._to_approved()
         with self.assertRaises(RegistryError):
