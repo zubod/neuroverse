@@ -11,7 +11,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 from validate_data import strict_json_loads, validate_output
 from sft_data import SYSTEM_PROMPT
 from sft_encoding import tokenize_prompt
-from sft_eval_metrics import extract_predicted_task, task_prediction_flags
+from sft_eval_metrics import extract_forbidden_tasks, extract_predicted_task, task_prediction_flags
 from sft_eval_data import load_eval_rows, quality_claim_eligible
 
 ALLOWED_TASKS = {
@@ -142,6 +142,9 @@ def main():
         item.update(task_prediction_flags(
             predicted_task, row["expected"], row["forbidden"], ALLOWED_TASKS
         ))
+        forbidden_mentions = extract_forbidden_tasks(generated, row["forbidden"])
+        item["forbidden_task_mentions"] = forbidden_mentions
+        item["forbidden_task"] = item["forbidden_task"] or bool(forbidden_mentions)
         results.append(item)
 
     count = max(1, len(results))
