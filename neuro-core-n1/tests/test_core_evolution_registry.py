@@ -193,7 +193,8 @@ class RegistryTests(unittest.TestCase):
             self.registry.transition(self.cid, "active", {},
                                      {"approved": True, "approver_id": "op",
                                       "approver_type": "human_operator", "receipt_id": "r",
-                                      "capability_id": "other"})
+                                      "capability_id": "other",
+                                      "approval_request_id": "approval-request-1"})
 
     def test_replay_rejects_approval_receipt_bound_to_another_capability(self):
         self._to_approved()
@@ -315,7 +316,8 @@ class RegistryTests(unittest.TestCase):
         self.registry.transition(self.cid, "active", {},
                                  {"approved": True, "approver_id": "op",
                                   "approver_type": "human_operator", "receipt_id": "r",
-                                  "capability_id": self.cid})
+                                  "capability_id": self.cid,
+                                  "approval_request_id": "approval-request-1"})
         self.registry.transition(self.cid, "deprecated", {"reason": "retired"})
         with self.assertRaises(RegistryError):
             self.registry.transition(self.cid, "active", {}, {})
