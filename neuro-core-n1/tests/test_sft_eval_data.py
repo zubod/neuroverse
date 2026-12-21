@@ -19,6 +19,8 @@ def make_eval_row(**overrides):
         "must_not": sorted(TASKS - {task}),
         "synthetic": False,
         "review_status": "reviewed",
+        "source_reference": "eval-source-1",
+        "source_type": "human_authored",
         "review": {
             "reviewer": "reviewer-1",
             "reviewed_at": "2026-12-21T12:00:00Z",
