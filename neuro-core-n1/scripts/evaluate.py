@@ -10,6 +10,7 @@ import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from validate_data import validate_output
 from sft_data import SYSTEM_PROMPT
+from sft_encoding import tokenize_prompt
 from sft_eval_data import load_eval_rows, quality_claim_eligible
 
 ALLOWED_TASKS = {
@@ -89,13 +90,7 @@ def main():
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": row["input"]},
         ]
-        if getattr(tokenizer, "chat_template", None):
-            prompt = tokenizer.apply_chat_template(
-                messages, tokenize=False, add_generation_prompt=True
-            )
-        else:
-            prompt = "\n".join(f"<|{m['role']}|>\n{m['content']}" for m in messages) + "\n<|assistant|>\n"
-        encoded = tokenizer(prompt, return_tensors="pt", truncation=False)
+        encoded = tokenize_prompt(tokenizer, messages, return_tensors="pt")
         input_length = int(encoded["input_ids"].shape[1])
         if input_length > args.max_input_length:
             raise SystemExit(
