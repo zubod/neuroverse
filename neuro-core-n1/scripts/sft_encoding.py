@@ -24,9 +24,9 @@ def encode_example(tokenizer, messages, max_length, end_token_id):
             prompt_messages, tokenize=True, add_generation_prompt=True
         )
     else:
-        prompt = "\\n".join(
-            f"<|{m['role']}|>\\n{m['content']}" for m in prompt_messages
-        ) + "\\n<|assistant|>\\n"
+        prompt = "\n".join(
+            f"<|{m['role']}|>\n{m['content']}" for m in prompt_messages
+        ) + "\n<|assistant|>\n"
         prompt_ids = tokenizer(prompt, add_special_tokens=False)["input_ids"]
 
     answer_ids = tokenizer(answer, add_special_tokens=False)["input_ids"]
