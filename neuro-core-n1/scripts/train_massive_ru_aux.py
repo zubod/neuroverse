@@ -184,6 +184,7 @@ def main():
         "validation_rows": len(splits["validation"]),
         "test_rows": len(splits["test"]),
         "num_intent_classes": len(label2id),
+        "label2id": label2id,
         "train_class_counts": dict(sorted(train_counts.items())),
         "max_observed_token_length": max_seen,
         "configured_max_length": args.max_length,
@@ -249,15 +250,18 @@ def main():
         compute_metrics=compute_metrics,
         callbacks=[EarlyStoppingCallback(early_stopping_patience=2)],
     )
-    trainer.train()
+    train_result = trainer.train()
     validation_metrics = trainer.evaluate(tokenized["validation"], metric_key_prefix="validation")
     test_output = trainer.predict(tokenized["test"], metric_key_prefix="test")
 
     trainer.save_model(str(output_dir / "best_model"))
     tokenizer.save_pretrained(output_dir / "best_model")
     summary.update({
+        "train_metrics": train_result.metrics,
         "validation_metrics": validation_metrics,
         "test_metrics": test_output.metrics,
+        "training_log_history": trainer.state.log_history,
+        "model_parameter_count": model.num_parameters(),
         "training_args": {
             "epochs": args.epochs,
             "learning_rate": args.learning_rate,
