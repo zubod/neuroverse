@@ -4,7 +4,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-from validate_data import TASKS
+from validate_data import TASKS, strict_json_loads
 
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
@@ -29,7 +29,7 @@ def load_eval_rows(path, allow_unreviewed_smoke=False):
         if not line.strip():
             continue
         try:
-            row = json.loads(line)
+            row = strict_json_loads(line)
         except json.JSONDecodeError as exc:
             raise ValueError(f"{path}:{line_no}: invalid JSON: {exc}") from exc
         if not isinstance(row, dict):
