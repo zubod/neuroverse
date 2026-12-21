@@ -1,0 +1,94 @@
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from audit_historical_runtime_reports import audit_reports, parse_report
+
+
+def report(version=1, generated_at="2026-12-19T10:00:00Z"):
+    return {
+        "reportVersion": version,
+        "generatedAt": generated_at,
+        "app": {"url": "https://private.example/path"},
+        "device": {"userAgent": "PRIVATE-DEVICE-IDENTIFIER"},
+        "runtime": {"enginePresent": True, "modelRecoveryRequired": False},
+        "selfModel": {"successRate": 1.0, "lastOutcome": "success"},
+        "memory": {
+            "cycles": 2,
+            "artifactCount": 1,
+            "tasks": [{"title": "PRIVATE TASK TITLE"}],
+            "signalHistory": [
+                {"intensity": 0.99, "activityDelta": 0.03, "targets": [12, 34, 56], "modelAccepted": True},
+                {"intensity": 0.5, "activityDelta": 0.01, "targets": [12, 34, 56], "modelAccepted": True},
+            ],
+            "recentLog": [
+                {"title": "Повтор или общая задача пропущена", "detail": "PRIVATE LOG DETAIL"}
+            ],
+        },
+        "network": {"meanActivity": 0.02, "activeNodes": 3},
+    }
+
+
+class HistoricalRuntimeAuditTests(unittest.TestCase):
+    def write_report(self, obj, prefix="NEURO CORE DIAGNOSTIC REPORT\\n"):
+        handle = tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=False)
+        self.addCleanup(lambda: Path(handle.name).unlink(missing_ok=True))
+        with handle:
+            if isinstance(obj, str):
+                handle.write(prefix + obj)
+            else:
+                handle.write(prefix + json.dumps(obj))
+        return Path(handle.name)
+
+    def test_sanitized_record_excludes_private_fields_and_free_text(self):
+        record = parse_report(self.write_report(report()))
+        encoded = json.dumps(record, ensure_ascii=False)
+        for forbidden in ("private.example", "PRIVATE-DEVICE-IDENTIFIER", "PRIVATE TASK TITLE", "PRIVATE LOG DETAIL", "12, 34, 56"):
+            self.assertNotIn(forbidden, encoded)
+        self.assertEqual(record["signal_count"], 2)
+        self.assertEqual(record["signal_intensity_max"], 0.99)
+        self.assertEqual(record["distinct_signal_target_sets"], 1)
+        self.assertEqual(record["duplicate_task_skips_in_recent_log"], 1)
+        self.assertEqual(record["review_status"], "pending_review")
+        self.assertFalse(record["synthetic"])
+        self.assertFalse(record["training_eligible"])
+        self.assertNotIn("task", record)
+
+    def test_report_version_9_is_supported(self):
+        record = parse_report(self.write_report(report(version=9)))
+        self.assertEqual(record["report_version"], 9)
+
+    def test_duplicate_reports_are_deduplicated(self):
+        first = self.write_report(report())
+        second = self.write_report(report())
+        self.assertEqual(len(audit_reports([first, second])), 1)
+
+    def test_distinct_reports_are_preserved(self):
+        first = self.write_report(report(generated_at="2026-12-19T10:00:00Z"))
+        second = self.write_report(report(generated_at="2026-12-19T11:00:00Z"))
+        self.assertEqual(len(audit_reports([first, second])), 2)
+
+    def test_unsupported_version_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "unsupported reportVersion"):
+            parse_report(self.write_report(report(version=2)))
+
+    def test_duplicate_json_keys_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "duplicate JSON key"):
+            parse_report(self.write_report('{"reportVersion":1,"reportVersion":9}'))
+
+    def test_non_finite_json_values_are_rejected(self):
+        raw = json.dumps(report()).replace('"successRate": 1.0', '"successRate": NaN')
+        with self.assertRaisesRegex(ValueError, "non-finite JSON constant"):
+            parse_report(self.write_report(raw))
+
+    def test_naive_timestamp_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "timezone-aware"):
+            parse_report(self.write_report(report(generated_at="2026-12-19T10:00:00")))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
