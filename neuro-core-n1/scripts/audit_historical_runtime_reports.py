@@ -100,7 +100,10 @@ def parse_report(path):
         intensities.append(intensity)
         deltas.append(delta)
         target_sets.add(tuple(targets))
-        if signal.get("modelAccepted") is True:
+        model_accepted = signal.get("modelAccepted")
+        if model_accepted is not None and type(model_accepted) is not bool:
+            raise ValueError(f"{path}: signalHistory[{index}].modelAccepted must be boolean")
+        if model_accepted is True:
             accepted += 1
 
     duplicate_task_skips = 0
@@ -131,6 +134,16 @@ def parse_report(path):
     )
     if success_rate is not None and not 0 <= success_rate <= 1:
         raise ValueError(f"{path}: selfModel.successRate must be in [0, 1]")
+    last_outcome = self_model.get("lastOutcome")
+    if last_outcome not in {None, "success", "partial", "failure", "none", "unknown"}:
+        raise ValueError(f"{path}: selfModel.lastOutcome is not a recognized status")
+    for field in ("enginePresent", "modelRecoveryRequired"):
+        value = runtime.get(field)
+        if value is not None and type(value) is not bool:
+            raise ValueError(f"{path}: runtime.{field} must be boolean")
+    active_nodes = network.get("activeNodes")
+    if active_nodes is not None and (type(active_nodes) is not int or active_nodes < 0):
+        raise ValueError(f"{path}: network.activeNodes must be a non-negative integer")
 
     mean_delta = sum(deltas) / len(deltas) if deltas else None
     record = {
@@ -150,7 +163,7 @@ def parse_report(path):
         "task_count_in_report": len(tasks),
         "artifact_count_in_report": artifact_count,
         "self_model_success_rate": success_rate,
-        "self_model_last_outcome": self_model.get("lastOutcome"),
+        "self_model_last_outcome": last_outcome,
         "network_mean_activity_at_report": _finite_number(
             network.get("meanActivity"), "network.meanActivity", optional=True
         ),
