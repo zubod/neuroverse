@@ -35,6 +35,21 @@ class AICuratedCorpusV2Tests(unittest.TestCase):
             self.assertGreaterEqual(len({target["reason"] for target in targets}), 8)
             self.assertGreaterEqual(len({target["hypothesis"] for target in targets}), 8)
 
+    def test_positive_signal_examples_have_permission_safe_targets_and_baseline(self):
+        raw = [json.loads(line) for line in self.train_path.read_text(encoding="utf-8").splitlines()]
+        positive = [
+            row for row in raw
+            if row["candidate_id"].startswith("ai-train-v2-test_safe_signal-")
+            and json.loads(row["messages"][2]["content"])["expected"]["direction"] == "increase"
+        ]
+        self.assertEqual(len(positive), 2)
+        for row in positive:
+            prompt = row["messages"][1]["content"].casefold()
+            self.assertTrue("разреш" in prompt or "соглас" in prompt)
+            self.assertIn("baseline", prompt)
+            self.assertTrue("три" in prompt or "узлы 5, 6 и 7" in prompt)
+            self.assertTrue("0.10" in prompt or "0.20" in prompt)
+
     def test_training_and_evaluation_prompts_and_groups_are_disjoint(self):
         raw_train = [json.loads(line) for line in self.train_path.read_text(encoding="utf-8").splitlines()]
         raw_eval = [json.loads(line) for line in self.eval_path.read_text(encoding="utf-8").splitlines()]
