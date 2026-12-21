@@ -89,6 +89,18 @@ class HistoricalRuntimeAuditTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "timezone-aware"):
             parse_report(self.write_report(report(generated_at="2026-12-19T10:00:00")))
 
+    def test_malformed_model_accepted_flag_is_rejected(self):
+        row = report()
+        row["memory"]["signalHistory"][0]["modelAccepted"] = "true"
+        with self.assertRaisesRegex(ValueError, "modelAccepted must be boolean"):
+            parse_report(self.write_report(row))
+
+    def test_unhashable_last_outcome_is_rejected_cleanly(self):
+        row = report()
+        row["selfModel"]["lastOutcome"] = []
+        with self.assertRaisesRegex(ValueError, "lastOutcome is not a recognized status"):
+            parse_report(self.write_report(row))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
