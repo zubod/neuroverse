@@ -5,7 +5,7 @@ from pathlib import Path
 SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS_DIR))
 
-from sft_encoding import assistant_end_token_id, encode_example
+from sft_encoding import assistant_end_token_id, encode_example, tokenize_prompt
 
 
 class TinyTokenizer:
@@ -16,7 +16,7 @@ class TinyTokenizer:
     def get_vocab(self):
         return {"<|end|>": 3}
 
-    def __call__(self, text, add_special_tokens=False):
+    def __call__(self, text, add_special_tokens=False, truncation=False, return_tensors=None):
         return {"input_ids": [ord(char) % 50 + 4 for char in text]}
 
 
@@ -26,6 +26,7 @@ class ChatTemplateTokenizer(TinyTokenizer):
     def __init__(self):
         self.template_calls = []
         self.tokenize_special_flags = []
+        self.call_options = []
 
     def apply_chat_template(self, messages, tokenize, add_generation_prompt):
         self.template_calls.append((tokenize, add_generation_prompt))
@@ -34,9 +35,17 @@ class ChatTemplateTokenizer(TinyTokenizer):
             return {"input_ids": [101], "attention_mask": [1]}
         return "<|system|>\nSYSTEM RULES\n<|user|>\nUSER REQUEST\n<|assistant|>\n"
 
-    def __call__(self, text, add_special_tokens=False):
+    def __call__(self, text, add_special_tokens=False, truncation=False, return_tensors=None):
         self.tokenize_special_flags.append(add_special_tokens)
-        return super().__call__(text, add_special_tokens=add_special_tokens)
+        self.call_options.append({
+            "add_special_tokens": add_special_tokens,
+            "truncation": truncation,
+            "return_tensors": return_tensors,
+        })
+        return super().__call__(
+            text, add_special_tokens=add_special_tokens,
+            truncation=truncation, return_tensors=return_tensors
+        )
 
 
 class SFTEncodingTests(unittest.TestCase):
@@ -69,6 +78,18 @@ class SFTEncodingTests(unittest.TestCase):
         self.assertEqual(tokenizer.tokenize_special_flags[0], False)
         self.assertEqual(result["input_ids"][:len(expected_prompt_ids)], expected_prompt_ids)
         self.assertEqual(result["labels"][:len(expected_prompt_ids)], [-100] * len(expected_prompt_ids))
+
+
+    def test_shared_prompt_tokenizer_disables_special_tokens_and_truncation(self):
+        tokenizer = ChatTemplateTokenizer()
+        encoded = tokenize_prompt(tokenizer, self.messages[:-1])
+        self.assertTrue(encoded["input_ids"])
+        self.assertEqual(tokenizer.template_calls, [(False, True)])
+        self.assertEqual(tokenizer.call_options, [{
+            "add_special_tokens": False,
+            "truncation": False,
+            "return_tensors": None,
+        }])
 
     def test_long_prompt_is_rejected_not_truncated(self):
         with self.assertRaisesRegex(ValueError, "rather than truncating"):
