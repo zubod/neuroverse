@@ -256,6 +256,26 @@ class RegistryTests(unittest.TestCase):
         with self.assertRaises(RegistryError):
             CapabilityRegistry(self.path)
 
+    def test_boolean_event_sequence_is_rejected(self):
+        with self.path.open("a", encoding="utf-8") as stream:
+            stream.write('{"sequence":true,"kind":"proposal"}\n')
+        with self.assertRaisesRegex(RegistryError, "non-integer"):
+            CapabilityRegistry(self.path)
+
+    def test_activation_receipt_is_single_use(self):
+        self._to_approved()
+        receipt = {
+            "approved": True,
+            "approver_id": "operator",
+            "approver_type": "human_operator",
+            "receipt_id": "single-use-receipt",
+            "capability_id": self.cid,
+        }
+        self.registry.transition(self.cid, "active", {}, receipt)
+        self.registry.transition(self.cid, "suspended", {"reason": "test"})
+        with self.assertRaisesRegex(RegistryError, "single-use"):
+            self.registry.transition(self.cid, "active", {}, receipt)
+
     def test_log_tampering_or_sequence_gap_detected(self):
         with self.path.open("a", encoding="utf-8") as f:
             f.write(json.dumps({"sequence": 99, "kind": "proposal",
