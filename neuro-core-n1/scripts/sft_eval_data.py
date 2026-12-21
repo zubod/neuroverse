@@ -66,6 +66,8 @@ def load_eval_rows(path, allow_unreviewed_smoke=False):
             if synthetic is not False:
                 raise ValueError(f"{path}:{line_no}: reviewed evaluation row must set synthetic=false")
             review = row.get("review")
+            if not isinstance(review, dict) or review.get("reviewer_type") != "human":
+                raise ValueError(f"{path}:{line_no}: reviewed evaluation requires reviewer_type=human; AI expert review is not human review")
             required = ("reviewer", "reviewed_at", "rationale", "source_reference", "source_type")
             if not isinstance(review, dict) or any(
                 not isinstance(review.get(key), str) or not review[key].strip()
