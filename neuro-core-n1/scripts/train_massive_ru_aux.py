@@ -180,6 +180,8 @@ def main():
         "dataset_revision": DATASET_REVISION,
         "model_id": MODEL_ID,
         "model_revision": MODEL_REVISION,
+        "model_license": "MIT",
+        "dataset_license": "CC-BY-4.0",
         "train_rows": len(splits["train"]),
         "validation_rows": len(splits["validation"]),
         "test_rows": len(splits["test"]),
