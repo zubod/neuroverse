@@ -386,15 +386,15 @@ Commits:
 
 ### 13.5 CI status at log update
 
-- GitHub Actions run #638, ID `50881303027`, triggered for notebook commit `2c51baf9...`.
-- All substantive job steps had completed successfully when inspected, including Python compilation, dataset validations, supervisor fixtures, and unit tests; the workflow was still in its final cleanup/in-progress state at the time of this log update.
+- GitHub Actions run #638, ID `50881303027`, completed with `conclusion=success` for notebook commit `2c51baf9...`.
+- All workflow steps passed, including Python compilation, dataset validations, supervisor fixtures, and the full unit suite: 336 tests passed (`Ran 336 tests ... OK`).
 - Run URL: https://github.com/zubod/neuroverse/actions/runs/50881303027
-- Do not report the run as finally successful until GitHub reports `conclusion=success`.
+- This CI run validates notebook structure and code-cell syntax plus repository tests; it does not execute the Colab preflight against Hugging Face weights or run GPU training.
 
 ### 13.6 Next actions
 
 1. Confirm final conclusion and test count for CI run #638.
-2. If CI passes, re-check latest branch head and main comparison.
+2. Latest safety check: `feature/core-evolution` is 779 commits ahead of `main`, 0 behind; main SHA remains `0b1a7e86878c173653cbba40b9f81237299a68d2977b9a4df86dee631a7e0521`.
 3. In an actual Colab GPU runtime, run the new pinned-model preflight first. If any expected revision, tokenizer hash, template, vocabulary, context, or embedding assertion fails, stop and investigate; do not bypass the guard.
 4. Only after preflight passes, run the fixed 200-case AI-authored development baseline. Record the resolved model/tokenizer revision, dataset hashes, outputs, and metrics.
 5. Then, if baseline completes, run the small 96-row AI-authored SFT experiment, reload the saved checkpoint, evaluate on the same holdout, and preserve the complete artifact bundle and independent Drive backup.
