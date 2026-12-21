@@ -29,6 +29,7 @@ MODEL_ID = "cointegrated/rubert-tiny2"
 MODEL_REVISION = "e8ed3b0c8bbf4fb6984c3de043bf7d2f4e5969ae"
 DATASET_ID = "Amazon MASSIVE"
 DATASET_REVISION = "1.1"
+SOURCE_ARCHIVE_URL = "https://amazon-massive-nlu-dataset.s3.amazonaws.com/amazon-massive-dataset-1.1.tar.gz"
 
 
 def _sha256(path):
@@ -42,7 +43,7 @@ def _sha256(path):
 def _load_split(path, split_name):
     dataset = load_dataset("json", data_files=str(path), split="train")
     required = {
-        "source_dataset", "source_revision", "locale", "partition", "source_row_id",
+        "source_dataset", "source_revision", "source_reference", "source_url", "locale", "partition", "source_row_id",
         "text", "intent", "license", "source_type", "human_judged", "distinct_judges",
         "review_timestamp", "review_timestamp_provided", "review_status",
         "n1_eight_class_training_eligible",
@@ -58,6 +59,8 @@ def _load_split(path, split_name):
             raise ValueError(f"{split_name}: unexpected source dataset or revision")
         if row["locale"] != "ru-RU":
             raise ValueError(f"{split_name}: non-Russian row found")
+        if row["source_url"] != SOURCE_ARCHIVE_URL:
+            raise ValueError(f"{split_name}: unexpected raw source URL")
         if row["license"] != "CC-BY-4.0":
             raise ValueError(f"{split_name}: unexpected dataset license")
         if row["source_type"] != "external_expert_labeled" or row["human_judged"] is not True:
@@ -73,6 +76,14 @@ def _load_split(path, split_name):
         expected_partition = "validation" if split_name == "validation" else split_name
         if row["partition"] != expected_partition:
             raise ValueError(f"{split_name}: row partition mismatch")
+        if not isinstance(row["source_row_id"], str) or not row["source_row_id"].strip():
+            raise ValueError(f"{split_name}: invalid source row id")
+        expected_reference = (
+            f"{DATASET_ID}@{DATASET_REVISION}:ru-RU:"
+            f"{expected_partition}:{row['source_row_id']}"
+        )
+        if row["source_reference"] != expected_reference:
+            raise ValueError(f"{split_name}: source reference mismatch")
         if not isinstance(row["text"], str) or not row["text"].strip():
             raise ValueError(f"{split_name}: empty text")
         if not isinstance(row["intent"], str) or not row["intent"].strip():
@@ -139,6 +150,18 @@ def main():
         split: _load_split(path, split)
         for split, path in input_paths.items()
     }
+    # Re-check row identity at the training boundary; do not rely solely on
+    # the preparation script having been used to create these files.
+    seen_source_ids = {}
+    for split_name, dataset in splits.items():
+        for source_id in dataset["source_row_id"]:
+            if source_id in seen_source_ids:
+                raise ValueError(
+                    f"source row leakage: {source_id} occurs in "
+                    f"{seen_source_ids[source_id]} and {split_name}"
+                )
+            seen_source_ids[source_id] = split_name
+
     train_labels = sorted(set(splits["train"]["intent"]))
     label2id = {label: index for index, label in enumerate(train_labels)}
     id2label = {index: label for label, index in label2id.items()}
@@ -152,9 +175,13 @@ def main():
         raise ValueError(f"training classes below minimum support: {low_support}")
 
     for split_name in ("validation", "test"):
-        unknown = sorted(set(splits[split_name]["intent"]) - set(label2id))
+        split_labels = set(splits[split_name]["intent"])
+        unknown = sorted(split_labels - set(label2id))
         if unknown:
             raise ValueError(f"{split_name} contains intents absent from train: {unknown}")
+        missing = sorted(set(label2id) - split_labels)
+        if missing:
+            raise ValueError(f"{split_name} is missing training intents: {missing}")
 
     tokenizer = AutoTokenizer.from_pretrained(
         MODEL_ID, revision=MODEL_REVISION, use_fast=True
