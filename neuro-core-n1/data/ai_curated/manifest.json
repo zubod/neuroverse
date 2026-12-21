@@ -15,7 +15,9 @@
       "propose_recovery": 8,
       "summarize_cycle": 8
     },
-    "source_groups_per_task": 4
+    "source_groups_per_task": 4,
+    "distinct_examples_per_task": 8,
+    "curated_scenario_groups_per_task": 4
   },
   "evaluation": {
     "path": "data/ai_curated/eval_ai_reviewed_v1.jsonl",
@@ -30,12 +32,15 @@
       "propose_recovery": 25,
       "summarize_cycle": 25
     },
-    "source_groups_per_task": 5
+    "source_groups_per_task": 5,
+    "distinct_scenarios_per_task": 25,
+    "curated_scenario_groups_per_task": 5
   },
-  "separation": "Distinct train/evaluation source groups and non-overlapping prompt sets; both remain synthetic AI-authored research corpora.",
+  "separation": "No exact prompt overlap; train/evaluation scenario-group IDs are disjoint. Groups are AI-authored scenario families, not independently collected external sources.",
   "limitations": [
     "AI review can miss semantic defects and shared blind spots.",
     "The evaluation prompts are curated by the same AI process and are not an independent blind benchmark.",
-    "Do not make human-reviewed or release-quality claims from these corpora."
+    "Do not make human-reviewed or release-quality claims from these corpora.",
+    "Source-group splitting reduces direct prompt-family leakage but does not establish independence from external data sources because both sets were authored in the same AI curation process."
   ]
 }
