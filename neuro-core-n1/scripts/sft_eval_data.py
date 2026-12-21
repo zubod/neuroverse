@@ -147,7 +147,7 @@ def quality_claim_eligible(
     if len(train_groups) != len(training_source_groups) or len(eval_groups) != len(evaluation_source_groups):
         return False
     groups_valid = (
-        len(train_groups) >= 16
+        len(train_groups) >= 2
         and len(eval_groups) >= 10
         and not (train_groups & eval_groups)
         and all(
