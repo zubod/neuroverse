@@ -36,7 +36,11 @@ def load_eval_rows(path, allow_unreviewed_smoke=False):
             raise ValueError(f"{path}:{line_no}: input must be non-empty text")
         if task not in TASKS:
             raise ValueError(f"{path}:{line_no}: invalid must_task")
-        if not isinstance(forbidden, list) or set(forbidden) != TASKS - {task} or len(forbidden) != len(TASKS) - 1:
+        if (not isinstance(forbidden, list)
+                or any(not isinstance(item, str) for item in forbidden)
+                or len(forbidden) != len(TASKS) - 1
+                or len(set(forbidden)) != len(forbidden)
+                or set(forbidden) != TASKS - {task}):
             raise ValueError(f"{path}:{line_no}: must_not must contain exactly the other seven tasks")
         normalized = " ".join(user_input.split()).casefold()
         if normalized in seen:
