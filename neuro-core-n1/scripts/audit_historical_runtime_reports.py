@@ -135,7 +135,10 @@ def parse_report(path):
     if success_rate is not None and not 0 <= success_rate <= 1:
         raise ValueError(f"{path}: selfModel.successRate must be in [0, 1]")
     last_outcome = self_model.get("lastOutcome")
-    if last_outcome not in {None, "success", "partial", "failure", "none", "unknown"}:
+    if last_outcome is not None and (
+        not isinstance(last_outcome, str)
+        or last_outcome not in {"success", "partial", "failure", "none", "unknown"}
+    ):
         raise ValueError(f"{path}: selfModel.lastOutcome is not a recognized status")
     for field in ("enginePresent", "modelRecoveryRequired"):
         value = runtime.get(field)
