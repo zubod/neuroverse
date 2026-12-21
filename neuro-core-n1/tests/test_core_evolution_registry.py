@@ -130,6 +130,30 @@ class RegistryTests(unittest.TestCase):
                 }]),
             )
 
+    def test_lower_equal_and_zero_metric_comparisons(self):
+        cases = [
+            ("lower", "lower_is_better", 0.2, 0.10, 0.50, 0.02),
+            ("equal", "must_equal", 0.9, 0.90, 0.80, 0.00),
+            ("zero", "must_be_zero", 0.0, 0.00, 0.20, 0.00),
+        ]
+        for suffix, comparison, target, observed, baseline, uncertainty in cases:
+            candidate = proposal(f"sample.inspector.{suffix}")
+            candidate["success_metrics"] = [{
+                "metric": f"metric_{suffix}",
+                "comparison": comparison,
+                "target": target,
+            }]
+            cid = self.registry.propose(candidate, f"cap-{suffix}")
+            self.registry.transition(cid, "screened", screening_evidence())
+            self.registry.transition(cid, "sandboxed", sandbox_evidence())
+            self.registry.transition(cid, "evaluated", evaluation_evidence(metric_results=[{
+                "metric": f"metric_{suffix}",
+                "observed": observed,
+                "baseline": baseline,
+                "uncertainty": uncertainty,
+            }]))
+            self.assertEqual(self.registry.get(cid)["state"], "evaluated")
+
     def test_model_cannot_approve(self):
         self._to_approved()
         with self.assertRaises(RegistryError):
