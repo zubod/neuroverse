@@ -84,9 +84,8 @@ class SFTEncodingTests(unittest.TestCase):
 
     def test_assistant_only_labels_mask_prompt_and_padding(self):
         result = encode_example(self.tokenizer, self.messages, 120, 3)
-        prompt_length = len(self.tokenizer(
-            "<|system|>\nSYSTEM RULES\n<|user|>\nUSER REQUEST\n<|assistant|>\n",
-            add_special_tokens=False,
+        prompt_length = len(tokenize_prompt(
+            self.tokenizer, self.messages[:-1]
         )["input_ids"])
         self.assertTrue(all(x == -100 for x in result["labels"][:prompt_length]))
         self.assertEqual(result["labels"][prompt_length], result["input_ids"][prompt_length])
