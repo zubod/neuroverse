@@ -106,6 +106,28 @@ class SFTDataTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "AI expert review is not human review"):
             load_rows(self.write_rows([row]))
 
+    def test_ai_reviewed_generated_row_requires_opt_in_and_is_accepted_explicitly(self):
+        row = make_row(
+            synthetic=True,
+            review_status="ai_reviewed",
+            source_type="ai_authored",
+            source_reference="ai-authored-batch-2026-12-22",
+            source_group_id="ai-train-group-1",
+        )
+        row["review"] = {
+            "reviewer_type": "ai",
+            "reviewer": "OpenAI-ChatGPT",
+            "reviewed_at": "2026-12-22T00:00:00Z",
+            "rationale": "Проверены соответствие задачи телеметрии, корректность ожидания и безопасные границы действия.",
+            "source_reference": "ai-authored-batch-2026-12-22",
+            "source_type": "ai_authored",
+        }
+        path = self.write_rows([row])
+        with self.assertRaisesRegex(ValueError, "explicit --allow-ai-reviewed"):
+            load_rows(path)
+        rows = load_rows(path, allow_ai_reviewed=True)
+        self.assertEqual(rows[0]["task"], "record_baseline")
+
     def test_synthetic_rows_are_rejected_even_with_legacy_opt_in(self):
         synthetic = make_row(synthetic=True, review_status="pending_review")
         with self.assertRaisesRegex(ValueError, "synthetic or pending-review"):
