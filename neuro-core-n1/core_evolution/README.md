@@ -32,7 +32,7 @@ python -m unittest discover -s neuro-core-n1/tests -v
 - Sandbox evidence must match the proposal's fixture suite, network/filesystem policy, runtime ceiling, and memory ceiling.
 - Evaluation evidence must use an independent holdout, include baseline and sample-size references, report zero forbidden actions, and pass schema validation.
 - Every declared success metric must be reported exactly once; observed results plus their uncertainty bounds must clear the proposal's predeclared target and baseline. There is no generic post-hoc 0.85 accuracy shortcut.
-- Activation requires an approval receipt bound to the capability ID and marked as
+- Activation requires an exact-shape, single-use approval receipt bound to the capability ID and marked as
   approved by a `human_operator`; model/agent approval is rejected.
 - Event log is appended with restrictive file permissions where supported and fsync.
 
