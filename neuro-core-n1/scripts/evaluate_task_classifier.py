@@ -9,7 +9,7 @@ import torch
 from torch import nn
 from transformers import AutoModel, AutoTokenizer
 
-from train_task_classifier import LABELS, encode_features, load_examples
+from train_task_classifier import LABELS, SYSTEM_PROMPT, encode_features, load_examples
 from classifier_metrics import classification_metrics
 from classifier_data import validate_class_coverage
 from classifier_eval_data import validate_train_eval_separation
@@ -92,7 +92,7 @@ def main():
 
     inference_rows = [{
         "messages": [
-            {"role": "system", "content": "Ты NEURO CORE N1. Анализируй только переданную телеметрию. Выбирай только разрешённую задачу. Не выдумывай измерения. Верни один JSON n1.v1 без пояснений."},
+            {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": row["input"]},
         ]
     } for row in rows]
