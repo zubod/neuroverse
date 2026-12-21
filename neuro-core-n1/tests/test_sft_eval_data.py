@@ -38,7 +38,7 @@ def make_telemetry_eval_row(**overrides):
     source_hash = "a" * 64
     source_reference = f"NEURO CORE diagnostic reportVersion 10 sha256:{source_hash}"
     row = {
-        "input": "Телеметрия NEURO CORE:\\n" + json.dumps({"runtime": {"recoveryRequired": True}}),
+        "input": "Телеметрия NEURO CORE:\n" + json.dumps({"runtime": {"recoveryRequired": True}}),
         "must_task": task,
         "must_not": sorted(TASKS - {task}),
         "synthetic": False,
