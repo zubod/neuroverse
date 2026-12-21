@@ -302,6 +302,22 @@ class RegistryTests(unittest.TestCase):
         with self.assertRaisesRegex(RegistryError, "does not match approved request"):
             self.registry.transition(self.cid, "active", {}, receipt)
 
+    def test_reactivation_with_fresh_receipt_preserves_approval_request_binding(self):
+        self._to_approved()
+        first = {
+            "approved": True,
+            "approver_id": "operator",
+            "approver_type": "human_operator",
+            "receipt_id": "receipt-first",
+            "capability_id": self.cid,
+            "approval_request_id": "approval-request-1",
+        }
+        second = dict(first, receipt_id="receipt-second")
+        self.registry.transition(self.cid, "active", {}, first)
+        self.registry.transition(self.cid, "suspended", {"reason": "temporary"})
+        self.registry.transition(self.cid, "active", {}, second)
+        self.assertEqual(self.registry.get(self.cid)["state"], "active")
+
     def test_activation_receipt_is_single_use(self):
         self._to_approved()
         receipt = {
