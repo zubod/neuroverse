@@ -6,6 +6,7 @@ grant OS permissions, verify human identity, or integrate with the production CO
 from __future__ import annotations
 
 import copy
+import fcntl
 import hashlib
 import json
 import os
@@ -47,6 +48,7 @@ class CapabilityRegistry:
         self._records: dict[str, dict[str, Any]] = {}
         self._sequence = 0
         self._last_hash = "0" * 64
+        self._file_size = 0
         self._load()
 
     @staticmethod
@@ -67,6 +69,7 @@ class CapabilityRegistry:
                     self._apply(event, replay=True)
                 except Exception as exc:
                     raise RegistryError(f"invalid event at line {line_number}: {exc}") from exc
+        self._file_size = self.path.stat().st_size
 
     def _append(self, event: dict[str, Any]) -> None:
         event = dict(event)
@@ -86,14 +89,24 @@ class CapabilityRegistry:
                 previous_records, previous_sequence, previous_hash
             )
         payload = json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n"
+        # Lock the file across processes and reject stale registry instances.
         # O_APPEND prevents accidental overwrite; fsync asks the OS to flush the event.
-        fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        fd = os.open(self.path, os.O_RDWR | os.O_CREAT | os.O_APPEND, 0o600)
         try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            actual_size = os.fstat(fd).st_size
+            if actual_size != self._file_size:
+                raise RegistryError("registry changed on disk; reopen before appending")
             with os.fdopen(fd, "a", encoding="utf-8") as stream:
                 stream.write(payload)
                 stream.flush()
                 os.fsync(stream.fileno())
+                self._file_size = os.fstat(stream.fileno()).st_size
         except Exception:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
             raise
         self._apply(event, replay=False)
 
