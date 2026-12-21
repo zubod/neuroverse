@@ -37,15 +37,72 @@ class ClassifierTrainingProvenanceTests(unittest.TestCase):
             "synthetic": False,
             "review_status": "reviewed",
             "source_reference": "source-record-001",
-            "source_type": "observed_telemetry",
+            "source_type": "human_authored",
             "review": {
                 "reviewer": "human-reviewer",
                 "reviewed_at": "2026-12-21T15:00:00Z",
                 "rationale": "Checked task label and expected action against source telemetry.",
                 "source_reference": "source-record-001",
-                "source_type": "observed_telemetry",
+                "source_type": "human_authored",
             },
         })
+
+    def test_observed_telemetry_requires_hashed_trace_provenance(self):
+        row = {
+            "synthetic": False,
+            "review_status": "reviewed",
+            "source_reference": "NEURO CORE diagnostic reportVersion 10 sha256:" + "a" * 64,
+            "source_type": "observed_telemetry",
+            "candidate_id": "b" * 64,
+            "source_group_id": "c" * 64,
+            "source_trace_id": "d" * 64,
+            "cycle": 3,
+            "review": {
+                "reviewer": "reviewer-01",
+                "reviewed_at": "2026-12-21T15:00:00Z",
+                "rationale": "Проверены признаки телеметрии и альтернативные классы задач.",
+                "source_reference": "NEURO CORE diagnostic reportVersion 10 sha256:" + "a" * 64,
+                "source_type": "observed_telemetry",
+            },
+        }
+        reject_unreviewed_training_row(row)
+        row["source_trace_id"] = "not-a-hash"
+        with self.assertRaisesRegex(ValueError, "SHA-256 source_trace_id"):
+            reject_unreviewed_training_row(row)
+
+    def test_short_review_rationale_is_rejected(self):
+        row = {
+            "synthetic": False,
+            "review_status": "reviewed",
+            "source_reference": "source-record-004",
+            "source_type": "human_authored",
+            "review": {
+                "reviewer": "reviewer-01",
+                "reviewed_at": "2026-12-21T15:00:00Z",
+                "rationale": "Too short.",
+                "source_reference": "source-record-004",
+                "source_type": "human_authored",
+            },
+        }
+        with self.assertRaisesRegex(ValueError, "at least 30 characters"):
+            reject_unreviewed_training_row(row)
+
+    def test_reviewer_email_is_rejected(self):
+        row = {
+            "synthetic": False,
+            "review_status": "reviewed",
+            "source_reference": "source-record-005",
+            "source_type": "human_authored",
+            "review": {
+                "reviewer": "reviewer@example.com",
+                "reviewed_at": "2026-12-21T15:00:00Z",
+                "rationale": "A sufficiently detailed rationale for this human label.",
+                "source_reference": "source-record-005",
+                "source_type": "human_authored",
+            },
+        }
+        with self.assertRaisesRegex(ValueError, "pseudonym"):
+            reject_unreviewed_training_row(row)
 
     def test_reviewed_row_with_synthetic_source_type_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "source_type"):
