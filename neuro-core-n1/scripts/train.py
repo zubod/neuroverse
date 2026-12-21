@@ -138,7 +138,7 @@ def main():
         report_to=[],
         seed=args.seed,
         data_seed=args.seed,
-        deterministic=True,
+        full_determinism=True,
         fp16=bool(torch.cuda.is_available()),
         remove_unused_columns=False,
     )
@@ -177,7 +177,7 @@ def main():
         "weight_decay": 0.01,
         "seed": args.seed,
         "data_seed": args.seed,
-        "deterministic_training": True,
+        "full_determinism": True,
         "fp16": bool(torch.cuda.is_available()),
         "training_objective": "assistant_only_causal_lm",
         "assistant_end_token_id": end_token_id,
