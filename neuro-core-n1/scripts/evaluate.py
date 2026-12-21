@@ -8,7 +8,7 @@ from pathlib import Path
 
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
-from validate_data import validate_output
+from validate_data import strict_json_loads, validate_output
 from sft_data import SYSTEM_PROMPT
 from sft_encoding import tokenize_prompt
 from sft_eval_data import load_eval_rows, quality_claim_eligible
@@ -31,7 +31,7 @@ ALLOWED_RISKS = {"none", "low", "medium", "high"}
 
 def extract_json(text):
     # The model contract is one JSON object only; do not strip prose or fences.
-    return json.loads(text.strip())
+    return strict_json_loads(text.strip())
 
 
 def validate_contract(obj):
