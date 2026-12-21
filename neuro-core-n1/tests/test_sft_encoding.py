@@ -8,7 +8,7 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 
 from sft_encoding import (
     assistant_end_token_id, encode_example, tokenize_prompt,
-    validate_model_tokenizer_compatibility,
+    validate_model_tokenizer_compatibility, model_context_limit,
 )
 
 
@@ -155,6 +155,29 @@ class SFTEncodingTests(unittest.TestCase):
         model.get_output_embeddings = lambda: None
         with self.assertRaisesRegex(ValueError, "output embedding size is unavailable"):
             validate_model_tokenizer_compatibility(tokenizer, model)
+
+    def test_model_context_limit_reads_top_level_config(self):
+        self.assertEqual(model_context_limit(SimpleNamespace(max_position_embeddings=4096)), 4096)
+
+    def test_model_context_limit_prefers_nested_text_config(self):
+        config = SimpleNamespace(
+            max_position_embeddings=8192,
+            text_config=SimpleNamespace(n_positions=2048),
+        )
+        self.assertEqual(model_context_limit(config), 2048)
+
+    def test_model_context_limit_uses_get_text_config(self):
+        text_config = SimpleNamespace(max_position_embeddings=3072)
+        config = SimpleNamespace(get_text_config=lambda: text_config)
+        self.assertEqual(model_context_limit(config), 3072)
+
+    def test_model_context_limit_ignores_invalid_sentinels(self):
+        config = SimpleNamespace(
+            max_position_embeddings=10**30,
+            n_positions=True,
+            text_config=None,
+        )
+        self.assertIsNone(model_context_limit(config))
 
     def test_boolean_max_length_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "max_length"):
