@@ -2,14 +2,13 @@
 """Evaluate a frozen-backbone N1 task classifier on held-out task cases."""
 import argparse
 import json
-from collections import Counter
 from pathlib import Path
 
 import torch
 from torch import nn
 from transformers import AutoModel, AutoTokenizer
 
-from train_task_classifier import LABELS, SYSTEM_PROMPT, encode_features, format_prompt
+from train_task_classifier import LABELS, encode_features, load_examples
 from classifier_metrics import classification_metrics
 from classifier_data import validate_class_coverage
 from classifier_eval_data import load_eval_rows, validate_train_eval_separation
@@ -32,7 +31,7 @@ def main():
         parser.error("batch-size, max-length, min-cases, and min-per-class must be positive")
 
     rows = load_eval_rows(args.eval, LABELS)
-    training_examples = __import__("train_task_classifier").load_examples(args.train)
+    training_examples = load_examples(args.train)
     train_eval_exact_overlap = validate_train_eval_separation(
         [row["messages"][1]["content"] for row in training_examples], rows
     )
