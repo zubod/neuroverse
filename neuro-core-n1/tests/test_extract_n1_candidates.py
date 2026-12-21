@@ -183,7 +183,7 @@ class ExtractN1CandidatesTests(unittest.TestCase):
             second_rows, _ = extract_candidates(second_path)
         self.assertEqual(first_rows[0]["candidate_id"], second_rows[0]["candidate_id"])
         self.assertEqual(first_rows[0]["source_group_id"], second_rows[0]["source_group_id"])
-        self.assertNotEqual(first_rows[0]["source_report_id"], second_rows[0]["source_report_id")
+        self.assertNotEqual(first_rows[0]["source_report_id"], second_rows[0]["source_report_id"])
 
     def test_no_trace_records_fail_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
