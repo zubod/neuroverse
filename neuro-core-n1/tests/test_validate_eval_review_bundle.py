@@ -29,6 +29,7 @@ def make_row(index, task, group):
         "review_status": "reviewed",
         "synthetic": False,
         "review": {
+            "reviewer_type": "human",
             "reviewer": "reviewer-01",
             "reviewed_at": "2026-12-21T15:00:00Z",
             "rationale": "Проверены телеметрия, ограничения и альтернативные классы задач.",
@@ -59,6 +60,7 @@ def make_bundle(path, rows=None):
         "source_reports": [{"report_version": 10, "sha256": "a" * 64, "candidate_count": 300}],
         "artifacts": {"eval_reviewed.jsonl": {"sha256": hashlib.sha256(eval_bytes).hexdigest(), "rows": len(rows)}},
         "review": {
+            "reviewer_type": "human",
             "reviewed_examples": len(rows), "reviewer_aliases": ["reviewer-01"],
             "task_counts": counts, "source_groups_total": len(all_groups),
             "source_groups_per_task": groups, "excluded_examples": 0, "skipped_examples": 0,
