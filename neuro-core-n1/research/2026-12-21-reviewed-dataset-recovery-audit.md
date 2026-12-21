@@ -76,3 +76,10 @@ The notebook was committed as a separate research artifact. Its JSON structure w
 ## Access limitation
 
 The Google Drive connector is currently disabled by administrator policy in this ChatGPT environment. Therefore the Drive contents cannot be searched directly from this session. The new Colab notebook performs that search from the user's authenticated Colab runtime instead. No Drive files have been modified by this audit.
+
+
+## Verification after commit
+
+Added `tests/test_reviewed_dataset_recovery_notebook.py` to parse the notebook's Python cell with `ast.parse` and assert that the recovery notebook references both exact dataset names while containing no training invocation.
+
+GitHub Actions run **#103** for commit `2654e345933aa5b5c9981c9aa33a60bd07221ca9bee563862910cf98ca306a29` completed with conclusion `success`. The workflow compiled the Python scripts, validated synthetic and seed datasets, ran the full unittest discovery suite (including the new notebook test), and passed the package-audit CLI check.
