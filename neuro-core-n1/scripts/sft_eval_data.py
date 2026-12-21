@@ -77,10 +77,11 @@ def load_eval_rows(path, allow_unreviewed_smoke=False):
 
 
 
-def quality_claim_eligible(reviewed, case_count, class_counts, resolved_model_revision):
+def quality_claim_eligible(reviewed, case_count, class_counts, resolved_model_revision, training_reviewed=False):
     """Apply non-overridable release evidence thresholds."""
     return (
         reviewed is True
+        and training_reviewed is True
         and case_count >= 200
         and all(class_counts.get(task, 0) >= 10 for task in TASKS)
         and isinstance(resolved_model_revision, str)
