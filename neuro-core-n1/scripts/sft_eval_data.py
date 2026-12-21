@@ -74,3 +74,15 @@ def load_eval_rows(path, allow_unreviewed_smoke=False):
     if not rows:
         raise ValueError(f"{path}: evaluation dataset is empty")
     return rows, review_eligible
+
+
+
+def quality_claim_eligible(reviewed, case_count, class_counts, resolved_model_revision):
+    """Apply non-overridable release evidence thresholds."""
+    return (
+        reviewed is True
+        and case_count >= 200
+        and all(class_counts.get(task, 0) >= 10 for task in TASKS)
+        and isinstance(resolved_model_revision, str)
+        and bool(resolved_model_revision.strip())
+    )
