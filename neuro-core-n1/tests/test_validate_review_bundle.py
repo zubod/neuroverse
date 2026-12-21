@@ -57,6 +57,15 @@ def make_row(index, task, group):
     }
 
 
+def rewrite_zip(path, replacements):
+    with zipfile.ZipFile(path, "r") as source:
+        entries = {name: source.read(name) for name in source.namelist()}
+    entries.update(replacements)
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as target:
+        for name, content in entries.items():
+            target.writestr(name, content)
+
+
 def make_bundle(path, rows=None):
     rows = rows or [make_row(i, task, i % 2) for i, task in enumerate(TASKS)]
     train = "".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\\n" for row in rows).encode()
@@ -94,8 +103,7 @@ class ReviewBundleValidationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "bundle.zip"
             make_bundle(path)
-            with zipfile.ZipFile(path, "a") as archive:
-                archive.writestr("train_reviewed.jsonl", b"{}\\n")
+            rewrite_zip(path, {"train_reviewed.jsonl": b"{}\\n"})
             with self.assertRaisesRegex(ValueError, "SHA-256"):
                 validate_review_bundle(path)
 
@@ -112,10 +120,10 @@ class ReviewBundleValidationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "bundle.zip"
             make_bundle(path)
-            with zipfile.ZipFile(path, "a") as archive:
+            with zipfile.ZipFile(path, "r") as archive:
                 manifest = json.loads(archive.read("review_manifest.json"))
-                manifest["review"]["task_counts"]["record_baseline"] = 99
-                archive.writestr("review_manifest.json", json.dumps(manifest))
+            manifest["review"]["task_counts"]["record_baseline"] = 99
+            rewrite_zip(path, {"review_manifest.json": json.dumps(manifest).encode()})
             with self.assertRaisesRegex(ValueError, "SHA-256|task_counts"):
                 validate_review_bundle(path)
 
