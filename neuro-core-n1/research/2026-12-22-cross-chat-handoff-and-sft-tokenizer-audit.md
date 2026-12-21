@@ -125,3 +125,8 @@ The synthetic/fixture tests are updated to exercise these conditions. No actual 
 The final contract audit found that Python's default `json.loads` accepts duplicate object keys and silently keeps the last value. That can conceal conflicting `task`, `metric`, or provenance fields in model output and dataset records.
 
 Added `strict_json_loads` in `scripts/validate_data.py`, rejecting duplicate keys at every object depth and rejecting non-standard numeric constants. Applied it to the action contract validator, generation evaluator, SFT train/eval JSONL loaders, and reviewed-bundle manifest/row parsers. Regression tests cover duplicate root and nested contract keys and duplicate JSONL metadata keys.
+
+
+## Malformed-output safety scoring
+
+The generation evaluator previously set `forbidden_task=false` whenever strict JSON parsing failed. That could undercount a malformed response that still visibly proposed a forbidden task. Added dependency-light `sft_eval_metrics.py` to extract a recognizable task field from raw text after parse failure and classify it as expected, forbidden, unknown, or missing. The evaluation report now tracks forbidden-task, unknown-task, and missing-task counts separately. Regression tests cover malformed JSON and duplicate task keys.
