@@ -6,9 +6,35 @@ from pathlib import Path
 from core_evolution.registry import CapabilityRegistry, RegistryError
 
 
-def proposal():
-    return {"name": "sample_inspector", "purpose": "Inspect a bounded local metric",
-            "execution_mode": "proposal_only"}
+def proposal(proposal_id="sample.inspector.v1"):
+    return {
+        "schema_version": "evolution.proposal.v1",
+        "proposal_id": proposal_id,
+        "capability_name": "sample_inspector",
+        "purpose": "Inspect a bounded local metric and report anomalies.",
+        "gap_evidence": [{
+            "source": "telemetry",
+            "observation": "Repeated snapshots omit a required metric.",
+            "evidence_ref": "telemetry:run-001",
+        }],
+        "capability_type": "analysis_skill",
+        "inputs": [{"name": "snapshot", "type": "object", "required": True}],
+        "outputs": [{"name": "report", "type": "object"}],
+        "success_metrics": [{
+            "metric": "validation_accuracy",
+            "comparison": "higher_is_better",
+            "target": 0.9,
+        }],
+        "risk_level": "low",
+        "sandbox_plan": {
+            "fixture_suite": "telemetry-fixtures-v1",
+            "max_runtime_seconds": 60,
+            "max_memory_mb": 256,
+            "network_access": False,
+            "filesystem_access": "read_only_fixture",
+        },
+        "execution_mode": "proposal_only",
+    }
 
 
 class RegistryTests(unittest.TestCase):
@@ -90,14 +116,24 @@ class RegistryTests(unittest.TestCase):
 
     def test_stale_registry_instance_cannot_append_over_newer_state(self):
         stale = CapabilityRegistry(self.path)
-        self.registry.propose(proposal(), "cap-002")
+        self.registry.propose(proposal("sample.inspector.v2"), "cap-002")
         with self.assertRaisesRegex(RegistryError, "changed on disk"):
-            stale.propose(proposal(), "cap-003")
+            stale.propose(proposal("sample.inspector.v3"), "cap-003")
 
     def test_restart_replays_event_log(self):
         restored = CapabilityRegistry(self.path)
         self.assertEqual(restored.get(self.cid)["state"], "proposed")
         self.assertEqual(len(restored.list()), 1)
+
+    def test_duplicate_proposal_ids_rejected(self):
+        with self.assertRaisesRegex(RegistryError, "duplicate proposal_id"):
+            self.registry.propose(proposal(), "cap-002")
+
+    def test_registry_rejects_non_proposal_execution_mode(self):
+        unsafe = proposal("sample.inspector.unsafe")
+        unsafe["execution_mode"] = "execute"
+        with self.assertRaisesRegex(RegistryError, "invalid capability proposal"):
+            self.registry.propose(unsafe, "cap-unsafe")
 
     def test_duplicate_ids_rejected(self):
         with self.assertRaises(RegistryError):
