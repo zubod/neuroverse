@@ -9,12 +9,16 @@ from classifier_data import reject_unreviewed_training_row
 
 
 def reviewed_row():
-    source = "reports/sha256:0123456789abcdef"
+    source = "reports/sha256:" + "a" * 64
     return {
         "synthetic": False,
         "review_status": "reviewed",
         "source_type": "observed_telemetry",
         "source_reference": source,
+        "candidate_id": "b" * 64,
+        "source_group_id": "c" * 64,
+        "source_trace_id": "d" * 64,
+        "cycle": 2,
         "review": {
             "reviewer": "reviewer-01",
             "reviewed_at": "2026-12-21T12:00:00Z",
