@@ -18,7 +18,7 @@ from transformers import AutoModel, AutoTokenizer
 from validate_data import TASKS, validate_output
 from classifier_data import group_aware_split, reject_unreviewed_training_row, validate_class_coverage, validate_sequence_length
 from classifier_prompt import SYSTEM_PROMPT
-from classifier_metrics import classification_metrics
+from classifier_metrics import checkpoint_score, classification_metrics
 
 LABELS = sorted(TASKS)
 
@@ -233,10 +233,7 @@ def main():
             [LABELS[int(index)] for index in predictions.detach().cpu().tolist()],
             LABELS,
         )
-        score = (
-            validation_metrics["macro_f1"],
-            validation_metrics["task_accuracy"],
-        )
+        score = checkpoint_score(validation_metrics)
         record = {
             "epoch": epoch,
             "train_loss": epoch_loss / len(train_y),
