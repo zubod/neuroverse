@@ -17,6 +17,20 @@ class ProposalValidationError(ValueError):
     """Proposal data does not satisfy the checked-in JSON Schema."""
 
 
+def _json_equal(left: Any, right: Any) -> bool:
+    if type(left) is bool or type(right) is bool:
+        return type(left) is bool and type(right) is bool and left is right
+    if type(left) in (int, float) and type(right) in (int, float):
+        return left == right
+    if type(left) is not type(right):
+        return False
+    if isinstance(left, list):
+        return len(left) == len(right) and all(_json_equal(a, b) for a, b in zip(left, right))
+    if isinstance(left, dict):
+        return left.keys() == right.keys() and all(_json_equal(left[key], right[key]) for key in left)
+    return left == right
+
+
 def _matches_type(value: Any, expected: str) -> bool:
     if expected == "object":
         return isinstance(value, dict)
@@ -29,7 +43,7 @@ def _matches_type(value: Any, expected: str) -> bool:
     if expected == "integer":
         return type(value) is int
     if expected == "number":
-        return type(value) in (int, float) and math.isfinite(value)
+        return type(value) is int or (type(value) is float and math.isfinite(value))
     if expected == "null":
         return value is None
     return False
@@ -43,9 +57,9 @@ def _validate(value: Any, schema: dict[str, Any], path: str, errors: list[str]) 
             errors.append(f"{path}: expected type {'|'.join(allowed)}")
             return
 
-    if "const" in schema and value != schema["const"]:
+    if "const" in schema and not _json_equal(value, schema["const"]):
         errors.append(f"{path}: must equal {schema['const']!r}")
-    if "enum" in schema and value not in schema["enum"]:
+    if "enum" in schema and not any(_json_equal(value, item) for item in schema["enum"]):
         errors.append(f"{path}: value is not in the allowed enum")
 
     if isinstance(value, str):
@@ -57,7 +71,7 @@ def _validate(value: Any, schema: dict[str, Any], path: str, errors: list[str]) 
         if pattern is not None and re.fullmatch(pattern, value) is None:
             errors.append(f"{path}: does not match required pattern")
 
-    if type(value) in (int, float) and math.isfinite(value):
+    if type(value) is int or (type(value) is float and math.isfinite(value)):
         if value < schema.get("minimum", -math.inf):
             errors.append(f"{path}: below minimum")
         if value > schema.get("maximum", math.inf):
