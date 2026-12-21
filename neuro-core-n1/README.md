@@ -174,7 +174,7 @@ If no model passes, deterministic CORE remains primary and N1 stays optional/exp
 
 - Both SFT and frozen-backbone classifier tokenization reject overlong prompts instead of silently truncating system instructions or user telemetry.
 - The frozen-backbone classifier renders the chat template to text and tokenizes it with `add_special_tokens=False`, avoiding a second insertion of BOS/EOS markers; `tests/test_classifier_prompt_encoding.py` guards this contract.
-- Causal-LM SFT now uses the same text-first chat-template boundary: render with `tokenize=False`, then tokenize with `add_special_tokens=False`. This avoids the Mossez tokenizer backend discrepancy recorded in the Kaggle audit; `tests/test_sft_encoding.py` includes a regression fixture that would fail if `tokenize=True` were used.
+- Causal-LM SFT training and generation evaluation share one text-first prompt tokenizer: render with `tokenize=False`, then tokenize with `add_special_tokens=False` and truncation disabled. This avoids the Mossez tokenizer backend discrepancy recorded in the Kaggle audit and prevents train/eval token-boundary drift; `tests/test_sft_encoding.py` guards the shared path.
 - SFT tokenization is completed and validated before allocating the base-model weights, so an overlong dataset fails before the larger model download/load step.
 - Classifier checkpoints record the requested and resolved backbone revision; evaluation checks that the loaded backbone matches the training revision when that metadata is available.
 - `run_candidate_baselines.sh` explicitly opts into synthetic evaluation smoke mode and asserts that results are not quality-claim eligible.
