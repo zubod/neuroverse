@@ -161,6 +161,7 @@ def parse_report(path):
         1 for trace in traces
         if isinstance(trace, dict) and isinstance(trace.get("finishedAt"), str)
     )
+    trace_incomplete = len(traces) - trace_completed
     mean_delta = sum(deltas) / len(deltas) if deltas else None
     record = {
         "schema": SCHEMA,
@@ -174,6 +175,7 @@ def parse_report(path):
         "n1_trace_count": len(traces),
         "n1_trace_pending_review_count": trace_pending,
         "n1_trace_completed_count": trace_completed,
+        "n1_trace_incomplete_count": trace_incomplete,
         "signal_intensity_min": min(intensities) if intensities else None,
         "signal_intensity_max": max(intensities) if intensities else None,
         "mean_signal_activity_delta": mean_delta,
