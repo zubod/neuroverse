@@ -10,7 +10,7 @@ import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from validate_data import strict_json_loads, validate_output
 from sft_data import SYSTEM_PROMPT
-from sft_encoding import tokenize_prompt, validate_model_tokenizer_compatibility
+from sft_encoding import model_context_limit, tokenize_prompt, validate_model_tokenizer_compatibility
 from sft_eval_metrics import extract_forbidden_tasks, extract_predicted_task, task_prediction_flags
 from sft_eval_data import load_eval_rows, quality_claim_eligible
 
@@ -106,8 +106,10 @@ def main():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model.to(device)
     model.eval()
-    model_context = getattr(model.config, "max_position_embeddings", None)
-    if isinstance(model_context, int) and any(
+    model_context = model_context_limit(model)
+    if model_context is None:
+        raise ValueError("model text context limit is unavailable; refusing generation without a verified limit")
+    if any(
         item["input_ids"].shape[1] + args.max_new_tokens > model_context
         for item in prepared_inputs
     ):
@@ -189,6 +191,7 @@ def main():
         "assistant_end_token_id": end_token_id,
         "model_tokenizer_compatibility": tokenizer_model_compatibility,
         "model_config_vocab_size": getattr(model.config, "vocab_size", None),
+        "model_context_limit": model_context,
         "evaluation_dataset_sha256": hashlib.sha256(Path(args.eval).read_bytes()).hexdigest(),
         "evaluation_reviewed": evaluation_reviewed,
         "evaluation_ai_reviewed": args.allow_ai_reviewed,
