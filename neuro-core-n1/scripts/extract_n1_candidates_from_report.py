@@ -73,17 +73,29 @@ def validate_context(context, field):
     if not isinstance(network, dict):
         raise ValueError(f"{field}.network must be an object")
     node_count = _integer(network.get("nodeCount"), f"{field}.network.nodeCount", 1)
+    if node_count > 256:
+        raise ValueError(f"{field}.network.nodeCount exceeds the supported bound")
     _integer(network.get("edgeCount"), f"{field}.network.edgeCount")
-    _number(network.get("meanActivity"), f"{field}.network.meanActivity")
-    _number(network.get("variance"), f"{field}.network.variance", 0)
-    _integer(network.get("activeNodes"), f"{field}.network.activeNodes")
-    _number(network.get("minActivity"), f"{field}.network.minActivity")
-    _number(network.get("maxActivity"), f"{field}.network.maxActivity")
+    mean_activity = _number(network.get("meanActivity"), f"{field}.network.meanActivity", 0, 1)
+    variance = _number(network.get("variance"), f"{field}.network.variance", 0, 1)
+    active_nodes = _integer(network.get("activeNodes"), f"{field}.network.activeNodes")
+    if active_nodes > node_count:
+        raise ValueError(f"{field}.network.activeNodes exceeds nodeCount")
+    min_activity = _number(network.get("minActivity"), f"{field}.network.minActivity", 0, 1)
+    max_activity = _number(network.get("maxActivity"), f"{field}.network.maxActivity", 0, 1)
+    if min_activity > max_activity or not min_activity <= mean_activity <= max_activity:
+        raise ValueError(f"{field}.network activity bounds are inconsistent")
     node_activity = network.get("nodeActivity")
     if not isinstance(node_activity, list) or len(node_activity) != node_count:
         raise ValueError(f"{field}.network.nodeActivity length must equal nodeCount")
-    for index, value in enumerate(node_activity):
-        _number(value, f"{field}.network.nodeActivity[{index}]")
+    values = [_number(value, f"{field}.network.nodeActivity[{index}]", 0, 1)
+              for index, value in enumerate(node_activity)]
+    measured_mean = sum(values) / len(values)
+    measured_variance = sum((value - measured_mean) ** 2 for value in values) / len(values)
+    if abs(measured_mean - mean_activity) > 0.0001 or abs(measured_variance - variance) > 0.0001:
+        raise ValueError(f"{field}.network summary does not match nodeActivity")
+    if sum(value >= 0.1 for value in values) != active_nodes:
+        raise ValueError(f"{field}.network.activeNodes does not match nodeActivity")
 
     runtime = context["runtime"]
     if not isinstance(runtime, dict) or not isinstance(runtime.get("inferenceBackend"), str):
@@ -101,13 +113,13 @@ def validate_context(context, field):
     _integer(self_model.get("consecutiveFailures"), f"{field}.selfModel.consecutiveFailures")
     if not isinstance(self_model.get("lastOutcome"), str) or not isinstance(self_model.get("weakestCapability"), str):
         raise ValueError(f"{field}.selfModel status fields must be text")
-    _number(self_model.get("weakestCapabilityScore"), f"{field}.selfModel.weakestCapabilityScore")
+    _number(self_model.get("weakestCapabilityScore"), f"{field}.selfModel.weakestCapabilityScore", 0, 1)
     capabilities = self_model.get("capabilities")
     if not isinstance(capabilities, dict):
         raise ValueError(f"{field}.selfModel.capabilities must be an object")
     for key, value in capabilities.items():
         if value is not None:
-            _number(value, f"{field}.selfModel.capabilities.{key}")
+            _number(value, f"{field}.selfModel.capabilities.{key}", 0, 1)
 
     task_queue = context["taskQueue"]
     if not isinstance(task_queue, dict):
@@ -126,6 +138,10 @@ def validate_context(context, field):
             raise ValueError(f"{field}.ecosystem.{key} must contain 16 cells")
         for index, value in enumerate(values):
             _integer(value, f"{field}.ecosystem.{key}[{index}]")
+        expected_total = ecosystem[{"plantDistribution": "plants", "seedDistribution": "seeds",
+                                   "creatureDistribution": "alive"}[key]]
+        if sum(values) != expected_total:
+            raise ValueError(f"{field}.ecosystem.{key} does not match its total count")
 
     recent_signals = context["recentSignals"]
     if not isinstance(recent_signals, list) or len(recent_signals) > 3:
@@ -134,9 +150,13 @@ def validate_context(context, field):
         if not isinstance(signal, dict):
             raise ValueError(f"{field}.recentSignals[{index}] must be an object")
         _integer(signal.get("cycle"), f"{field}.recentSignals[{index}].cycle")
-        for key in ("intensity", "meanBefore", "meanActivity", "activityDelta"):
-            _number(signal.get(key), f"{field}.recentSignals[{index}].{key}")
-        _integer(signal.get("targetCount"), f"{field}.recentSignals[{index}].targetCount")
+        _number(signal.get("intensity"), f"{field}.recentSignals[{index}].intensity", 0, 1)
+        _number(signal.get("meanBefore"), f"{field}.recentSignals[{index}].meanBefore", 0, 1)
+        _number(signal.get("meanActivity"), f"{field}.recentSignals[{index}].meanActivity", 0, 1)
+        _number(signal.get("activityDelta"), f"{field}.recentSignals[{index}].activityDelta", -1, 1)
+        _integer(signal.get("targetCount"), f"{field}.recentSignals[{index}].targetCount", 0)
+        if signal["targetCount"] > node_count:
+            raise ValueError(f"{field}.recentSignals[{index}].targetCount exceeds nodeCount")
         if type(signal.get("modelAccepted")) is not bool:
             raise ValueError(f"{field}.recentSignals[{index}].modelAccepted must be boolean")
 
@@ -196,9 +216,13 @@ def validate_trace(trace):
     if signal is not None:
         if not isinstance(signal, dict):
             raise ValueError("trace.signal must be an object or null")
-        for key in ("intensity", "meanBefore", "meanActivity", "activityDelta"):
-            _number(signal.get(key), f"trace.signal.{key}")
+        _number(signal.get("intensity"), "trace.signal.intensity", 0, 1)
+        _number(signal.get("meanBefore"), "trace.signal.meanBefore", 0, 1)
+        _number(signal.get("meanActivity"), "trace.signal.meanActivity", 0, 1)
+        _number(signal.get("activityDelta"), "trace.signal.activityDelta", -1, 1)
         _integer(signal.get("targetCount"), "trace.signal.targetCount")
+        if signal["targetCount"] > trace["decisionContext"]["network"]["nodeCount"]:
+            raise ValueError("trace.signal.targetCount exceeds nodeCount")
         if type(signal.get("modelAccepted")) is not bool:
             raise ValueError("trace.signal.modelAccepted must be boolean")
 
