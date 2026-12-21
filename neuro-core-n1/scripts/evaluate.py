@@ -101,7 +101,7 @@ def main():
         prepared_inputs.append(encoded)
 
     model = AutoModelForCausalLM.from_pretrained(args.model_id, revision=args.revision)
-    validate_model_tokenizer_compatibility(tokenizer, model)
+    tokenizer_model_compatibility = validate_model_tokenizer_compatibility(tokenizer, model)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model.to(device)
     model.eval()
@@ -182,6 +182,12 @@ def main():
         "model_id": args.model_id,
         "requested_model_revision": args.revision,
         "resolved_model_revision": getattr(model.config, "_commit_hash", None),
+        "tokenizer_vocab_size": len(tokenizer),
+        "tokenizer_max_token_id": max(tokenizer.get_vocab().values()),
+        "tokenizer_pad_token_id": tokenizer.pad_token_id,
+        "assistant_end_token_id": end_token_id,
+        "model_tokenizer_compatibility": tokenizer_model_compatibility,
+        "model_config_vocab_size": getattr(model.config, "vocab_size", None),
         "evaluation_dataset_sha256": hashlib.sha256(Path(args.eval).read_bytes()).hexdigest(),
         "evaluation_reviewed": evaluation_reviewed,
         "quality_claim_eligible": release_eligible,
