@@ -18,6 +18,7 @@ def make_row(**overrides):
         "source_reference": "source-record-1",
         "source_type": "human_authored",
         "review": {
+            "reviewer_type": "human",
             "reviewer": "reviewer-1",
             "reviewed_at": "2026-12-21T12:00:00Z",
             "rationale": "Independently checked source and label.",
@@ -67,6 +68,12 @@ class SFTDataTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "lacks human review provenance"):
             load_rows(path)
         self.assertEqual(len(load_rows(path, allow_legacy=True)), 1)
+
+    def test_ai_expert_review_does_not_count_as_human_review(self):
+        row = make_row()
+        row["review"]["reviewer_type"] = "ai_expert"
+        with self.assertRaisesRegex(ValueError, "AI expert review is not human review"):
+            load_rows(self.write_rows([row]))
 
     def test_synthetic_rows_are_rejected_even_with_legacy_opt_in(self):
         synthetic = make_row(synthetic=True, review_status="pending_review")
