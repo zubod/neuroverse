@@ -59,3 +59,20 @@ If multiple different valid candidates are found for the same filename, stop and
 ## Next action
 
 Continue recovery from the actual mounted Google Drive and the two GitHub ZIP payloads. Prefer exact-file discovery over reconstructing the dataset from notebook snippets. Until the original files pass the gates above, keep the classifier-training command blocked and use only deterministic CORE plus the existing smoke tests.
+
+
+## New recovery tool
+
+Added `notebooks/NEURO_CORE_REVIEWED_DATA_RECOVERY.ipynb` to `feature/core-evolution`. It is a standalone Colab recovery notebook that:
+- mounts the user's Google Drive;
+- scans the mounted Drive and Colab workspace for the two exact filenames, including ZIP members;
+- validates record counts, N1 action structure, all eight task classes, duplicate inputs, and train/evaluation overlap;
+- stops on ambiguous different versions;
+- preserves source files and writes a timestamped recovery ZIP plus a Drive backup only when both datasets pass structural gates;
+- marks provenance as pending independent confirmation and never starts training.
+
+The notebook was committed as a separate research artifact. Its JSON structure was fetched back from GitHub and parsed successfully (4 cells, 2 code cells). The Python cell still requires execution in Colab for runtime validation.
+
+## Access limitation
+
+The Google Drive connector is currently disabled by administrator policy in this ChatGPT environment. Therefore the Drive contents cannot be searched directly from this session. The new Colab notebook performs that search from the user's authenticated Colab runtime instead. No Drive files have been modified by this audit.
