@@ -225,7 +225,7 @@ Sources:
 
 The official ru-RU split is 11,514 train, 2,033 validation, and 2,974 test utterances. MASSIVE spans 60 intents, 55 slot types, and 18 domains. It was created by localizing human-created English SLURP utterances into Russian through professional translators. The Russian rows include multiple obfuscated Mechanical Turk judgments with intent, slot, grammar, spelling, and language-identification scores. The official README documents the full score meanings and the original train/dev/test partition.
 
-The dataset is CC-BY-4.0. The Hugging Face snapshot is pinned to 6d9e43756289aa637fe5927c51a9e4329528deec. The Russian data is unchanged between MASSIVE 1.0 and 1.1; 1.1 adds Catalan.
+The dataset is CC-BY-4.0. The original source is the official Amazon MASSIVE 1.1 archive; Russian rows are unchanged between 1.0 and 1.1, while 1.1 adds Catalan. The Hugging Face snapshot at 6d9e43756289aa637fe5927c51a9e4329528deec is a converted Parquet mirror, not the raw JSONL input; the Colab workflow therefore downloads the official archive, extracts only ru-RU.jsonl, and records archive/file SHA-256 values.
 
 ### Quality policy
 
