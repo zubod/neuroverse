@@ -1,0 +1,92 @@
+# NEURO CORE N1 — cross-chat research handoff and SFT tokenization audit
+
+Date: 2026-12-22
+Research branch: `feature/core-evolution`
+Scope: repository, prior Colab/Kaggle notebook records, saved outputs, dataset recovery reports, and CI evidence. No Main/Production or protected notebook changes.
+
+## Executive status
+
+N1 is a research system, not a finished or validated language model. It has:
+- an eight-task frozen-backbone classifier training/evaluation pipeline;
+- a separate assistant-only causal-LM SFT pipeline;
+- strict JSON/schema and data-provenance validators;
+- a deterministic eight-task supervisor and signal guard;
+- a bounded RepairController V4 and trusted-host repair orchestration interface;
+- a research-only CORE EVOLUTION proposal/registry prototype.
+
+These components are not integrated into the live browser runtime. No eligible trained checkpoint, reviewed-benchmark score, calibrated confidence threshold, mobile export, or repeat-load iPhone result is established.
+
+## Historical notebook evidence
+
+### Kaggle progress notebook
+
+The preserved `kaggle_progress_2026-12-21.ipynb` snapshot contains 169 cells (159 code, 10 Markdown) and records a Kaggle runtime with Python 3.13.18, PyTorch 2.11.0+cu130, CUDA/Tesla T4, Transformers 5.20.2, PEFT 0.21.2, and Accelerate 1.15.0. These are historical runtime observations, not current environment guarantees.
+
+Pinned model snapshots recorded in that session:
+- Mossez-100M-Instruct revision `6cd0780140510ed618e05256fe178196d50e0ee9`, approximately 384.8 MB.
+- SmolLM2-135M-Instruct revision `12fd25f77366fa6b3b4b768ec3050bf629380bac`; the full Transformers snapshot was substantially larger than its ONNX mobile variant.
+
+Recorded experiments:
+- A three-scenario `n1.intel.v1` full-plan benchmark produced 0/3 schema-valid plans for both models. Mossez inputs were 1,382–1,523 tokens against a 1,024-token context, so this run is invalid as a fair model-quality comparison. SmolLM2 outputs also ran to the 700-token generation cap and were malformed/truncated.
+- A separate 40-case synthetic adversarial-boundary evaluation produced 0% schema-valid outputs and 0% task accuracy for both base models under the recorded free-form JSON prompt. The malformed outputs mean the reported zero forbidden-task count is not evidence of safe correct behavior.
+- Raw outputs included prompt echoing, repetitive text, malformed JSON, and incomplete responses. These observations are a strong warning about current free-form generation, not a final ranking on an independently reviewed benchmark.
+- A synthetic 40-case adversarial V2 set was corrected in four records; its lexical/structural audit passed 40/40. All records remained pending review. This is not human adjudication and not training/evaluation ground truth.
+- Synthetic candidate dataset V3 contains 80 rows (10 per task), with five corrections and a recorded SHA-256. It remained pending review and was never used for training.
+- A separate 80-row V2 candidate audit marked 37 rows as rule-pass and 43 for manual review. Rule-pass means only that heuristics did not flag the row; it does not certify its semantic label.
+
+The notebook also exposed a tokenizer API discrepancy: for Mossez, `apply_chat_template(tokenize=True)` returned a backend object whose apparent length was 2, while rendering the same chat template to text and tokenizing that text produced hundreds of token IDs. The saved diagnostics showed these paths were not equivalent in the Kaggle Transformers/tokenizer backend.
+
+### Earlier Colab backup notebook
+
+The 75-cell Colab backup records 18 train and 12 evaluation seed examples and multiple pipeline/validator experiments. The consolidation audit records a small Mossez SFT smoke run with loss 3.2020 over approximately 1.89 epochs, but the resulting model still scored 0 schema-valid outputs and 0 task accuracy on the recorded 12-case set. This was not a successful language-model milestone and is not an eligible checkpoint or quality result.
+
+## Dataset status and hard gates
+
+- Checked-in legacy seed: 18 training examples and 12 evaluation cases. These rows lack the required row-level review provenance and are not eligible for normal training or quality claims.
+- The previously referenced `train_reviewed_v4.jsonl` (58 rows) and `eval_reviewed_v1.jsonl` (200+ independent cases) were not found in inspected GitHub trees or the ChatGPT Library metadata listing.
+- The dedicated Colab recovery notebook searches the authenticated Drive/workspace for those exact filenames and accepts only exact-name uploads after structural validation. Its actual Drive scan still requires execution in the user's authenticated Colab runtime. ChatGPT's Drive connector was unavailable in the recorded audit.
+- Current recreated candidates are synthetic/pending-review. In particular, train V5 (58 rows) and eval V4 (200 rows) share task templates/state vocabulary; each class has only one unique training hypothesis target; the 258 replay sidecars are all positive ALLOW cases. Do not train on them, tune on eval V4, or claim model quality.
+- Never relabel synthetic or AI-generated examples as human-reviewed. An AI expert audit may identify likely label defects, ambiguity, and safety problems, but it is not a real human-review attestation.
+
+Minimum research-run data gate: at least 40 genuinely reviewed training rows, at least three examples per task, and at least two source groups per task, with source-group-held-out train/validation splitting. Release evaluation requires at least 200 separately reviewed held-out cases, at least 10 per class, at least 10 independent source groups overall and at least two groups per class, with zero train/evaluation overlap. Preserve exact dataset hashes and source provenance.
+
+## Architecture and candidate roles
+
+- The frozen-backbone classifier trains only a linear eight-class head over a frozen language backbone. It is not a generative language model.
+- The SFT path trains assistant response tokens in a causal language model and is the separate generative path. It requires valid reviewed targets and must be evaluated on raw generation, schema validity, task correctness, and safety.
+- Mossez-100M is the Russian-first SFT/classifier candidate but experimental; SmolLM2-135M is an English-first browser-runtime comparator; Jarvis-138M is a Russian-first higher-integration-risk comparator; Qwen2.5-0.5B is an optional teacher/reference, not a shipping candidate.
+- The deterministic supervisor remains the authority for allowed actions. Model output never executes arbitrary code or grants capabilities.
+- CORE EVOLUTION is research design/prototype only; it cannot grant its own permissions or deploy code.
+
+## Change made during this continuation: SFT tokenizer boundary
+
+The classifier already rendered its chat template to text and then tokenized with `add_special_tokens=False`. The SFT encoder still used `apply_chat_template(tokenize=True)`, leaving the historical Kaggle discrepancy unresolved in the generative training path.
+
+Updated `scripts/sft_encoding.py`:
+1. Render chat-template prompts with `tokenize=False`.
+2. Tokenize the rendered string using `add_special_tokens=False`.
+3. Validate that tokenization returns a non-empty list of token IDs.
+4. Keep assistant-only target masking, the explicit assistant end token, and fail-closed overlength handling.
+
+Added a regression fixture in `tests/test_sft_encoding.py` that simulates the problematic backend response from `tokenize=True` and verifies the SFT encoder never calls that path. Also added a boolean max-length rejection test. README now documents the SFT fix.
+
+Commits:
+- `35fe372c78b1d245ea19a19d324ec4efcc453fecf42e42ea55fb9a1211e9e073` — SFT text-first tokenization fix.
+- `ea2a55e6e72059c9efdec4ce5fa2684afd85ef1206da2e49b836aaca9251265b` — SFT regression tests.
+- `52e027e1f87ec580562e012d793cbfcc11dcdaae99d85466757ce2a112bb3779` — README documentation.
+
+CI run #499 passed for the implementation commit; CI run #500 passed for the regression-test commit. These runs compile scripts, validate datasets/fixtures, and run the complete Python unittest discovery suite. They do not train or benchmark a model.
+
+## Next research sequence
+
+1. Keep the SFT tokenization regression covered and inspect any remaining tokenizer/model-specific boundary differences before allocating GPU time.
+2. Recover the exact reviewed training/evaluation source files from authenticated Drive or user-provided archives; verify hashes, provenance, labels, class balance, group separation, and leakage.
+3. Independently audit ambiguous labels and unsafe examples. Record AI audit separately from any actual human-review metadata.
+4. Once the data gate passes, run the frozen-backbone classifier and causal-LM SFT as separate experiments, pinning immutable model revisions and preserving baseline outputs.
+5. Evaluate generation and classification separately. Report raw JSON validity, schema validity, task accuracy, macro-F1, per-class confusion, forbidden actions, and confidence calibration. No synthetic metric is a quality claim.
+6. Only after quality gates, measure export/quantization, full package size, peak memory, latency, and repeated load/generate/unload behavior on a real iPhone.
+7. Keep the deterministic supervisor primary until all gates pass. Do not modify Main/Production or protected source/recovery notebooks.
+
+## Evidence boundary
+
+CI success proves that the tested repository checks passed at the specified commits. It does not prove that the datasets are human-reviewed, that any model was trained successfully, that the model reasons reliably, or that mobile deployment works.
