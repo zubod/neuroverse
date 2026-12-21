@@ -88,6 +88,22 @@ class N1ValidationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_output(json.dumps(item))
 
+    def test_duplicate_root_keys_are_rejected(self):
+        raw = json.dumps(VALID, ensure_ascii=False).replace(
+            '"task": "record_baseline",',
+            '"task": "record_baseline", "task": "propose_recovery",',
+        )
+        with self.assertRaisesRegex(ValueError, "duplicate JSON object key"):
+            validate_output(raw)
+
+    def test_duplicate_nested_keys_are_rejected(self):
+        raw = json.dumps(VALID, ensure_ascii=False).replace(
+            '"metric": "activity_mean",',
+            '"metric": "activity_mean", "metric": "runtime_health",',
+        )
+        with self.assertRaisesRegex(ValueError, "duplicate JSON object key"):
+            validate_output(raw)
+
     def test_json_nan_constant_is_rejected(self):
         raw = json.dumps(VALID).replace('"confidence": 0.9', '"confidence": NaN')
         with self.assertRaises(ValueError):
