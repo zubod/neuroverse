@@ -117,6 +117,14 @@ class SFTEvalDataTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "pseudonym"):
             load_eval_rows(self.write_rows([row]))
 
+    def test_duplicate_jsonl_metadata_keys_are_rejected(self):
+        tmp = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", delete=False)
+        with tmp:
+            tmp.write('{"input": "x", "input": "y"}\\n')
+        self.addCleanup(Path(tmp.name).unlink, missing_ok=True)
+        with self.assertRaisesRegex(ValueError, "duplicate JSON object key"):
+            load_eval_rows(tmp.name, allow_unreviewed_smoke=True)
+
     def test_legacy_eval_requires_smoke_opt_in(self):
         row = make_eval_row()
         for key in ("synthetic", "review_status", "review"):
