@@ -43,8 +43,9 @@ def _load_split(path, split_name):
     dataset = load_dataset("json", data_files=str(path), split="train")
     required = {
         "source_dataset", "source_revision", "locale", "partition", "source_row_id",
-        "text", "intent", "source_type", "human_judged", "review_timestamp",
-        "review_status", "n1_eight_class_training_eligible",
+        "text", "intent", "license", "source_type", "human_judged", "distinct_judges",
+        "review_timestamp", "review_timestamp_provided", "review_status",
+        "n1_eight_class_training_eligible",
     }
     missing = required.difference(dataset.column_names)
     if missing:
