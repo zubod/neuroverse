@@ -21,7 +21,8 @@ class ContractRevisedCandidateTests(unittest.TestCase):
         self.assertFalse(result["independent_blind_benchmark_eligible"])
 
     def test_prompt_tampering_breaks_sidecar_binding(self):
-        self.train[0]["messages"][1]["content"] += " changed"
+        bound = self.sidecar[0]
+        self.train[bound["row_index"]]["messages"][1]["content"] += " changed"
         with self.assertRaisesRegex(ValueError, "sidecar does not exactly bind"):
             audit(self.train, self.evaluation, self.sidecar)
 
