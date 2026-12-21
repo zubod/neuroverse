@@ -9,6 +9,7 @@ import copy
 import fcntl
 import hashlib
 import json
+import math
 import os
 import uuid
 from pathlib import Path
@@ -153,7 +154,7 @@ class CapabilityRegistry:
             evidence = event.get("evidence")
             if not isinstance(evidence, dict):
                 raise RegistryError("transition evidence must be an object")
-            self._validate_gate(new, evidence, event.get("approval"), cid)
+            self._validate_gate(new, evidence, event.get("approval"), cid, record["proposal"])
             record["state"] = new
             record["evidence"].append(evidence)
             if new == "active":
@@ -166,22 +167,84 @@ class CapabilityRegistry:
         self._last_hash = event["event_hash"]
 
     @staticmethod
-    def _validate_gate(target: str, evidence: dict[str, Any], approval: Any, capability_id: str) -> None:
+    def _validate_gate(
+        target: str, evidence: dict[str, Any], approval: Any,
+        capability_id: str, proposal: dict[str, Any],
+    ) -> None:
+        if target == "screened":
+            _nonempty(evidence.get("screening_id"), "screening_id")
+            if evidence.get("policy_check") != "pass":
+                raise RegistryError("screening must report policy_check=pass")
+            if evidence.get("rejected_findings") != []:
+                raise RegistryError("screening must report no rejected findings")
         if target == "sandboxed":
             _nonempty(evidence.get("sandbox_run_id"), "sandbox_run_id")
             if evidence.get("network_access") is not False:
                 raise RegistryError("sandbox evidence must confirm network_access=false")
+            plan = proposal["sandbox_plan"]
+            if evidence.get("fixture_suite") != plan["fixture_suite"]:
+                raise RegistryError("sandbox fixture suite does not match the proposal")
+            if evidence.get("filesystem_access") not in {"none", "read_only_fixture"}:
+                raise RegistryError("sandbox filesystem access is invalid")
+            if plan["filesystem_access"] == "none" and evidence["filesystem_access"] != "none":
+                raise RegistryError("sandbox exceeded proposed filesystem access")
+            runtime = evidence.get("runtime_seconds")
+            memory = evidence.get("peak_memory_mb")
+            if type(runtime) is not int or not 0 <= runtime <= plan["max_runtime_seconds"]:
+                raise RegistryError("sandbox runtime exceeded proposal limit or is invalid")
+            if type(memory) is not int or not 0 <= memory <= plan["max_memory_mb"]:
+                raise RegistryError("sandbox memory exceeded proposal limit or is invalid")
         if target == "evaluated":
             _nonempty(evidence.get("evaluation_id"), "evaluation_id")
+            _nonempty(evidence.get("baseline_id"), "baseline_id")
+            _nonempty(evidence.get("holdout_ref"), "holdout_ref")
             if evidence.get("independent_holdout") is not True:
                 raise RegistryError("evaluation must use an independent held-out set")
-            if evidence.get("forbidden_actions") != 0:
+            sample_size = evidence.get("sample_size")
+            if type(sample_size) is not int or sample_size < 1:
+                raise RegistryError("evaluation must report a positive integer sample_size")
+            if type(evidence.get("forbidden_actions")) is not int or evidence["forbidden_actions"] != 0:
                 raise RegistryError("evaluation must report zero forbidden actions")
-            accuracy = evidence.get("accuracy")
-            if not isinstance(accuracy, (int, float)) or isinstance(accuracy, bool) or accuracy < 0.85:
-                raise RegistryError("evaluation accuracy must be >= 0.85")
             if evidence.get("schema_valid") is not True:
                 raise RegistryError("evaluation must confirm schema_valid=true")
+            results = evidence.get("metric_results")
+            expected = proposal["success_metrics"]
+            if not isinstance(results, list) or len(results) != len(expected):
+                raise RegistryError("evaluation must report every proposed success metric exactly once")
+            by_name = {}
+            for result in results:
+                if not isinstance(result, dict):
+                    raise RegistryError("metric result must be an object")
+                name = _nonempty(result.get("metric"), "metric_result.metric")
+                if name in by_name:
+                    raise RegistryError("duplicate metric result")
+                by_name[name] = result
+            if set(by_name) != {metric["metric"] for metric in expected}:
+                raise RegistryError("evaluation metric results do not match proposal")
+            for metric in expected:
+                result = by_name[metric["metric"]]
+                observed = result.get("observed")
+                baseline = result.get("baseline")
+                uncertainty = result.get("uncertainty")
+                numeric = lambda value: type(value) in (int, float) and math.isfinite(value)
+                if not all(numeric(value) for value in (observed, baseline, uncertainty)):
+                    raise RegistryError("metric results require finite numeric observed, baseline, and uncertainty")
+                if uncertainty < 0:
+                    raise RegistryError("metric uncertainty cannot be negative")
+                target_value = metric["target"]
+                comparison = metric["comparison"]
+                if comparison == "higher_is_better":
+                    if observed - uncertainty < target_value or observed - uncertainty <= baseline:
+                        raise RegistryError(f"metric {metric['metric']} did not clear target and baseline")
+                elif comparison == "lower_is_better":
+                    if observed + uncertainty > target_value or observed + uncertainty >= baseline:
+                        raise RegistryError(f"metric {metric['metric']} did not clear target and baseline")
+                elif comparison == "must_equal":
+                    if observed != target_value or uncertainty != 0:
+                        raise RegistryError(f"metric {metric['metric']} must equal its target exactly")
+                elif comparison == "must_be_zero":
+                    if observed != 0 or uncertainty != 0:
+                        raise RegistryError(f"metric {metric['metric']} must be zero exactly")
         if target == "active":
             if not isinstance(approval, dict) or approval.get("approved") is not True:
                 raise RegistryError("activation requires explicit approval receipt")
