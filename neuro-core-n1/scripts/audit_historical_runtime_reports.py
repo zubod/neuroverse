@@ -56,7 +56,8 @@ def _timestamp(value):
 
 def parse_report(path):
     path = Path(path)
-    raw = path.read_text(encoding="utf-8-sig")
+    raw_bytes = path.read_bytes()
+    raw = raw_bytes.decode("utf-8-sig")
     start = raw.find("{")
     if start < 0:
         raise ValueError(f"{path}: JSON report object not found")
@@ -166,7 +167,8 @@ def parse_report(path):
     record = {
         "schema": SCHEMA,
         "source_type": "observed_telemetry",
-        "source_reference": f"NEURO CORE diagnostic export reportVersion {version}",
+        "source_reference": f"NEURO CORE diagnostic export reportVersion {version} sha256:{hashlib.sha256(raw_bytes).hexdigest()}",
+        "source_report_sha256": hashlib.sha256(raw_bytes).hexdigest(),
         "report_version": version,
         "generated_at": generated_at,
         "cycles": cycles,
