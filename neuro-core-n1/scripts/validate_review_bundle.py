@@ -156,7 +156,7 @@ def validate_review_bundle(path: Path):
             raise ValueError(f"{label}: expected system/user/assistant message order")
         if messages[0].get("content") != SYSTEM_PROMPT:
             raise ValueError(f"{label}: unexpected canonical system prompt")
-        if not isinstance(messages[1].get("content"), str) or not messages[1]["content"].startswith("Телеметрия NEURO CORE:\\n"):
+        if not isinstance(messages[1].get("content"), str) or not messages[1]["content"].startswith("Телеметрия NEURO CORE:\n"):
             raise ValueError(f"{label}: user message is not a telemetry snapshot")
         assistant = messages[2].get("content")
         validate_output(assistant)
