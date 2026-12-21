@@ -3,6 +3,16 @@
 This is a research-only local registry. It records capability proposals and gated lifecycle
 transitions in an append-only JSONL event log.
 
+## Validate a proposal
+
+From the repository root, validate the checked-in non-executable example:
+
+```bash
+python neuro-core-n1/scripts/validate_evolution_proposal.py neuro-core-n1/examples/sample_evolution_proposal.json
+```
+
+Validation only checks structure and declared constraints. It does not execute, approve, or activate the proposal.
+
 ## Run tests
 
 From the repository root:
