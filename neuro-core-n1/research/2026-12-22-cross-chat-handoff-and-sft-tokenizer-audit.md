@@ -149,3 +149,21 @@ Validation evidence:
 
 Latest research branch commit: `71792dc3763754368a582e737839eb6f43c645e18b47a6731b28da4243935dc9`.
 Main remains at `0b1a7e86878c173653cbba40b9f81237299a68d2977b9a4df86dee631a7e0521`; no Main/Production changes were made.
+
+
+## Follow-up audit: output-head bounds, review exports, and duplicate training evidence
+
+A subsequent SFT boundary review extended tokenizer compatibility validation to the causal-LM output head, not only the input embedding matrix. The tokenizer's maximum token ID must now fit both dimensions. Missing output-head dimensions fail closed. Regression tests cover an undersized output head and unavailable output dimensions. Training metadata and evaluation reports record tokenizer size, maximum token ID, padding/end IDs, model input/output vocabulary dimensions, and model config vocabulary size.
+
+The review also found a concrete data-pipeline integration defect: both observed-telemetry human-review notebooks generated `review_status: reviewed` rows but omitted `review.reviewer_type: human`, which the strict SFT/release loaders require. Consequently, rows produced by those notebooks would have been rejected despite a completed manual review. Both training and blind-evaluation notebooks now write the explicit human reviewer type, and notebook tests enforce it.
+
+Finally, the SFT loader now independently rejects duplicate normalized prompts, duplicate candidate IDs, and repeated source traces within a source group. This duplicates important bundle-level integrity checks at the actual training boundary, so bypassing the optional ZIP preflight does not silently admit repeated evidence.
+
+Validation:
+- CI #572 passed after output-head compatibility tests (303 tests).
+- CI #574 passed after compatibility metadata was recorded (303 tests).
+- CI #578 passed after the training/evaluation review-notebook export fix (303 tests).
+- CI #580 passed after SFT duplicate-evidence guards (306 tests).
+- These are code and fixture checks; no actual model/tokenizer download, training run, or quality benchmark was performed.
+
+Research branch at the last verified code commit: `01ba2ae77d055a211039103734f58ff9b3965183c4c4cf83846b7609a243cbe0`. Main remains at `0b1a7e86878c173653cbba40b9f81237299a68d2977b9a4df86dee631a7e0521`.
