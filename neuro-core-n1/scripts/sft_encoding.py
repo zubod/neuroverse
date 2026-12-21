@@ -10,6 +10,44 @@ def assistant_end_token_id(tokenizer):
     return tokenizer.eos_token_id
 
 
+def validate_model_tokenizer_compatibility(tokenizer, model):
+    """Fail before training/generation if tokenizer IDs exceed model embeddings."""
+    get_embeddings = getattr(model, "get_input_embeddings", None)
+    embeddings = get_embeddings() if callable(get_embeddings) else None
+    embedding_count = getattr(embeddings, "num_embeddings", None)
+    if embedding_count is None:
+        weight = getattr(embeddings, "weight", None)
+        shape = getattr(weight, "shape", None)
+        if shape is not None and len(shape) >= 1:
+            embedding_count = shape[0]
+    if not isinstance(embedding_count, int) or isinstance(embedding_count, bool) or embedding_count < 1:
+        raise ValueError("model input embedding size is unavailable; cannot validate tokenizer IDs")
+
+    vocab = tokenizer.get_vocab()
+    token_ids = list(vocab.values()) if isinstance(vocab, dict) else []
+    if not token_ids or any(
+        isinstance(token_id, bool) or not isinstance(token_id, int) or token_id < 0
+        for token_id in token_ids
+    ):
+        raise ValueError("tokenizer vocabulary must expose non-negative integer token IDs")
+    maximum_token_id = max(token_ids)
+    if maximum_token_id >= embedding_count:
+        raise ValueError(
+            f"tokenizer token ID {maximum_token_id} exceeds model input embedding range "
+            f"0..{embedding_count - 1}; resize embeddings deliberately or use a compatible base model"
+        )
+
+    for name, token_id in (
+        ("pad_token_id", getattr(tokenizer, "pad_token_id", None)),
+        ("assistant_end_token_id", assistant_end_token_id(tokenizer)),
+    ):
+        if isinstance(token_id, bool) or not isinstance(token_id, int) or not 0 <= token_id < embedding_count:
+            raise ValueError(f"{name} is outside model input embedding range")
+    if hasattr(model, "config"):
+        model.config.pad_token_id = tokenizer.pad_token_id
+    return embedding_count
+
+
 def render_prompt(tokenizer, prompt_messages):
     """Render the canonical prompt text shared by SFT training and evaluation."""
     if getattr(tokenizer, "chat_template", None):
