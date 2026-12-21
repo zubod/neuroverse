@@ -13,12 +13,21 @@ from sft_encoding import (
 
 
 class TinyTokenizer:
-    chat_template = None
+    chat_template = "verified-test-template"
     pad_token_id = 0
     eos_token_id = 2
 
     def get_vocab(self):
         return {"<|end|>": 3}
+
+    def apply_chat_template(self, messages, tokenize, add_generation_prompt):
+        rendered = "".join(
+            f"<|{message['role']}|>\\n{message['content']}\\n"
+            for message in messages
+        )
+        if add_generation_prompt:
+            rendered += "<|assistant|>\\n"
+        return rendered
 
     def __call__(self, text, add_special_tokens=False, truncation=False, return_tensors=None):
         return {"input_ids": [ord(char) % 50 + 4 for char in text]}
@@ -106,6 +115,12 @@ class SFTEncodingTests(unittest.TestCase):
             "truncation": False,
             "return_tensors": "pt",
         }])
+
+    def test_missing_chat_template_fails_closed(self):
+        tokenizer = TinyTokenizer()
+        tokenizer.chat_template = None
+        with self.assertRaisesRegex(ValueError, "no chat_template"):
+            tokenize_prompt(tokenizer, self.messages[:-1])
 
     def test_long_prompt_is_rejected_not_truncated(self):
         with self.assertRaisesRegex(ValueError, "rather than truncating"):
