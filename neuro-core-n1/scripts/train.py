@@ -231,6 +231,7 @@ def main():
         "training_objective": "assistant_only_causal_lm",
         "assistant_end_token_id": end_token_id,
         "generation_stop_token_ids": stop_token_ids,
+        "assistant_target_stop_token_ids": stop_token_ids,
         "assistant_end_token": tokenizer.convert_ids_to_tokens(end_token_id),
         "tokenizer_name_or_path": getattr(tokenizer, "name_or_path", None),
         "tokenizer_revision": args.revision,
