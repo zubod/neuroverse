@@ -238,7 +238,11 @@ def extract_candidates(path):
     ).hexdigest()
     rows = []
     seen = set()
+    incomplete_trace_count = 0
     for raw_trace in traces:
+        if not isinstance(raw_trace, dict) or not raw_trace.get("finishedAt"):
+            incomplete_trace_count += 1
+            continue
         trace = validate_trace(raw_trace)
         if trace["operation_id"] in seen:
             raise ValueError(f"duplicate operationId in N1 trace: {trace['operation_id']}")
@@ -282,6 +286,7 @@ def extract_candidates(path):
         "source_report_generated_at": generated_at,
         "source_group_id": source_group,
         "candidate_count": len(rows),
+        "incomplete_trace_count": incomplete_trace_count,
         "review_status": "pending_review",
         "synthetic": False,
         "training_eligible": False,
