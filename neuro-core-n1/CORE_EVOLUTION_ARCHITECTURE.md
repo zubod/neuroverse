@@ -115,6 +115,12 @@ These are design contracts, not implemented runtime APIs.
 6. Add external approval and versioned activation.
 7. Integrate with CORE supervisor only after isolated tests pass.
 
-## 10. Current evidence boundary
+## 10. Registry event-log integrity boundary
+
+The local capability registry uses a SHA-256 hash chain over canonical JSON events. Replay rejects altered event contents, missing or reordered events, and predecessor mismatches. This is tamper-evidence for accidental corruption and unsophisticated edits, not cryptographic authentication: an actor able to rewrite the entire log can recompute an unkeyed chain. The registry does not verify human identity or approval signatures; an external trusted approval service must authenticate the operator and issue independently verifiable receipts before any real activation integration.
+
+Hash-chained event logs are the current research format. Older unhashed logs are rejected rather than silently treated as trusted. Preserve legacy files unchanged and perform any future migration as a separately reviewed, auditable export/import operation.
+
+## 11. Current evidence boundary
 
 This document is an architecture proposal. It does not claim that CORE is conscious, self-training, self-modifying, or already integrated with NEUROVERSE. The existing N1 classifier, small seed datasets, and repair prototypes remain research components. No production behavior changes as part of this document.
