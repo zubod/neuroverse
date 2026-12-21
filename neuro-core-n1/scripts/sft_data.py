@@ -37,7 +37,10 @@ def load_rows(path, allow_legacy=False):
         task = json.loads(messages[2]["content"])["task"]
         source_group_id = item.get("source_group_id") or item.get("source_reference")
         if not isinstance(source_group_id, str) or not source_group_id.strip():
-            raise ValueError(f"{path}:{line_no}: reviewed row requires source_group_id or source_reference")
+            if allow_legacy and item.get("review_status") is None and item.get("synthetic") is not True:
+                source_group_id = f"legacy-smoke-row-{line_no}"
+            else:
+                raise ValueError(f"{path}:{line_no}: reviewed row requires source_group_id or source_reference")
         rows.append({"messages": messages, "task": task, "source_group_id": source_group_id})
     if not rows:
         raise ValueError(f"No training examples found in {path}")
