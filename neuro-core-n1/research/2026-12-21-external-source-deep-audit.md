@@ -67,10 +67,45 @@ LogHub states that datasets are freely available for research or academic work, 
 - Treat it as a research-only auxiliary benchmark candidate, pending purpose/rights review and privacy inspection.
 - If later approved, use a small sampled subset, preserve original labels, include required attribution/license notice, scan identifiers/secrets, and store it separately from the eight-class N1 corpus.
 
+## ByteDance Reflex: llm-training-alert-trace
+
+Source: https://huggingface.co/datasets/bytedance-research/llm-training-alert-trace
+Associated paper: https://doi.org/10.1145/3803437.3805245
+
+### Technical fit
+
+This is the strongest newly identified telemetry candidate for a separate runtime-diagnosis auxiliary experiment:
+- 98 production LLM-training jobs.
+- 344,273 rows in total, approximately 47.9 MB.
+- The source contains job metadata and chronological node alert events.
+- Job metadata includes GPU generation and node-health ground truth (`normal` / `faulty`); event rows contain job ID, pseudonymous node IP, event time and event type.
+- The paper reports a study of 2,943 LLM-training failures over six months; the released dataset itself contains 98 job directories, so do not equate the paper's full study size with the public release size.
+
+### Provenance, licensing and privacy
+
+The Hugging Face card declares CC-BY-4.0. The publisher describes the records as anonymized production alert traces. Direct identifiers are removed or transformed; IPs become pseudonymous IPv6-form tokens that may recur across jobs, timestamps are shifted independently per job while preserving relative intervals, and user IDs, cluster names and proprietary error messages are removed or tokenized.
+
+The released health labels are described as ground truth in job metadata, but the card does not establish that each label was independently human-reviewed. They are operational node-health labels, not human decisions among NEURO CORE's eight tasks.
+
+### Decision
+
+- Eligible for a separately versioned, attribution-compliant auxiliary telemetry experiment after pinning the exact dataset revision and auditing actual rows.
+- Potential use: test or train a small normal/faulty node-health detector that supplies bounded evidence to the deterministic CORE diagnosis stage.
+- Not eligible for direct N1 eight-class task-selection training, the blind N1 evaluation set, or any claim of human-reviewed task labels.
+- Preserve pseudonymous node tokens and job grouping only within this source's evaluation scope; do not treat tokens as unlinkable. Keep all source labels separate from CORE action labels.
+- Before any training, inspect event and health-label distributions, check for leakage between jobs, pin hashes, and build job-disjoint splits. No model training was run as part of this audit.
+
+## ARISE incident-triage datasets: hold pending rights and annotation audit
+
+Source: https://zenodo.org/records/21096887
+
+ARISE advertises microservice telemetry windows paired with incident tickets, plus gold relevance relations. The simple Online Boutique archive is 29.4 MB and the simple OpenTelemetry Demo archive is 4.4 MB, making them attractive for a later small inspection. However, the Zenodo record does not expose a clear reuse license in the available metadata, the paper is described as under double-blind review, and the public record does not establish whether the gold relevance judgments were human-authored or model-generated. Keep this source on hold: do not download for training or import until the archive README confirms license, annotation method, and source permissions.
+
 ## Consequences for N1
 
 1. The primary bottleneck remains the missing genuine, row-level human-reviewed NEURO CORE decisions and a separate blind reviewed evaluation set.
 2. External data can support auxiliary robustness research, but cannot truthfully replace domain-specific reviewed labels.
 3. No synthetic or model-generated labels are promoted to human-reviewed status.
-4. No model training was run as part of this source audit.
-5. The strict provenance gates remain unchanged.
+4. The Reflex source may support a separate telemetry health detector; it must not be confused with the eight-way N1 language model.
+5. No model training was run as part of this source audit.
+6. The strict provenance gates remain unchanged.
