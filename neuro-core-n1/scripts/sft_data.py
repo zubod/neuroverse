@@ -3,13 +3,8 @@ import json
 from pathlib import Path
 
 from classifier_data import reject_unreviewed_training_row
+from classifier_prompt import SYSTEM_PROMPT
 from validate_data import validate_output
-
-SYSTEM_PROMPT = (
-    "Ты NEURO CORE N1. Анализируй только переданную телеметрию. "
-    "Выбирай только разрешённую задачу. Не выдумывай измерения. "
-    "Верни один JSON n1.v1 без пояснений."
-)
 
 
 def load_rows(path, allow_legacy=False):
