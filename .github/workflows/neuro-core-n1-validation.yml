@@ -71,6 +71,24 @@ jobs:
           python scripts/validate_data.py data/recreated_candidates/train_recreated_pending_v1.jsonl --kind train
           python scripts/validate_data.py data/recreated_candidates/eval_recreated_pending_v1.jsonl --kind eval
           python scripts/audit_recreated_candidates.py
+      - name: Validate additional 58 pending-review scenarios
+        working-directory: neuro-core-n1
+        run: |
+          python scripts/validate_data.py data/recreated_candidates/train_recreated_pending_v2.jsonl --kind train
+          python - <<'PY'
+          import json
+          from collections import Counter
+          from pathlib import Path
+          rows = [json.loads(line) for line in Path("data/recreated_candidates/train_recreated_pending_v2.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+          assert len(rows) == 58, len(rows)
+          assert all(row.get("synthetic") is True and row.get("review_status") == "pending_review" and row.get("provenance") == "independently_authored_synthetic_scenarios_v2_2026-12-21" for row in rows)
+          prompts = [row["messages"][1]["content"].strip().casefold() for row in rows]
+          assert len(set(prompts)) == 58, "duplicate prompts"
+          labels = [json.loads(row["messages"][2]["content"])["task"] for row in rows]
+          counts = Counter(labels)
+          assert counts == {"record_baseline": 8, "inspect_low_activity_nodes": 8, "test_safe_signal": 7, "inspect_ecosystem_balance": 7, "compare_forecast": 7, "diagnose_runtime": 7, "propose_recovery": 7, "summarize_cycle": 7}, counts
+          print({"rows": len(rows), "unique_prompts": len(set(prompts)), "class_counts": dict(counts), "training_eligible": False})
+          PY
       - name: Run RepairController V4 tests
         working-directory: neuro-core-n1
         run: python -m unittest discover -s tests -p 'test_*.py' -v
