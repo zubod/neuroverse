@@ -156,6 +156,16 @@ class ExtractN1CandidatesTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "duplicate operationId"):
                 extract_candidates(path)
 
+    def test_operation_id_is_not_exposed_in_candidate(self):
+        private_id = "PRIVATE-USER-IDENTIFIER"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "report.txt"
+            write_report(path, self.make_report([valid_trace(private_id)]))
+            rows, _ = extract_candidates(path)
+        encoded = json.dumps(rows[0], ensure_ascii=False)
+        self.assertNotIn(private_id, encoded)
+        self.assertEqual(len(rows[0]["source_trace_id"]), 64)
+
     def test_no_trace_records_fail_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "report.txt"
@@ -171,7 +181,8 @@ class ExtractN1CandidatesTests(unittest.TestCase):
             write_report(path, self.make_report([incomplete, valid_trace("complete", 2)]))
             rows, summary = extract_candidates(path)
         self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0]["source_trace_id"], "complete")
+        self.assertEqual(len(rows[0]["source_trace_id"]), 64)
+        self.assertNotEqual(rows[0]["source_trace_id"], "complete")
         self.assertEqual(summary["incomplete_trace_count"], 1)
 
 
