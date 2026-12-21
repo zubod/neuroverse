@@ -20,6 +20,25 @@ class TinyTokenizer:
         return {"input_ids": [ord(char) % 50 + 4 for char in text]}
 
 
+class ChatTemplateTokenizer(TinyTokenizer):
+    chat_template = "test-template"
+
+    def __init__(self):
+        self.template_calls = []
+        self.tokenize_special_flags = []
+
+    def apply_chat_template(self, messages, tokenize, add_generation_prompt):
+        self.template_calls.append((tokenize, add_generation_prompt))
+        if tokenize:
+            # Reproduce the problematic backend shape seen in the Kaggle audit.
+            return {"input_ids": [101], "attention_mask": [1]}
+        return "<|system|>\nSYSTEM RULES\n<|user|>\nUSER REQUEST\n<|assistant|>\n"
+
+    def __call__(self, text, add_special_tokens=False):
+        self.tokenize_special_flags.append(add_special_tokens)
+        return super().__call__(text, add_special_tokens=add_special_tokens)
+
+
 class SFTEncodingTests(unittest.TestCase):
     def setUp(self):
         self.tokenizer = TinyTokenizer()
@@ -41,6 +60,16 @@ class SFTEncodingTests(unittest.TestCase):
         self.assertEqual(result["labels"][-1], -100)
         self.assertEqual(result["attention_mask"][-1], 0)
 
+    def test_chat_template_is_rendered_then_tokenized_without_specials(self):
+        tokenizer = ChatTemplateTokenizer()
+        result = encode_example(tokenizer, self.messages, 120, 3)
+        rendered = "<|system|>\nSYSTEM RULES\n<|user|>\nUSER REQUEST\n<|assistant|>\n"
+        expected_prompt_ids = tokenizer(rendered, add_special_tokens=False)["input_ids"]
+        self.assertEqual(tokenizer.template_calls, [(False, True)])
+        self.assertEqual(tokenizer.tokenize_special_flags[0], False)
+        self.assertEqual(result["input_ids"][:len(expected_prompt_ids)], expected_prompt_ids)
+        self.assertEqual(result["labels"][:len(expected_prompt_ids)], [-100] * len(expected_prompt_ids))
+
     def test_long_prompt_is_rejected_not_truncated(self):
         with self.assertRaisesRegex(ValueError, "rather than truncating"):
             encode_example(self.tokenizer, self.messages, 10, 3)
@@ -52,6 +81,10 @@ class SFTEncodingTests(unittest.TestCase):
 
     def test_special_end_token_is_preferred(self):
         self.assertEqual(assistant_end_token_id(self.tokenizer), 3)
+
+    def test_boolean_max_length_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "max_length"):
+            encode_example(self.tokenizer, self.messages, True, 3)
 
 
 if __name__ == "__main__":
