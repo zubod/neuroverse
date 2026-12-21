@@ -17,7 +17,7 @@ def reviewed_eval_row(source_group_id="report-a"):
         "input": json.dumps({"network": {"meanActivity": 0.02}, "runtime": {"recoveryRequired": True}}),
         "must_task": task,
         "must_not": sorted(TASKS - {task}),
-        "source_type": "observed_telemetry",
+        "source_type": "human_authored",
         "source_reference": source_reference,
         "source_group_id": source_group_id,
         "review_status": "reviewed",
@@ -27,7 +27,7 @@ def reviewed_eval_row(source_group_id="report-a"):
             "reviewed_at": "2026-12-19T10:03:00Z",
             "rationale": "Runtime recovery flag is active in the observed telemetry.",
             "source_reference": source_reference,
-            "source_type": "observed_telemetry",
+            "source_type": "human_authored",
         },
     }
     return row
