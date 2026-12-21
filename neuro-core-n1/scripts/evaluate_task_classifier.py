@@ -12,36 +12,7 @@ from transformers import AutoModel, AutoTokenizer
 from train_task_classifier import LABELS, SYSTEM_PROMPT, encode_features, format_prompt
 from classifier_metrics import classification_metrics
 from classifier_data import validate_class_coverage
-
-
-def load_eval_rows(path):
-    rows = []
-    for line_no, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
-        if not line.strip():
-            continue
-        row = json.loads(line)
-        if not isinstance(row, dict):
-            raise ValueError(f"{path}:{line_no}: row must be an object")
-        if not isinstance(row.get("input"), str) or not row["input"].strip():
-            raise ValueError(f"{path}:{line_no}: missing input")
-        if row.get("must_task") not in LABELS:
-            raise ValueError(f"{path}:{line_no}: invalid must_task")
-        forbidden = row.get("must_not", [])
-        if not isinstance(forbidden, list) or any(
-            not isinstance(item, str) or item not in LABELS for item in forbidden
-        ):
-            raise ValueError(f"{path}:{line_no}: invalid must_not list")
-        rows.append({
-            "messages": [
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": row["input"]},
-            ],
-            "expected": row["must_task"],
-            "forbidden": forbidden,
-        })
-    if not rows:
-        raise ValueError(f"{path}: evaluation dataset is empty")
-    return rows
+from classifier_eval_data import load_eval_rows, validate_train_eval_separation
 
 
 def main():
@@ -49,6 +20,7 @@ def main():
     parser.add_argument("--model-id", default="mossez-systems/Mossez-100M-Instruct")
     parser.add_argument("--checkpoint", default="artifacts/n1-classifier")
     parser.add_argument("--eval", default="data/eval_v2.jsonl")
+    parser.add_argument("--train", default="data/train_v2.jsonl")
     parser.add_argument("--output", default="artifacts/n1-classifier-eval.json")
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--max-length", type=int, default=1024)
@@ -59,7 +31,11 @@ def main():
             or args.min_per_class < 1):
         parser.error("batch-size, max-length, min-cases, and min-per-class must be positive")
 
-    rows = load_eval_rows(args.eval)
+    rows = load_eval_rows(args.eval, LABELS)
+    training_examples = __import__("train_task_classifier").load_examples(args.train)
+    train_eval_exact_overlap = validate_train_eval_separation(
+        [row["messages"][1]["content"] for row in training_examples], rows
+    )
     if len(rows) < args.min_cases:
         raise SystemExit(
             f"Only {len(rows)} held-out cases; minimum is {args.min_cases}. "
@@ -131,6 +107,7 @@ def main():
         "forbidden_task_count": sum(item["forbidden"] for item in results),
         "forbidden_task_rate": sum(item["forbidden"] for item in results) / len(results),
         "class_counts": eval_class_counts,
+        "train_eval_exact_overlap": train_eval_exact_overlap,
         "results": results,
         "warning": (
             "Softmax scores are uncalibrated ranking scores, not probabilities. "
