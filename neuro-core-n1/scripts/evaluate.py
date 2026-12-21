@@ -63,11 +63,12 @@ def main():
     p.add_argument("--min-per-class", type=int, default=10)
     p.add_argument("--revision", default=None, help="Pin an immutable model commit for reproducible evaluation")
     p.add_argument("--allow-unreviewed-smoke", action="store_true", help="Allow legacy or synthetic evaluation data for smoke tests only")
+    p.add_argument("--allow-ai-reviewed", action="store_true", help="Evaluate on explicitly AI-authored and AI-audited holdout data; results are research-only and not human-reviewed quality claims")
     args = p.parse_args()
     if args.max_new_tokens < 1 or args.max_input_length < 8 or args.min_cases < 1 or args.min_per_class < 1:
         p.error("--max-new-tokens, --max-input-length, --min-cases, and --min-per-class must be positive")
 
-    rows, evaluation_reviewed = load_eval_rows(args.eval, allow_unreviewed_smoke=args.allow_unreviewed_smoke)
+    rows, evaluation_reviewed = load_eval_rows(args.eval, allow_unreviewed_smoke=args.allow_unreviewed_smoke, allow_ai_reviewed=args.allow_ai_reviewed)
     if len(rows) < args.min_cases:
         raise SystemExit(f"Only {len(rows)} evaluation cases; minimum is {args.min_cases}. Use --min-cases 1 with --allow-unreviewed-smoke for a smoke test only.")
     eval_class_counts = dict(Counter(row["expected"] for row in rows))
@@ -190,6 +191,7 @@ def main():
         "model_config_vocab_size": getattr(model.config, "vocab_size", None),
         "evaluation_dataset_sha256": hashlib.sha256(Path(args.eval).read_bytes()).hexdigest(),
         "evaluation_reviewed": evaluation_reviewed,
+        "evaluation_ai_reviewed": args.allow_ai_reviewed,
         "quality_claim_eligible": release_eligible,
         "training_source_group_count": len(training_source_groups) if isinstance(training_source_groups, list) else 0,
         "evaluation_source_group_count": len(evaluation_source_groups),
