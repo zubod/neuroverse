@@ -74,7 +74,7 @@ class ObservedTelemetryReviewNotebookTests(unittest.TestCase):
             "'sha256': hashlib.sha256(train_bytes).hexdigest()",
             "'reviewer_aliases':",
             "'initial_training_gate_passed':",
-            "'The raw diagnostic report is not included'",
+            "The raw diagnostic report is not included;",
             "review_manifest.json",
         ):
             self.assertIn(field, self.export_cell)
