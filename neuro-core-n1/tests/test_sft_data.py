@@ -63,6 +63,14 @@ class SFTDataTests(unittest.TestCase):
         self.assertEqual(rows[0]["task"], "record_baseline")
         self.assertEqual(rows[0]["source_group_id"], "group-1")
 
+    def test_duplicate_jsonl_metadata_keys_are_rejected(self):
+        tmp = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", delete=False)
+        with tmp:
+            tmp.write('{"synthetic": false, "synthetic": true}\\n')
+        self.addCleanup(Path(tmp.name).unlink, missing_ok=True)
+        with self.assertRaisesRegex(ValueError, "duplicate JSON object key"):
+            load_rows(tmp.name)
+
     def test_legacy_seed_requires_explicit_smoke_opt_in(self):
         legacy = make_row()
         for key in ("synthetic", "review_status", "review"):
