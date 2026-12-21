@@ -133,24 +133,30 @@ def quality_claim_eligible(
     training_source_groups=None,
     evaluation_source_groups=None,
     evaluation_groups_by_class=None,
+    training_groups_by_class=None,
 ):
     """Apply release thresholds, including independent source-group separation."""
     if not isinstance(training_source_groups, (list, tuple, set)):
         return False
     if not isinstance(evaluation_source_groups, (list, tuple, set)):
         return False
-    if not isinstance(evaluation_groups_by_class, dict):
+    if not isinstance(evaluation_groups_by_class, dict) or not isinstance(training_groups_by_class, dict):
         return False
     train_groups = {item for item in training_source_groups if isinstance(item, str) and item.strip()}
     eval_groups = {item for item in evaluation_source_groups if isinstance(item, str) and item.strip()}
     if len(train_groups) != len(training_source_groups) or len(eval_groups) != len(evaluation_source_groups):
         return False
     groups_valid = (
-        len(eval_groups) >= 10
+        len(train_groups) >= 16
+        and len(eval_groups) >= 10
         and not (train_groups & eval_groups)
         and all(
             isinstance(evaluation_groups_by_class.get(task), (list, tuple, set))
+            and all(isinstance(item, str) and item in eval_groups for item in evaluation_groups_by_class[task])
             and len(set(evaluation_groups_by_class[task])) >= 2
+            and isinstance(training_groups_by_class.get(task), (list, tuple, set))
+            and all(isinstance(item, str) and item in train_groups for item in training_groups_by_class[task])
+            and len(set(training_groups_by_class[task])) >= 2
             for task in TASKS
         )
     )
