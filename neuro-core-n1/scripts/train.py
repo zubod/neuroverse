@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Assistant-only supervised fine-tuning starter for NEURO CORE N1."""
 import argparse
+from collections import Counter
 import hashlib
 import importlib.metadata
 import json
@@ -9,6 +10,8 @@ import random
 from pathlib import Path
 
 from sft_data import load_rows
+from classifier_data import validate_class_coverage
+from validate_data import TASKS
 
 import torch
 from datasets import Dataset
@@ -82,6 +85,7 @@ def main():
     parser.add_argument("--grad-accumulation", type=int, default=8)
     parser.add_argument("--learning-rate", type=float, default=2e-5)
     parser.add_argument("--seed", type=int, default=17)
+    parser.add_argument("--min-examples", type=int, default=40, help="Minimum reviewed training examples; lower only for explicit legacy smoke tests")
     parser.add_argument("--revision", default=None, help="Pin an immutable model commit for reproducible runs")
     parser.add_argument("--allow-legacy-seed-smoke", action="store_true", help="Allow provenance-free historical seed rows for smoke tests only; synthetic data remains blocked")
     args = parser.parse_args()
@@ -106,6 +110,12 @@ def main():
 
     model = AutoModelForCausalLM.from_pretrained(args.model_id, revision=args.revision)
     rows = load_rows(args.train, allow_legacy=args.allow_legacy_seed_smoke)
+    if len(rows) < args.min_examples:
+        raise SystemExit(f"Only {len(rows)} training examples; minimum is {args.min_examples}.")
+    task_labels = [json.loads(row["messages"][2]["content"])["task"] for row in rows]
+    class_counts = dict(Counter(task_labels))
+    if not args.allow_legacy_seed_smoke:
+        validate_class_coverage([{"task": task} for task in task_labels], sorted(TASKS), minimum_per_class=2)
     dataset = Dataset.from_list(rows)
 
     def tokenize_batch(batch):
@@ -167,6 +177,8 @@ def main():
         "training_dataset_sha256": hashlib.sha256(Path(args.train).read_bytes()).hexdigest(),
         "legacy_seed_smoke_opt_in": args.allow_legacy_seed_smoke,
         "training_examples": len(rows),
+        "minimum_training_examples": args.min_examples,
+        "class_counts": class_counts,
         "max_length": args.max_length,
         "epochs": args.epochs,
         "per_device_train_batch_size": args.batch_size,
