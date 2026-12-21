@@ -59,7 +59,7 @@ footer{text-align:center;color:#61748c;font-size:10px;padding:22px 0 8px}
    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
     <button class="action primary" id="agentStart">Запустить единую систему CORE · до 3 циклов</button>
     <button class="action" id="agentPause">Остановить</button><button class="action" id="agentGpuReload" type="button" style="display:none">Обновить вкладку и повторить WebGPU</button>
-    <button class="action primary" id="agentCopyDiagnostics" type="button">Скопировать краткий отчёт CORE</button><button class="action" id="agentCopyFullDiagnostics" type="button">Копировать полный отчёт · часть 1</button><button class="action" id="agentFullReset" type="button" style="border-color:#b86b6b;color:#ffb6b6">Полный сброс CORE и симуляции</button>
+    <button class="action primary" id="agentCopyDiagnostics" type="button">Скопировать краткий отчёт CORE</button><button class="action" id="agentCopyFullDiagnostics" type="button">Копировать полный отчёт · часть 1</button><button class="action" id="agentDownloadFullDiagnostics" type="button">Скачать полный журнал · JSON</button><button class="action" id="agentFullReset" type="button" style="border-color:#b86b6b;color:#ffb6b6">Полный сброс CORE и симуляции</button>
    </div>
    <div id="agentDiagnosticsStatus" role="status" aria-live="polite" style="font-size:11px;color:var(--muted);margin-top:8px">Отчёт включает журнал, состояние WebGPU, самооценку и телеметрию; личные поля профиля и секреты не копируются.</div>
    <div id="agentStatusText" style="font-size:12px;color:var(--muted);margin-top:10px">Модель ещё не загружена. Основной файл выбранной версии — около 483 МБ; браузерный кэш поможет повторно использовать уже загруженные файлы.</div>
@@ -857,8 +857,21 @@ async function copyFullCoreDiagnostics(){
  try{const report=collectCoreDiagnostics();report.gpu.adapterProbe='Новый GPU-запрос не выполнялся при сборе отчёта.';const raw='NEURO CORE FULL DIAGNOSTIC REPORT\n'+JSON.stringify(report,null,2),chunkSize=8500,total=Math.max(1,Math.ceil(raw.length/chunkSize));fullDiagnosticPartIndex=(fullDiagnosticPartIndex+1)%total;const part=fullDiagnosticPartIndex+1;await copyDiagnosticText('ЧАСТЬ '+part+'/'+total+' · '+raw.slice(fullDiagnosticPartIndex*chunkSize,(fullDiagnosticPartIndex+1)*chunkSize));if(button)button.textContent=part<total?'Копировать полный отчёт · часть '+(part+1)+'/'+total:'Копировать полный отчёт · начать заново';if(status)status.textContent='Скопирована часть '+part+' из '+total+'. Нажимай кнопку полного отчёта, пока не скопируешь все части.';}
  catch(error){if(status)status.textContent='Не удалось скопировать полный отчёт: '+String(error&&error.message||error)+'.';}finally{if(button)button.disabled=false;}
 }
+async function downloadFullCoreDiagnostics(){
+ const button=$('#agentDownloadFullDiagnostics'),status=$('#agentDiagnosticsStatus');if(button)button.disabled=true;
+ try{
+  const report=collectCoreDiagnostics();report.gpu.adapterProbe='Новый GPU-запрос не выполнялся при сборе отчёта.';
+  const raw='NEURO CORE FULL DIAGNOSTIC REPORT\\n'+JSON.stringify(report,null,2);
+  const blob=new Blob([raw],{type:'application/json;charset=utf-8'}),url=URL.createObjectURL(blob),anchor=document.createElement('a');
+  anchor.href=url;anchor.download='neuro-core-diagnostics-v'+report.reportVersion+'-'+Date.now()+'.json';
+  document.body.appendChild(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+  if(status)status.textContent='Полный журнал версии '+report.reportVersion+' сохранён одним JSON-файлом. Его можно прикрепить сюда без копирования частей.';
+ }catch(error){if(status)status.textContent='Не удалось сохранить полный журнал: '+String(error&&error.message||error)+'.';}
+ finally{if(button)button.disabled=false;}
+}
 $('#agentCopyDiagnostics').addEventListener('click',copyCoreDiagnostics);
 $('#agentCopyFullDiagnostics').addEventListener('click',copyFullCoreDiagnostics);
+$('#agentDownloadFullDiagnostics').addEventListener('click',downloadFullCoreDiagnostics);
 $('#agentFullReset').addEventListener('click',async()=>{
  const status=$('#agentDiagnosticsStatus'),button=$('#agentFullReset');
  const approved=window.confirm('Выполнить полный сброс NEURO CORE? Будут удалены старые задачи, артефакты, журналы и диагностические отчёты, история автономных циклов и кэш загруженной модели. Экосистема начнётся заново: 15 существ, 300 растений, новый мир 32×32. Профиль, секреты владельца и резервные копии кода сохранятся. После перезагрузки начнётся новая загрузка CPU-модели. Продолжить?');
