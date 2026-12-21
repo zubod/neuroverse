@@ -43,7 +43,7 @@ def valid_context():
 
 def valid_trace(operation_id="nvop-test", cycle=1):
     return {
-        "traceVersion": 1, "operationId": operation_id, "cycle": cycle,
+        "traceVersion": 1, "operationId": operation_id, "sourceGroupId": "nv-session-test", "cycle": cycle,
         "startedAt": "2026-12-19T10:00:00Z", "finishedAt": "2026-12-19T10:01:00Z",
         "source_type": "observed_telemetry", "synthetic": False,
         "review_status": "pending_review", "training_eligible": False, "candidate_task": None,
@@ -99,6 +99,8 @@ class ExtractN1CandidatesTests(unittest.TestCase):
         self.assertFalse(row["synthetic"])
         self.assertFalse(row["training_eligible"])
         self.assertEqual(summary["candidate_count"], 1)
+        self.assertEqual(summary["source_group_count"], 1)
+        self.assertNotEqual(row["source_group_id"], "nv-session-test")
         encoded = json.dumps(row, ensure_ascii=False)
         for forbidden in ("private.example", "PRIVATE-DEVICE-IDENTIFIER", "PRIVATE TASK TITLE", "PRIVATE LOG DETAIL"):
             self.assertNotIn(forbidden, encoded)
@@ -165,6 +167,23 @@ class ExtractN1CandidatesTests(unittest.TestCase):
         encoded = json.dumps(rows[0], ensure_ascii=False)
         self.assertNotIn(private_id, encoded)
         self.assertEqual(len(rows[0]["source_trace_id"]), 64)
+
+
+    def test_candidate_identity_and_session_group_are_stable_across_report_exports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            first_path = Path(tmp) / "first.txt"
+            second_path = Path(tmp) / "second.txt"
+            first = self.make_report()
+            second = self.make_report()
+            second["generatedAt"] = "2026-12-20T10:02:00Z"
+            second["device"]["userAgent"] = "DIFFERENT-DEVICE-STRING"
+            write_report(first_path, first)
+            write_report(second_path, second)
+            first_rows, _ = extract_candidates(first_path)
+            second_rows, _ = extract_candidates(second_path)
+        self.assertEqual(first_rows[0]["candidate_id"], second_rows[0]["candidate_id"])
+        self.assertEqual(first_rows[0]["source_group_id"], second_rows[0]["source_group_id"])
+        self.assertNotEqual(first_rows[0]["source_report_id"], second_rows[0]["source_report_id")
 
     def test_no_trace_records_fail_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
