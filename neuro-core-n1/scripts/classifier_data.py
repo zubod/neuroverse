@@ -1,7 +1,10 @@
 """Dependency-free checks for reviewed classifier training data."""
 import random
+import re
 from collections import Counter, defaultdict
 from datetime import datetime
+
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
 def validate_class_coverage(examples, labels, minimum_per_class=2):
@@ -73,6 +76,18 @@ def reject_unreviewed_training_row(row, allow_legacy=False):
             raise ValueError("row source_reference must match the reviewed source_reference")
         if not _valid_iso_timestamp(review["reviewed_at"]):
             raise ValueError("reviewed_at must be a timezone-aware ISO-8601 timestamp")
+        if len(review["rationale"].strip()) < 30:
+            raise ValueError("review rationale must contain at least 30 characters")
+        if "@" in review["reviewer"] or len(review["reviewer"].strip()) < 2:
+            raise ValueError("reviewer must be a non-identifying pseudonym, not an email address")
+        if row_source_type == "observed_telemetry":
+            for field in ("candidate_id", "source_group_id", "source_trace_id"):
+                if not isinstance(row.get(field), str) or not SHA256_RE.fullmatch(row[field]):
+                    raise ValueError(f"observed telemetry row requires SHA-256 {field}")
+            if not re.search(r"sha256:" + SHA256_RE.pattern[1:-1], row_source_reference):
+                raise ValueError("observed telemetry source_reference must bind to a report SHA-256")
+            if type(row.get("cycle")) is not int or row["cycle"] < 0:
+                raise ValueError("observed telemetry row requires a non-negative integer cycle")
 
 
 
