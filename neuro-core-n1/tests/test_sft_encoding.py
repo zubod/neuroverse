@@ -60,6 +60,9 @@ class FakeModel:
     def get_input_embeddings(self):
         return SimpleNamespace(num_embeddings=self.embedding_count)
 
+    def get_output_embeddings(self):
+        return SimpleNamespace(out_features=self.embedding_count)
+
 
 class SFTEncodingTests(unittest.TestCase):
     def setUp(self):
@@ -121,7 +124,9 @@ class SFTEncodingTests(unittest.TestCase):
         tokenizer.get_vocab = lambda: {"<|end|>": 3, "highest": 9}
         tokenizer.pad_token_id = 0
         model = FakeModel(10)
-        self.assertEqual(validate_model_tokenizer_compatibility(tokenizer, model), 10)
+        self.assertEqual(validate_model_tokenizer_compatibility(tokenizer, model), {
+            "input_embeddings": 10, "output_vocabulary": 10
+        })
         self.assertEqual(model.config.pad_token_id, 0)
 
     def test_model_tokenizer_compatibility_rejects_out_of_range_vocab_id(self):
@@ -135,6 +140,21 @@ class SFTEncodingTests(unittest.TestCase):
         tokenizer.pad_token_id = 10
         with self.assertRaisesRegex(ValueError, "pad_token_id"):
             validate_model_tokenizer_compatibility(tokenizer, FakeModel(10))
+
+    def test_model_tokenizer_compatibility_rejects_smaller_output_head(self):
+        tokenizer = TinyTokenizer()
+        tokenizer.get_vocab = lambda: {"<|end|>": 9}
+        model = FakeModel(10)
+        model.get_output_embeddings = lambda: SimpleNamespace(out_features=9)
+        with self.assertRaisesRegex(ValueError, "output vocabulary range"):
+            validate_model_tokenizer_compatibility(tokenizer, model)
+
+    def test_model_tokenizer_compatibility_requires_output_head_dimensions(self):
+        tokenizer = TinyTokenizer()
+        model = FakeModel(10)
+        model.get_output_embeddings = lambda: None
+        with self.assertRaisesRegex(ValueError, "output embedding size is unavailable"):
+            validate_model_tokenizer_compatibility(tokenizer, model)
 
     def test_boolean_max_length_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "max_length"):
