@@ -72,7 +72,7 @@ def main():
     if len(rows) < args.min_cases:
         raise SystemExit(f"Only {len(rows)} evaluation cases; minimum is {args.min_cases}. Use --min-cases 1 with --allow-unreviewed-smoke for a smoke test only.")
     eval_class_counts = dict(Counter(row["expected"] for row in rows))
-    if evaluation_reviewed:
+    if evaluation_reviewed or args.allow_ai_reviewed:
         missing = {task: eval_class_counts.get(task, 0) for task in ALLOWED_TASKS if eval_class_counts.get(task, 0) < args.min_per_class}
         if missing:
             raise SystemExit(f"Reviewed evaluation requires at least {args.min_per_class} cases per task: {missing}")
