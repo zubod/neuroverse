@@ -48,6 +48,7 @@ Validate the current seed data:
 ```bash
 python scripts/validate_data.py data/train_v2.jsonl --kind train
 python scripts/validate_data.py data/eval_v2.jsonl --kind eval
+python scripts/audit_recreated_candidates.py
 ```
 
 ## Deterministic supervisor and repair bridge
