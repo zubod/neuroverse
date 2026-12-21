@@ -18,9 +18,10 @@ python -m unittest discover -s neuro-core-n1/tests -v
 - SHA-256 hash chaining detects altered event contents and reordered events during replay.
 - Advisory file locking serializes append operations on supported Unix-like hosts; stale registry instances fail closed.
 - Explicit lifecycle transitions; skipped or reversed transitions are rejected.
-- Sandbox evidence must identify a run and confirm network access is disabled.
-- Evaluation evidence must identify an independent holdout, report accuracy >= 0.85,
-  zero forbidden actions, and schema validity.
+- Screening evidence must include a passing policy check and no rejected findings.
+- Sandbox evidence must match the proposal's fixture suite, network/filesystem policy, runtime ceiling, and memory ceiling.
+- Evaluation evidence must use an independent holdout, include baseline and sample-size references, report zero forbidden actions, and pass schema validation.
+- Every declared success metric must be reported exactly once; observed results plus their uncertainty bounds must clear the proposal's predeclared target and baseline. There is no generic post-hoc 0.85 accuracy shortcut.
 - Activation requires an approval receipt bound to the capability ID and marked as
   approved by a `human_operator`; model/agent approval is rejected.
 - Event log is appended with restrictive file permissions where supported and fsync.
