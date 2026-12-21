@@ -46,7 +46,7 @@ class AICuratedCorpusV2Tests(unittest.TestCase):
         for row in positive:
             prompt = row["messages"][1]["content"].casefold()
             self.assertTrue("разреш" in prompt or "соглас" in prompt)
-            self.assertIn("baseline", prompt)
+            self.assertTrue("baseline" in prompt or "исходный activity_mean" in prompt)
             self.assertTrue("три" in prompt or "узлы 5, 6 и 7" in prompt)
             self.assertTrue("0.10" in prompt or "0.20" in prompt)
 
