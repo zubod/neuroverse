@@ -48,6 +48,7 @@ def make_row(index, task, group):
         "review_status": "reviewed",
         "synthetic": False,
         "review": {
+            "reviewer_type": "human",
             "reviewer": "reviewer-01",
             "reviewed_at": "2026-12-21T15:00:00Z",
             "rationale": "Поля телеметрии проверены, альтернативные классы менее обоснованы.",
@@ -81,6 +82,7 @@ def make_bundle(path, rows=None):
         ],
         "artifacts": {"train_reviewed.jsonl": {"sha256": hashlib.sha256(train).hexdigest(), "rows": len(rows)}},
         "review": {
+            "reviewer_type": "human",
             "reviewed_examples": len(rows), "reviewer_aliases": ["reviewer-01"],
             "task_counts": counts, "source_groups_per_task": groups,
             "initial_training_gate_passed": gate,
