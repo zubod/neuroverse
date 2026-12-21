@@ -65,6 +65,7 @@ class CapabilityRegistry:
         self._sequence = 0
         self._last_hash = "0" * 64
         self._file_size = 0
+        self._file_digest = hashlib.sha256(b"").hexdigest()
         self._load()
 
     @staticmethod
@@ -93,6 +94,7 @@ class CapabilityRegistry:
                 except Exception as exc:
                     raise RegistryError(f"invalid event at line {line_number}: {exc}") from exc
         self._file_size = self.path.stat().st_size
+        self._file_digest = hashlib.sha256(self.path.read_bytes()).hexdigest()
 
     def _append(self, event: dict[str, Any]) -> None:
         event = dict(event)
@@ -118,13 +120,17 @@ class CapabilityRegistry:
         try:
             fcntl.flock(fd, fcntl.LOCK_EX)
             actual_size = os.fstat(fd).st_size
-            if actual_size != self._file_size:
+            actual_digest = hashlib.sha256(os.pread(fd, actual_size, 0)).hexdigest()
+            if actual_size != self._file_size or actual_digest != self._file_digest:
                 raise RegistryError("registry changed on disk; reopen before appending")
             with os.fdopen(fd, "a", encoding="utf-8") as stream:
                 stream.write(payload)
                 stream.flush()
                 os.fsync(stream.fileno())
                 self._file_size = os.fstat(stream.fileno()).st_size
+                self._file_digest = hashlib.sha256(
+                    os.pread(stream.fileno(), self._file_size, 0)
+                ).hexdigest()
         except Exception:
             try:
                 os.close(fd)
