@@ -15,7 +15,7 @@ from torch import nn
 from transformers import AutoModel, AutoTokenizer
 
 from validate_data import TASKS, validate_output
-from classifier_data import validate_class_coverage
+from classifier_data import reject_unreviewed_training_row, validate_class_coverage
 
 LABELS = sorted(TASKS)
 SYSTEM_PROMPT = (
@@ -31,6 +31,7 @@ def load_examples(path):
         if not line.strip():
             continue
         row = json.loads(line)
+        reject_unreviewed_training_row(row)
         messages = row.get("messages") if isinstance(row, dict) else None
         if not isinstance(messages, list) or len(messages) != 3:
             raise ValueError(f"{path}:{line_no}: expected system/user/assistant messages")
