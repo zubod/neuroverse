@@ -22,7 +22,7 @@ The following recovery materials exist:
 - `recovery/colab-archives/NEURO_CORE_RECOVERY_20261220_151615.zip`
 - `recovery/colab-archives/NEURO_CORE_RECOVERY_20261220_151859.zip`
 
-The two ZIP files were inspected from their binary payloads (each 7,072,705 bytes). Both contain only eight environment files: installed package information, a manifest, and standard runtime sample CSV/JSON files. Neither contains a reviewed JSONL corpus. The ZIP contents therefore do not recover either required dataset.
+A previous audit note reported that two 7,072,705-byte recovery ZIPs contained only eight environment/runtime files and no reviewed JSONL corpus. In this continuation I independently confirmed the exact two ZIP entries and their Git SHA-256 blob IDs, but did not re-download their binary payloads in this session. The updated Colab recovery notebook now downloads both exact GitHub archives, verifies each against its Git blob SHA-256, and scans their members for the two required JSONL filenames. The result of that runtime scan is still pending.
 
 The separate branch `recovery/neuro-core-kaggle-progress-2026-12-21` preserves the 169-cell Kaggle notebook snapshot and a handoff document. Its tracked data directory contains only the seed files (`train_v2.jsonl`, `eval_v2.jsonl`, and older smoke files).
 
@@ -83,3 +83,19 @@ The Google Drive connector is currently disabled by administrator policy in this
 Added `tests/test_reviewed_dataset_recovery_notebook.py` to parse the notebook's Python cell with `ast.parse` and assert that the recovery notebook references both exact dataset names while containing no training invocation.
 
 GitHub Actions run **#103** for commit `2654e345933aa5b5c9981c9aa33a60bd07221ca9bee563862910cf98ca306a29` completed with conclusion `success`. The workflow compiled the Python scripts, validated synthetic and seed datasets, ran the full unittest discovery suite (including the new notebook test), and passed the package-audit CLI check.
+
+
+## Second-stage archive recovery update
+
+The `recovery/colab-archives` branch contains two additional full-size ZIPs:
+- `NEURO_CORE_RECOVERY_20261220_151615.zip` — 7,072,705 bytes; Git blob SHA-256 `b69b7c177b3819dcbc6bd172aa5be45d941ccd4f457bc39399b03b6095d34df0`.
+- `NEURO_CORE_RECOVERY_20261220_151859.zip` — 7,072,705 bytes; Git blob SHA-256 `9d46d1ed0e4d9bc79bdbb9e96b53e3e8d67d46b0fd13f4a88c8f737766f20b75`.
+
+The recovery notebook now downloads these exact public archive URLs into a temporary Colab directory, verifies the Git object hash (SHA-256 of `blob ` + byte length + NUL + payload), and lets the existing ZIP-member scanner inspect them. Download failure or hash mismatch is reported and does not modify the source archives. The scan still requires the exact original filenames and all data-quality gates; it never creates replacement reviewed data.
+
+Changes committed to `feature/core-evolution`:
+- Recovery notebook update commit: `931654cbbb6141ae9e3606659e5a6db85fdaacf2dd87be6d33d7afaeb18d8b8b`.
+- Notebook test update commit: `b2cc08640b19998739e5c15ee8ed0d6000fc5347fce1861ae2fb641b952eaeca`.
+- GitHub Actions run **#107** completed successfully for the notebook hash-verification change: https://github.com/zubod/neuroverse/actions/runs/50798019720.
+
+This validates repository syntax and the test suite, not the contents of the ZIPs or the recovered datasets. The actual archive scan still needs to run in Colab with Drive mounted.
