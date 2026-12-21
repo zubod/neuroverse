@@ -77,7 +77,7 @@ def load_eval_rows(path, allow_unreviewed_smoke=False):
 
 
 
-def quality_claim_eligible(reviewed, case_count, class_counts, resolved_model_revision, training_reviewed=False):
+def quality_claim_eligible(reviewed, case_count, class_counts, resolved_model_revision, training_reviewed=False, training_model_revision=None):
     """Apply non-overridable release evidence thresholds."""
     return (
         reviewed is True
@@ -86,4 +86,7 @@ def quality_claim_eligible(reviewed, case_count, class_counts, resolved_model_re
         and all(class_counts.get(task, 0) >= 10 for task in TASKS)
         and isinstance(resolved_model_revision, str)
         and bool(resolved_model_revision.strip())
+        and isinstance(training_model_revision, str)
+        and bool(training_model_revision.strip())
+        and training_model_revision == resolved_model_revision
     )
