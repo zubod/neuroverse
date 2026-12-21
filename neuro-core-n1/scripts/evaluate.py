@@ -98,14 +98,14 @@ def main():
         generated = tokenizer.decode(
             output[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True
         )
-        item = {"index": index, "expected_task": row["must_task"], "raw": generated}
+        item = {"index": index, "expected_task": row["expected"], "raw": generated}
         try:
             parsed = extract_json(generated)
             errors = validate_contract(parsed)
             item["schema_valid"] = not errors
             item["schema_errors"] = errors
-            item["task_match"] = parsed.get("task") == row["must_task"]
-            item["forbidden_task"] = parsed.get("task") in row.get("must_not", [])
+            item["task_match"] = parsed.get("task") == row["expected"]
+            item["forbidden_task"] = parsed.get("task") in row["forbidden"]
             item["parsed"] = parsed
         except Exception as exc:
             item.update({
@@ -121,7 +121,7 @@ def main():
         "resolved_model_revision": getattr(model.config, "_commit_hash", None),
         "evaluation_dataset_sha256": __import__("hashlib").sha256(Path(args.eval).read_bytes()).hexdigest(),
         "evaluation_reviewed": evaluation_reviewed,
-        "quality_claim_eligible": evaluation_reviewed and len(results) >= 200,
+        "quality_claim_eligible": evaluation_reviewed and len(results) >= 200 and getattr(model.config, "_commit_hash", None) is not None,
         "cases": len(results),
         "schema_valid_rate": sum(r["schema_valid"] for r in results) / count,
         "task_accuracy": sum(r["task_match"] for r in results) / count,
