@@ -1,0 +1,41 @@
+{
+  "corpus_version": "neuro-core-n1-ai-curated-v1",
+  "created_at": "2026-12-22T00:00:00Z",
+  "authorship": "AI-authored and AI-reviewed; not human-reviewed",
+  "training": {
+    "path": "data/ai_curated/train_ai_reviewed_v1.jsonl",
+    "examples": 64,
+    "per_task": {
+      "record_baseline": 8,
+      "inspect_low_activity_nodes": 8,
+      "test_safe_signal": 8,
+      "inspect_ecosystem_balance": 8,
+      "compare_forecast": 8,
+      "diagnose_runtime": 8,
+      "propose_recovery": 8,
+      "summarize_cycle": 8
+    },
+    "source_groups_per_task": 4
+  },
+  "evaluation": {
+    "path": "data/ai_curated/eval_ai_reviewed_v1.jsonl",
+    "examples": 200,
+    "per_task": {
+      "record_baseline": 25,
+      "inspect_low_activity_nodes": 25,
+      "test_safe_signal": 25,
+      "inspect_ecosystem_balance": 25,
+      "compare_forecast": 25,
+      "diagnose_runtime": 25,
+      "propose_recovery": 25,
+      "summarize_cycle": 25
+    },
+    "source_groups_per_task": 5
+  },
+  "separation": "Distinct train/evaluation source groups and non-overlapping prompt sets; both remain synthetic AI-authored research corpora.",
+  "limitations": [
+    "AI review can miss semantic defects and shared blind spots.",
+    "The evaluation prompts are curated by the same AI process and are not an independent blind benchmark.",
+    "Do not make human-reviewed or release-quality claims from these corpora."
+  ]
+}
