@@ -186,6 +186,10 @@ def main():
         "num_intent_classes": len(label2id),
         "label2id": label2id,
         "train_class_counts": dict(sorted(train_counts.items())),
+        "validation_class_counts": dict(sorted(_class_counts(splits["validation"]).items())),
+        "test_class_counts": dict(sorted(_class_counts(splits["test"]).items())),
+        "validation_intent_coverage": len(set(splits["validation"]["intent"])) / len(train_labels),
+        "test_intent_coverage": len(set(splits["test"]["intent"])) / len(train_labels),
         "max_observed_token_length": max_seen,
         "configured_max_length": args.max_length,
         "input_sha256": hashes,
@@ -210,8 +214,8 @@ def main():
         predictions = np.argmax(logits, axis=-1)
         return {
             "accuracy": accuracy_score(labels, predictions),
-            "macro_f1": f1_score(labels, predictions, labels=list(range(len(label2id))), average="macro", zero_division=0),
-            "weighted_f1": f1_score(labels, predictions, labels=list(range(len(label2id))), average="weighted", zero_division=0),
+            "macro_f1": f1_score(labels, predictions, average="macro", zero_division=0),
+            "weighted_f1": f1_score(labels, predictions, average="weighted", zero_division=0),
         }
 
     output_dir = Path(args.output_dir)
