@@ -30,6 +30,7 @@ class ClassifierTrainingProvenanceTests(unittest.TestCase):
                 "reviewed_at": "2026-12-21T15:00:00Z",
                 "rationale": "Checked task label and expected action against source telemetry.",
                 "source_reference": "review-session-001",
+                "source_type": "observed_telemetry",
             },
         })
 
@@ -43,6 +44,7 @@ class ClassifierTrainingProvenanceTests(unittest.TestCase):
                     "reviewed_at": "2026-12-21T15:00:00",
                     "rationale": "Checked.",
                     "source_reference": "review-session-001",
+                "source_type": "observed_telemetry",
                 },
             })
 
@@ -56,6 +58,7 @@ class ClassifierTrainingProvenanceTests(unittest.TestCase):
                     "reviewed_at": "yesterday",
                     "rationale": "Checked.",
                     "source_reference": "review-session-001",
+                "source_type": "observed_telemetry",
                 },
             })
 
@@ -68,6 +71,7 @@ class ClassifierTrainingProvenanceTests(unittest.TestCase):
                     "reviewed_at": "2026-12-21T15:00:00Z",
                     "rationale": "Checked.",
                     "source_reference": "review-session-001",
+                "source_type": "observed_telemetry",
                 },
             })
 
