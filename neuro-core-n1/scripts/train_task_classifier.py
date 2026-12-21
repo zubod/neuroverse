@@ -119,7 +119,8 @@ def main():
     parser.add_argument("--max-length", type=int, default=1024)
     parser.add_argument("--learning-rate", type=float, default=1e-3)
     parser.add_argument("--validation-fraction", type=float, default=0.2)
-    parser.add_argument("--min-examples", type=int, default=40)\n    parser.add_argument(\n        "--allow-legacy-seed-smoke", action="store_true",\n        help="Explicitly allow provenance-free historical seed rows for smoke tests only; never use for quality claims.",\n    )
+    parser.add_argument("--min-examples", type=int, default=40)
+    parser.add_argument(\n        "--allow-legacy-seed-smoke", action="store_true",\n        help="Explicitly allow provenance-free historical seed rows for smoke tests only; never use for quality claims.",\n    )
     parser.add_argument("--seed", type=int, default=17)
     args = parser.parse_args()
     if args.epochs < 1 or args.batch_size < 1 or args.max_length < 8:
