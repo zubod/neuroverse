@@ -32,3 +32,18 @@ def validate_class_coverage(examples, labels, minimum_per_class=2):
             f"insufficient reviewed examples per class (need >= {minimum_per_class}): {detail}"
         )
     return dict(counts)
+
+
+def reject_unreviewed_training_row(row):
+    """Block explicitly synthetic or pending-review rows from classifier training.
+
+    Legacy seed rows without provenance fields remain loadable for smoke tests.
+    A row carrying an explicit review status must be marked reviewed.
+    """
+    if not isinstance(row, dict):
+        raise ValueError("training row must be an object")
+    status = row.get("review_status")
+    if row.get("synthetic") is True or (status is not None and status != "reviewed"):
+        raise ValueError(
+            "synthetic or pending-review data cannot be used for classifier training"
+        )
