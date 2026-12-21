@@ -190,9 +190,27 @@ def validate_review_bundle(path: Path):
     skipped = _read_jsonl(files["skipped.jsonl"], "skipped.jsonl") if "skipped.jsonl" in files else []
     if len(rows) + len(excluded) + len(skipped) > candidate_count:
         raise ValueError("review decisions exceed source candidate count")
+    excluded_ids = set()
     for item in excluded:
-        if not isinstance(item, dict) or not isinstance(item.get("candidate_id"), str) or len(item.get("reason", "")) < 15:
-            raise ValueError("excluded row lacks candidate_id or a meaningful exclusion reason")
+        if (not isinstance(item, dict)
+                or not isinstance(item.get("candidate_id"), str)
+                or not HEX_256.fullmatch(item["candidate_id"])
+                or len(item.get("reason", "")) < 15):
+            raise ValueError("excluded row lacks a valid candidate_id or meaningful exclusion reason")
+        if item["candidate_id"] in candidate_ids or item["candidate_id"] in excluded_ids:
+            raise ValueError("duplicate candidate_id across reviewed/excluded decisions")
+        excluded_ids.add(item["candidate_id"])
+    skipped_ids = set()
+    for candidate_id in skipped:
+        if not isinstance(candidate_id, str) or not HEX_256.fullmatch(candidate_id):
+            raise ValueError("skipped entry must be a SHA-256 candidate_id")
+        if candidate_id in candidate_ids or candidate_id in excluded_ids or candidate_id in skipped_ids:
+            raise ValueError("duplicate candidate_id across review decisions")
+        skipped_ids.add(candidate_id)
+    if review_meta.get("excluded_examples") != len(excluded):
+        raise ValueError("manifest excluded_examples does not match data")
+    if review_meta.get("skipped_examples") != len(skipped):
+        raise ValueError("manifest skipped_examples does not match data")
 
     gate = (
         len(rows) >= 40
