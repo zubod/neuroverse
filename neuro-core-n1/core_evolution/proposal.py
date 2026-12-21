@@ -101,6 +101,28 @@ def _validate(value: Any, schema: dict[str, Any], path: str, errors: list[str]) 
                 _validate(value[key], child, f"{path}.{key}", errors)
 
 
+def _check_supported_schema(schema: Any, path: str = "$schema") -> None:
+    supported = {
+        "$schema", "$id", "title", "description", "type", "additionalProperties",
+        "required", "properties", "const", "enum", "pattern", "minLength",
+        "maxLength", "minItems", "maxItems", "items", "minimum", "maximum",
+    }
+    if not isinstance(schema, dict):
+        raise ProposalValidationError(f"{path}: schema node must be an object")
+    unsupported = set(schema) - supported
+    if unsupported:
+        raise ProposalValidationError(
+            f"{path}: unsupported JSON Schema keywords: {', '.join(sorted(unsupported))}"
+        )
+    properties = schema.get("properties", {})
+    if not isinstance(properties, dict):
+        raise ProposalValidationError(f"{path}.properties must be an object")
+    for key, child in properties.items():
+        _check_supported_schema(child, f"{path}.properties.{key}")
+    if "items" in schema:
+        _check_supported_schema(schema["items"], f"{path}.items")
+
+
 def load_schema(schema_path: str | Path | None = None) -> dict[str, Any]:
     path = Path(schema_path) if schema_path is not None else DEFAULT_SCHEMA
     try:
@@ -109,6 +131,7 @@ def load_schema(schema_path: str | Path | None = None) -> dict[str, Any]:
         raise ProposalValidationError(f"cannot load proposal schema: {exc}") from exc
     if not isinstance(schema, dict) or schema.get("type") != "object":
         raise ProposalValidationError("proposal schema root must be an object schema")
+    _check_supported_schema(schema)
     return schema
 
 
