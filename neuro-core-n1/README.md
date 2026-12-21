@@ -53,18 +53,19 @@ python scripts/audit_recreated_candidates.py
 
 ### Fresh candidate corpora (2026-12-21)
 
-The project owner requested creating new corpora from scratch rather than continuing to search for the old reviewed files. The current fresh candidates are:
+The project owner requested creating new corpora from scratch rather than continuing to search for the old reviewed files. The latest full-contract candidates are:
 
-- `data/recreated_candidates/train_recreated_pending_v3.jsonl`: 58 newly authored training candidates (7–8 per task).
-- `data/recreated_candidates/eval_recreated_pending_v2.jsonl`: 200 distinct holdout scenarios (25 per task), authored separately from the training prompts.
-- `scripts/audit_fresh_candidate_datasets.py`: checks provenance flags, schema, class balance, unique prompts, and train/eval separation.
-- `research/2026-12-21-fresh-dataset-candidates-v3.md`: provenance and review requirements.
+- `data/recreated_candidates/train_recreated_pending_v5.jsonl`: 58 synthetic training candidates (7–8 per task).
+- `data/recreated_candidates/eval_recreated_pending_v4.jsonl`: 200 synthetic holdout candidates (25 per task).
+- `data/recreated_candidates/full_contract_replay_v5_v4.jsonl`: 258 row-bound state vectors replayed through the real deterministic supervisor.
+- `scripts/audit_full_contract_candidate_corpus.py`: validates provenance, row binding, class balance, prompt separation, complete state vectors, and supervisor decisions.
+- `research/2026-12-21-ai-expert-review-full-contract-language-audit.md`: direct prompt/target review and limitations.
 
-Both datasets remain synthetic and pending independent human review. The holdout scenarios are distinct authored cases, not 200 human-validated benchmark labels. Do not train on them, tune prompts against the holdout, or make quality claims. Automated CI success validates structure and separation only. Keep the prior candidate versions unchanged.
+Both corpora remain synthetic and pending independent human review. Exact prompt overlap is zero, but the evaluation set is not an independent blind benchmark: prompts share task templates and state vocabulary with training, and each task has only one unique training hypothesis target. All 258 sidecar cases are positive ALLOW cases. Do not train on them, tune against eval v4, or make model-quality claims. Older candidate versions remain preserved unchanged.
 
 ## Deterministic supervisor and repair bridge
 
-`scripts/core_supervisor_v4.py` is a deterministic authorization layer for the eight allow-listed N1 tasks. It checks telemetry prerequisites, requires explicit permission and safe targets for signal tests, prioritizes recovery when the model is unavailable, and supports a latched STOP state with an explicit boolean reset.
+`scripts/core_supervisor_v4.py` is a deterministic authorization layer for the eight allow-listed N1 tasks. It checks telemetry prerequisites, requires explicit permission and safe targets for signal tests, prioritizes recovery when the model is unavailable, and supports a latched STOP state with an explicit boolean reset. The current default contract replay corpus is `data/recreated_candidates/supervisor_contract_fixtures_v2.jsonl` (39 synthetic cases: 11 ALLOW, 24 BLOCK, 4 STOP), audited by `scripts/audit_supervisor_contract_fixtures.py`. These are state-level fixtures, not human-reviewed telemetry or model benchmark cases.
 
 `scripts/core_repair_orchestrator.py` connects an authorized recovery proposal to RepairController V4. It starts a bounded attempt, invokes only a host-supplied trusted repair callback, and records the callback's independently verified boolean result. The model never supplies executable code. This bridge is a tested research interface; it is not wired into the live NEUROVERSE browser runtime.
 
@@ -73,6 +74,14 @@ Both datasets remain synthetic and pending independent human review. The holdout
 The checked-in historical seed is still small: `train_v2.jsonl` contains 18 examples and `eval_v2.jsonl` contains 12. These legacy rows lack the required row-level review audit record and are not eligible for normal classifier training. Earlier Colab experiments used a larger 58-example training set, but that exact reviewed set is not currently present in this branch. Do not treat generated synthetic examples as a replacement. Before a meaningful model-quality comparison, restore the reviewed training set and curate at least 200 independently reviewed held-out cases.
 
 The RepairController V4 is currently a tested Python research component, not an integrated production repair service. It is designed for one process and one controller instance per state file; multi-process concurrent access is not yet supported. The `operator_confirmed` argument is a caller-provided boolean, not cryptographic operator authentication. The integrity key must be supplied by a trusted host secret store. The controller does not itself execute a repair: a trusted host must run the repair procedure, verify the result, and then report the outcome.
+
+## Current model readiness (2026-12-21)
+
+N1 is **not yet a trained language-model checkpoint**. The project currently has research infrastructure: an eight-task deterministic supervisor, strict data-provenance gates, frozen-backbone classifier and causal-LM fine-tuning scripts, schema validation, and synthetic contract tests. The supervisor/repair research components are not wired into the live NEUROVERSE browser runtime.
+
+Training remains blocked because the only checked-in historical training seed has 18 examples and lacks row-level human-review audit records. The 58-row v5 candidate set is synthetic/pending-review and is not eligible for training. The checked-in 12-row evaluation seed is not a release benchmark; the 200-row eval v4 corpus is also synthetic/pending-review and not blind-independent.
+
+No eligible model checkpoint, reviewed-benchmark accuracy, calibrated confidence threshold, exported mobile package, or repeat-load iPhone result currently exists. Do not describe CI passes as model accuracy or model readiness. The next valid milestone is a genuinely sourced and reviewed training corpus (at least 40 rows and at least 2 per class for a research run), followed by a separately authored blind evaluation set of at least 200 reviewed cases and at least 10 per class. Release claims require the stricter gates below.
 
 ## Baseline evaluation
 
