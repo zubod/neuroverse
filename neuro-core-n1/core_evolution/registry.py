@@ -14,6 +14,8 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from .proposal import validate_proposal
+
 STATES = {"proposed", "screened", "sandboxed", "evaluated", "approved",
           "active", "suspended", "deprecated", "rejected"}
 FORWARD = {
@@ -124,12 +126,18 @@ class CapabilityRegistry:
             if cid in self._records:
                 raise RegistryError("duplicate capability_id")
             proposal = event.get("proposal")
-            if not isinstance(proposal, dict):
-                raise RegistryError("proposal must be an object")
-            name = _nonempty(proposal.get("name"), "proposal.name")
+            try:
+                validate_proposal(proposal)
+            except ValueError as exc:
+                raise RegistryError(f"invalid capability proposal: {exc}") from exc
+            proposal_id = proposal["proposal_id"]
+            if any(
+                record["proposal"].get("proposal_id") == proposal_id
+                for record in self._records.values()
+            ):
+                raise RegistryError("duplicate proposal_id")
+            name = _nonempty(proposal.get("capability_name"), "proposal.capability_name")
             purpose = _nonempty(proposal.get("purpose"), "proposal.purpose")
-            if proposal.get("execution_mode") != "proposal_only":
-                raise RegistryError("new capabilities must start in proposal_only mode")
             self._records[cid] = {
                 "capability_id": cid, "name": name, "purpose": purpose,
                 "state": "proposed", "version": 1, "proposal": proposal,
@@ -185,8 +193,10 @@ class CapabilityRegistry:
                 raise RegistryError("approval must bind to the exact capability_id")
 
     def propose(self, proposal: dict[str, Any], capability_id: str | None = None) -> str:
-        if not isinstance(proposal, dict):
-            raise RegistryError("proposal must be an object")
+        try:
+            validate_proposal(proposal)
+        except ValueError as exc:
+            raise RegistryError(f"invalid capability proposal: {exc}") from exc
         cid = capability_id or str(uuid.uuid4())
         self._append({"kind": "proposal", "capability_id": _nonempty(cid, "capability_id"),
                       "proposal": proposal})
