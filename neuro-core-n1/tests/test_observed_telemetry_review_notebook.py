@@ -47,6 +47,8 @@ class ObservedTelemetryReviewNotebookTests(unittest.TestCase):
         self.assertIn("len(reason)<15", self.review_ui)
         self.assertIn("len(hypothesis)<15", self.review_ui)
         self.assertIn("len(rationale)<30", self.review_ui)
+        self.assertIn("len(reviewer)<2", self.review_ui)
+        self.assertIn("'@' in reviewer", self.review_ui)
 
     def test_each_next_candidate_starts_with_blank_decision_fields(self):
         self.assertIn("def reset_form(self):", self.review_ui)
