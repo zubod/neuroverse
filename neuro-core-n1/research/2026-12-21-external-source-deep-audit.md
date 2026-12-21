@@ -211,3 +211,41 @@ These reports are real observed telemetry, but both originate from the same owne
 The report also exposed a missing layer in the research supervisor: core_supervisor_v4.py authorizes the task but does not validate numeric signal parameters. scripts/signal_guard.py now adds a separate fail-closed check for intensity (project cap 0.51), exactly three unique integer node indices in the 64-node network, and malformed/non-finite values. It blocks intensity 0.62 and 0.99 rather than clipping them. The 0.51 limit is a conservative software bound for the project, not a claim of biological safety. This guard remains research-only and is not connected to the live browser runtime.
 
 The current browser diagnostic exporter is reportVersion 9; future evidence collection should use that version, retain complete cycle-to-operation linkage, and continue to mark all new rows pending_review until an actual human review occurs.
+
+
+## MASSIVE ru-RU + RuBERT-tiny2: strongest Russian-language auxiliary foundation
+
+Sources:
+- Dataset: https://huggingface.co/datasets/AmazonScience/massive
+- Dataset card/format: https://github.com/alexa/massive
+- Paper: https://aclanthology.org/2023.acl-long.235/
+- Encoder: https://huggingface.co/cointegrated/rubert-tiny2
+
+### Dataset evidence
+
+The official ru-RU split is 11,514 train, 2,033 validation, and 2,974 test utterances. MASSIVE spans 60 intents, 55 slot types, and 18 domains. It was created by localizing human-created English SLURP utterances into Russian through professional translators. The Russian rows include multiple obfuscated Mechanical Turk judgments with intent, slot, grammar, spelling, and language-identification scores. The official README documents the full score meanings and the original train/dev/test partition.
+
+The dataset is CC-BY-4.0. The Hugging Face snapshot is pinned to 6d9e43756289aa637fe5927c51a9e4329528deec. The Russian data is unchanged between MASSIVE 1.0 and 1.1; 1.1 adds Catalan.
+
+### Quality policy
+
+A separate auxiliary filter now accepts only rows with at least two distinct judges and unanimous exact intent match (intent_score=1), valid slot judgments (1 or 2), grammar score at least 3, spelling score 2, and language identification "target". It removes worker IDs from derived records and retains the original 60-class intent labels. The source does not provide row-level review timestamps; the pipeline explicitly keeps review_timestamp=null and never fabricates dates.
+
+The resulting records are marked external_human_judged and are not accepted by the primary N1 human-review loader. This is intentional: MASSIVE's human quality judgments are strong external provenance for Russian NLU, but they are not human review of NEURO CORE's eight telemetry-driven task labels.
+
+### Compact Russian encoder candidate
+
+cointegrated/rubert-tiny2 is a Russian-focused BERT encoder with 29.4M parameters, approximately 118 MB of FP32 weights, an 83,828-token vocabulary, and a documented 2,048-token sequence capacity. The model is MIT-licensed and pinned to e8ed3b0c8bbf4fb6984c3de043bf7d2f4e5969ae.
+
+This is not a generative LLM. It is a candidate compact encoder for a separate 60-intent Russian NLU experiment. If the experiment succeeds, its encoder weights could later be frozen as a Russian-language representation backbone for the eight-class N1 classifier, while the N1 head is trained only on genuine reviewed CORE examples. A quantized ONNX/WebGPU deployment must be measured on the target iPhone before any runtime decision.
+
+### Decision
+
+- Use the strict-filtered MASSIVE ru-RU train/validation partitions only for a separate auxiliary Russian NLU experiment.
+- Keep the official ru-RU test split sealed for one final external intent-classification evaluation; do not use it for tuning.
+- Compare the 29.4M RuBERT-tiny2 encoder against the current Qwen2.5-0.5B and existing small-model candidates on the same auxiliary task.
+- Do not map the 60 MASSIVE intents to the eight CORE task labels.
+- Do not promote MASSIVE rows into the primary N1 reviewed-data gate; source timestamps are unavailable and the task taxonomy is different.
+- A machine-readable manifest is stored at research/massive_ru_aux_manifest.json; the strict filter is scripts/prepare_massive_ru_aux.py.
+
+This provides a credible Russian-language foundation experiment, but it does not remove the need for independently reviewed NEURO CORE examples across all eight tasks.
