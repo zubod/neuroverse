@@ -23,6 +23,7 @@ def reviewed_eval_row(source_group_id="report-a"):
         "review_status": "reviewed",
         "synthetic": False,
         "review": {
+            "reviewer_type": "human",
             "reviewer": "human-reviewer",
             "reviewed_at": "2026-12-19T10:03:00Z",
             "rationale": "Runtime recovery flag is active in the observed telemetry.",
