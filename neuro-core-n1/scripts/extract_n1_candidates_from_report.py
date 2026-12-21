@@ -185,7 +185,11 @@ def project_context(context):
                 "observedCycles", "successRate", "consecutiveFailures", "lastOutcome",
                 "weakestCapability", "weakestCapabilityScore"
             )
-        } | {"capabilities": dict(self_model["capabilities"])},
+        } | {"capabilities": {
+            key: self_model["capabilities"][key]
+            for key in ("planning", "codeValidation", "feedbackUse")
+            if key in self_model["capabilities"]
+        }},
         "taskQueue": {key: task_queue[key] for key in (
             "planned", "running", "partial", "completed", "abandoned"
         )},
