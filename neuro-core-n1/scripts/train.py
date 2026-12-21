@@ -39,13 +39,14 @@ def main():
     parser.add_argument("--min-examples", type=int, default=40, help="Minimum reviewed training examples; lower only for explicit legacy smoke tests")
     parser.add_argument("--revision", default=None, help="Pin an immutable model commit for reproducible runs")
     parser.add_argument("--allow-legacy-seed-smoke", action="store_true", help="Allow provenance-free historical seed rows for smoke tests only; synthetic data remains blocked")
+    parser.add_argument("--allow-ai-reviewed", action="store_true", help="Allow explicitly AI-authored and AI-audited generated rows for experimental training; never eligible for human-reviewed quality claims")
     args = parser.parse_args()
     if args.max_length < 8 or args.min_examples < 1 or args.epochs <= 0 or args.batch_size < 1 or args.grad_accumulation < 1 or args.learning_rate <= 0:
         parser.error("max-length/min-examples/batch-size/grad-accumulation must be positive, epochs and learning-rate must be > 0")
     if not args.allow_legacy_seed_smoke and args.min_examples < 40:
         parser.error("normal reviewed-data runs require --min-examples >= 40")
 
-    rows = load_rows(args.train, allow_legacy=args.allow_legacy_seed_smoke)
+    rows = load_rows(args.train, allow_legacy=args.allow_legacy_seed_smoke, allow_ai_reviewed=args.allow_ai_reviewed)
     if len(rows) < args.min_examples:
         raise SystemExit(f"Only {len(rows)} training examples; minimum is {args.min_examples}.")
 
@@ -185,7 +186,9 @@ def main():
         "training_dataset_path": str(Path(args.train)),
         "training_dataset_sha256": hashlib.sha256(Path(args.train).read_bytes()).hexdigest(),
         "legacy_seed_smoke_opt_in": args.allow_legacy_seed_smoke,
-        "training_reviewed": not args.allow_legacy_seed_smoke,
+        "training_reviewed": not args.allow_legacy_seed_smoke and not args.allow_ai_reviewed,
+        "training_ai_reviewed": args.allow_ai_reviewed,
+        "training_data_review_mode": "ai_reviewed" if args.allow_ai_reviewed else ("legacy_smoke" if args.allow_legacy_seed_smoke else "human_reviewed"),
         "training_examples": len(train_rows),
         "validation_examples": len(validation_rows),
         "total_reviewed_examples": len(rows),
