@@ -27,7 +27,8 @@ The synthetic candidate rows must never be promoted by simply flipping `syntheti
   "reviewer": "human reviewer handle or role",
   "reviewed_at": "2026-12-21T15:00:00Z",
   "rationale": "Brief evidence-based reason for accepting the task and target.",
-  "source_reference": "Stable reference to the human review record",\n  "source_type": "observed_telemetry"
+  "source_reference": "Stable reference to the human review record",
+  "source_type": "observed_telemetry"
 }
 ```
 
