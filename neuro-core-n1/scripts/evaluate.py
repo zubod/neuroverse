@@ -128,13 +128,17 @@ def main():
         results.append(item)
 
     count = max(1, len(results))
+    training_metadata_path = Path(args.model_id) / "n1_training_metadata.json"
+    training_metadata = json.loads(training_metadata_path.read_text(encoding="utf-8")) if training_metadata_path.exists() else {}
+    training_reviewed = training_metadata.get("training_reviewed") is True and training_metadata.get("legacy_seed_smoke_opt_in") is False
     summary = {
         "model_id": args.model_id,
         "requested_model_revision": args.revision,
         "resolved_model_revision": getattr(model.config, "_commit_hash", None),
         "evaluation_dataset_sha256": hashlib.sha256(Path(args.eval).read_bytes()).hexdigest(),
         "evaluation_reviewed": evaluation_reviewed,
-        "quality_claim_eligible": quality_claim_eligible(evaluation_reviewed, len(results), eval_class_counts, getattr(model.config, "_commit_hash", None)),
+        "quality_claim_eligible": quality_claim_eligible(evaluation_reviewed, len(results), eval_class_counts, getattr(model.config, "_commit_hash", None), training_reviewed=training_reviewed),
+        "training_reviewed": training_reviewed,
         "cases": len(results),
         "class_counts": eval_class_counts,
         "minimum_cases_per_class": args.min_per_class,
