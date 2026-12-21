@@ -14,6 +14,11 @@ python -m unittest tests.test_core_supervisor_v4_adversarial_review tests.test_s
 The fixtures cover positive authorization, task-specific near misses, safe-signal
 precondition failures, model recovery readiness, global STOP, and unhealthy simulation.
 
+The first CI replay exposed a useful precedence edge case: when `model_unavailable=true`
+and `fallback_ready=false`, the global gate returns `STOP` before evaluating the
+proposed task. The safe-signal negative fixture was corrected to expect this exact
+STOP reason (`MODEL_UNAVAILABLE_NO_FALLBACK`); the supervisor was not weakened or changed.
+
 **Scope limitation:** these fixtures test the deterministic gate against explicit
 state vectors. They do not prove that natural-language dataset prompts truthfully
 describe those state vectors. They are not human-reviewed examples, not training data,
