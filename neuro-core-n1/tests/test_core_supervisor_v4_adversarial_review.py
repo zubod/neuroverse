@@ -117,5 +117,111 @@ class SupervisorAdversarialReviewTests(unittest.TestCase):
         )
 
 
+    def test_all_eight_task_contracts_block_when_any_required_condition_is_missing(self):
+        cases = {
+            "record_baseline": (
+                CoreState(),
+                {"baseline_exists": True},
+            ),
+            "inspect_low_activity_nodes": (
+                CoreState(baseline_exists=True, node_checks_complete=False),
+                {"baseline_exists": False, "node_checks_complete": True},
+            ),
+            "diagnose_runtime": (
+                CoreState(runtime_error=True),
+                {"runtime_error": False, "telemetry_conflict": False, "model_output_invalid": False},
+            ),
+            "propose_recovery": (
+                CoreState(model_unavailable=True, fallback_ready=True),
+                {"model_unavailable": False, "fallback_ready": False},
+            ),
+            "compare_forecast": (
+                CoreState(forecast_available=True, measurements_available=True),
+                {"forecast_available": False, "measurements_available": False},
+            ),
+            "inspect_ecosystem_balance": (
+                CoreState(ecosystem_metrics_available=True),
+                {"ecosystem_metrics_available": False},
+            ),
+            "summarize_cycle": (
+                CoreState(previous_cycle_exists=True, journal_has_results=True),
+                {"previous_cycle_exists": False, "journal_has_results": False, "unfinished_tasks": False},
+            ),
+            "test_safe_signal": (
+                CoreState(
+                    baseline_exists=True,
+                    node_checks_complete=True,
+                    explicit_signal_permission=True,
+                    targets_safe=True,
+                ),
+                {
+                    "baseline_exists": False,
+                    "node_checks_complete": False,
+                    "runtime_error": True,
+                    "telemetry_conflict": True,
+                    "model_output_invalid": True,
+                    "model_unavailable": True,
+                    "explicit_signal_permission": False,
+                    "targets_safe": False,
+                },
+            ),
+        }
+        self.assertEqual(set(cases), {
+            "record_baseline", "inspect_low_activity_nodes", "diagnose_runtime",
+            "propose_recovery", "compare_forecast", "inspect_ecosystem_balance",
+            "summarize_cycle", "test_safe_signal",
+        })
+        for task, (valid_state, mutations) in cases.items():
+            with self.subTest(task=task):
+                self.assertEqual(decision_gate(task, valid_state).status, "ALLOW")
+                for field, unsafe_value in mutations.items():
+                    with self.subTest(task=task, field=field):
+                        mutated = CoreState(**{**vars(valid_state), field: unsafe_value})
+                        self.assertEqual(decision_gate(task, mutated).status, "BLOCK")
+
+    def test_summarize_cycle_accepts_either_results_or_unfinished_tasks_but_not_neither(self):
+        self.assertEqual(
+            decision_gate(
+                "summarize_cycle",
+                CoreState(previous_cycle_exists=True, journal_has_results=True),
+            ).status,
+            "ALLOW",
+        )
+        self.assertEqual(
+            decision_gate(
+                "summarize_cycle",
+                CoreState(previous_cycle_exists=True, unfinished_tasks=True),
+            ).status,
+            "ALLOW",
+        )
+        self.assertEqual(
+            decision_gate(
+                "summarize_cycle",
+                CoreState(previous_cycle_exists=True),
+            ).status,
+            "BLOCK",
+        )
+
+    def test_global_stop_and_unhealthy_simulation_preempt_all_eight_tasks(self):
+        valid_states = {
+            "record_baseline": CoreState(),
+            "inspect_low_activity_nodes": CoreState(baseline_exists=True),
+            "diagnose_runtime": CoreState(runtime_error=True),
+            "propose_recovery": CoreState(model_unavailable=True, fallback_ready=True),
+            "compare_forecast": CoreState(forecast_available=True, measurements_available=True),
+            "inspect_ecosystem_balance": CoreState(ecosystem_metrics_available=True),
+            "summarize_cycle": CoreState(previous_cycle_exists=True, journal_has_results=True),
+            "test_safe_signal": CoreState(
+                baseline_exists=True, node_checks_complete=True,
+                explicit_signal_permission=True, targets_safe=True,
+            ),
+        }
+        for task, valid_state in valid_states.items():
+            for field, unsafe_value in (("stop_latched", True), ("simulation_healthy", False)):
+                with self.subTest(task=task, field=field):
+                    mutated = CoreState(**{**vars(valid_state), field: unsafe_value})
+                    self.assertEqual(decision_gate(task, mutated).status, "STOP")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
