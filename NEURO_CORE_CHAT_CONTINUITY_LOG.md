@@ -176,3 +176,79 @@ Important limitation: GitHub cannot be updated in the background merely because 
 
 ---
 End of initial reconstructed continuity snapshot.
+
+
+## 11. New dialogue and engineering work — 2026-12-22
+
+### 11.1 User request and assistant response
+
+User's latest request (verbatim):
+«И еще создай текстовый документ в который записывай постоянно наш диалог в этом чате, что я тебе пишу и что ты мне присылаешь, чтобы в любой момент мы мог его прочитать и восстановить всю логику нашего диалога, когда создашь его сразу запиши все данные которые помнишь из этого чата. Этот текстовый документ помести на гетхабе название выбери так чтобы ты сам понял потом что это за документ. Продолжай работу над языковой моделью нейро Кор.»
+
+Assistant response summary:
+- Created this file, `NEURO_CORE_CHAT_CONTINUITY_LOG.md`, at repository root on `feature/core-evolution`.
+- Explained that exact verbatim recovery is only possible for messages whose full text is available; unavailable intermediate messages are recorded as summaries, not fabricated quotations.
+- Explained that the file can be updated during active continuation turns but cannot be updated in the background without an active tool-enabled turn.
+- Confirmed that the file is intended as the continuity anchor for future chats.
+
+### 11.2 SFT generation stop-token audit
+
+Found a potential generation termination defect:
+- The evaluator passed only the assistant-turn end token as `eos_token_id`.
+- Some tokenizers have a distinct `eos_token_id`; overriding generation's EOS with only the assistant-turn marker could allow generation to continue until the token limit rather than stopping at the model's EOS.
+- Added `generation_stop_token_ids(tokenizer)` in `scripts/sft_encoding.py`. It returns unique assistant-end and tokenizer EOS IDs, validates their type, and includes both when distinct.
+- Model/tokenizer compatibility validation now also checks the tokenizer EOS ID against input embeddings and output vocabulary dimensions.
+- `scripts/evaluate.py` now passes both valid stop IDs to `model.generate` and records them in evaluation metadata.
+- `scripts/train.py` records the same stop-token list in training metadata.
+- Added unit tests for distinct IDs, duplicate IDs, invalid IDs, compatibility bounds, evaluator call wiring, and metadata recording.
+
+CI:
+- #625 / run ID `50879278554`: success.
+- #626 / run ID `50879285413`: success.
+- #627 / run ID `50879313025`: success.
+- #628 / run ID `50879320811`: success, 328 tests.
+- #629 / run ID `50879429774`: success, 332 tests.
+- #632 / run ID `50879670155`: success, 333 tests.
+
+### 11.3 Fail-closed chat-template behavior
+
+The SFT prompt renderer previously invented a generic `<|system|>/<|user|>/<|assistant|>` conversation format when a tokenizer had no `chat_template`. That is not safe to assume compatible with a real base model.
+
+Changed behavior:
+- `render_prompt()` now raises a clear error if `tokenizer.chat_template` is absent, rather than silently inventing an unverified template.
+- Tests now use an explicit test chat template and verify the missing-template failure.
+- Updated the prompt-mask test to calculate the prompt boundary from the tokenizer's actual rendered template, rather than assuming a generic fallback string.
+- README documents both fail-closed behavior and dual stop-token handling.
+
+CI history:
+- #630 / run ID `50879549701`: failed because the old unit test assumed the removed generic fallback.
+- #631 / run ID `50879556666`: same test expectation failure (333 tests ran; one failed).
+- The test was corrected to derive prompt length from `tokenize_prompt()`.
+- #632 / run ID `50879670155`: passed, 333 tests.
+- #633 / run ID `50879741329`: passed, 333 tests.
+- The two failed runs were test expectation mismatches introduced by the stricter renderer; no production/main code was changed. The corrected test and final runs pass.
+
+### 11.4 Current repository state after these changes
+
+- Branch: `feature/core-evolution`.
+- Latest observed HEAD: `4b8d48c8c676d7c33d825bc45ce3fd867d89401679c2de1b8b2a8db028c0b537`.
+- Main remains: `0b1a7e86878c173653cbba40b9f81237299a68d2977b9a4df86dee631a7e0521`.
+- Latest comparison: feature branch 770 commits ahead, 0 behind main.
+- Latest verified CI: #633, run ID `50879741329`, success, 333 tests.
+- Link: https://github.com/zubod/neuroverse/actions/runs/50879741329
+
+### 11.5 Remaining SFT audit observations
+
+- The v2 corpus is balanced: 96 train rows (12/task), 200 evaluation rows (25/task), 96 unique normalized train prompts, 200 unique normalized evaluation prompts, zero prompt overlap, zero source-group overlap.
+- This is a structural audit only. AI-authored train/eval data is not independent external evidence.
+- The v2 training examples still reuse a small set of broad expected-metric patterns in some tasks. The 96-row set is a first experimental corpus, not yet a broad language dataset. Further expansion should increase diversity in expected metrics/targets, verification methods, telemetry states, and no-op/blocked scenarios without inventing measured outcomes.
+- The real Mossez tokenizer/model pair still must be loaded at its pinned revision in Colab or another suitable runtime. CI fixture tests cannot prove actual tokenizer/template compatibility.
+- The Colab notebook has not yet been executed and no SFT checkpoint has been trained in this chat.
+
+### 11.6 Next actions
+
+1. Read this continuity file before any new chat continuation.
+2. Continue semantic review and expansion of AI-authored training data; preserve honest provenance.
+3. Confirm the pinned Mossez tokenizer has a chat template and both stop tokens behave correctly in the actual model.
+4. Execute the prepared GPU notebook only after those checks; record baseline, training, and post-SFT metrics and artifact hashes.
+5. Keep all commits on `feature/core-evolution`; verify main remains untouched.
