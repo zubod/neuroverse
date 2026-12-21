@@ -146,6 +146,7 @@ def main():
     training_metadata = json.loads(training_metadata_path.read_text(encoding="utf-8")) if training_metadata_path.exists() else {}
     training_reviewed = training_metadata.get("training_reviewed") is True and training_metadata.get("legacy_seed_smoke_opt_in") is False
     training_source_groups = training_metadata.get("training_source_groups", [])
+    training_groups_by_class = training_metadata.get("training_groups_by_class", {})
     evaluation_groups_by_class = {
         task: sorted({
             row["source_group_id"] for row in rows
@@ -168,6 +169,7 @@ def main():
         training_source_groups=training_source_groups,
         evaluation_source_groups=evaluation_source_groups,
         evaluation_groups_by_class=evaluation_groups_by_class,
+        training_groups_by_class=training_groups_by_class,
     )
     summary = {
         "model_id": args.model_id,
@@ -178,6 +180,7 @@ def main():
         "quality_claim_eligible": release_eligible,
         "training_source_group_count": len(training_source_groups) if isinstance(training_source_groups, list) else 0,
         "evaluation_source_group_count": len(evaluation_source_groups),
+        "training_groups_by_class": training_groups_by_class,
         "evaluation_groups_by_class": evaluation_groups_by_class,
         "source_group_overlap": source_group_overlap,
         "training_reviewed": training_reviewed,
