@@ -33,7 +33,7 @@ class ClassifierTrainingProvenanceTests(unittest.TestCase):
             },
         })
 
-    def test_reviewed_row_with_invalid_timestamp_is_rejected(self):
+    def test_reviewed_row_with_timezone_free_timestamp_is_rejected(self):\n        with self.assertRaisesRegex(ValueError, "ISO-8601"):\n            reject_unreviewed_training_row({\n                "synthetic": False,\n                "review_status": "reviewed",\n                "review": {\n                    "reviewer": "human-reviewer",\n                    "reviewed_at": "2026-12-21T15:00:00",\n                    "rationale": "Checked.",\n                    "source_reference": "review-session-001",\n                },\n            })\n\n    def test_reviewed_row_with_invalid_timestamp_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "ISO-8601"):
             reject_unreviewed_training_row({
                 "synthetic": False,
