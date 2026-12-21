@@ -51,6 +51,17 @@ python scripts/validate_data.py data/eval_v2.jsonl --kind eval
 python scripts/audit_recreated_candidates.py
 ```
 
+### Fresh candidate corpora (2026-12-21)
+
+The project owner requested creating new corpora from scratch rather than continuing to search for the old reviewed files. The current fresh candidates are:
+
+- `data/recreated_candidates/train_recreated_pending_v3.jsonl`: 58 newly authored training candidates (7–8 per task).
+- `data/recreated_candidates/eval_recreated_pending_v2.jsonl`: 200 distinct holdout scenarios (25 per task), authored separately from the training prompts.
+- `scripts/audit_fresh_candidate_datasets.py`: checks provenance flags, schema, class balance, unique prompts, and train/eval separation.
+- `research/2026-12-21-fresh-dataset-candidates-v3.md`: provenance and review requirements.
+
+Both datasets remain synthetic and pending independent human review. The holdout scenarios are distinct authored cases, not 200 human-validated benchmark labels. Do not train on them, tune prompts against the holdout, or make quality claims. Automated CI success validates structure and separation only. Keep the prior candidate versions unchanged.
+
 ## Deterministic supervisor and repair bridge
 
 `scripts/core_supervisor_v4.py` is a deterministic authorization layer for the eight allow-listed N1 tasks. It checks telemetry prerequisites, requires explicit permission and safe targets for signal tests, prioritizes recovery when the model is unavailable, and supports a latched STOP state with an explicit boolean reset.
