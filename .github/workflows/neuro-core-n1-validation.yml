@@ -65,6 +65,28 @@ jobs:
       - name: Validate held-out seed
         working-directory: neuro-core-n1
         run: python scripts/validate_data.py data/eval_v2.jsonl --kind eval
+      - name: Validate recreated pending-review candidates
+        working-directory: neuro-core-n1
+        run: |
+          python scripts/validate_data.py data/recreated_candidates/train_recreated_pending_v1.jsonl --kind train
+          python scripts/validate_data.py data/recreated_candidates/eval_recreated_pending_v1.jsonl --kind eval
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          train_path = Path("data/recreated_candidates/train_recreated_pending_v1.jsonl")
+          eval_path = Path("data/recreated_candidates/eval_recreated_pending_v1.jsonl")
+          train = [json.loads(line) for line in train_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+          test = [json.loads(line) for line in eval_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+          assert len(train) == 58, len(train)
+          assert len(test) == 200, len(test)
+          assert all(row.get("synthetic") is True and row.get("review_status") == "pending_review" for row in train + test)
+          train_inputs = {row["messages"][1]["content"].strip().casefold() for row in train}
+          eval_inputs = {row["input"].strip().casefold() for row in test}
+          assert len(train_inputs) == len(train), "duplicate training prompts"
+          assert len(eval_inputs) == len(test), "duplicate evaluation prompts"
+          assert not (train_inputs & eval_inputs), "train/eval prompt overlap"
+          print({"train": len(train), "eval": len(test), "status": "synthetic_pending_review", "overlap": 0})
+          PY
       - name: Run RepairController V4 tests
         working-directory: neuro-core-n1
         run: python -m unittest discover -s tests -p 'test_*.py' -v
