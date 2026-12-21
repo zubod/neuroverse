@@ -82,6 +82,13 @@ class MassiveRuAuxTests(unittest.TestCase):
         record = make_aux_record(row, 3)
         self.assertEqual(record["partition"], "validation")
 
+    def test_parquet_is_rejected_to_preserve_raw_judgment_provenance(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "normalized.parquet"
+            path.write_bytes(b"not-read")
+            with self.assertRaisesRegex(ValueError, "original MASSIVE JSONL"):
+                prepare([path])
+
     def test_duplicate_source_ids_across_splits_fail_closed(self):
         first = good_row(partition="train")
         second = good_row(partition="test")
