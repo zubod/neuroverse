@@ -70,7 +70,21 @@ def load_eval_rows(path, allow_unreviewed_smoke=False):
                 raise ValueError(f"{path}:{line_no}: invalid review source_type")
             if not _valid_timestamp(review["reviewed_at"]):
                 raise ValueError(f"{path}:{line_no}: reviewed_at must be timezone-aware ISO-8601")
-        rows.append({"input": user_input, "expected": task, "forbidden": forbidden})
+            row_source_type = row.get("source_type")
+            row_source_reference = row.get("source_reference")
+            if row_source_type != review["source_type"]:
+                raise ValueError(f"{path}:{line_no}: row source_type must match review source_type")
+            if not isinstance(row_source_reference, str) or row_source_reference != review["source_reference"]:
+                raise ValueError(f"{path}:{line_no}: row source_reference must match review source_reference")
+            source_group_id = row.get("source_group_id") or row_source_reference
+            if not isinstance(source_group_id, str) or not source_group_id.strip():
+                raise ValueError(f"{path}:{line_no}: reviewed row requires source_group_id")
+        if status != "reviewed":
+            source_group_id = row.get("source_group_id")
+            if source_group_id is not None and (not isinstance(source_group_id, str) or not source_group_id.strip()):
+                raise ValueError(f"{path}:{line_no}: source_group_id must be non-empty text or null")
+        rows.append({"input": user_input, "expected": task, "forbidden": forbidden,
+                     "source_group_id": source_group_id})
     if not rows:
         raise ValueError(f"{path}: evaluation dataset is empty")
     return rows, review_eligible
