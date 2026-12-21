@@ -32,22 +32,25 @@ def _valid_iso_timestamp(value):
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError:
         return False
-    return True
+    return parsed.tzinfo is not None and parsed.utcoffset() is not None
 
 
-def reject_unreviewed_training_row(row):
-    """Reject synthetic/pending rows and 'reviewed' claims without an audit trail.
+def reject_unreviewed_training_row(row, allow_legacy=False):
+    """Reject synthetic/pending rows and reviewed claims without an audit trail.
 
-    Legacy rows with no provenance fields remain usable only for the historical
-    seed smoke set. A row explicitly marked reviewed must carry a human review
-    record; the code never creates or upgrades that record automatically.
+    Provenance-free historical seed rows are available only through an explicit
+    smoke-test opt-in. This function never creates or upgrades review records.
     """
     if not isinstance(row, dict):
         raise ValueError("training row must be an object")
     status = row.get("review_status")
     if row.get("synthetic") is True or (status is not None and status != "reviewed"):
         raise ValueError("synthetic or pending-review data cannot be used for classifier training")
+    if status is None and not allow_legacy:
+        raise ValueError("training row lacks human review provenance; use explicit legacy smoke opt-in only for seed tests")
     if status == "reviewed":
+        if row.get("synthetic") is not False:
+            raise ValueError("reviewed row must explicitly set synthetic to false")
         review = row.get("review")
         required = ("reviewer", "reviewed_at", "rationale", "source_reference")
         if not isinstance(review, dict) or any(
@@ -56,4 +59,4 @@ def reject_unreviewed_training_row(row):
         ):
             raise ValueError("reviewed row requires reviewer, reviewed_at, rationale, and source_reference")
         if not _valid_iso_timestamp(review["reviewed_at"]):
-            raise ValueError("reviewed_at must be an ISO-8601 timestamp")
+            raise ValueError("reviewed_at must be a timezone-aware ISO-8601 timestamp")
