@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
 """Assistant-only supervised fine-tuning starter for NEURO CORE N1."""
 import argparse
+import hashlib
+import importlib.metadata
 import json
+import platform
+import random
 from pathlib import Path
+
+from sft_data import load_rows
 
 import torch
 from datasets import Dataset
@@ -13,27 +19,6 @@ from transformers import (
     TrainingArguments,
     default_data_collator,
 )
-
-
-def load_rows(path: Path):
-    rows = []
-    for line_no, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-        if not line.strip():
-            continue
-        item = json.loads(line)
-        messages = item.get("messages")
-        if not isinstance(messages, list) or len(messages) != 3:
-            raise ValueError(f"{path}:{line_no}: expected exactly system/user/assistant messages")
-        if any(not isinstance(message, dict) for message in messages):
-            raise ValueError(f"{path}:{line_no}: every message must be an object")
-        if [message.get("role") for message in messages] != ["system", "user", "assistant"]:
-            raise ValueError(f"{path}:{line_no}: expected system/user/assistant order")
-        if any(not isinstance(message.get("content"), str) or not message["content"].strip() for message in messages):
-            raise ValueError(f"{path}:{line_no}: message content must be non-empty text")
-        rows.append({"messages": messages})
-    if not rows:
-        raise ValueError(f"No training examples found in {path}")
-    return rows
 
 
 def assistant_end_token_id(tokenizer):
@@ -97,9 +82,18 @@ def main():
     parser.add_argument("--grad-accumulation", type=int, default=8)
     parser.add_argument("--learning-rate", type=float, default=2e-5)
     parser.add_argument("--seed", type=int, default=17)
+    parser.add_argument("--revision", default=None, help="Pin an immutable model commit for reproducible runs")
+    parser.add_argument("--allow-legacy-seed-smoke", action="store_true", help="Allow provenance-free historical seed rows for smoke tests only; synthetic data remains blocked")
     args = parser.parse_args()
 
-    tokenizer = AutoTokenizer.from_pretrained(args.model_id, use_fast=True)
+    random.seed(args.seed)
+    torch.manual_seed(args.seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(args.seed)
+        torch.backends.cudnn.deterministic = True
+        torch.backends.cudnn.benchmark = False
+
+    tokenizer = AutoTokenizer.from_pretrained(args.model_id, use_fast=True, revision=args.revision)
     if tokenizer.pad_token is None:
         if tokenizer.eos_token is not None:
             tokenizer.pad_token = tokenizer.eos_token
@@ -110,8 +104,8 @@ def main():
     tokenizer.padding_side = "right"
     end_token_id = assistant_end_token_id(tokenizer)
 
-    model = AutoModelForCausalLM.from_pretrained(args.model_id)
-    rows = load_rows(Path(args.train))
+    model = AutoModelForCausalLM.from_pretrained(args.model_id, revision=args.revision)
+    rows = load_rows(args.train, allow_legacy=args.allow_legacy_seed_smoke)
     dataset = Dataset.from_list(rows)
 
     def tokenize_batch(batch):
@@ -143,6 +137,8 @@ def main():
         save_total_limit=2,
         report_to=[],
         seed=args.seed,
+        data_seed=args.seed,
+        deterministic=True,
         fp16=bool(torch.cuda.is_available()),
         remove_unused_columns=False,
     )
@@ -155,16 +151,48 @@ def main():
     trainer.train()
     trainer.save_model(args.output_dir)
     tokenizer.save_pretrained(args.output_dir)
+    try:
+        transformers_version = importlib.metadata.version("transformers")
+    except importlib.metadata.PackageNotFoundError:
+        transformers_version = None
+    try:
+        datasets_version = importlib.metadata.version("datasets")
+    except importlib.metadata.PackageNotFoundError:
+        datasets_version = None
     metadata = {
         "base_model": args.model_id,
+        "requested_model_revision": args.revision,
+        "resolved_model_revision": getattr(model.config, "_commit_hash", None),
+        "training_dataset_path": str(Path(args.train)),
+        "training_dataset_sha256": hashlib.sha256(Path(args.train).read_bytes()).hexdigest(),
+        "legacy_seed_smoke_opt_in": args.allow_legacy_seed_smoke,
         "training_examples": len(rows),
         "max_length": args.max_length,
         "epochs": args.epochs,
+        "per_device_train_batch_size": args.batch_size,
+        "gradient_accumulation_steps": args.grad_accumulation,
+        "effective_batch_size_per_device": args.batch_size * args.grad_accumulation,
+        "learning_rate": args.learning_rate,
+        "warmup_ratio": 0.05,
+        "weight_decay": 0.01,
         "seed": args.seed,
+        "data_seed": args.seed,
+        "deterministic_training": True,
+        "fp16": bool(torch.cuda.is_available()),
         "training_objective": "assistant_only_causal_lm",
         "assistant_end_token_id": end_token_id,
         "assistant_end_token": tokenizer.convert_ids_to_tokens(end_token_id),
+        "environment": {
+            "python": platform.python_version(),
+            "torch": torch.__version__,
+            "transformers": transformers_version,
+            "datasets": datasets_version,
+            "cuda_available": torch.cuda.is_available(),
+            "cuda_version": torch.version.cuda,
+        },
         "status": "research_checkpoint_not_mobile_release",
+        "reproducibility_note": "Pin requested_model_revision to an immutable commit; resolved_model_revision records the fetched commit when exposed by Transformers.",
+        "warning": "Legacy seed opt-in is for pipeline smoke tests only. Never use synthetic or pending-review rows for training or quality claims.",
     }
     Path(args.output_dir, "n1_training_metadata.json").write_text(
         json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8"
