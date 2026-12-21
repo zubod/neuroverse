@@ -146,19 +146,23 @@ def quality_claim_eligible(
     eval_groups = {item for item in evaluation_source_groups if isinstance(item, str) and item.strip()}
     if len(train_groups) != len(training_source_groups) or len(eval_groups) != len(evaluation_source_groups):
         return False
+    def covers_groups(group_map, allowed_groups, minimum):
+        for task in TASKS:
+            values = group_map.get(task)
+            if not isinstance(values, (list, tuple, set)):
+                return False
+            if any(not isinstance(item, str) or item not in allowed_groups for item in values):
+                return False
+            if len(set(values)) < minimum:
+                return False
+        return True
+
     groups_valid = (
         len(train_groups) >= 2
         and len(eval_groups) >= 10
         and not (train_groups & eval_groups)
-        and all(
-            isinstance(evaluation_groups_by_class.get(task), (list, tuple, set))
-            and all(isinstance(item, str) and item in eval_groups for item in evaluation_groups_by_class[task])
-            and len(set(evaluation_groups_by_class[task])) >= 2
-            and isinstance(training_groups_by_class.get(task), (list, tuple, set))
-            and all(isinstance(item, str) and item in train_groups for item in training_groups_by_class[task])
-            and len(set(training_groups_by_class[task])) >= 2
-            for task in TASKS
-        )
+        and covers_groups(training_groups_by_class, train_groups, 2)
+        and covers_groups(evaluation_groups_by_class, eval_groups, 2)
     )
     return (
         reviewed is True
