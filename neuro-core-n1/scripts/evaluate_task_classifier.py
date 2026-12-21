@@ -34,7 +34,7 @@ def main():
     args = parser.parse_args()
     if (args.batch_size < 1 or args.max_length < 8 or args.min_cases < 1
             or args.min_per_class < 1 or args.min_eval_source_groups < 1):
-        parser.error("batch-size, max-length, min-cases, and min-per-class must be positive")
+        parser.error("batch-size, max-length, min-cases, min-per-class, and min-eval-source-groups must be positive")
 
     rows, evaluation_reviewed = load_eval_rows(
         args.eval, allow_unreviewed_smoke=args.allow_unreviewed_smoke
