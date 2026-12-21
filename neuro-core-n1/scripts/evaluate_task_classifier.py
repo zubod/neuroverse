@@ -17,6 +17,7 @@ from classifier_eval_data import load_eval_rows, validate_train_eval_separation
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model-id", default="mossez-systems/Mossez-100M-Instruct")
+    parser.add_argument("--revision", default=None, help="Evaluate against the exact backbone revision used for training")
     parser.add_argument("--checkpoint", default="artifacts/n1-classifier")
     parser.add_argument("--eval", default="data/eval_v2.jsonl")
     parser.add_argument("--train", default="data/train_v2.jsonl")
@@ -55,7 +56,16 @@ def main():
     tokenizer = AutoTokenizer.from_pretrained(
         str(Path(args.checkpoint) / "tokenizer"), use_fast=True
     )
-    backbone = AutoModel.from_pretrained(args.model_id, torch_dtype=dtype).to(device)
+    backbone = AutoModel.from_pretrained(args.model_id, torch_dtype=dtype, revision=args.revision).to(device)
+    metadata_path = Path(args.checkpoint) / "training_metadata.json"
+    training_metadata = json.loads(metadata_path.read_text(encoding="utf-8")) if metadata_path.exists() else {}
+    trained_revision = training_metadata.get("resolved_model_revision")
+    evaluated_revision = getattr(backbone.config, "_commit_hash", None)
+    if trained_revision and evaluated_revision and trained_revision != evaluated_revision:
+        raise SystemExit(
+            "Backbone revision mismatch: classifier head was trained against "
+            f"{trained_revision}, but evaluator loaded {evaluated_revision}."
+        )
     backbone.eval()
     checkpoint = torch.load(
         Path(args.checkpoint) / "classifier_head.pt",
@@ -100,6 +110,9 @@ def main():
     )
     summary = {
         "model_id": args.model_id,
+        "requested_model_revision": args.revision,
+        "resolved_model_revision": evaluated_revision,
+        "training_model_revision": trained_revision,
         "cases": len(results),
         **metrics,
         "top3_accuracy": top3_accuracy,
