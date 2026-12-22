@@ -51,8 +51,22 @@ class PackageAuditTests(unittest.TestCase):
             self.make_package(package)
             alias = parent / "package-alias"
             alias.symlink_to(package, target_is_directory=True)
-            with self.assertRaisesRegex(ValueError, "Package root must not be a symlink"):
+            with self.assertRaisesRegex(ValueError, "Package root path contains a symlink"):
                 inventory_package(alias)
+
+
+    def test_rejects_symlinked_parent_of_package_root(self):
+        with tempfile.TemporaryDirectory() as directory:
+            parent = Path(directory)
+            real_parent = parent / "real-parent"
+            real_parent.mkdir()
+            package = real_parent / "package"
+            package.mkdir()
+            self.make_package(package)
+            alias_parent = parent / "parent-alias"
+            alias_parent.symlink_to(real_parent, target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, "Package root path contains a symlink"):
+                inventory_package(alias_parent / "package")
 
     def test_rejects_symlinked_package_files(self):
         with tempfile.TemporaryDirectory() as directory:
