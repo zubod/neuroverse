@@ -10,6 +10,7 @@ from sft_encoding import (
     assistant_end_token_id, encode_example, tokenize_prompt, generation_stop_token_ids,
     assistant_target_stop_token_ids,
     validate_model_tokenizer_compatibility, model_context_limit, model_revision_required,
+    validate_resolved_model_revision,
 )
 
 
@@ -88,6 +89,16 @@ class SFTEncodingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             self.assertFalse(model_revision_required(directory))
         self.assertTrue(model_revision_required("mossez-systems/Mossez-100M-Instruct"))
+
+
+    def test_pinned_model_revision_must_resolve_exactly(self):
+        model = SimpleNamespace(config=SimpleNamespace(_commit_hash="abc123"))
+        self.assertEqual(validate_resolved_model_revision(model, "abc123"), "abc123")
+        with self.assertRaisesRegex(ValueError, "resolved model revision mismatch"):
+            validate_resolved_model_revision(model, "def456")
+        with self.assertRaisesRegex(ValueError, "resolved model revision mismatch"):
+            validate_resolved_model_revision(SimpleNamespace(config=SimpleNamespace()), "abc123")
+        self.assertIsNone(validate_resolved_model_revision(model, None))
 
     def test_assistant_only_labels_mask_prompt_and_padding(self):
         result = encode_example(self.tokenizer, self.messages, 120, 3)
