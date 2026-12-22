@@ -1078,3 +1078,32 @@ Added `neuro-core-n1/scripts/evaluate_generation.py`:
 - Не получены реальные baseline/post-SFT генерации или метрики.
 - 24-case generation holdout остаётся синтетическим, AI-authored/AI-reviewed, не является независимой человеческой проверкой и не даёт оснований для quality claim.
 - Подготовка к Colab остаётся незавершённой до успешного CI на исправленном evaluator, финального аудита notebook и runtime preflight + baseline генеративной оценки в Colab.
+
+
+## 28. Усиление provenance generative holdout — 2026-12-22
+
+### Точное сообщение пользователя
+
+> Хорошо, продолжай работу над языковой моделью
+
+### Подтверждённые результаты CI предыдущих исправлений
+
+- GitHub Actions run #716 (ID 50991081918) — success.
+- GitHub Actions run #717 (ID 50991087688) — success.
+- В обоих запусках завершены все шаги validation, включая компиляцию Python, проверки датасетов, agent taxonomy, supervisor fixtures и полный набор тестов.
+
+### Новый аудит и исправления
+
+- Повторно проверен Colab notebook: структура содержит отдельные этапы pinned model/tokenizer preflight, baseline classification evaluation, baseline generation evaluation, затем SFT, post-SFT evaluation и резервное копирование. Ноутбук по-прежнему не запускался; runtime результаты отсутствуют.
+- Найдена неполная проверка provenance в generation holdout loader: до исправления он проверял тип AI reviewer и source-reference, но не требовал полноценные поля рецензирования.
+- Ужесточен loader `evaluate_generation.py`: обязательны непустая метка reviewer, содержательное rationale, `source_type=ai_authored`, timestamp ISO с timezone, непустой source_reference и его совпадение с review record.
+- Добавлены тесты на timestamp без timezone и слишком короткое rationale.
+- Коммиты: evaluator `de8a87eba2d3f3752884c6dc22a5e4689f7cec52b5190ff1eafff4a25544c537`; tests `4ccd3a28ee045529397d7ce86a47ebed839ed764a29050665880f94fe37576d3`.
+- CI run #718 (ID 50991781484) был поставлен в очередь на evaluator commit. На момент записи завершение run #718 и запуск на последующем test commit ещё не подтверждены.
+
+### Текущие ограничения
+
+- Colab не запускался; GPU обучение и загрузка весов не выполнялись.
+- Нет реальных baseline/post-SFT генераций и метрик.
+- Holdout 24 случая остаётся AI-authored/AI-reviewed и синтетическим; он не является независимой человеческой проверкой.
+- Подготовка к Colab остаётся незавершённой до успешного CI на последнем коммите, окончательного notebook audit и runtime preflight + baseline evaluation в Colab.
