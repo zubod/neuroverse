@@ -96,14 +96,15 @@ The review must complement—not replace—the deterministic schema validator, b
 ## 8. Operational sequence for the first Colab run
 
 1. Validate source checkout, pinned model revision, datasets, and run provenance.
-2. Generate baseline predictions and preserve the raw outputs.
-3. Conduct GPT blind expert review of the baseline outputs; save immutable case-level review records.
-4. Run the experimental SFT workflow only after the existing preflight checks pass.
-5. Reload and audit the saved checkpoint offline.
-6. Generate post-SFT predictions with the exact same frozen evaluation cases and decoding configuration.
-7. Conduct GPT blind expert review of post-SFT outputs using the same rubric, without seeing baseline scores or reference targets.
-8. Compare blind reviews and deterministic metrics; then perform the reference-comparison pass.
-9. Save review records, protocol version, hashes, aggregate report, and reviewer provenance in the run bundle before freezing its manifest.
-10. Verify the complete bundle and independent Drive copy. Do not claim the run is complete if any required review artifact is absent.
+2. Generate baseline classification and generation predictions; preserve the raw outputs.
+3. Run the experimental SFT workflow only after all existing preflight checks pass.
+4. Reload and audit the saved checkpoint offline.
+5. Generate post-SFT predictions with the exact same frozen evaluation cases and decoding configuration.
+6. Build a paired blind packet containing baseline and post-SFT outputs. The packet contains only opaque blind IDs, case type, prompt, and raw output; it contains no baseline/post-SFT labels, original case IDs, or reference targets. A separate unblind map binds each blind ID to its phase, original case ID, and raw-output hash.
+7. Freeze and verify the full run bundle, including the blind packet and separate unblind map. For the first GPT review pass, provide GPT only `gpt_blind_review_packet.jsonl`; do not open the unblind map or reference targets until the case-level blind assessments are saved.
+8. GPT reviews the 448 blinded outputs (200 classification + 24 generation for each of the two model stages) using the same rubric. The packet order is reproducibly shuffled from the run ID. If the review must be split into chunks, preserve blind IDs and do not reveal phase labels between chunks.
+9. After blind scores are frozen, reveal the unblind map and reference datasets in a separate pass. Record baseline/post-SFT comparisons and reference mismatches without retroactively changing blind scores.
+10. Save immutable case-level review records, protocol version, packet/map hashes, reviewer provenance, and aggregate report in the run bundle. Keep `human_reviewed: false` and `quality_claim_eligible: false`.
+11. Verify the complete bundle and independent Drive copy. Do not claim the run is complete if any required packet, map, report, or backup artifact is absent.
 
-The GPT review itself must occur in an active ChatGPT session with the actual outputs available. The Colab notebook cannot truthfully claim GPT review has happened merely by creating a placeholder or invoking a local script.
+The GPT review occurs in an active ChatGPT session after the Colab outputs are available. The Colab notebook can prepare and hash the blinded packet, but it cannot truthfully claim GPT review has happened merely by creating a packet or invoking a local script. The user can share the packet file with GPT; no external human reviewer is required.
