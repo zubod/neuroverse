@@ -180,8 +180,32 @@ def main():
         data_collator=default_data_collator,
     )
     trainer.train()
+
+    # Fail closed if Trainer did not retain the validation-loss-selected checkpoint.
+    if not trainer.state.best_model_checkpoint or trainer.state.best_metric is None:
+        raise RuntimeError("Trainer did not record a best checkpoint and validation loss")
+    output_root = Path(args.output_dir).resolve()
+    best_checkpoint_path = Path(trainer.state.best_model_checkpoint).resolve()
+    try:
+        best_checkpoint_relative = best_checkpoint_path.relative_to(output_root)
+    except ValueError as exc:
+        raise RuntimeError("best checkpoint is outside the configured output directory") from exc
+    if not best_checkpoint_path.is_dir():
+        raise RuntimeError(f"best checkpoint directory is missing: {best_checkpoint_path}")
+    best_checkpoint_files = {item.name for item in best_checkpoint_path.iterdir() if item.is_file()}
+    if "config.json" not in best_checkpoint_files:
+        raise RuntimeError("best checkpoint is missing config.json")
+    if not ({"model.safetensors", "pytorch_model.bin"} & best_checkpoint_files):
+        raise RuntimeError("best checkpoint is missing recognized model weights")
+
+    # load_best_model_at_end=True has restored these selected weights into trainer.model.
     trainer.save_model(args.output_dir)
     tokenizer.save_pretrained(args.output_dir)
+    final_package_files = {item.name for item in Path(args.output_dir).iterdir() if item.is_file()}
+    if "config.json" not in final_package_files or "tokenizer.json" not in final_package_files:
+        raise RuntimeError("final SFT package is missing model or tokenizer configuration")
+    if not ({"model.safetensors", "pytorch_model.bin"} & final_package_files):
+        raise RuntimeError("final SFT package is missing recognized model weights")
     try:
         transformers_version = importlib.metadata.version("transformers")
     except importlib.metadata.PackageNotFoundError:
@@ -214,7 +238,9 @@ def main():
         "validation_source_groups": validation_source_groups,
         "source_group_overlap": source_group_overlap,
         "best_validation_loss": trainer.state.best_metric,
-        "best_model_checkpoint": trainer.state.best_model_checkpoint,
+        "best_model_checkpoint": best_checkpoint_relative.as_posix(),
+        "best_model_checkpoint_exists": True,
+        "best_model_checkpoint_policy": "validation_loss_minimum; path relative to output_dir",
         "max_length": args.max_length,
         "model_context_limit": resolved_context_limit,
         "epochs": args.epochs,
