@@ -775,3 +775,11 @@ Commits on feature/core-evolution:
 - No current N1 SFT data was modified or mixed with agent traces.
 - No Colab/GPU training, model-weight download, or simulator execution occurred.
 - Next: verify CI, then define and review the scenario taxonomy and create only clearly labelled synthetic evaluator smoke fixtures if needed. The later benchmark must be frozen, source-group/scenario-family disjoint, and independently reviewed before supporting quality claims.
+
+
+### 21.5 CI finding and correction
+
+- CI run #680 caught one assertion-message mismatch in the new duplicate-ID test. The evaluator correctly rejected duplicate reference IDs with a fail-closed error; the test expected a different wording.
+- The assertion was corrected to match the actual duplicate-ID rejection. No evaluator behavior was weakened.
+- Test correction commit: `c5043f45643fc763ca46f13eac9bd7a96a30c75a357603cab8f847b846c89bf8`.
+- CI #680 is a failed run and is not counted as successful. A fresh run is required for the corrected test head.
