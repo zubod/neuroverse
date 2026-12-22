@@ -194,8 +194,14 @@ def main():
     # Fail closed if Trainer did not retain the validation-loss-selected checkpoint.
     if not trainer.state.best_model_checkpoint or trainer.state.best_metric is None:
         raise RuntimeError("Trainer did not record a best checkpoint and validation loss")
-    output_root = Path(args.output_dir).resolve()
-    best_checkpoint_path = Path(trainer.state.best_model_checkpoint).resolve()
+    output_root_input = Path(args.output_dir).absolute()
+    if output_root_input.is_symlink():
+        raise RuntimeError("output directory must not be a symlink")
+    output_root = output_root_input.resolve()
+    best_checkpoint_input = Path(trainer.state.best_model_checkpoint).absolute()
+    if best_checkpoint_input.is_symlink():
+        raise RuntimeError("best checkpoint path must not be a symlink")
+    best_checkpoint_path = best_checkpoint_input.resolve()
     try:
         best_checkpoint_relative = best_checkpoint_path.relative_to(output_root)
     except ValueError as exc:
@@ -238,7 +244,7 @@ def main():
         "requested_model_revision": args.revision,
         "resolved_model_revision": getattr(model.config, "_commit_hash", None),
         "training_dataset_path": str(Path(args.train)),
-        "training_dataset_sha256": hashlib.sha256(Path(args.train).read_bytes()).hexdigest(),
+        "training_dataset_sha256": sha256_file(Path(args.train)),
         "legacy_seed_smoke_opt_in": args.allow_legacy_seed_smoke,
         "training_reviewed": not args.allow_legacy_seed_smoke and not args.allow_ai_reviewed,
         "training_ai_reviewed": args.allow_ai_reviewed,
