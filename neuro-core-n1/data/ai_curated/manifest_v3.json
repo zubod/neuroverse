@@ -1,7 +1,7 @@
 {
   "corpus_version": "neuro-core-n1-ai-curated-v3",
   "created_at": "2026-12-22T12:00:00Z",
-  "authorship": "AI-authored and AI-audited; synthetic; not independently human-reviewed",
+  "authorship": "AI-authored; targeted GPT expert review performed; synthetic; not human-reviewed",
   "training": {
     "path": "data/ai_curated/train_ai_reviewed_v3.jsonl",
     "examples": 128,
@@ -36,6 +36,7 @@
   },
   "separation": "v3 adds only new training scenarios to v2. No current 200-row evaluation prompts or source groups are included in training. Source-group-aware internal validation split remains required.",
   "limitations": [
+    "A targeted GPT expert review corrected 21 unsupported numeric training targets and one unsupported numeric generation-holdout target; the remaining corpus has not yet received full case-by-case expert review.",
     "All records remain synthetic, AI-authored, and AI-audited; this is not independent human validation.",
     "The fixed 200-row evaluation set measures task classification and forbidden-task behavior; it does not yet measure the quality of generated reason, hypothesis, expected outcome, or verification fields.",
     "The corpus is still small and development-only. It does not prove generalization to real telemetry or simulation competence.",
@@ -55,5 +56,12 @@
       "No model predictions have been generated yet.",
       "quality_claim_eligible is always false."
     ]
+  },
+  "gpt_expert_review": {
+    "protocol": "research/2026-12-22-gpt-expert-review-protocol-v1.md",
+    "targeted_audit": "research/2026-12-22-gpt-expert-review-numeric-target-audit-v1.md",
+    "scope": "21 training rows and 1 generation-holdout row with unsupported numeric expected.target values",
+    "result": "22 unsupported numeric targets set to null; two training and one generation-holdout compare_forecast targets retained because directly grounded in supplied facts",
+    "limitation": "Retrospective targeted audit only; not a full semantic review of every corpus row or blind model-output review."
   }
 }
