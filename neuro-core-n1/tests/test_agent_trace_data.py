@@ -68,7 +68,7 @@ class AgentTraceDataTests(unittest.TestCase):
             validate_trace(row)
 
     def test_rejects_execution_when_supervisor_blocked(self):
-        row = trace(mode="act")
+        row = trace(kind="simulation_observation", mode="act")
         row["supervisor"]["status"] = "blocked"
         row["executor"]["status"] = "succeeded"
         row["executor"]["result_id"] = "result-1"
@@ -76,7 +76,7 @@ class AgentTraceDataTests(unittest.TestCase):
             validate_trace(row)
 
     def test_rejects_execution_for_observe_mode(self):
-        row = trace()
+        row = trace(kind="simulation_observation")
         row["executor"]["status"] = "succeeded"
         row["executor"]["result_id"] = "result-1"
         with self.assertRaisesRegex(ValueError, "only approved"):
