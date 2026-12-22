@@ -10,7 +10,7 @@ import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from validate_data import strict_json_loads, validate_output
 from sft_data import SYSTEM_PROMPT
-from sft_encoding import model_context_limit, tokenize_prompt, generation_stop_token_ids, validate_model_tokenizer_compatibility
+from sft_encoding import model_context_limit, model_revision_required, tokenize_prompt, generation_stop_token_ids, validate_model_tokenizer_compatibility
 from sft_eval_metrics import extract_forbidden_tasks, extract_predicted_task, task_prediction_flags
 from sft_eval_data import load_eval_rows, quality_claim_eligible
 
@@ -65,6 +65,8 @@ def main():
     p.add_argument("--allow-unreviewed-smoke", action="store_true", help="Allow legacy or synthetic evaluation data for smoke tests only")
     p.add_argument("--allow-ai-reviewed", action="store_true", help="Evaluate on explicitly AI-authored and AI-audited holdout data; results are research-only and not human-reviewed quality claims")
     args = p.parse_args()
+    if model_revision_required(args.model_id) and not args.revision:
+        p.error("--revision is required for remote --model-id; local checkpoint directories use their saved files")
     if args.allow_ai_reviewed and args.allow_unreviewed_smoke:
         p.error("--allow-ai-reviewed and --allow-unreviewed-smoke are mutually exclusive provenance modes")
     if args.max_new_tokens < 1 or args.max_input_length < 8 or args.min_cases < 1 or args.min_per_class < 1:
