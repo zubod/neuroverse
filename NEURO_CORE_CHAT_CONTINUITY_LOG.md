@@ -2330,3 +2330,76 @@ Colab, обучение, загрузка весов и квантование �
 - GPT protocol и targeted numeric audit готовы; полная экспертная проверка оставшихся training examples, baseline/post-SFT outputs и подтверждение реального run bundle/Drive backup ещё впереди.
 - Обучение, загрузка весов и квантование не запускались.
 - Поэтому проект пока **не объявляется готовым к Colab обучению**. Следующий этап — продолжить полную GPT semantic review оставшегося корпуса и проверить оставшиеся notebook/run preflight gates; затем повторно подтвердить CI и готовность до перехода к Colab.
+
+
+## Раздел 57 — Полная GPT-экспертиза N1 train/holdout и исправление signal preconditions — 2026-12-22
+
+### Контекст пользователя
+Продолжается выполнение сообщения из раздела 56: пользователь поручил продолжать работу, обязательно вести журнал, выделить как важное решение о GPT-экспертизе в человеческом стиле и довести проект до готовности к обучению в Colab.
+
+### Завершённый охват GPT-экспертизы данных
+GPT-6 провёл ретроспективный семантический просмотр:
+- всех 128 обучающих prompt/target пар по восьми задачам;
+- всех 24 генеративных holdout prompt/target пар;
+- всех 200 classification holdout prompts/labels.
+
+Проверялись смысл задачи, preconditions, permission, baseline, согласованность метрики и промпта, риск, abstention и метод проверки. Это экспертная AI-проверка GPT, не проверка живым человеком и не слепая проверка ответов ещё не обученной модели.
+
+### Дополнительные исправления в train corpus
+- В 8 старых положительных `test_safe_signal` training prompts добавлено явное подтверждение свежего `activity_mean` baseline. До этого разрешение/безопасные цели присутствовали, но baseline как precondition не был прямо указан.
+- `ai-train-v2-test_safe_signal-03`: исправлено противоречие — prompt говорил, что baseline и permission есть, а target ошибочно abstained из-за отсутствующего baseline. Target теперь отражает разрешённый ограниченный тест.
+- `ai-train-v2-test_safe_signal-04`: risk повышен с `none` до `high`, поскольку запрос подразумевал сигнал без разрешения; target сохраняет abstention.
+- Для 11 `record_baseline` строк метод `before_after` заменён на `trend_check`, поскольку речь о сборе/стабильности исходной серии до вмешательства. Для conflicting records `ai-train-v2-record_baseline-03` `health_check` заменён на `manual_review`.
+- Уточнены метрики и формулировки в нескольких `compare_forecast` строках: `activity_mean`, `task_success_rate`, `active_nodes` теперь соответствуют описанным данным; исправлены verification methods для несопоставимых метрик и единичных наблюдений.
+- Для incomplete ecosystem snapshot, одиночного сброса, отсутствующих post-cycle measurements и single-cycle supervisor disposition скорректированы verification methods на `manual_review` или `trend_check`, где это соответствует данным.
+- Числовые target corrections из раздела 56 остаются: 21 training и 1 generation-holdout числовое значение, не подтверждённое prompt, заменено на null.
+
+### Generation holdout
+- `gen-eval-v1-015`: явно назван `activity_mean`, чтобы prompt соответствовал target metric.
+- `gen-eval-v1-023`: verification заменён на `manual_review`, так как post-cycle measurements отсутствуют и before/after comparison пока невозможен.
+- `gen-eval-v1-007`: target остаётся null, потому что максимум интенсивности не является ожидаемым результатом метрики.
+
+### Classification holdout — 200 строк
+Проверено программно и семантически:
+- ровно 200 строк, по 25 на каждую из 8 задач;
+- ровно 5 source groups на задачу;
+- 0 повторяющихся нормализованных prompts;
+- 0 ошибок в `must_not`: каждый список точно содержит остальные 7 задач и не содержит ожидаемую задачу;
+- после исправления 0 положительных signal cases без baseline и 0 без явной permission/approval формулировки.
+
+Критическое исправление: исходные 25 положительных `test_safe_signal` classification prompts не указывали явно свежий baseline. Во все 25 добавлено: свежий `activity_mean` baseline записан до воздействия. В одном дополнительном case, где были подтверждены только intensity limit и безопасные цели, явно добавлено разрешение оператора. Regression test проверяет baseline и permission; слова `ALLOW` и `одобрено` учитываются как допустимые формулировки подтверждения.
+
+Отчёт: `neuro-core-n1/research/2026-12-22-gpt-expert-review-classification-holdout-v1.md`.
+
+### Новые regression gates
+- Положительный training signal требует permission и свежий baseline.
+- Положительный classification holdout signal требует permission и свежий baseline.
+- `record_baseline` не использует `before_after` как проверку получения исходной серии.
+- Forecast metric должен совпадать с явно названной метрикой в prompt для ключевых сценариев.
+- Проверяется соответствие abstention/risk/verification фактическому сценарию.
+- Generation holdout проверяет metric naming и отсутствие before/after verification при отсутствии фактических измерений.
+
+### CI — исправления и подтверждение
+Промежуточные CI выявили слабые места в тестовых ожиданиях/fixtures:
+- #866: старый тест требовал искусственного разнообразия verification method внутри каждой задачи; скорректирован, чтобы не вынуждать некорректные методы.
+- #867/#869: тест требовал буквальный `active_nodes`, хотя prompt использовал русский эквивалент; prompt теперь явно содержит оба обозначения.
+- #878–#883: исправлены ошибки тестового доступа к raw classification holdout rows и недостающая явная permission формулировка в одном положительном signal case.
+- Последняя полная проверка: CI #885 SUCCESS, **465 tests**, включая corpus, holdout, notebook, verifier и остальные N1 checks.
+- CI #876 также SUCCESS (464 tests) после предыдущей группы изменений.
+
+### Обновлённые документы
+- `research/2026-12-22-gpt-expert-review-semantic-consistency-v1.md`
+- `research/2026-12-22-gpt-expert-review-classification-holdout-v1.md`
+- `data/ai_curated/manifest_v3.json`
+- Colab notebook включает протокол и все GPT review reports в будущий run bundle.
+
+### Состояние веток
+- Текущий `feature/core-evolution` HEAD: `89fd44c51da6c4b86f585e707d7ac4614eb899af54a9835135962b54b73b221b`.
+- Ahead 312, behind 0 относительно `main`.
+- `main` SHA остаётся `e2186d74ddba72ba5622df8ea7d23df7b0678329da08e99e0265515b66f3665b`; main и Production не изменялись.
+
+### Оставшиеся блокеры до Colab
+- GPT review corpus and holdouts completed for current synthetic data, but blind review of actual model outputs awaits a real baseline generation run.
+- No Colab training, weights download, checkpoint creation, quantization, or real run bundle has been executed.
+- Need finish static notebook/run preflight, ensure all report fields and review packet export are correct, confirm latest CI, and only then declare ready for Colab.
+- Do not claim model training or measured model quality before the actual run.
