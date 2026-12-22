@@ -51,7 +51,7 @@ HELD_OUT_TASKS = [
 ]
 
 ADAPTATION_BUDGETS = (0, 1024, 5120, 10240)
-METRICS = ("survival_steps", "food_eaten", "water_drunk", "episode_return")
+METRICS = ("survival_steps", "food_eaten", "water_drunk", "water_attempts", "water_distance", "episode_return")
 
 
 def make_env(task_config=None, task_configs=None):
