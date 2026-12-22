@@ -2609,3 +2609,68 @@ GitHub branch HEAD для `feature/core-evolution` совпадает с при�
 
 ### Следующий шаг
 Выполнить следующую ячейку с проверкой датасетов, provenance и SHA-256, затем ячейку с загрузкой закреплённой ревизии Mossez-100M-Instruct и проверкой tokenizer/model compatibility. Если эти проверки пройдут, выполнить baseline classification и generation evaluation. SFT не запускать до успешного завершения обеих baseline оценок.
+
+
+## Раздел 64 — Успешная загрузка закреплённой модели и tokenizer preflight — 2026-12-22
+
+### Точное сообщение пользователя
+```text
+/usr/local/lib/python3.13/dist-packages/huggingface_hub/utils/_auth.py:94: UserWarning: The secret `HF_TOKEN` does not exist in your Colab secrets. To authenticate with the Hugging Face Hub, create a token in your settings tab (https://huggingface.co/settings/tokens), set it as secret in your Google Colab and restart your session. You will be able to reuse this secret in all of your notebooks. Please note that authentication is recommended but still optional to access public models or datasets. warnings.warn(
+tokenizer_config.json: 100% 481/481
+tokenizer.json: 3.09M/?
+special_tokens_map.json: 100% 1.26k/1.26k
+chat_template.jinja: 100% 169/169
+config.json: 100% 687/687
+model.safetensors: 100% 400M/400M
+generation_config.json: 100% 148/148
+{
+  "model_revision": "6cd0780140510ed618e05256fe178196d50e0ee9",
+  "tokenizer_vocab_size": 32007,
+  "tokenizer_max_token_id": 32006,
+  "assistant_end_token_id": 32003,
+  "eos_token_id": 2,
+  "generation_stop_token_ids": [32003, 2],
+  "pad_token_id": 3,
+  "tokenizer_sha256": "e9551d84b9947f741763bf815a2d5f6bfcc47a3b67c73fcbf386223e8ed969be",
+  "context_limit": 1024,
+  "input_embedding_shape": [32007, 768],
+  "output_embedding_shape": [32007, 768],
+  "tied_embeddings": true,
+  "chat_template_present": true
+}
+Pinned model/tokenizer preflight: PASS
+```
+
+### Проверка результата
+- Публичная модель и tokenizer скачались; предупреждение об отсутствии `HF_TOKEN` не помешало доступу.
+- Фактически загруженная revision совпала с pin: `6cd0780140510ed618e05256fe178196d50e0ee9`.
+- Vocabulary size 32007, max token ID 32006.
+- Tokenizer SHA-256 совпал с ожидаемым: `e9551d84b9947f741763bf815a2d5f6bfcc47a3b67c73fcbf386223e8ed969be`.
+- Assistant end token 32003, EOS token 2; оба включены в generation stop IDs; pad token 3.
+- Context limit 1024; input/output embeddings имеют размер [32007, 768]; tied embeddings=true; chat template присутствует.
+- Файл весов `model.safetensors` скачан, размер отображён Hub как около 400 MB.
+- Preflight завершился явным `PASS`.
+
+### Точный ответ ассистента
+> Отличный результат. **Pinned model/tokenizer preflight: PASS** — ключевые параметры совпали с зафиксированными ожиданиями:
+>
+> - Ревизия модели: `6cd0780140510ed618e05256fe178196d50e0ee9`.
+> - Словарь: `32007` токенов; максимальный ID — `32006`.
+> - SHA-256 токенизатора совпадает с контрольным: `e9551d84…e8ed969be`.
+> - Стоп-токены: `32003` и `2`; `pad_token_id = 3`.
+> - Контекст: `1024`; embeddings имеют размер `[32007, 768]`, веса связаны.
+> - Chat template найден, модельные веса `model.safetensors` загружены.
+>
+> Предупреждение об отсутствии `HF_TOKEN` **не является ошибкой**: публичная модель скачалась без авторизации. Размер скачанного файла — около 400 МБ; это пока размер файла весов, а не итогового оптимизированного пакета NEURO CORE.
+>
+> **Следующий шаг:** запускай базовую оценку классификации — ячейку 7. SFT пока не запускай: сначала нужны результаты обеих базовых оценок — классификации и генерации.
+
+### Статус gate
+- Runtime/GPU: пройден (предыдущий раздел).
+- Unit tests: returncode 0 (предыдущий раздел; количество тестов не установлено из вывода).
+- Dataset/provenance/hash gate: пользователь сообщил ранее ожидаемые количества и provenance; здесь зафиксирован успешный переход к model loading.
+- Pinned model/tokenizer gate: PASS.
+- Baseline classification: ещё не получена.
+- Baseline generation: ещё не получена.
+- SFT: не запускался и остаётся заблокированным до успешных обеих baseline оценок.
+- Никаких утверждений о качестве/точности модели или итоговом размере пакета этот preflight не подтверждает.
