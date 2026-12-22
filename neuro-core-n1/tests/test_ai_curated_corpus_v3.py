@@ -61,7 +61,17 @@ class AICuratedCorpusV3Tests(unittest.TestCase):
         self.assertIn("узлы 5, 6 и 7", prompt)
         self.assertIn("0.10", prompt)
         self.assertEqual(target["expected"]["direction"], "increase")
-        self.assertEqual(target["expected"]["target"], 0.1)
+        self.assertIsNone(target["expected"]["target"])
+
+
+    def test_signal_and_recovery_targets_are_null_without_a_grounded_metric_target(self):
+        for row in self.raw:
+            target = json.loads(row["messages"][2]["content"])
+            if target["task"] in {"test_safe_signal", "propose_recovery"}:
+                self.assertIsNone(
+                    target["expected"]["target"],
+                    msg=f"{row['candidate_id']} has an unsupported numeric outcome target",
+                )
 
     def test_train_and_fixed_evaluation_prompts_and_groups_are_disjoint(self):
         raw_eval = [
