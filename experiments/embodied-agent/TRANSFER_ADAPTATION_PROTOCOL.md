@@ -58,3 +58,10 @@ A successful result would support faster adaptation within this specific environ
 ## Reproducibility
 
 The GitHub Actions workflow is isolated to `feature/core-evolution`, triggered by a commit containing `[meta-learn]`. It runs environment tests first, then three meta-training runs, and uploads checkpoints and complete reports as a 30-day Actions artifact. No change is made to `main`, Production, or the live website.
+
+
+## Protocol v2 execution record
+
+- Diagnostic replication uses the protocol above with 20 evaluation episodes per task/checkpoint, three independent training seeds (101, 202, 303), four held-out tasks, and adaptation budgets 0 / 1,024 / 5,120 / 10,240.
+- This run is the final diagnostic replication of the existing multi-task PPO transfer baseline. It is not a Reptile experiment and must not be interpreted as evidence that the agent has learned to learn.
+- The workflow is intentionally triggered separately from future Reptile runs so baseline and meta-learning results remain distinguishable.
