@@ -71,40 +71,53 @@ def trace_model(model, task, episode_seed):
     return result
 
 
+def checkpoint_path(name):
+    matches = list(ARTIFACT.rglob(name))
+    if len(matches) != 1:
+        raise FileNotFoundError(
+            f"Expected exactly one checkpoint named {name} under {ARTIFACT}; found {len(matches)}: {matches}"
+        )
+    return matches[0]
+
+
 def main():
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    artifact_files = list(ARTIFACT.glob("*.zip"))
-    if not artifact_files:
-        raise FileNotFoundError(f"No Run #39 checkpoints found under {ARTIFACT}")
+    expected = [
+        f"{prefix}_seed_{seed}.zip"
+        for seed in SEEDS
+        for prefix in ("reptile_ppo", "multitask_ppo_baseline")
+    ]
+    resolved = {name: checkpoint_path(name) for name in expected}
+    print("Resolved Run #39 checkpoints:")
+    for name, path in resolved.items():
+        print(f"  {name}: {path}")
+
     report = {
         "source_run_id": 51147096283,
         "source_artifact_id": 17585797518,
         "purpose": "Diagnose Reptile directional collapse and water behavior on meta-train and held-out geometries.",
+        "checkpoint_paths": {name: str(path) for name, path in resolved.items()},
         "tasks": [],
     }
     for task_entry in selected_tasks():
         task_record = {"label": task_entry["label"], "task_config": task_entry["config"], "models": []}
         for seed in SEEDS:
             candidates = [
-                ("reptile_frozen", ARTIFACT / f"reptile_ppo_seed_{seed}.zip"),
-                ("multitask_frozen", ARTIFACT / f"multitask_ppo_baseline_seed_{seed}.zip"),
+                ("reptile_frozen", resolved[f"reptile_ppo_seed_{seed}.zip"]),
+                ("multitask_frozen", resolved[f"multitask_ppo_baseline_seed_{seed}.zip"]),
             ]
             for model_name, path in candidates:
-                if not path.exists():
-                    raise FileNotFoundError(path)
                 model = PPO.load(str(path), device="cpu")
                 episodes = [trace_model(model, task_entry["config"], es) for es in EPISODE_SEEDS]
                 counts = np.asarray([ep["action_counts"] for ep in episodes], dtype=float)
-                probs = np.asarray([
-                    [step["action_probabilities"] for step in ep["trace"]]
-                    for ep in episodes
-                ], dtype=object)
-                # Pool all per-step probabilities without padding episode lengths.
-                flat_probs = np.asarray([step["action_probabilities"] for ep in episodes for step in ep["trace"]], dtype=float)
+                flat_probs = np.asarray(
+                    [step["action_probabilities"] for ep in episodes for step in ep["trace"]],
+                    dtype=float,
+                )
                 model_record = {
                     "seed": seed,
                     "model": model_name,
-                    "checkpoint": path.name,
+                    "checkpoint": str(path),
                     "episodes": episodes,
                     "mean_action_counts": counts.mean(axis=0).tolist(),
                     "mean_action_probability": flat_probs.mean(axis=0).tolist(),
