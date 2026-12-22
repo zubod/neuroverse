@@ -70,7 +70,7 @@ class SFTTrainingConfigurationTests(unittest.TestCase):
         self.assertIn('"best_checkpoint_weights_sha256": best_checkpoint_weights_sha256', source)
         self.assertIn('"exported_weights_sha256": exported_weights_sha256', source)
         self.assertIn('best_checkpoint_weights_sha256', source)
-        self.assertIn('exported weights do not exactly match', source)
+        self.assertIn('exported model weights do not exactly match', source)
 
     def test_group_split_leaves_two_train_groups_and_one_validation_group_per_task(self):
         rows = []
