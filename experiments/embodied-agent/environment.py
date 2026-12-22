@@ -23,12 +23,13 @@ class EmbodiedSurvivalEnv(gym.Env):
         super().__init__()
         self.max_steps = int(max_steps)
         self.action_space = spaces.Discrete(10)  # 0..7 move, 8 eat, 9 drink
-        self.observation_space = spaces.Box(low=-1.0, high=1.0, shape=(15,), dtype=np.float32)
+        self.observation_space = spaces.Box(low=-1.0, high=1.0, shape=(17,), dtype=np.float32)
         self.plants = []
         self.visited = np.zeros((WORLD_SIZE, WORLD_SIZE), dtype=np.bool_)
         self.x = self.y = self.age = self.steps = 0
         self.hunger = self.thirst = self.energy = 0.0
         self.last_action_success = 0.0
+        self.tolerance = 0.45
         self.food_eaten = self.water_drunk = 0
         self.episode_return = 0.0
 
@@ -64,6 +65,7 @@ class EmbodiedSurvivalEnv(gym.Env):
             wd/(2*WORLD_SIZE), min(local_density, 1.0),
             self.last_action_success,
         ]
+        values.extend([plant["toxicity"] if plant else 0.0, self.tolerance])
         return np.asarray(values, dtype=np.float32) * 2.0 - 1.0
 
     def reset(self, *, seed=None, options=None):
@@ -77,6 +79,7 @@ class EmbodiedSurvivalEnv(gym.Env):
         self.thirst = float(self.np_random.uniform(8, 24))
         self.energy = float(self.np_random.uniform(82, 100))
         self.last_action_success = 0.0
+        self.tolerance = float(self.np_random.uniform(0.25, 0.75))
         self.food_eaten = self.water_drunk = 0
         self.episode_return = 0.0
         self.visited.fill(False)
@@ -93,7 +96,8 @@ class EmbodiedSurvivalEnv(gym.Env):
             occupied.add((px, py))
             self.plants.append({"x":px, "y":py,
                 "biomass":float(self.np_random.uniform(.45, 1.0)),
-                "nutrition":float(self.np_random.uniform(.6, 1.2))})
+                "nutrition":float(self.np_random.uniform(.6, 1.2)),
+                "toxicity":float(self.np_random.uniform(0.0, 0.7))})
         return self._observation(), {"food_eaten":0, "water_drunk":0, "survival_steps":0}
 
     def step(self, action):
@@ -119,7 +123,8 @@ class EmbodiedSurvivalEnv(gym.Env):
                 self.last_action_success = 1.0
         elif action == 8:
             nearby = [p for p in self.plants if p["biomass"] > .08
-                and abs(p["x"]-self.x) + abs(p["y"]-self.y) <= 1]
+                and abs(p["x"]-self.x) + abs(p["y"]-self.y) <= 1
+                and p["toxicity"] < self.tolerance + .38]
             if nearby:
                 plant = min(nearby, key=lambda p: abs(p["x"]-self.x)+abs(p["y"]-self.y))
                 eaten = min(plant["biomass"], .24)
@@ -129,7 +134,7 @@ class EmbodiedSurvivalEnv(gym.Env):
                 self.food_eaten += 1
                 self.last_action_success = 1.0
         else:
-            if 15 <= self.x <= 17 and 15 <= self.y <= 18:
+            if min(abs(wx-self.x) + abs(wy-self.y) for wx, wy in [(x,y) for x in (15,16) for y in (15,16,17)]) <= 1:
                 self.thirst = self._clip(self.thirst - 24, 0, 100)
                 self.energy = self._clip(self.energy + 1.4, 0, 100)
                 self.water_drunk += 1
