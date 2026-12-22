@@ -105,6 +105,33 @@ class RunBundleVerificationTests(unittest.TestCase):
             "training_dataset_sha256": train_hash, "total_reviewed_examples": 128,
             "best_model_checkpoint_exists": True, "saved_tokenizer_sha256": "c" * 64,
         })
+        packet_rows = []
+        mapping_rows = []
+        for source, count in (("classification", 200), ("generation", 24)):
+            for index in range(count):
+                case_id = f"{source}-{index:04d}"
+                prompt = f"prompt {source} {index}"
+                for phase in ("baseline", "post_sft"):
+                    raw_output = f'{{"phase":"{phase}","case":{index}}}'
+                    blind_id = hashlib.sha256(f"{source}:{phase}:{index}".encode()).hexdigest()[:24]
+                    packet_rows.append({
+                        "blind_case_id": blind_id, "case_type": source,
+                        "prompt": prompt, "raw_output": raw_output,
+                    })
+                    mapping_rows.append({
+                        "blind_case_id": blind_id, "phase": phase,
+                        "case_type": source, "case_id": case_id,
+                        "raw_output_sha256": hashlib.sha256(raw_output.encode()).hexdigest(),
+                    })
+        (root / "gpt_blind_review_packet.jsonl").write_text(
+            "".join(json.dumps(item) + "\\n" for item in packet_rows), encoding="utf-8"
+        )
+        report("gpt_review_unblind_map.json", {
+            "protocol_version": "gpt.expert.review.unblind-map.v1",
+            "run_id": context["run_id"], "cases": 448,
+            "blind_review_complete": False, "quality_claim_eligible": False,
+            "mapping": mapping_rows,
+        })
         files = []
         for path in sorted(p for p in root.rglob("*") if p.is_file()):
             files.append({
@@ -258,6 +285,23 @@ class RunBundleVerificationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "dataset file is missing or not bound"):
                 verify_run_bundle(root)
 
+
+
+    def test_rejects_tampered_blind_review_mapping_hash(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = self.make_bundle(Path(directory) / "bundle")
+            map_path = root / "gpt_review_unblind_map.json"
+            payload = json.loads(map_path.read_text(encoding="utf-8"))
+            payload["mapping"][0]["raw_output_sha256"] = "d" * 64
+            map_path.write_text(json.dumps(payload), encoding="utf-8")
+            manifest_path = root / "run_manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            entry = next(item for item in manifest["files"] if item["path"] == "gpt_review_unblind_map.json")
+            entry["size_bytes"] = map_path.stat().st_size
+            entry["sha256"] = hashlib.sha256(map_path.read_bytes()).hexdigest()
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "raw output hash mismatch"):
+                verify_run_bundle(root)
 
     def test_rejects_missing_or_inconsistent_evaluation_artifacts(self):
         with tempfile.TemporaryDirectory() as directory:
