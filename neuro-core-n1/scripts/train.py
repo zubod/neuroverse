@@ -25,6 +25,14 @@ from transformers import (
 )
 
 
+def sha256_file(path):
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model-id", required=True, help="Verified base model repo or local path")
@@ -192,9 +200,9 @@ def main():
         best_checkpoint_relative = best_checkpoint_path.relative_to(output_root)
     except ValueError as exc:
         raise RuntimeError("best checkpoint is outside the configured output directory") from exc
-    if not best_checkpoint_path.is_dir():
-        raise RuntimeError(f"best checkpoint directory is missing: {best_checkpoint_path}")
-    best_checkpoint_files = {item.name for item in best_checkpoint_path.iterdir() if item.is_file()}
+    if not best_checkpoint_path.is_dir() or best_checkpoint_path.is_symlink():
+        raise RuntimeError(f"best checkpoint directory is missing or symlinked: {best_checkpoint_path}")
+    best_checkpoint_files = {item.name for item in best_checkpoint_path.iterdir() if item.is_file() and not item.is_symlink()}
     if "config.json" not in best_checkpoint_files:
         raise RuntimeError("best checkpoint is missing config.json")
     if not ({"model.safetensors", "pytorch_model.bin"} & best_checkpoint_files):
@@ -203,7 +211,7 @@ def main():
     # load_best_model_at_end=True has restored these selected weights into trainer.model.
     trainer.save_model(args.output_dir)
     tokenizer.save_pretrained(args.output_dir)
-    final_package_files = {item.name for item in Path(args.output_dir).iterdir() if item.is_file()}
+    final_package_files = {item.name for item in Path(args.output_dir).iterdir() if item.is_file() and not item.is_symlink()}
     if "config.json" not in final_package_files or "tokenizer.json" not in final_package_files:
         raise RuntimeError("final SFT package is missing model or tokenizer configuration")
     recognized_weight_names = {"model.safetensors", "pytorch_model.bin"}
@@ -213,8 +221,8 @@ def main():
         raise RuntimeError("best checkpoint and exported package must each contain exactly one recognized root weight file")
     best_weight_path = best_checkpoint_path / next(iter(best_weight_names))
     exported_weight_path = Path(args.output_dir) / next(iter(exported_weight_names))
-    best_checkpoint_weights_sha256 = hashlib.sha256(best_weight_path.read_bytes()).hexdigest()
-    exported_weights_sha256 = hashlib.sha256(exported_weight_path.read_bytes()).hexdigest()
+    best_checkpoint_weights_sha256 = sha256_file(best_weight_path)
+    exported_weights_sha256 = sha256_file(exported_weight_path)
     if best_weight_path.name != exported_weight_path.name or best_checkpoint_weights_sha256 != exported_weights_sha256:
         raise RuntimeError("exported model weights do not exactly match the validation-loss-selected best checkpoint")
     try:
@@ -274,7 +282,7 @@ def main():
         "assistant_end_token": tokenizer.convert_ids_to_tokens(end_token_id),
         "tokenizer_name_or_path": getattr(tokenizer, "name_or_path", None),
         "tokenizer_revision": args.revision,
-        "saved_tokenizer_sha256": hashlib.sha256(Path(args.output_dir, "tokenizer.json").read_bytes()).hexdigest(),
+        "saved_tokenizer_sha256": sha256_file(Path(args.output_dir, "tokenizer.json")),
         "tokenizer_padding_side": tokenizer.padding_side,
         "tokenizer_pad_token_id": tokenizer.pad_token_id,
         "tokenizer_vocab_size": len(tokenizer),
