@@ -27,6 +27,13 @@ class GenerationEvaluatorTests(unittest.TestCase):
         self.assertEqual(set(counts.values()), {3})
         self.assertEqual(len(counts), 8)
 
+    def test_loader_preserves_original_prompt_text_for_generation(self):
+        row = self.rows[0]
+        raw_rows = [json.loads(line) for line in DATA.read_text(encoding="utf-8").splitlines()]
+        expected = raw_rows[0]["messages"][1]["content"]
+        self.assertEqual(row["prompt"], expected)
+        self.assertNotEqual(row["prompt"], row["prompt"].casefold())
+
     def test_perfect_structured_predictions_score_one(self):
         predictions = [
             {"case_id": row["case_id"], "raw": json.dumps(row["target"], ensure_ascii=False)}
