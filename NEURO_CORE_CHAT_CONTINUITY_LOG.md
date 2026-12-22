@@ -3384,3 +3384,30 @@ PPO training seed 44:
 - Предшествующий Run #23 / ID `51127271424` на commit `ff99422ada0ccba4c8befc464b2b5c0b6f739d60c340d8afc990c0e14ce9dd6a` выполняет environment tests; checkout завершён, шаг setup Python ещё выполнялся. Этот commit уже содержит benchmark code, tests и workflow.
 - Ни прохождение новых тестов, ни запуск трёх meta-training seed пока не подтверждены. Не считать обучение начатым до появления успешного test job и старта job `Transfer and fast-adaptation benchmark`.
 - Ссылка на ожидающий benchmark run: https://github.com/zubod/neuroverse/actions/runs/51127353360
+
+
+## Section 87 — 2026-12-22: transfer/adaptation benchmark завершён; результаты проверены
+
+### Статус запуска
+- GitHub Actions Run #24 / ID `51127353360` завершился со статусом `completed`, conclusion `success`.
+- Environment tests: success; Gymnasium checker: success.
+- Job `Transfer and fast-adaptation benchmark`: success; шаг обучения трёх meta-initialization и оценки held-out adaptation завершён; upload артефактов завершён.
+- Артефакт: ID `17577101329`, ZIP `neuro-core-transfer-adaptation-...`, 2 105 073 bytes, SHA-256 `3613b70af36d76ae2916385d965a93b18ce9601184c352c27972e1448560944d`. Архив скачан и распакован для проверки.
+- Все три meta-checkpoint (seeds 101, 202, 303) созданы по 150 016 фактических timesteps; `checkpoint_reload_verified=true` для каждого.
+- Проверены 4 held-out task config, 3 training seeds, 5 eval episodes на задачу/checkpoint и бюджеты адаптации 0 / 1 024 / 5 120 / 10 240 steps. Итого 12 seed-task групп на каждом бюджете.
+
+### Агрегированные результаты (12 seed-task групп)
+- Episode return, meta initialization (до fine-tuning, budget 0): mean -0.5011, SD между группами 0.4779.
+- Episode return, meta-initialized fine-tuning: budget 1 024 → -0.4403; 5 120 → -0.3253; 10 240 → -0.5127.
+- Episode return, scratch PPO: budget 0 → -2.3615; 1 024 → -2.2066; 5 120 → -2.0837; 10 240 → -1.9222.
+- Paired meta-minus-scratch delta по episode return: +1.8604 / +1.7663 / +1.7584 / +1.4096 соответственно. То есть предварительно обученная инициализация заметно лучше scratch по reward на всех бюджетах.
+- Fine-tuning meta-init улучшает средний return относительно своего нулевого бюджета на 1 024 и 5 120 шагах, но на 10 240 шагах средний return ухудшается относительно нулевого бюджета; отдельные seed-task кривые заметно неоднородны.
+- Критически важное ограничение: среднее survival_steps одинаково для всех политик и бюджетов (137.95), а water_drunk равно 0 во всех группах. Следовательно, benchmark не показал улучшения выживания или освоения питья; reward advantage нельзя приравнивать к полноценному освоению задачи.
+- Метрики и результаты прочитаны из скачанного `transfer_adaptation_summary.json` и трёх `transfer_seed_*.json`, а не выведены только из статуса CI.
+
+### Интерпретация / решение
+- CI и вычислительный запуск успешны. Есть свидетельство переноса ранее обученной policy initialization на held-out конфигурации: reward выше scratch при одинаковых бюджетах.
+- Acceptance gate «научилась учиться» НЕ пройден: улучшение от fine-tuning неустойчиво; на длинном бюджете деградирует; survival не меняется; вода не используется; benchmark покрывает только узкое семейство синтетических survival-задач.
+- Корректная формулировка: multi-task PPO pretraining дало переносимую инициализацию с лучшим reward, чем scratch в этом benchmark. Это ещё не доказательство надёжной быстрой адаптации/learning-to-learn.
+- Следующий технический этап — аудит причин нулевого water_drunk и одинакового survival, проверка метрик/дизайна reward и adaptation curves, затем исправленный повторный benchmark. Не интегрировать checkpoint в сайт и не менять main/Production/live simulation.
+- Все изменения остаются в `feature/core-evolution`; Main, Production и сайт не изменялись.
