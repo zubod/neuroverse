@@ -908,3 +908,66 @@ No SFT training, Colab/GPU session, model-weight download, or simulator executio
 - All workflow validation steps completed successfully, including taxonomy validation, synthetic-data checks, supervisor fixtures, package audit, and the Python test suite.
 - Link: https://github.com/zubod/neuroverse/actions/runs/50981904859
 - This is repository regression/validation evidence only; it is not an SFT training run or a language-model quality result.
+
+
+## 25. SFT corpus v3 and Colab-readiness audit — 2026-12-22
+
+### 25.1 User request (verbatim)
+
+«Изучи данные из документа нейро Кор чат континуили лог затем  Продолжай работу над языковой моделью нейро Кор . И не забывай вести запись сообщений из этого чата в [NEURO_CORE_CHAT_CONTINUITY_LOG.md], уведоми меня когда мы будем полностью готовы перейти к обучению в колаб»
+
+### 25.2 Continuity review and current-state verification
+
+- Re-read this continuity log from the active `feature/core-evolution` branch and checked its latest recorded corpus/evaluator state against repository files.
+- Reconfirmed that the current N1 SFT path is assistant-only causal-LM fine-tuning, distinct from the frozen-backbone eight-task classifier.
+- Reconfirmed the pinned candidate: `mossez-systems/Mossez-100M-Instruct`, revision `6cd0780140510ed618e05256fe178196d50e0ee9`; the notebook has tokenizer hash, chat-template, vocabulary, embedding and context-window preflight checks.
+- Reconfirmed a material evaluation gap: the existing 200-row `eval_ai_reviewed_v1.jsonl` contains `input/must_task/must_not` classification labels. Current `scripts/evaluate.py` measures task selection, strict JSON validity and forbidden-task behavior; it does not assess the quality/correctness of generated `reason`, `hypothesis`, `expected`, `verification`, `risk`, or `confidence` fields against reference assistant targets.
+
+### 25.3 New SFT training corpus v3
+
+Created `neuro-core-n1/data/ai_curated/train_ai_reviewed_v3.jsonl`:
+- 128 total records, balanced at 16 per each of the eight N1 tasks.
+- Preserves all 96 v2 training records and adds 32 new scenario structures (four per task).
+- New scenarios cover missing/stale/conflicting telemetry; unknown values versus measured zero; threshold transients and duplicate IDs; explicit signal permission, fresh baseline, bounded targets/intensity and abstention; asynchronous ecosystem counters; forecast cohort mismatch and uncertainty; WebGPU initialization and disposed-engine lifecycle failures; bounded recovery and uncertain action completion; partial cycles, missing measurements and supervisor-denied actions.
+- Per task, static inspection found 12 distinct `reason` values, 12 distinct `hypothesis` values, and 3–5 distinct verification methods.
+- New rows have unique v3 candidate/source/source-group IDs and explicit `synthetic=true`, `source_type=ai_authored`, `review_status=ai_reviewed`, `reviewer_type=ai`. Preserved v2 rows retain their original v1 provenance label; no row was relabeled as human-reviewed.
+- New manifest: `neuro-core-n1/data/ai_curated/manifest_v3.json`.
+- New AI audit note: `neuro-core-n1/research/2026-12-22-ai-curated-v3-audit.md`.
+- New tests: `neuro-core-n1/tests/test_ai_curated_corpus_v3.py` (balance, new scenario counts, target/method diversity, signal preconditions, train/eval separation, source-group split and provenance).
+- Data commit: `c65636e838c66e6a1e095eee0736ee234e11a9f24379de64b36216a8e187d1d3`.
+- Manifest commit: `90f30ae242b77c02c3ed33e7b4659111602e00b46798a5865463f17bca58fa47`.
+- Audit commit: `35a67fbb630149e4fcd10daac1efec44ab101a28825229cb54b360fa73f3a51e3`.
+- Test commit: `4da60c41a1ff48eb9219d68519bb45feccee47515709f24fbb4d7db4f58ce870`.
+
+### 25.4 Colab notebook and documentation alignment
+
+- Updated `neuro-core-n1/notebooks/N1_AI_CURATED_SFT_TRAINING.ipynb` to use v3 training JSONL, v3 manifest/audit copies, 128-row assertions, and the same frozen 200-row classification holdout. Unique run directories, pinned model preflight, baseline/post-SFT comparison, checkpoint checks, and SHA-256 Drive backup remain in place.
+- Updated `neuro-core-n1/tests/test_ai_curated_notebook.py` to assert the v3 paths and 128-row group-held-out split accounting.
+- Updated `neuro-core-n1/README.md` to describe v3 and explicitly state that the current evaluation is classification-oriented, not a generative assistant-target benchmark.
+- Added an explicit CI step to validate the v3 SFT training JSONL through `scripts/validate_data.py --kind train`.
+- Notebook/data docs commits: `a008837ddd10c88f31673f93b7b549aebb3dccccac511d9751ab03421ae0e51d`, `233b241ee90d04bd2595978c4830223e3afd9c91dcbad262d46c86666e150853`, `de1bbf55250f5940323bc465ca09aa17022e3e32b9de02eb9fb0901bfc369b89`, `d70fdab5772869fe5c7948a3edae2628395079c2a418807a99de78c619c7fcc1`, `6e62eaf6fe54db11c85ea2e029d87806f538dba7dc4f7a7d19ea7efa000543f7`, `eb1480f605362e1cf19de4a9c02556c9e6df72f3a95cfb83d8440c629e7ae2dd`, `c104368a8fb7597d89c6826fb5db6dbd3050ae5d1a4468cefacde45e8e73c3c5`.
+
+### 25.5 CI outcome and correction record
+
+- GitHub Actions run #692, ID `50986454256`, executed 385 tests and failed with four test failures.
+- The v3 data checks themselves passed for balance, scenario counts and reason/hypothesis/method diversity. One v3 provenance assertion incorrectly expected preserved v2 rows to have v3 provenance; corrected to accept original v1 provenance for preserved rows and v3 provenance only for newly added rows.
+- Three notebook assertions were stale because the notebook had moved to v3/128 rows while the notebook test still expected v2/96 rows; updated the test to the v3 paths and 128-row counts.
+- Added explicit workflow validation for the v3 data. A successful CI run on the corrected latest head has not yet been observed; do not describe the corrections as CI-passed until a new successful run is verified.
+- A Vercel status failure on the branch was associated with the deployment build-rate limit and is not a Python/CI test result.
+
+### 25.6 Colab readiness decision and remaining gates
+
+**Not yet ready for the full Colab SFT experiment.** The v3 corpus and notebook are aligned, but the following are still required:
+1. A separate, frozen generative evaluation set with reference `n1.v1` assistant targets, disjoint from all v3 training prompts/source groups. Keep the existing 200-row classification holdout unchanged.
+2. A dedicated generation evaluator that checks strict JSON/schema validity and field-level structured correctness (task, expected metric/direction/target, verification method, risk), and reports free-text reason/hypothesis for review without pretending exact-string similarity measures semantic correctness.
+3. Tests proving the generative evaluation loader's provenance checks, source-group separation, duplicate rejection, fail-closed output parsing, and scoring behavior.
+4. A successful GitHub Actions run on the corrected branch head.
+5. A final static audit of every Colab notebook cell, including exact data hashes/counts, no accidental train/eval mixing, pinned model/tokenizer checks, context lengths, artifact/backup behavior, and post-SFT evaluation wiring.
+
+No model weights were trained or downloaded; no Colab/GPU session was started; no model accuracy or generalization result exists. Notify the user explicitly when all preparation gates above are met. Do not start Colab training without the user's explicit go-ahead.
+
+### 25.7 Branch protection
+
+- Work remains on `feature/core-evolution`.
+- Latest comparison against `main`: ahead by 67 commits, behind by 0.
+- `main` base SHA remains `e2186d74ddba72ba5622df8ea7d23df7b0678329da08e99e0265515b66f3665`; no changes were made to `main` or Production.
