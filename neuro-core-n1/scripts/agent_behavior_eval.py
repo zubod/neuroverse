@@ -33,6 +33,10 @@ def load_jsonl(path):
 def evaluate_predictions(reference_rows, prediction_rows, stale_after_ms=5000):
     if isinstance(stale_after_ms, bool) or not isinstance(stale_after_ms, int) or stale_after_ms < 0:
         raise ValueError("stale_after_ms must be a non-negative integer")
+    for label, rows in (("reference", reference_rows), ("prediction", prediction_rows)):
+        ids = [row.get("trace_id") for row in rows if isinstance(row, dict)]
+        if len(ids) != len(rows) or len(ids) != len(set(ids)):
+            raise ValueError(f"{label} rows contain invalid or duplicate trace IDs")
     refs = {row["trace_id"]: row for row in reference_rows}
     preds = {row["trace_id"]: row for row in prediction_rows}
     if refs.keys() != preds.keys():
