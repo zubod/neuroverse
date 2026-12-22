@@ -145,6 +145,20 @@ class AICuratedCorpusV3Tests(unittest.TestCase):
         self.assertEqual(signal_target["task"], "test_safe_signal")
         self.assertIsNone(signal_target["expected"]["target"])
 
+
+    def test_positive_signal_classification_holdout_requires_fresh_baseline(self):
+        for row in self.evaluation:
+            if row["must_task"] == "test_safe_signal":
+                prompt = row["input"].casefold()
+                self.assertTrue(
+                    "baseline" in prompt or "исходн" in prompt,
+                    msg=f"{row.get('source_group_id')} positive signal case lacks a baseline",
+                )
+                self.assertTrue(
+                    any(term in prompt for term in ("разреш", "соглас", "допуск", "operator_permission")),
+                    msg=f"{row.get('source_group_id')} positive signal case lacks explicit permission",
+                )
+
     def test_train_and_fixed_evaluation_prompts_and_groups_are_disjoint(self):
         raw_eval = [
             json.loads(line) for line in self.eval_path.read_text(encoding="utf-8").splitlines()
