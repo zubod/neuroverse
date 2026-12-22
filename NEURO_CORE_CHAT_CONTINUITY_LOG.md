@@ -908,3 +908,35 @@ PPO training seed 44:
 - Следующий эксперимент — контролируемые training ablations, изолирующие происхождение слабой state sensitivity: сначала проверить корректность/масштабирование входных признаков и градиентный сигнал для thirst/water, затем сравнить task-adapted policies с Reptile outer initialization и измерить изменения logits/entropy. Отдельно проверять несколько seeds и те же frozen evaluation tasks.
 - Успешный CI и inference diagnostic не являются доказательством learning-to-learn. Reptile acceptance gate по-прежнему не пройден.
 - Все изменения и диагностика относятся только к `feature/core-evolution`; `main`, Production, сайт и браузерная симуляция не менялись. Checkpoint-ы не изменялись и не интегрировались.
+
+
+## Section 104 — 2026-12-23: результаты диагностики state sensitivity и Reptile outer update Run #50
+
+### Выполнение — подтверждено
+- GitHub Actions Run #50 ID `51161770326`, URL https://github.com/zubod/neuroverse/actions/runs/51161770326, branch `feature/core-evolution`, commit `32a7d5bc3e6fe4d8bf473c209705459541ed00751595c90a894eeab666348edd`: `completed / success`.
+- Environment tests job `158009434161`: success; dependency installation, unit tests и Gymnasium checker прошли.
+- Reptile feature sensitivity and outer-update ablation job `158010276959`: success; CPU dependencies установлены, immutable Run #39 checkpoint artifact скачан, feature gradients/task adaptations/outer update измерены, отчёт загружен.
+- Result artifact ID `17591995285`, размер 41,184 bytes, GitHub digest SHA-256 `cabcb35100e2d210e04eb2783b6baf87c44fa0f5ffd83f320a78fe7c2a0eac71`. ZIP содержит `reptile_state_sensitivity.json` (189,120 bytes).
+- Источник checkpoint-ов: неизменяемый Run #39 artifact ID `17585797518`; отчёт явно фиксирует `source_checkpoints_immutable=true`.
+- Три seeds (101/202/303); четыре meta-train task configurations (два water centers (8,8)/(23,23), два уровня сложности); 2,048 inner PPO steps на каждую задачу; fresh optimizer для каждой адаптации; Reptile outer meta-step size 0.1. Четыре adapted policies усреднялись в outer update. Изменения среды/reward не вносились.
+
+### Проверенные результаты
+- Observation order содержит 17 признаков: hunger, thirst, energy, x, y, age, plant_dx/dy/distance/biomass, water_dx/dy/distance, local_plant_density, last_action_success, plant_toxicity, tolerance.
+- Средние L2-нормы столбцов первого policy layer по 17 входным признакам лежат в узком диапазоне примерно 1.41–1.46. Это не показывает очевидного обнуления/сильного подавления отдельных входных каналов на уровне первого слоя; однако само по себе не доказывает корректность всех распределений и семантики признаков.
+- В исходной Reptile policy средняя абсолютная локальная производная log P(drink) по thirst — 0.02225; по water_distance — 0.02716; по water_dx — 0.01467; по water_dy — 0.01192. Thirst/water признаки не полностью игнорируются градиентом, но локальный сигнал слабее ряда других признаков (например, last_action_success 0.10809 и plant_distance 0.08493).
+- Средняя вероятность drink в исходной политике по probes thirst 15/40/70/95: near-water 0.07008/0.07026/0.07114/0.07237; far-corner 0.07020/0.07046/0.07135/0.07252. Разницы между близкой и дальней позицией практически нет.
+- После task-specific adaptation средняя абсолютная производная по thirst выросла до 0.05232 (примерно в 2.35 раза от исходной), water_distance — до 0.07303. Это показывает, что inner PPO updates меняют чувствительность к состоянию, но не гарантируют полезного выбора питья.
+- При этом средняя P(drink) адаптированных политик по четырём задачам оставалась низкой: около 3.8–5.3% рядом с водой и 4.7–5.4% в дальней позиции. В среднем рост thirst повышал P(drink) лишь умеренно; надёжного near-water преимущества в общем случае не появилось, а направление разницы зависело от задачи/seed.
+- После Reptile outer update средняя абсолютная производная по thirst стала 0.02453, water_distance 0.02969, water_dx 0.01531, water_dy 0.01197 — небольшое увеличение относительно исходной, а не ослабление градиента. Но средняя P(drink) снизилась: near-water 0.06862, far-corner 0.06882. По thirst 15/40/70/95: near-water 0.06766/0.06787/0.06882/0.07014; far-corner 0.06782/0.06810/0.06905/0.07031.
+- Relative parameter displacement outer update к исходной policy составил 0.283–0.390% по трём seeds. Следовательно, усреднение четырёх адаптированных политик сделало небольшой сдвиг параметров, слегка повысило измеренные локальные градиенты thirst/water, но не создало полезную поведенческую реакцию drink на положение/жажду.
+
+### Интерпретация и ограничения
+- Гипотеза, что Reptile outer update просто «стирает» state sensitivity, этим экспериментом не подтверждена: локальные градиенты thirst/water после outer update немного выросли. Проблема скорее в том, что локальная чувствительность не превращается в правильное распределение вероятностей действия drink; P(drink) после averaging даже немного снизилась.
+- Не выявлен очевидный dead input channel по нормам первого слоя. Но это не полный аудит scaling: для окончательного вывода нужны реальные min/max/mean/std наблюдений по каждому признаку на train/eval trajectory, проверка clipping и соответствия semantic mapping между observation и feature_names.
+- Одного outer update с epsilon=0.1, четырьмя задачами и тремя seeds недостаточно, чтобы исключить влияние task sampling, optimizer dynamics, reward/advantage signal или несовместимости независимо адаптированных policy heads.
+- Нельзя объявлять learning-to-learn доказанным. Reptile acceptance gate не пройден; ни один checkpoint не интегрировать.
+
+### Следующий безопасный шаг
+- Проверить реальное распределение 17 observation features (range/mean/std, saturation/clipping) на исходных trajectory traces и в controlled probes; проверить, что thirst/water features соответствуют физическому состоянию.
+- Затем изолировать причину слабого выбора drink: сравнить task adaptation по шагам и action-level advantages/gradients, проверить стабильность по task/seed и только после этого планировать Reptile training ablations. Не менять среду/reward без отдельного подтверждения причин.
+- Все изменения и диагностика только в `feature/core-evolution`; `main`, Production, сайт и браузерная симуляция не изменялись. Исходные Run #39 checkpoint-ы не изменялись и не интегрировались.
