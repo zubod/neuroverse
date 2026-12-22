@@ -1238,3 +1238,5 @@ Added `neuro-core-n1/scripts/evaluate_generation.py`:
 - Подготовка к Colab остаётся незавершённой до успешного CI #735 и дальнейшей проверки packaging/size/portable runtime.
 
 - Подтверждение: GitHub Actions run #735 (ID 50997682689) завершился успешно. Все validation steps прошли, включая полный unittest discover; новая политика закрепления ревизии для train.py/evaluate.py и shared helper прошли CI.
+
+- Сравнение refs после этих изменений: feature/core-evolution ahead of main на 119 коммитов, behind на 0; base main SHA e2186d74ddba72ba5622df8ea7d23df7b0678329da08e99e0265515b66f3665b. Это сравнение подтверждает, что ветка не отстаёт от main; слияние не выполнялось.
