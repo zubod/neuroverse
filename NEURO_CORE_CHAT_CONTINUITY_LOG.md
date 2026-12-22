@@ -877,3 +877,26 @@ Commits:
 - Full Python suite: **379 tests passed**.
 - Workflow: https://github.com/zubod/neuroverse/actions/runs/50977731858
 - The final continuity-log update is documentation-only and does not change executable code.
+
+
+## 24. N1 training-corpus diversity audit — 2026-12-22
+
+### 24.1 User request (verbatim)
+
+«Продолжай работу над языковой моделью»
+
+### 24.2 Work performed
+
+- Re-read the current agent trace/decision/taxonomy contracts and the AI-curated N1 SFT corpus files on `feature/core-evolution`.
+- Audited all 96 rows of `data/ai_curated/train_ai_reviewed_v2.jsonl` by task, counting distinct prompts, reasons, hypotheses, verification methods, expected directions, and risks.
+- Confirmed 12 rows per each of the eight tasks and 12 distinct prompts per task. Each task has eight distinct reason and hypothesis strings.
+- Identified a material diversity limitation: `diagnose_runtime` and `summarize_cycle` each use only one verification method; most classes have only one expected direction. This creates a risk of learning narrow response templates instead of robust conditional behavior.
+- Confirmed the 200-row evaluation file is classification-oriented (`input`, `must_task`, `must_not`) and should not be mechanically repurposed as generative assistant targets.
+- Added the audit report: `neuro-core-n1/research/2026-12-22-ai-curated-v2-diversity-audit.md`.
+- Report commit: `dc1fddd8a48b36bca9e7347f0a0afe3d0de4bbf3730b8bb7253edc60deb232b6`.
+
+### 24.3 Interpretation and next step
+
+The existing v2 set is balanced but still small and semantically narrow. The next data step is a separately versioned training v3 with genuinely new scenario structures and stronger conditional diversity, while keeping the current evaluation set frozen and excluded from training. Any new examples must retain explicit AI-authored/synthetic provenance and undergo strict schema, target-coherence, safety-precondition, and duplicate/leakage checks.
+
+No SFT training, Colab/GPU session, model-weight download, or simulator execution was performed. No model quality or generalization claim is made. The branch remains `feature/core-evolution`; `main` and Production were not modified.
