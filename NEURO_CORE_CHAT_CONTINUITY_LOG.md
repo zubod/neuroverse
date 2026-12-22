@@ -538,3 +538,48 @@ A second static-audit pass tightened the run bundle:
 - Verified that rollback branch `backup/main-before-core-sync-2026-12-22` is still present.
 - The SFT notebook, regression tests, and continuity log additions are now preserved in `main`. No force-push was used.
 - This merge does not imply a Vercel deployment succeeded, and it does not imply that Colab training was run.
+
+
+## 17. Continued model pipeline audit — 2026-12-22
+
+### 17.1 User instruction
+
+«Продолжай работу над языковой моделью нейро Кор . И не забывай вести запись сообщений из этого чата в [NEURO_CORE_CHAT_CONTINUITY_LOG.md]»
+
+### 17.2 Audit finding and changes
+
+- Re-read the current continuity log and inspected the complete Colab notebook flow, evaluation output contract, SFT training metadata, tokenizer compatibility helpers, and notebook regression tests.
+- Found that the notebook validated post-SFT provenance but did not fail closed on all corresponding baseline evaluation fields before training.
+- Updated the baseline stage to assert: requested and resolved model revision equal the pinned immutable commit; evaluation SHA-256 equals the exact run-context eval corpus; exactly 200 cases were evaluated; provenance is explicitly AI-reviewed and not human-reviewed; quality claims remain ineligible; model context limit and generation stop IDs match the pinned preflight.
+- Baseline result metadata is now printed as a compact audit summary only after all assertions pass. A mismatch stops the notebook before SFT starts.
+- Fixed the notebook test's source aggregation separator to use actual newlines.
+- Added a regression test that checks all baseline gates and confirms they occur before the SFT training cell.
+
+### 17.3 Execution boundary
+
+- Static repository edits only. No Colab runtime, model download, baseline inference, or SFT training was started.
+- Next: verify the new notebook/test code through GitHub Actions, then continue auditing checkpoint reload, evaluation result semantics, artifact manifests, and exact dependency reproducibility.
+
+
+### 17.4 Critical SFT split-accounting defect corrected
+
+- During the deeper train/evaluation audit, compared the notebook's post-training assertions with the actual metadata semantics in `scripts/train.py`.
+- `training_examples` is the number of examples remaining in the training partition after the group-aware train/validation split; it is not the full corpus size. The notebook incorrectly asserted that this field must equal 96, which would stop a valid SFT run after training.
+- Corrected the gate to require `total_reviewed_examples == 96`, positive training and validation partition sizes, and `training_examples + validation_examples == 96`.
+- Added a regression test that explicitly rejects the old incorrect assertion.
+- This was caught by static cross-file inspection before any Colab execution; no GPU time or model run was wasted.
+
+
+### 17.5 Corpus provenance archived per run
+
+- Extended the per-run reproducibility bundle to include the exact `data/ai_curated/manifest_v2.json` and the dated corpus review report `research/2026-12-22-ai-curated-corpus-review.md`, in addition to the raw train/eval JSONL files, scripts, schemas, requirements, and notebook.
+- Added notebook regression assertions for both provenance documents. This makes later interpretation of AI-authored/AI-audited data limitations travel with each training artifact rather than relying only on repository history.
+
+
+### 17.6 CI verification and preservation checkpoint
+
+- CI run #647 validated the split-accounting correction and reported 340 Python tests passed: https://github.com/zubod/neuroverse/actions/runs/50966854383
+- CI run #648 validated the notebook with per-run corpus manifest/research-report archiving and reported 340 Python tests passed: https://github.com/zubod/neuroverse/actions/runs/50966930323
+- The latest notebook code/test commit validated by #648 is `12d86153bf8efe9b728419370b5f8b9247006c6ce61199fd5d3d6caaa6226731`; the current subsequent commit changes only this continuity log.
+- Before preservation, `feature/core-evolution` is 9 commits ahead of `main`, 0 behind. The code diff is limited to the SFT notebook and its regression tests; the remaining difference is this dialogue/engineering log.
+- Next preservation action: merge these reviewed changes to `main` through a normal PR, without force-push. Colab training remains deferred and unexecuted.

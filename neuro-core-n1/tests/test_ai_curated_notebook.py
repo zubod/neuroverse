@@ -53,13 +53,15 @@ class AICuratedNotebookTests(unittest.TestCase):
     def test_notebook_uses_unique_immutable_run_artifacts_and_verified_drive_backup(self):
         path = Path(__file__).resolve().parents[1] / "notebooks" / "N1_AI_CURATED_SFT_TRAINING.ipynb"
         notebook = json.loads(path.read_text(encoding="utf-8"))
-        source = "\\n".join(
+        source = "\n".join(
             "".join(cell.get("source", []))
             for cell in notebook["cells"] if cell.get("cell_type") == "code"
         )
         self.assertIn("RUN_ROOT = Path('artifacts/ai_curated_runs') / RUN_ID", source)
         self.assertIn("shutil.copytree(ROOT / 'scripts', RUN_ROOT / 'source' / 'scripts')", source)
         self.assertIn("shutil.copytree(ROOT / 'schemas', RUN_ROOT / 'source' / 'schemas')", source)
+        self.assertIn("manifest_v2.json", source)
+        self.assertIn("2026-12-22-ai-curated-corpus-review.md", source)
         self.assertIn("metadata.get('resolved_model_revision') == MODEL_REVISION", source)
         self.assertIn("post.get('evaluation_dataset_sha256') == RUN_CONTEXT['eval_dataset_sha256']", source)
         self.assertIn("exist_ok=False", source)
@@ -69,6 +71,41 @@ class AICuratedNotebookTests(unittest.TestCase):
         self.assertNotIn("except Exception as exc", source)
         self.assertNotIn("artifacts/ai_curated_v2/baseline_eval.json", source)
         self.assertNotIn("artifacts/ai_curated_v2/mossez_sft", source)
+
+
+    def test_notebook_validates_baseline_provenance_before_sft(self):
+        path = Path(__file__).resolve().parents[1] / "notebooks" / "N1_AI_CURATED_SFT_TRAINING.ipynb"
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+        code = [
+            "".join(cell.get("source", []))
+            for cell in notebook["cells"] if cell.get("cell_type") == "code"
+        ]
+        baseline = next(cell for cell in code if "BASELINE = RUN_ROOT" in cell)
+        sft = next(cell for cell in code if "CHECKPOINT = RUN_ROOT" in cell)
+        required = (
+            "baseline_result.get('resolved_model_revision') == MODEL_REVISION",
+            "baseline_result.get('evaluation_dataset_sha256') == RUN_CONTEXT['eval_dataset_sha256']",
+            "baseline_result.get('cases') == 200",
+            "baseline_result.get('evaluation_ai_reviewed') is True",
+            "baseline_result.get('evaluation_reviewed') is False",
+            "baseline_result.get('quality_claim_eligible') is False",
+            "baseline_result.get('model_context_limit') == compatibility['context_limit']",
+            "baseline_result.get('generation_stop_token_ids') == compatibility['generation_stop_token_ids']",
+        )
+        for item in required:
+            self.assertIn(item, baseline)
+        self.assertLess(code.index(baseline), code.index(sft))
+
+    def test_notebook_accounts_for_group_heldout_train_validation_split(self):
+        path = Path(__file__).resolve().parents[1] / "notebooks" / "N1_AI_CURATED_SFT_TRAINING.ipynb"
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+        source = "\n".join(
+            "".join(cell.get("source", []))
+            for cell in notebook["cells"] if cell.get("cell_type") == "code"
+        )
+        self.assertIn("metadata.get('total_reviewed_examples') == 96", source)
+        self.assertIn("metadata.get('training_examples', 0) + metadata.get('validation_examples', 0) == 96", source)
+        self.assertNotIn("metadata.get('training_examples') == 96", source)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
