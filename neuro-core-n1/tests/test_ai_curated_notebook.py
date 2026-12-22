@@ -195,6 +195,9 @@ class AICuratedNotebookTests(unittest.TestCase):
         self.assertIn("gen_post.get('generation_config') == gen_decode_config", source)
         self.assertIn("gen_comparison.get('generation_config') == gen_decode_config", source)
         self.assertIn("tokenizer_vocab_sha256", source)
+        self.assertIn("tokenizer_backend_sha256", source)
+        self.assertIn("chat_template_sha256", source)
+        self.assertIn("special_tokens_map_sha256", source)
         self.assertIn("'max_new_tokens') == 180", source)
 
     def test_notebook_checkpoint_preflight_requires_root_level_package_files(self):
