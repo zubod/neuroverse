@@ -15,6 +15,10 @@ class RunBundleVerificationTests(unittest.TestCase):
     def make_bundle(self, root):
         (root / "source" / "scripts").mkdir(parents=True)
         (root / "source" / "scripts" / "train.py").write_text("print('train')\n", encoding="utf-8")
+        (root / "datasets").mkdir()
+        (root / "datasets" / "train_ai_reviewed_v3.jsonl").write_text("train-data", encoding="utf-8")
+        (root / "datasets" / "eval_ai_reviewed_v1.jsonl").write_text("eval-data", encoding="utf-8")
+        (root / "datasets" / "generation_eval_ai_reviewed_v1.jsonl").write_text("generation-data", encoding="utf-8")
         (root / "run_context.json").write_text(json.dumps({
             "run_id": "test-run",
             "repository": "zubod/neuroverse",
