@@ -40,6 +40,8 @@ def validate_checkpoint_metadata(root, metadata):
     root = root_input.resolve()
     if not root.is_dir():
         raise ValueError("checkpoint root directory is missing")
+    if (root / "n1_training_metadata.json").is_symlink():
+        raise ValueError("checkpoint metadata file must not be a symlink")
     if not isinstance(metadata, dict):
         raise ValueError("training metadata must be a JSON object")
     if metadata.get("status") != "research_checkpoint_not_mobile_release":
@@ -183,6 +185,8 @@ def main():
     reject_symlink_components(root_input, "checkpoint root")
     root = root_input.resolve()
     metadata_path = root / "n1_training_metadata.json"
+    if metadata_path.is_symlink():
+        raise SystemExit("checkpoint metadata file must not be a symlink")
     if not metadata_path.is_file():
         raise SystemExit("checkpoint metadata file is missing")
     metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
