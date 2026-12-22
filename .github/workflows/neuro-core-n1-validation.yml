@@ -36,6 +36,9 @@ jobs:
       - name: Validate agent scenario taxonomy
         working-directory: neuro-core-n1
         run: python scripts/agent_scenario_taxonomy.py schemas/core.agent.scenario-taxonomy.v1.json
+      - name: Validate AI-curated SFT corpus v3
+        working-directory: neuro-core-n1
+        run: python scripts/validate_data.py data/ai_curated/train_ai_reviewed_v3.jsonl --kind train
       - name: Check candidate shell scripts
         run: bash -n neuro-core-n1/scripts/*.sh
       - name: Generate labelled synthetic coverage
