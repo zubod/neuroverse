@@ -1481,3 +1481,33 @@ Added `neuro-core-n1/scripts/evaluate_generation.py`:
 - Сравнение предназначено для исследовательской регрессии на синтетическом AI-authored/AI-reviewed holdout из 24 кейсов. Оно не подтверждает независимое качество, реальную обобщающую способность или автономность модели.
 - Colab/GPU, обучение, загрузка весов и реальный inference не запускались. Никаких фактических baseline/post-SFT чисел не получено.
 - Готовность к Colab остаётся НЕ ГОТОВА до завершения статических проверок и отдельного разрешённого runtime-этапа.
+
+
+## 41. Проверка повторной загрузки SFT checkpoint и токенизатора — 2026-12-22
+
+### Точное сообщение пользователя
+«Хорошо продолжай работу над языковой моделью, не забывай вести запись всех сообщений в нейро Кор чат континитле лог, когда все будет готово к обучению в колаб не забудь сообщить»
+
+### Выполненная работа
+- Продолжена работа только в `feature/core-evolution`; `main` и Production не изменялись.
+- Добавлен `neuro-core-n1/scripts/verify_checkpoint_reload.py`: fail-closed проверка metadata, наличия root-level config/tokenizer/weights, SHA-256 сохранённого tokenizer, безопасного относительного пути к best checkpoint, policy выбора по минимальному validation loss.
+- Скрипт загружает модель и токенизатор только локально (`local_files_only=True`), затем проверяет соответствие размеров словаря/embedding/head, stop token IDs и context limit данным из training metadata.
+- Отчёт включает `reload_verified=true` только после успешной фактической загрузки и проверки; `quality_claim_eligible=false` сохраняется.
+- Добавлен `neuro-core-n1/tests/test_verify_checkpoint_reload.py`: покрыты полный package/hash preflight, повреждённый tokenizer hash, выход checkpoint path за пределы пакета и проверка метаданных после загрузки.
+- Colab notebook запускает reload audit после package audit и до baseline/post-SFT оценки; сохраняет `checkpoint_reload_audit.json`. Файл автоматически попадает в общий hash manifest.
+- Добавлены notebook regression assertions для обязательного reload gate.
+- Первичная проверка helper выявила несоответствие между ожидаемыми полями compatibility report и фактическим контрактом `validate_model_tokenizer_compatibility`; helper приведён к фактическому контракту (input_embeddings/output_vocabulary).
+
+### Коммиты и CI
+- `13ab6917c4534bccfbf9a945b1753c79092115620aab94ae1d5f0484ed7d3517` — добавить reload audit.
+- `e48d766ca4dd6773a3e6cb470da66cb3e0c90fd46da18e08d0aa52000074ef6f` — выровнять compatibility check с действующим контрактом.
+- `ba09abab544c79658d3ff9aef5f9ca5029bc160e2aaec9d251deb733d1402625` — добавить reload gate в Colab notebook.
+- `e70c925e4c4f05d82f6679484fb03137457147fd3b34a750fbbf6f804f751f63` — добавить notebook regression assertions.
+- GitHub Actions #760 (run `51038080672`, commit `13ab691`) — SUCCESS.
+- CI #761 (run `51038106156`, commit `e48d766`) и #762 (run `51038128938`, commit `ba09aba`) выполняются на момент записи; результат будет проверен отдельно.
+- Последнее сравнение с main до текущих коммитов: feature branch была ahead 156, behind 0. Новое сравнение будет обновлено после завершения CI.
+
+### Ограничения
+- Reload audit пока не исполнялся на реальном Colab checkpoint: скрипт и notebook gate подготовлены, но GPU runtime/SFT не запускались.
+- Успешный CI подтверждает статические тесты/контракты, но не реальную загрузку весов, совместимость runtime или качество модели.
+- Colab readiness пока НЕ подтверждена; сообщить пользователю о готовности только после закрытия оставшихся проверок и выполнения необходимых preflight gates.
