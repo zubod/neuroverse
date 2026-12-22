@@ -526,3 +526,15 @@ A second static-audit pass tightened the run bundle:
 - Compared branches before synchronization: `feature/core-evolution` is 7 commits ahead and 2 behind `main`. The tree differences are the continuity-log additions and the SFT notebook/test updates; the two main-only commits are log-history changes. Do not force-push or rewrite either branch.
 - The rollback branch created before the earlier main sync remains part of the preservation plan and must not be deleted.
 - Next preservation step: open a normal PR from `feature/core-evolution` to `main`, verify GitHub reports it mergeable, and merge without force-push so the tested SFT preparation and dialogue record are retained in main as well.
+
+
+### 16.7 Preservation in main
+
+- Opened PR #11 from `feature/core-evolution` to `main`: https://github.com/zubod/neuroverse/pull/11.
+- The initial PR graph reported a conflict because the two branches independently contained the same earlier section-15 log addition. To preserve both histories without force-push, created a two-parent merge commit with the verified feature tree, then updated the feature ref using an expected-SHA fast-forward.
+- After reconciliation, GitHub comparison reported `feature/core-evolution` ahead of `main` by 9 commits and 0 behind, with no remaining branch conflict.
+- PR #11 was merged successfully with merge commit `9c8293ad7bf9fe8595b463651f85fe89a39301c52c17ef0c6959d4b31d9c0701`.
+- Fast-forwarded `feature/core-evolution` to that merge commit; the branch trees were identical immediately after the merge.
+- Verified that rollback branch `backup/main-before-core-sync-2026-12-22` is still present.
+- The SFT notebook, regression tests, and continuity log additions are now preserved in `main`. No force-push was used.
+- This merge does not imply a Vercel deployment succeeded, and it does not imply that Colab training was run.
