@@ -101,7 +101,8 @@ class AICuratedCorpusV3Tests(unittest.TestCase):
                 "neuro_core_n1_ai_authored_curation_v3"
                 if row["candidate_id"].startswith("ai-train-v3-")
                 else "neuro_core_n1_ai_authored_curation_v1"
-            )\n            self.assertEqual(row["provenance"], expected_provenance)
+            )
+            self.assertEqual(row["provenance"], expected_provenance)
         self.assertFalse(self.evaluation_human_reviewed)
 
 
