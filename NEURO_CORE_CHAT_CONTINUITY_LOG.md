@@ -1474,7 +1474,7 @@ Added `neuro-core-n1/scripts/evaluate_generation.py`:
 - GitHub Actions #755 (run `51031113490`, commit `4d2f346`) — SUCCESS.
 - GitHub Actions #756 (run `51031145288`, commit `25ea56a`) — SUCCESS.
 - GitHub Actions #757 (run `51031178402`, commit `13b25ed`) — SUCCESS.
-- GitHub Actions #758 (run `51031204432`, commit `f5a88bb`) — SUCCESS. GitHub Actions #759 (run `51031248536`, commit `ae2df1d`, newline serialization fix) — IN PROGRESS на момент обновления журнала.
+- GitHub Actions #758 (run `51031204432`, commit `f5a88bb`) — SUCCESS. GitHub Actions #759 (run `51031248536`, commit `ae2df1d`, newline serialization fix) — SUCCESS; исправленный скрипт сравнения прошёл полный validation workflow.
 - Последнее сравнение с main: feature/core-evolution ahead 153, behind 0; main SHA `e2186d74ddba72ba5622df8ea7d23df7b0678329da08e99e0265515b66f3665b`. Main/Production не менялись, merge не выполнялся.
 
 ### Ограничения
