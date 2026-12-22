@@ -108,6 +108,7 @@ class AICuratedNotebookTests(unittest.TestCase):
         self.assertIn("'git_tree_sha': GIT_TREE_SHA", source)
         self.assertIn("'git_remote_url': GIT_REMOTE_URL", source)
         self.assertIn("'git_worktree_clean': not bool(GIT_WORKTREE_STATUS)", source)
+        self.assertIn("'generation_evaluation_rows': len(gen_eval_rows)", source)
         self.assertIn("'--expected-git-commit', RUN_CONTEXT['git_commit']", source)
         self.assertIn("Run bundle manifest + source provenance: VERIFIED", source)
 
