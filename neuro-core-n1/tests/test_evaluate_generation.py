@@ -41,8 +41,14 @@ class GenerationEvaluatorTests(unittest.TestCase):
 
 
     def test_generation_config_pins_decoding_context_and_tokenizer(self):
+        class Backend:
+            def to_str(self):
+                return '{"model":"wordlevel","vocab":{"a":0,"b":1,"c":2}}'
         class Tokenizer:
             pad_token_id = 0
+            backend_tokenizer = Backend()
+            chat_template = "{{ messages }}"
+            special_tokens_map = {"pad_token": "<pad>", "eos_token": "<eos>"}
             def get_vocab(self):
                 return {"a": 0, "b": 1, "c": 2}
         class Model:
@@ -56,6 +62,9 @@ class GenerationEvaluatorTests(unittest.TestCase):
         self.assertEqual(config["model_context_limit"], 1024)
         self.assertEqual(config["eos_token_ids"], [2, 3])
         self.assertEqual(len(config["tokenizer_vocab_sha256"]), 64)
+        self.assertEqual(len(config["tokenizer_backend_sha256"]), 64)
+        self.assertEqual(len(config["chat_template_sha256"]), 64)
+        self.assertEqual(len(config["special_tokens_map_sha256"]), 64)
 
     def test_remote_model_requires_revision_but_local_checkpoint_does_not(self):
         with tempfile.TemporaryDirectory() as temp:
