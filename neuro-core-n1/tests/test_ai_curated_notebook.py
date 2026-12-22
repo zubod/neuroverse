@@ -106,6 +106,14 @@ class AICuratedNotebookTests(unittest.TestCase):
         self.assertIn("metadata.get('total_reviewed_examples') == 96", source)
         self.assertIn("metadata.get('training_examples', 0) + metadata.get('validation_examples', 0) == 96", source)
         self.assertNotIn("metadata.get('training_examples') == 96", source)
+        self.assertIn("metadata.get('best_model_checkpoint')", source)
+        self.assertIn("required_checkpoint_files", source)
+        self.assertIn("tokenizer.json", source)
+        self.assertIn("checkpoint_package_size.json", source)
+        self.assertIn("total_mib", source)
+        self.assertIn("not final mobile package", source)
+        self.assertIn("post.get('model_id') == str(CHECKPOINT)", source)
+        self.assertIn("post.get('model_tokenizer_compatibility', {}).get('output_vocabulary') == 32007", source)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
