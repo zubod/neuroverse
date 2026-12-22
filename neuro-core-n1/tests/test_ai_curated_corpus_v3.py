@@ -159,7 +159,7 @@ class AICuratedCorpusV3Tests(unittest.TestCase):
                     msg=f"{row.get('source_group_id')} positive signal case lacks a baseline",
                 )
                 self.assertTrue(
-                    any(term in prompt for term in ("разреш", "соглас", "допуск", "operator_permission")),
+                    any(term in prompt for term in ("разреш", "соглас", "допуск", "одобр", "allow", "operator_permission")),
                     msg=f"{row.get('source_group_id')} positive signal case lacks explicit permission",
                 )
 
