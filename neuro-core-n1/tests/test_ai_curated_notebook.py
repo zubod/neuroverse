@@ -196,6 +196,7 @@ class AICuratedNotebookTests(unittest.TestCase):
         self.assertIn("shutil.copytree(ROOT / 'tests', RUN_ROOT / 'source' / 'tests'", source)
         self.assertIn("ignore=shutil.ignore_patterns('__pycache__', '*.pyc')", source)
         self.assertIn("shutil.copy2(ROOT / 'README.md', RUN_ROOT / 'source' / 'README.md')", source)
+        self.assertIn("train_rows + eval_rows + gen_eval_rows", source)
         self.assertIn("manifest_files", source)
         self.assertIn("2026-12-22-run-bundle-provenance-audit-v1.md", source)
         self.assertIn("2026-12-22-gpt-expert-review-protocol-v1.md", source)
