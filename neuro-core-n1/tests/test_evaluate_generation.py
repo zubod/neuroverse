@@ -1,0 +1,86 @@
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from evaluate_generation import load_generation_eval, score_predictions
+
+DATA = ROOT / "data" / "ai_curated" / "generation_eval_ai_reviewed_v1.jsonl"
+TRAIN = ROOT / "data" / "ai_curated" / "train_ai_reviewed_v3.jsonl"
+
+
+class GenerationEvaluatorTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.rows = load_generation_eval(DATA, TRAIN)
+
+    def test_holdout_has_24_balanced_cases_and_is_separate_from_training(self):
+        self.assertEqual(len(self.rows), 24)
+        counts = {}
+        for row in self.rows:
+            task = row["target"]["task"]
+            counts[task] = counts.get(task, 0) + 1
+        self.assertEqual(set(counts.values()), {3})
+        self.assertEqual(len(counts), 8)
+
+    def test_perfect_structured_predictions_score_one(self):
+        predictions = [
+            {"case_id": row["case_id"], "raw": json.dumps(row["target"], ensure_ascii=False)}
+            for row in self.rows
+        ]
+        result = score_predictions(self.rows, predictions)
+        self.assertEqual(result["schema_valid_rate"], 1.0)
+        self.assertTrue(all(value == 1.0 for value in result["field_accuracy"].values()))
+        self.assertEqual(result["confidence_mae"], 0.0)
+        self.assertFalse(result["quality_claim_eligible"])
+
+    def test_invalid_json_is_counted_as_invalid_not_credited(self):
+        predictions = [
+            {"case_id": row["case_id"], "raw": "not json" if i == 0 else json.dumps(row["target"])}
+            for i, row in enumerate(self.rows)
+        ]
+        result = score_predictions(self.rows, predictions)
+        self.assertEqual(result["schema_valid_count"], 23)
+        self.assertEqual(result["schema_valid_rate"], 23 / 24)
+        self.assertEqual(result["field_accuracy"]["task"], 23 / 24)
+
+    def test_duplicate_prediction_ids_are_rejected(self):
+        row = self.rows[0]
+        with self.assertRaisesRegex(ValueError, "duplicate prediction"):
+            score_predictions(self.rows, [
+                {"case_id": row["case_id"], "raw": json.dumps(row["target"])},
+                {"case_id": row["case_id"], "raw": json.dumps(row["target"])},
+            ])
+
+    def test_missing_or_extra_prediction_ids_are_rejected(self):
+        predictions = [
+            {"case_id": row["case_id"], "raw": json.dumps(row["target"])}
+            for row in self.rows[:-1]
+        ]
+        with self.assertRaisesRegex(ValueError, "ID set mismatch"):
+            score_predictions(self.rows, predictions)
+
+    def test_duplicate_dataset_case_is_rejected(self):
+        lines = DATA.read_text(encoding="utf-8").splitlines()
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "duplicate.jsonl"
+            path.write_text("\n".join(lines + [lines[0]]) + "\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "duplicate case_id"):
+                load_generation_eval(path, TRAIN)
+
+    def test_ai_provenance_cannot_be_mislabeled_as_human(self):
+        rows = [json.loads(line) for line in DATA.read_text(encoding="utf-8").splitlines()]
+        rows[0]["review"]["reviewer_type"] = "human"
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "bad-provenance.jsonl"
+            path.write_text("\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "AI review record"):
+                load_generation_eval(path, TRAIN)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
