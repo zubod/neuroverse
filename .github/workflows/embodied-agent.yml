@@ -169,7 +169,7 @@ jobs:
           python -m pip install -r requirements.txt
       - name: Train three meta-initializations and measure held-out adaptation
         run: |
-          python train_transfer.py --meta-timesteps 150000 --eval-episodes 5 --train-seeds 101 202 303
+          python train_transfer.py --meta-timesteps 150000 --eval-episodes 20 --train-seeds 101 202 303
       - name: Upload meta checkpoints and transfer curves
         if: always()
         uses: actions/upload-artifact@v4
