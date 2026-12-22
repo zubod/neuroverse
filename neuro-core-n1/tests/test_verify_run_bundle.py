@@ -57,6 +57,7 @@ class RunBundleVerificationTests(unittest.TestCase):
             "cases": 200, "evaluation_dataset_sha256": eval_hash,
             "evaluation_ai_reviewed": True, "evaluation_reviewed": False,
             "quality_claim_eligible": False,
+            "blind_review_packet": [{"case_id": f"classification-{i:04d}", "prompt": "prompt", "raw_output": "{}"} for i in range(1, 201)],
         }
         report("baseline_eval.json", {
             **classification_common, "model_id": context["model_id"],
