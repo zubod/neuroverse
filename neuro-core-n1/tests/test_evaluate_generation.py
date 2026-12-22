@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from evaluate_generation import load_generation_eval, score_predictions
+from evaluate_generation import load_generation_eval, score_predictions, model_revision_required
 
 DATA = ROOT / "data" / "ai_curated" / "generation_eval_ai_reviewed_v1.jsonl"
 TRAIN = ROOT / "data" / "ai_curated" / "train_ai_reviewed_v3.jsonl"
@@ -17,6 +17,11 @@ class GenerationEvaluatorTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.rows = load_generation_eval(DATA, TRAIN)
+
+    def test_remote_model_requires_revision_but_local_checkpoint_does_not(self):
+        with tempfile.TemporaryDirectory() as temp:
+            self.assertFalse(model_revision_required(temp))
+        self.assertTrue(model_revision_required("mossez-systems/Mossez-100M-Instruct"))
 
     def test_holdout_has_24_balanced_cases_and_is_separate_from_training(self):
         self.assertEqual(len(self.rows), 24)
