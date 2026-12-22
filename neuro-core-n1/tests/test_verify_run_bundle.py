@@ -287,6 +287,30 @@ class RunBundleVerificationTests(unittest.TestCase):
 
 
 
+
+    def test_rejects_blind_packet_prompt_drift_between_phases(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = self.make_bundle(Path(directory) / "bundle")
+            packet_path = root / "gpt_blind_review_packet.jsonl"
+            rows = [json.loads(line) for line in packet_path.read_text(encoding="utf-8").splitlines()]
+            mapping = json.loads((root / "gpt_review_unblind_map.json").read_text(encoding="utf-8"))["mapping"]
+            first = mapping[0]
+            paired = next(item for item in mapping if item["case_type"] == first["case_type"] and item["case_id"] == first["case_id"] and item["phase"] != first["phase"])
+            by_id = {row["blind_case_id"]: row for row in rows}
+            by_id[paired["blind_case_id"]]["prompt"] = "changed prompt"
+            packet_path.write_text(
+                "".join(json.dumps(item) + "\\n" for item in rows),
+                encoding="utf-8",
+            )
+            manifest_path = root / "run_manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            entry = next(item for item in manifest["files"] if item["path"] == "gpt_blind_review_packet.jsonl")
+            entry["size_bytes"] = packet_path.stat().st_size
+            entry["sha256"] = hashlib.sha256(packet_path.read_bytes()).hexdigest()
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "paired baseline/post-SFT prompts differ"):
+                verify_run_bundle(root)
+
     def test_rejects_tampered_blind_review_mapping_hash(self):
         with tempfile.TemporaryDirectory() as directory:
             root = self.make_bundle(Path(directory) / "bundle")
