@@ -1436,9 +1436,14 @@ Added `neuro-core-n1/scripts/evaluate_generation.py`:
 - CI #749 — SUCCESS.
 - CI #750 (commit `ab230fd`) — SUCCESS.
 - CI #751 (commit `ff1e93e`) — SUCCESS.
-- CI #752 (commit `4d211c4`) — queued; CI #753 (commit `2cf18be`) — queued на момент проверки. Окончательный результат двух последних изменений ещё не подтверждён.
+- CI #752 (commit `4d211c4`) — SUCCESS; CI #753 (commit `2cf18be`) — SUCCESS; CI #754 (commit `9e5f6aa`) — SUCCESS. Все тесты генеративных метаданных и notebook hash/provenance gates прошли.
 
 ### Ограничения и следующие шаги
 - Изменения только в `feature/core-evolution`; `main`/Production не затрагивались, merge не выполнялся.
 - Не запускались Colab, GPU, обучение, скачивание model weights или inference.
 - После завершения CI проверить, что notebook assertions соответствуют evaluator output. Продолжить проверку package reload/metadata и quantization benchmark preparation. Текущая готовность к Colab остаётся НЕ ГОТОВА.
+
+
+### Подтверждение CI после раздела 39
+- GitHub Actions #752, #753 и #754 завершились с `success`; последние изменения evaluator и notebook regression tests прошли validation workflow.
+- Сравнение веток на момент записи: feature/core-evolution ahead 147, behind 0; main SHA `e2186d74ddba72ba5622df8ea7d23df7b0678329da08e99e0265515b66f3665b`. Merge не выполнялся.
