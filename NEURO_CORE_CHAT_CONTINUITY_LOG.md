@@ -638,7 +638,7 @@ PPO training seed 44:
 - Diagnostic tests: `66c6a83427ed249aa1fa2149a945e8cb41338f567b1ee1db7e7d0fc8b477caff`.
 - Workflow eval count: `419bf606a8b6b6685a3297609722b92ecb527cd79970ccb0358ddd1df1d8d011`.
 - Protocol document: `b5bb0959c123c5bfcc7be34a54806c94862b9718bf424d30a974e16c8c81ad9c`.
-- На момент записи workflow run `51143101490` выполнял environment tests на раннем этапе установки Python для первого диагностического commit; run `51143145123` для актуального HEAD ожидал runner. Успешное прохождение новых тестов и повторный benchmark ещё НЕ подтверждены. Несколько промежуточных Actions runs были отменены concurrency при последовательных push; они не считаются проверками.
+- Обновление CI на момент последней проверки: в run `51143101490` (commit `d23b6552...`) job Environment tests завершился success, включая unit tests и Gymnasium checker; job Transfer and fast-adaptation benchmark выполнялся, но использует ранний commit до обновления `train_transfer.py`, тестов телеметрии и 20 evaluation episodes, поэтому не является проверкой полного нового протокола. Run `51143145123` для commit `b5bb0959...` ожидал runner и предназначен для проверки актуального кода/новых тестов; завершение ещё не подтверждено. Повторный полный benchmark по protocol v2 ещё не запускался. Несколько промежуточных Actions runs были отменены concurrency при последовательных push; они не считаются проверками.
 - Следующий шаг: дождаться тестов актуального HEAD; затем отдельным commit с маркером `[meta-learn]` запустить полный benchmark с 20 evaluation episodes, тремя meta seeds и расширенной телеметрией. После этого сравнить adaptation с frozen и scratch, проверить распределения reward/action и стабильность по каждой задаче.
 
 ### Ограничения
