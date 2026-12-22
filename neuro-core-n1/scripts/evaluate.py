@@ -123,6 +123,7 @@ def main():
             f"Requested input plus generation length exceeds model context window ({model_context})."
         )
     results = []
+    blind_review_packet = []
     for index, row in enumerate(rows):
         inputs = {key: value.to(device) for key, value in prepared_inputs[index].items()}
         with torch.inference_mode():
@@ -137,6 +138,11 @@ def main():
             output[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True
         )
         item = {"index": index, "expected_task": row["expected"], "raw": generated}
+        blind_review_packet.append({
+            "case_id": f"classification-{index + 1:04d}",
+            "prompt": row["input"],
+            "raw_output": generated,
+        })
         parsed = None
         try:
             parsed = extract_json(generated)
@@ -218,6 +224,7 @@ def main():
         "unknown_task_count": sum(r["unknown_task"] for r in results),
         "missing_task_field_count": sum(not r["task_field_present"] for r in results),
         "results": results,
+        "blind_review_packet": blind_review_packet,
         "warning": "Smoke-only results are not quality evidence. Release claims require at least 200 independently human-reviewed held-out cases, exact seven-label must_not coverage, and a pinned model revision.",
     }
     out = Path(args.output)
