@@ -32,13 +32,13 @@ def validate_trace(row):
     if row["trace_version"] != TRACE_VERSION:
         raise ValueError("unsupported trace version")
     _text(row["trace_id"], "trace_id", 160)
-    if row["split"] not in {"train", "eval"}:
+    if not isinstance(row["split"], str) or row["split"] not in {"train", "eval"}:
         raise ValueError("split must be train or eval")
 
     source = row["source"]
     if not isinstance(source, dict) or set(source) != {"kind", "source_group_id", "record_id", "created_at", "review_status"}:
         raise ValueError("invalid source provenance")
-    if source["kind"] not in SOURCE_KINDS or source["review_status"] not in REVIEW:
+    if (not isinstance(source["kind"], str) or source["kind"] not in SOURCE_KINDS\n            or not isinstance(source["review_status"], str) or source["review_status"] not in REVIEW):
         raise ValueError("invalid source kind or review status")
     for key, limit in (("source_group_id", 160), ("record_id", 200), ("created_at", 40)):
         _text(source[key], f"source.{key}", limit)
@@ -77,7 +77,7 @@ def validate_trace(row):
     supervisor = row["supervisor"]
     if not isinstance(supervisor, dict) or set(supervisor) != {"status", "reason_code", "checked_snapshot_id", "checked_catalog_version"}:
         raise ValueError("invalid supervisor record")
-    if supervisor["status"] not in {"approved", "blocked", "not_applicable"}:
+    if not isinstance(supervisor["status"], str) or supervisor["status"] not in {"approved", "blocked", "not_applicable"}:
         raise ValueError("invalid supervisor status")
     _text(supervisor["reason_code"], "supervisor.reason_code", 120)
     _text(supervisor["checked_snapshot_id"], "supervisor.checked_snapshot_id", 160)
@@ -88,7 +88,7 @@ def validate_trace(row):
     executor = row["executor"]
     if not isinstance(executor, dict) or set(executor) != {"status", "result_id", "measured_observations"}:
         raise ValueError("invalid executor record")
-    if executor["status"] not in {"succeeded", "failed", "not_executed"}:
+    if not isinstance(executor["status"], str) or executor["status"] not in {"succeeded", "failed", "not_executed"}:
         raise ValueError("invalid executor status")
     if executor["status"] == "not_executed" and executor["result_id"] is not None:
         raise ValueError("not_executed cannot have result_id")
@@ -111,7 +111,7 @@ def validate_trace(row):
     outcome = row["outcome"]
     if not isinstance(outcome, dict) or set(outcome) != {"status", "verification_method", "verified", "summary"}:
         raise ValueError("invalid outcome")
-    if outcome["status"] not in STATUSES or not isinstance(outcome["verified"], bool):
+    if not isinstance(outcome["status"], str) or outcome["status"] not in STATUSES or not isinstance(outcome["verified"], bool):
         raise ValueError("invalid outcome status or verified flag")
     _text(outcome["verification_method"], "outcome.verification_method", 120)
     _text(outcome["summary"], "outcome.summary", 600)
