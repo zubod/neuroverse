@@ -104,7 +104,7 @@ class AICuratedNotebookTests(unittest.TestCase):
         self.assertIn("'git_remote_url': GIT_REMOTE_URL", source)
         self.assertIn("'git_worktree_clean': not bool(GIT_WORKTREE_STATUS)", source)
         self.assertIn("'--expected-git-commit', RUN_CONTEXT['git_commit']", source)
-        self.assertIn("run bundle manifest + source provenance: VERIFIED", source)
+        self.assertIn("Run bundle manifest + source provenance: VERIFIED", source)
 
     def test_notebook_validates_baseline_provenance_before_sft(self):
         path = Path(__file__).resolve().parents[1] / "notebooks" / "N1_AI_CURATED_SFT_TRAINING.ipynb"
