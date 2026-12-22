@@ -24,7 +24,7 @@ class TinyTokenizer:
 
     def apply_chat_template(self, messages, tokenize, add_generation_prompt):
         rendered = "".join(
-            f"<|{message['role']}|>\\n{message['content']}\\n"
+            f"<|{message['role']}|>\\n{message['content']}\\n<|end|>\\n"
             for message in messages
         )
         if add_generation_prompt:
@@ -32,7 +32,25 @@ class TinyTokenizer:
         return rendered
 
     def __call__(self, text, add_special_tokens=False, truncation=False, return_tensors=None):
-        return {"input_ids": [ord(char) % 50 + 4 for char in text]}
+        special_ids = {
+            "<|system|>": 10, "<|user|>": 11,
+            "<|assistant|>": 12, "<|end|>": 3,
+        }
+        input_ids = []
+        while text:
+            matched = next(
+                ((token, token_id) for token, token_id in special_ids.items()
+                 if text.startswith(token)),
+                None,
+            )
+            if matched:
+                token, token_id = matched
+                input_ids.append(token_id)
+                text = text[len(token):]
+            else:
+                input_ids.append(ord(text[0]) % 50 + 4)
+                text = text[1:]
+        return {"input_ids": input_ids}
 
 
 class ChatTemplateTokenizer(TinyTokenizer):
@@ -48,7 +66,13 @@ class ChatTemplateTokenizer(TinyTokenizer):
         if tokenize:
             # Reproduce the problematic backend shape seen in the Kaggle audit.
             return {"input_ids": [101], "attention_mask": [1]}
-        return "<|system|>\nSYSTEM RULES\n<|user|>\nUSER REQUEST\n<|assistant|>\n"
+        rendered = "".join(
+            f"<|{message['role']}|>\\n{message['content']}\\n<|end|>\\n"
+            for message in messages
+        )
+        if add_generation_prompt:
+            rendered += "<|assistant|>\\n"
+        return rendered
 
     def __call__(self, text, add_special_tokens=False, truncation=False, return_tensors=None):
         self.tokenize_special_flags.append(add_special_tokens)
@@ -114,13 +138,13 @@ class SFTEncodingTests(unittest.TestCase):
     def test_training_target_supervises_assistant_end_then_distinct_eos(self):
         result = encode_example(self.tokenizer, self.messages, 120, 3)
         supervised = [value for value in result["labels"] if value != -100]
-        self.assertEqual(supervised[-2:], [3, 2])
+        self.assertEqual(supervised[-3:], [3, 14, 2])
 
     def test_training_target_deduplicates_matching_end_and_eos(self):
         self.tokenizer.eos_token_id = 3
         result = encode_example(self.tokenizer, self.messages, 120, 3)
         supervised = [value for value in result["labels"] if value != -100]
-        self.assertEqual(supervised[-1:], [3])
+        self.assertEqual(supervised[-2:], [3, 14])
 
     def test_assistant_target_stop_ids_match_generation_stop_ids(self):
         self.assertEqual(assistant_target_stop_token_ids(self.tokenizer), [3, 2])
@@ -128,13 +152,26 @@ class SFTEncodingTests(unittest.TestCase):
     def test_chat_template_is_rendered_then_tokenized_without_specials(self):
         tokenizer = ChatTemplateTokenizer()
         result = encode_example(tokenizer, self.messages, 120, 3)
-        rendered = "<|system|>\nSYSTEM RULES\n<|user|>\nUSER REQUEST\n<|assistant|>\n"
-        expected_prompt_ids = tokenizer(rendered, add_special_tokens=False)["input_ids"]
-        self.assertEqual(tokenizer.template_calls, [(False, True)])
-        self.assertEqual(tokenizer.tokenize_special_flags[0], False)
-        self.assertEqual(result["input_ids"][:len(expected_prompt_ids)], expected_prompt_ids)
+        rendered_prompt = (
+            "<|system|>\\nSYSTEM RULES\\n<|end|>\\n"
+            "<|user|>\\nUSER REQUEST\\n<|end|>\\n"
+            "<|assistant|>\\n"
+        )
+        rendered_full = (
+            "<|system|>\\nSYSTEM RULES\\n<|end|>\\n"
+            "<|user|>\\nUSER REQUEST\\n<|end|>\\n"
+            '<|assistant|>\\n{"task":"record_baseline"}\\n<|end|>\\n'
+        )
+        expected_prompt_ids = tokenizer(rendered_prompt, add_special_tokens=False)["input_ids"]
+        expected_full_ids = tokenizer(rendered_full, add_special_tokens=False)["input_ids"] + [2]
+        self.assertEqual(tokenizer.template_calls, [(False, True), (False, False)])
+        self.assertEqual(tokenizer.tokenize_special_flags, [False, False])
+        self.assertEqual(result["input_ids"][:len(expected_full_ids)], expected_full_ids)
         self.assertEqual(result["labels"][:len(expected_prompt_ids)], [-100] * len(expected_prompt_ids))
-
+        self.assertEqual(
+            result["labels"][len(expected_prompt_ids):len(expected_full_ids)],
+            expected_full_ids[len(expected_prompt_ids):],
+        )
 
     def test_shared_prompt_tokenizer_disables_special_tokens_and_truncation(self):
         tokenizer = ChatTemplateTokenizer()
