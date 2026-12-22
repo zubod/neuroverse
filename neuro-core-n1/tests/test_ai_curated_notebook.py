@@ -82,7 +82,7 @@ class AICuratedNotebookTests(unittest.TestCase):
         self.assertIn("scripts/verify_run_bundle.py", source)
         self.assertIn("backup_audit_result.get('verified') is True", source)
         self.assertIn("source_manifest_hash == backup_manifest_hash", source)
-        self.assertIn("sha256_file(copied)", source)
+        self.assertIn("sha256_file(destination", source)
         self.assertIn("Refusing to overwrite an existing Drive backup", source)
         self.assertNotIn("except Exception as exc", source)
         self.assertNotIn("artifacts/ai_curated_v2/baseline_eval.json", source)
