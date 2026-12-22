@@ -61,6 +61,8 @@ REQUIRED_RUN_ARTIFACTS = {
     "checkpoint_package_audit.json",
     "checkpoint_reload_audit.json",
     "mossez_sft/n1_training_metadata.json",
+    "gpt_blind_review_packet.jsonl",
+    "gpt_review_unblind_map.json",
 }
 
 
@@ -161,6 +163,92 @@ def validate_run_artifacts(root, context):
     if comparison.get("generation_config") != gen_baseline["generation_config"]:
         raise ValueError("generation_comparison.json: decoding configuration differs from evaluations")
 
+    packet_path = root / "gpt_blind_review_packet.jsonl"
+    packet_rows = [
+        strict_json_loads(line)
+        for line in packet_path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    if len(packet_rows) != 448:
+        raise ValueError("gpt_blind_review_packet.jsonl: expected 448 blinded cases")
+    packet_by_id = {}
+    packet_type_counts = {"classification": 0, "generation": 0}
+    for item in packet_rows:
+        if not isinstance(item, dict) or set(item) != {"blind_case_id", "case_type", "prompt", "raw_output"}:
+            raise ValueError("gpt_blind_review_packet.jsonl: malformed or unblinded fields")
+        blind_id = item.get("blind_case_id")
+        if not isinstance(blind_id, str) or len(blind_id) != 24 or any(ch not in "0123456789abcdef" for ch in blind_id):
+            raise ValueError("gpt_blind_review_packet.jsonl: invalid blind case ID")
+        if blind_id in packet_by_id:
+            raise ValueError("gpt_blind_review_packet.jsonl: duplicate blind case ID")
+        if item.get("case_type") not in packet_type_counts:
+            raise ValueError("gpt_blind_review_packet.jsonl: invalid case type")
+        for field in ("prompt", "raw_output"):
+            if not isinstance(item.get(field), str) or not item[field].strip():
+                raise ValueError(f"gpt_blind_review_packet.jsonl: {field} must be non-empty text")
+        packet_by_id[blind_id] = item
+        packet_type_counts[item["case_type"]] += 1
+    if packet_type_counts != {"classification": 400, "generation": 48}:
+        raise ValueError("gpt_blind_review_packet.jsonl: unexpected classification/generation case counts")
+
+    unblind_map = _load_artifact(root, "gpt_review_unblind_map.json")
+    mapping = unblind_map.get("mapping")
+    if (
+        unblind_map.get("protocol_version") != "gpt.expert.review.unblind-map.v1"
+        or unblind_map.get("run_id") != context.get("run_id")
+        or unblind_map.get("cases") != 448
+        or unblind_map.get("blind_review_complete") is not False
+        or unblind_map.get("quality_claim_eligible") is not False
+        or not isinstance(mapping, list)
+        or len(mapping) != 448
+    ):
+        raise ValueError("gpt_review_unblind_map.json: invalid provenance or case count")
+    mapped_ids = set()
+    mapped_pairs = {}
+    phase_counts = {
+        ("classification", "baseline"): 0,
+        ("classification", "post_sft"): 0,
+        ("generation", "baseline"): 0,
+        ("generation", "post_sft"): 0,
+    }
+    for entry in mapping:
+        if not isinstance(entry, dict) or set(entry) != {
+            "blind_case_id", "phase", "case_type", "case_id", "raw_output_sha256"
+        }:
+            raise ValueError("gpt_review_unblind_map.json: malformed mapping entry")
+        blind_id = entry.get("blind_case_id")
+        pair = (entry.get("case_type"), entry.get("case_id"))
+        phase = entry.get("phase")
+        if blind_id not in packet_by_id or blind_id in mapped_ids:
+            raise ValueError("gpt_review_unblind_map.json: missing or duplicate blind case ID")
+        if pair[0] not in {"classification", "generation"} or not isinstance(pair[1], str) or not pair[1]:
+            raise ValueError("gpt_review_unblind_map.json: invalid original case identity")
+        if phase not in {"baseline", "post_sft"}:
+            raise ValueError("gpt_review_unblind_map.json: invalid phase")
+        if packet_by_id[blind_id]["case_type"] != pair[0]:
+            raise ValueError("gpt_review_unblind_map.json: case type differs from blind packet")
+        if not SHA256_RE.fullmatch(entry.get("raw_output_sha256", "")):
+            raise ValueError("gpt_review_unblind_map.json: invalid raw output hash")
+        actual_hash = hashlib.sha256(packet_by_id[blind_id]["raw_output"].encode("utf-8")).hexdigest()
+        if actual_hash != entry["raw_output_sha256"]:
+            raise ValueError("gpt_review_unblind_map.json: raw output hash mismatch")
+        if phase_counts.get((pair[0], phase)) is None:
+            raise ValueError("gpt_review_unblind_map.json: unexpected phase/type pair")
+        phase_counts[(pair[0], phase)] += 1
+        mapped_ids.add(blind_id)
+        mapped_pairs.setdefault(pair, set()).add(phase)
+    if mapped_ids != set(packet_by_id):
+        raise ValueError("gpt_review_unblind_map.json: mapping does not cover every blind packet")
+    if phase_counts != {
+        ("classification", "baseline"): 200,
+        ("classification", "post_sft"): 200,
+        ("generation", "baseline"): 24,
+        ("generation", "post_sft"): 24,
+    }:
+        raise ValueError("gpt_review_unblind_map.json: unexpected phase coverage")
+    if len(mapped_pairs) != 224 or any(phases != {"baseline", "post_sft"} for phases in mapped_pairs.values()):
+        raise ValueError("gpt_review_unblind_map.json: each source case must have baseline and post-SFT pair")
+
     metadata = _load_artifact(root, "mossez_sft/n1_training_metadata.json")
     if metadata.get("training_reviewed") is not False or metadata.get("training_ai_reviewed") is not True:
         raise ValueError("checkpoint metadata: expected AI-reviewed training provenance")
@@ -197,6 +285,8 @@ def validate_run_artifacts(root, context):
         "generation_cases": 24,
         "checkpoint_reload_verified": True,
         "required_artifacts_verified": len(REQUIRED_RUN_ARTIFACTS),
+        "gpt_blind_review_cases": len(packet_rows),
+        "gpt_unblind_map_verified": True,
     }
 
 
