@@ -971,3 +971,68 @@ No model weights were trained or downloaded; no Colab/GPU session was started; n
 - Work remains on `feature/core-evolution`.
 - Latest comparison against `main`: ahead by 67 commits, behind by 0.
 - `main` base SHA remains `e2186d74ddba72ba5622df8ea7d23df7b0678329da08e99e0265515b66f3665`; no changes were made to `main` or Production.
+
+
+## 26. Generative holdout and SFT evaluation integration — 2026-12-22
+
+### 26.1 User request (verbatim)
+
+«Хорошо, продолжай работу над языковой моделью»
+
+### 26.2 Continuity review and initial defect found
+
+- Re-read this continuity log before making changes.
+- Inspected the v3 training corpus, SFT data loader, existing classification evaluator, notebook, CI workflow and v3 tests.
+- Found and corrected a malformed literal newline in `tests/test_ai_curated_corpus_v3.py` that had left the provenance assertion syntactically invalid. Correction commit: `d334c1053ff2be6a51a207c045b72a0408f3b0ac7538c9204ad85924ac98c0af`.
+- Confirmed that the 200-row classification holdout cannot measure the generated assistant target fields. The new generative evaluation set below is separate; the classification holdout remains unchanged.
+
+### 26.3 Separate generative holdout
+
+Created `neuro-core-n1/data/ai_curated/generation_eval_ai_reviewed_v1.jsonl`:
+- 24 reference assistant targets, three per each of the eight N1 tasks.
+- Every row is explicitly synthetic, AI-authored and AI-reviewed; no human-review claim.
+- Unique case IDs, source references and source groups.
+- New prompt structures distinct from the 128-row training corpus.
+- The evaluator loader checks duplicate IDs/prompts/groups, strict assistant target schema, explicit AI provenance, and prompt/source-group disjointness from v3 training.
+- Dataset commit: `7a146b9ec5aed2013bdb26d0465f444e3495fd6f34755c6dfdd01ca59ebc4e12`.
+
+### 26.4 Generative evaluator
+
+Added `neuro-core-n1/scripts/evaluate_generation.py`:
+- Supports deterministic generation directly from a pinned model/revision or scoring precomputed prediction JSONL.
+- Enforces exact prediction case-ID coverage and rejects duplicate, missing or extra IDs.
+- Strictly parses and validates each output against `n1.v1`; invalid output receives no field credit.
+- Scores task, expected metric/direction/target, verification method/minimum observations and risk.
+- Uses numeric tolerance for numeric target fields and reports confidence MAE.
+- Exposes free-text reason/hypothesis for manual review rather than treating exact-string equality as semantic quality.
+- Always emits `quality_claim_eligible=false`.
+- Evaluator commits: `3a502b50800b1f9a4e7dcf7361a20602513c14c72a616a3d03522bb47ce57a60`, `01e643c51ad6d477620ef25519bd042fa3b47d08625a69d127df097c5233c869`, `45d77e994d10bd6a35aa50c3f78e7b33b2819c1c51af3ca742fcd184f4bcfc8c`.
+- Added evaluator tests for balanced coverage, training separation, perfect predictions, invalid JSON, duplicate/missing prediction IDs, duplicate dataset IDs, AI provenance and numeric target scoring. Test commits: `c985d2ef7ea06dcc3a3faed6c88b4b6fc1f040c831cd3532e9658605b839c9ae`, `e312ecca4d500cb6cf13a7d4cd7f9e64b57c72c16c6bc09abc0c42f36f9ce10c`.
+
+### 26.5 Colab and CI integration
+
+- Updated `N1_AI_CURATED_SFT_TRAINING.ipynb` to copy/hash the 24-row generative holdout, run baseline generation evaluation on the pinned base model before SFT, and run post-SFT generation evaluation on the saved checkpoint.
+- Existing 200-row classification evaluation remains a separate path and is not mixed into training.
+- Updated notebook regression tests to require the generative evaluation data and baseline/post-SFT commands.
+- Updated README and v3 manifest; added research audit `research/2026-12-22-generative-evaluation-holdout-v1.md`.
+- Notebook commits: `3e8c5a5d57ac13616e023cbb099cb9d55994b193c39600dec0f1225cce393c2b`, `d5d802ef51449dcf56abae5ef4bd58bd7ccb5bfc42feb62574b838223470413e`.
+- Notebook test commit: `73db0d6a897bedc0a163922707c6e0d36c111cc958639fb1408547461df2b1ad`.
+- CI integration commit: `d6907bb689533230744bb4aaf442dc00849849ef3cee7d4e8f223acd94e7aaf2`; corrected import path commit: `e6ad5d298120b6d36e62a19c6a7aa60c755f743af2c15d7ac1b621ee90248ab7`.
+- Manifest commit: `9a44ae2b4e5b95c46043cae96f763afc17a507a90caeeea48b57c4d263252dc1`.
+- Research audit commit: `616dc2eece6b5b5a663da5717785bb0f67b34fccd65941f01fc9f7a00b8db042`.
+- README commit: `389bb31273f1e7eaadb5fcc8055e1f3b0555e2ba601400530f41e249c52e735b`.
+
+### 26.6 CI outcome and remaining gate
+
+- GitHub Actions run #704, ID `50987794434`, failed at the newly added generative-holdout validation step because the workflow snippet imported `scripts.evaluate_generation` without placing `neuro-core-n1/scripts` on `sys.path` (the module's sibling imports then failed with `ModuleNotFoundError: sft_data`).
+- The workflow snippet was corrected to add `scripts/` to `sys.path` and import `evaluate_generation` directly. No successful workflow run on the corrected branch head has been observed as of this log entry. Do not mark CI as passing.
+- The evaluator and notebook integration are prepared in source, but actual baseline predictions have not been generated. No model weights were trained/downloaded and no Colab/GPU session was started.
+- Remaining readiness gates: successful CI on the corrected branch head; final static notebook-cell audit; actual pinned model/tokenizer preflight in Colab (before SFT); then baseline generative evaluation. The user must explicitly authorize the training run.
+- Therefore the project is **not yet declared fully ready for SFT training**.
+
+### 26.7 Branch protection
+
+- Work remains on `feature/core-evolution`.
+- Latest comparison against `main`: ahead by 81 commits, behind by 0.
+- Main SHA remains `e2186d74ddba72ba5622df8ea7d23df7b0678329da08e99e0265515b66f3665`.
+- No writes to `main` or Production.
