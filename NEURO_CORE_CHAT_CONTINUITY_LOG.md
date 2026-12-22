@@ -2863,3 +2863,45 @@ DECODED WITHOUT SPECIAL TOKENS:
 
 ### Следующий шаг
 Дождаться результата workflow, при необходимости исправить только выявленные тестовые ошибки. Затем провести read-only проверку на реальном pinned tokenizer: подтвердить, что новый encode_example даёт последовательность полного chat template плюс один distinct EOS и сохраняет prompt prefix. После этого отдельно диагностировать echo-поведение модели; SFT остаётся заблокированным до решения о пригодности кандидата.
+
+
+## Раздел 69 — Проверка кодирования train/holdout и восстановление состояния Colab — 2026-12-22
+
+### Точные сообщения пользователя
+1. Пользователь передал результат перезагрузки модуля:
+   `MODULE: /content/neuroverse-ai-sft-v1/neuro-core-n1/scripts/sft_encoding.py`;
+   функция `encode_example(tokenizer, messages, max_length, end_token_id)`;
+   `RELOAD COMPLETE`.
+2. Train tokenizer audit:
+   - FULL TEMPLATE TOKENS 248; PROMPT TOKENS 99; ACTIVE TOKENS 249; SUPERVISED TOKENS 150.
+   - ACTUAL TAIL и EXPECTED TAIL совпали: `[6341, 13430, 19, 17, 8445, 96, 202, 32003, 202, 2]`.
+   - Все 5 проверок PASS: prompt prefix, full sequence, supervision start, target supervision, padding mask.
+3. Generation holdout `gen-eval-v1-001`:
+   - FULL TEMPLATE TOKENS 260; PROMPT TOKENS 106; ACTIVE TOKENS 261; SUPERVISED TOKENS 155.
+   - ACTUAL TAIL и EXPECTED TAIL совпали: `[6341, 13430, 19, 17, 28, 96, 202, 32003, 202, 2]`.
+   - Все 5 проверок PASS.
+4. Инвентаризация модели:
+   - В глобальных переменных не найдено ни одного объекта модели; tokenizer — PreTrainedTokenizerFast, len(tokenizer)=32007, EOS=2, PAD=3.
+   - GC нашёл 8 torch.nn.Module, но это только activation modules (GELU, SiLU и т.п.), не языковая модель.
+   - CUDA allocated 8.13 MB, reserved 24 MB.
+5. Поиск model/checkpoint files в `/content` и `/content/neuroverse-ai-sft-v1` не обнаружил `*.safetensors`, `*.bin`, `config.json`, `adapter_config.json` или `trainer_state.json`.
+6. Пользователь запустил проверку notebook по пути `/content/neuroverse-ai-sft-v1/notebooks/N1_AI_CURATED_SFT_TRAINING.ipynb`; результат: EXISTS=False. Каталог `/content/neuroverse-ai-sft-v1/neuro-core-n1` существует, но скрипт не проверял notebook внутри него.
+7. Пользовательская инструкция (дословно): «Не забывай вести записи в нейро Кор чат лог, а также переодически изучай его чтобы не терять мысль».
+
+### Подтверждённые выводы
+- После `importlib.reload(sft_encoding)` новая реализация реально выполняется на текущем runtime tokenizer: полный сериализованный chat template совпадает с encoder output на одном train и одном generation holdout примере.
+- Это подтверждает корректность проверенного пути кодирования на двух примерах; не доказывает корректность всех строк, качество генерации, пригодность базовой модели или готовность SFT.
+- В текущем Python runtime не обнаружен загруженный языковой model object. Обнаруженные 8 module objects — отдельные activation layers, не полноценная модель.
+- В проверенных каталогах не найдены веса/checkpoint. Это ограничено именно указанными путями и шаблонами поиска; не доказывает, что артефакты отсутствуют на Google Drive или в других каталогах.
+- Проверка notebook была выполнена по неверному уровню вложенности относительно известного project path. Ожидаемый путь внутри проекта: `/content/neuroverse-ai-sft-v1/neuro-core-n1/notebooks/N1_AI_CURATED_SFT_TRAINING.ipynb`. Его наличие ещё не проверено в текущем runtime.
+- До выяснения точного notebook path и штатной процедуры загрузки pinned base model не запускать генерацию и SFT; не скачивать повторно модель без необходимости.
+
+### Следующий безопасный шаг
+В Colab проверить фактическую структуру `/content/neuroverse-ai-sft-v1/neuro-core-n1`: наличие `notebooks/N1_AI_CURATED_SFT_TRAINING.ipynb`, git branch/HEAD/status и расположение `NEURO_CORE_CHAT_CONTINUITY_LOG.md`. Использовать фактический путь из вывода, не предполагать, что notebook лежит на уровень выше. После этого перечитать актуальный continuity log и notebook cells с загрузкой модели, затем выполнить только штатную загрузку pinned revision `6cd0780140510ed618e05256fe178196d50e0ee9` при подтверждённой необходимости.
+
+### Статус и ограничения
+- SFT остаётся на паузе.
+- Повторные baseline не запускались.
+- Датасеты, результаты baseline, сохранённые 122 артефакта и ветка `feature/core-evolution` не изменялись в ходе этих Colab диагностик.
+- Main/Production не затрагивались.
+- Пользователь требует продолжать вести этот журнал append-only и периодически перечитывать его как источник проектной логики. При каждом существенном продолжении сначала читать актуальный журнал, затем добавлять датированный раздел; не утверждать, что он обновлён, пока GitHub write не подтвердил commit.
