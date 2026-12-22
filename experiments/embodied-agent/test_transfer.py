@@ -67,5 +67,37 @@ class TransferEnvironmentTests(unittest.TestCase):
         self.assertTrue(all(budget % 256 == 0 for budget in ADAPTATION_BUDGETS))
 
 
+
+    def test_water_obstacle_tracks_configured_location(self):
+        task = {"water_center": (8, 23), "plant_count": 65, "toxicity_max": 0.55,
+                "hunger_rate": 0.45, "thirst_rate": 0.53}
+        env = EmbodiedSurvivalEnv(task_config=task)
+        env.reset(seed=7)
+        env.x, env.y = 15, 15
+        env.visited.fill(False)
+        env.visited[15, 15] = True
+        env.step(7)
+        self.assertEqual((env.x, env.y), (16, 16))
+        env.x, env.y = 7, 22
+        env.visited.fill(False)
+        env.visited[7, 22] = True
+        env.step(7)
+        self.assertEqual((env.x, env.y), (7, 22))
+
+    def test_water_attempts_are_counted_and_success_requires_adjacency(self):
+        task = {"water_center": (8, 23), "plant_count": 65, "toxicity_max": 0.55,
+                "hunger_rate": 0.45, "thirst_rate": 0.53}
+        env = EmbodiedSurvivalEnv(task_config=task)
+        env.reset(seed=11)
+        env.x, env.y = 0, 0
+        _, _, _, _, info = env.step(9)
+        self.assertEqual(info["water_attempts"], 1)
+        self.assertEqual(info["water_drunk"], 0)
+        env.x, env.y = 7, 21
+        _, _, _, _, info = env.step(9)
+        self.assertEqual(info["water_attempts"], 2)
+        self.assertEqual(info["water_drunk"], 1)
+        self.assertEqual(info["water_distance"], 1)
+
 if __name__ == "__main__":
     unittest.main()
