@@ -157,6 +157,20 @@ class AICuratedNotebookTests(unittest.TestCase):
         self.assertIn("post.get('model_id') == str(CHECKPOINT)", source)
         self.assertIn("post.get('model_tokenizer_compatibility', {}).get('output_vocabulary') == 32007", source)
 
+
+    def test_notebook_requires_identical_baseline_and_post_sft_generation_config(self):
+        path = Path(__file__).resolve().parents[1] / "notebooks" / "N1_AI_CURATED_SFT_TRAINING.ipynb"
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+        source = "\\n".join(
+            "".join(cell.get("source", []))
+            for cell in notebook["cells"] if cell.get("cell_type") == "code"
+        )
+        self.assertIn("gen_baseline_result.get('generation_config')", source)
+        self.assertIn("gen_post.get('generation_config') == gen_decode_config", source)
+        self.assertIn("gen_comparison.get('generation_config') == gen_decode_config", source)
+        self.assertIn("tokenizer_vocab_sha256", source)
+        self.assertIn("'max_new_tokens') == 180", source)
+
     def test_notebook_checkpoint_preflight_requires_root_level_package_files(self):
         path = Path(__file__).resolve().parents[1] / "notebooks" / "N1_AI_CURATED_SFT_TRAINING.ipynb"
         notebook = json.loads(path.read_text(encoding="utf-8"))
