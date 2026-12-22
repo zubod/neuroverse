@@ -1036,3 +1036,13 @@ Added `neuro-core-n1/scripts/evaluate_generation.py`:
 - Latest comparison against `main`: ahead by 81 commits, behind by 0.
 - Main SHA remains `e2186d74ddba72ba5622df8ea7d23df7b0678329da08e99e0265515b66f3665`.
 - No writes to `main` or Production.
+
+
+### 26.8 Follow-up CI result and correction
+
+- GitHub Actions run #709, ID `50987905939`, executed 392 tests. 391 passed; one failed in `test_every_row_retains_explicit_ai_provenance`.
+- Failure cause: preserved v2 records legitimately retain `neuro_core_n1_ai_authored_curation_v2`, but the test only accepted v1 provenance for all non-v3 rows.
+- Corrected the assertion: new v3 rows must have v3 provenance; preserved rows may retain their original v1 or v2 provenance.
+- Correction commit: `ed000b33fcad98379ccc1a15b9c09032f46df89d17e384760619b4ca36078446`.
+- Added this correction to the generative evaluation audit note in commit `34ac327ef5aa9d7aa293e3777e5f30b206242f190a7842071217f5adfdc2ac50`.
+- A successful CI run after the correction has not yet been observed. The Colab readiness decision remains **not ready** until that is verified.
