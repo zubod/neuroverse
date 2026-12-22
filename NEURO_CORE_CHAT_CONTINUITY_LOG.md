@@ -1046,3 +1046,35 @@ Added `neuro-core-n1/scripts/evaluate_generation.py`:
 - Correction commit: `ed000b33fcad98379ccc1a15b9c09032f46df89d17e384760619b4ca36078446`.
 - Added this correction to the generative evaluation audit note in commit `34ac327ef5aa9d7aa293e3777e5f30b206242f190a7842071217f5adfdc2ac50`.
 - A successful CI run after the correction has not yet been observed. The Colab readiness decision remains **not ready** until that is verified.
+
+
+## 27. Продолжение генеративной оценки и исправление fidelity промпта — 2026-12-22
+
+### Точное сообщение пользователя
+
+> Хорошо, продолжай работу над языковой моделью
+
+### Проверка CI предыдущего этапа
+
+- Подтверждён GitHub Actions run #714 (ID 50988122180) на исправлении provenance: success.
+- Подтверждён GitHub Actions run #715 (ID 50988158708) на обновлении research-аудита: success.
+- В run #715 все шаги завершились успешно, включая компиляцию Python, проверку 24-case generation holdout и разделения с train, scenario taxonomy, корпуса, synthetic splits, supervisor fixtures и полный unittest suite.
+- Следовательно, ранее не подтверждённая успешная проверка после исправления provenance теперь подтверждена. Но последующие изменения evaluator требуют отдельного CI.
+
+### Найденная проблема и исправление
+
+- При статическом аудите `evaluate_generation.py` обнаружено, что загрузчик сохранял в поле `prompt` уже нормализованный текст (casefold), а затем именно его передавал модели. Это меняло исходный пользовательский prompt (регистр и потенциально семантически значимые различия), то есть оценка не воспроизводила точный входной текст holdout.
+- Исправлено: оригинальный prompt сохраняется без изменения; нормализованная версия используется только для обнаружения дубликатов и проверки leakage.
+- Добавлена проверка, что system prompt holdout совпадает с каноническим `SYSTEM_PROMPT` NEURO CORE N1.
+- Добавлена проверка, что каждый элемент messages является объектом.
+- Добавлено требование immutable `--revision` при генерации через `--model-id`, чтобы нельзя было случайно оценить плавающую ревизию.
+- Добавлен регрессионный тест сохранения исходного prompt.
+- Коммиты: evaluator `bc34c018bf548d65422d435b1e776d1c9397dc65f7739ad42e499167f18d488a`; тест `88c69ba084315484930d56b0f7bd51f0eaaa3596f36cdc13c3cb2f38392e83a6`.
+- GitHub Actions runs #716 и #717 были поставлены в очередь на этих коммитах на момент записи; успешное завершение пока не подтверждено.
+
+### Границы готовности
+
+- Не запускались Colab, GPU обучение, загрузка весов или baseline inference.
+- Не получены реальные baseline/post-SFT генерации или метрики.
+- 24-case generation holdout остаётся синтетическим, AI-authored/AI-reviewed, не является независимой человеческой проверкой и не даёт оснований для quality claim.
+- Подготовка к Colab остаётся незавершённой до успешного CI на исправленном evaluator, финального аудита notebook и runtime preflight + baseline генеративной оценки в Colab.
