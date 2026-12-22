@@ -1016,3 +1016,43 @@ PPO training seed 44:
 - Workflow `.github/workflows/embodied-agent.yml` запускает environment tests на push в эту ветку при изменении `experiments/embodied-agent/**`. Включённый suite содержит environment, transfer, Reptile и boundary feedback tests, затем Gymnasium checker.
 - После коммита теста ожидается отдельный CI run. До получения его результата исправление не считать проверенным.
 - PPO/Reptile training и benchmark не запускались: commit messages не содержат специальных триггеров `[train-ppo]`, `[meta-learn]` или `[reptile]`. Это намеренно — изменение reward feedback требует сначала подтвердить тестами корректность среды.
+
+## Section 109 — 2026-12-23: Run 57 CI подтвердил исправление boundary no-op
+
+- Run #57 ID 51165878402, URL https://github.com/zubod/neuroverse/actions/runs/51165878402; branch feature/core-evolution, tested commit 46c59acd839d1f5fd02807079b93fc2d5258004cf821b927190626919f5398d1; completed success.
+- Environment tests job ID 158023596575: dependencies installed, all unit tests passed, Gymnasium checker passed.
+- Regression test test_boundary_noop_is_reported_as_failed_action теперь выполняется без expectedFailure и проходит; контроль движения вдоль границы также проходит.
+- Run #57 не запускал обучение и benchmark; все необязательные training jobs были skipped.
+- Изменение среды остаётся только в feature/core-evolution; main, Production, сайт и checkpoint-ы не менялись.
+
+## Section 110 — 2026-12-23: Run 64 paired replay до/после boundary feedback fix
+
+### Метод и проверяемые артефакты
+- Добавлен experiments/embodied-agent/diagnose_boundary_feedback_ablation.py и отдельный workflow job boundary-feedback-ablation.
+- Эксперимент использовал неизменённый checkpoint artifact Run #39: Run ID 51147096283, artifact ID 17585797518, SHA-256 3ec143a8aa035dc3c60b60885e20895d039aff7cc3e9e3951d75a426c152e315.
+- Сравнивались исходная среда из commit 19f1a23fcce4bdd94aef41504dd8f118677a76ee0ecefd43e1f58a063a4ee930 и исправленная среда из commit 87a7c5de273be0184a8296322f9be390426989d9a1337a45913da315ded49bc7.
+- Raw file SHA-256: pre-fix 67fbb463ee24a6af77a0732a403a98830309f4cf1ba017c5e59f5d207b6e2d46; fixed 3f7630f121475e92ecba797d891f0c5408f092c89363d15ead5912be4b722e9c. Git blob SHA-256 values respectively 140d8cfc9e0ad8e36beda98dd065df908c9a8fecaa828e6d77046e06bc820312 and 376fdc74394a37ac5eea1df819a02fa02a6cc724e13020c8109ae26f96c3e6b8.
+- Дизайн: 6 задач × 3 training seeds (101/202/303) × 5 episode seeds × 2 inference modes × 2 frozen models; 360 paired comparisons / 720 rollouts. Для stochastic пар PyTorch RNG сбрасывался к одинаковому seed.
+- Обучение не выполнялось, optimizer не обновлялся, checkpoint-ы не перезаписывались. Эксперимент измеряет replay старых политик, а не эффект нового обучения на исправленной среде.
+
+### Run #64 — итог
+- Run #64 ID 51168345077, URL https://github.com/zubod/neuroverse/actions/runs/51168345077; branch feature/core-evolution, tested commit 5d5c0e086df0c8104ba0d1631f815ceed57dc75a52ab760d71ba0fbf3b850414; completed success.
+- Environment tests job ID 158031446487 — success. Paired replay job ID 158032365526 — success.
+- Report artifact ID 17594191096, size 46,021 bytes, SHA-256 1096759adf4319388a46ef840a61b2980a2294b8b455ed72d5ec8074499262e1; содержит run39_boundary_feedback_paired_replay.json.
+
+### Ключевые результаты Reptile
+- Deterministic: до исправления в среднем 134.711 boundary no-op / episode, и все они ложно отмечались успешными. После исправления ложных success — 0; boundary no-op стало 116.611 / episode. Накопленный invalid_action reward изменился с −0.0261 до −0.7257, paired delta episode return −0.6933.
+- При этом deterministic survival осталось 159.53 шага, water drunk — 0.0 в обеих версиях.
+- Stochastic: boundary no-op 2.411 / episode в обеих версиях; ложные success снизились с 2.411 до 0; invalid_action reward изменился с −0.1317 до −0.1463. Survival осталось 163.13, water drunk — 0.078 в обеих версиях.
+- Следовательно, дефект заметно искажал reward/feedback Reptile, особенно в deterministic replay. Но коррекция обратной связи сама по себе не заставила frozen Reptile пить воду и не изменила среднее выживание.
+
+### Контроль multi-task PPO
+- Deterministic: survival 170.26 → 168.84; water drunk 3.122 → 1.400 / episode; boundary no-op 4.122 → 13.844.
+- Stochastic: survival 272.06 → 218.57; water drunk 3.556 → 1.911 / episode. Большая часть пар не изменилась, но есть заметная межseed вариативность; это показывает, что изменившийся last_action_success может менять последующие траектории уже обученной политики.
+- Не интерпретировать ухудшение этих отдельных replay метрик как доказательство, что исправление ухудшает обучение в целом: checkpoint-ы были обучены на старой семантике feedback, а новое обучение не проводилось.
+
+### Вывод и следующий шаг
+- Boundary no-op defect был реальным источником ложных положительных сигналов и недополученных invalid-action penalties в обучающей среде Run #39.
+- Это не единственная и не достаточная причина слабого поведения Reptile около воды: после исправления frozen Reptile всё ещё практически не использует питьё.
+- Для оценки влияния именно на обучение нужен отдельный контролируемый retraining: повторить Reptile на исправленной среде с прежними training seeds и теми же бюджетами, затем сравнить с immutable Run #39 checkpoints на общей фиксированной evaluation матрице. Такой длительный training пока не запускался и требует отдельного разрешения.
+- Все изменения и диагностика остаются в feature/core-evolution; main, Production, сайт, основная браузерная симуляция и исходные checkpoint-ы не изменялись.
