@@ -2260,3 +2260,73 @@ Colab, обучение, загрузка весов и квантование �
 - Протокол GPT expert review создан, но actual model-output review ещё не проводился: реальных baseline/post-SFT outputs нет.
 - Colab run, training, загрузка весов и Google Drive backup не выполнялись.
 - Этот раздел не означает, что проект уже готов к обучению; он фиксирует важное решение и новый процесс проверки.
+
+
+## Раздел 56 — GPT экспертная проверка: аудит целевых значений и blind review packets — 2026-12-22
+
+### Точное сообщение пользователя
+«Хорошо продолжай работу, и не забывай вести запись в нейро Кор чат лог, соббщение о том что ты будешь проводить экспертизу в роли человека пометь как важное! И продолжай работу, жду готовности к работе в колаб по обучении»
+
+Важное решение о GPT-проверке как эксперте в человеческом стиле уже выделено в разделе 55 и помечено как ВАЖНОЕ. Этот раздел фиксирует продолжение работ и фактическую экспертную проверку.
+
+### Выполненная экспертная проверка данных GPT-6
+
+Проведён целевой семантический аудит всех числовых `expected.target` в текущем train corpus (128 строк) и generative holdout (24 строки).
+
+Обнаружены 22 необоснованных значения:
+- 21 значение в обучающем корпусе: 10 примеров `test_safe_signal`, где ограничение интенсивности было ошибочно использовано как ожидаемый результат метрики, и 10 примеров `propose_recovery`, где произвольно задавался будущий runtime_health без baseline/калибровки, плюс один новый v3 signal-сценарий с тем же смешением интенсивности и результата.
+- 1 значение в generation holdout `gen-eval-v1-007`, где максимум интенсивности 0.08 был ошибочно записан как ожидаемый activity_mean.
+
+Исправления:
+- Во всех 21 обучающих примерах и одном holdout target заменён на `null`; промпты, классы, направление и остальные поля сохранены.
+- Числовые targets для `compare_forecast` сохранены только там, где факт прямо указан в сценарии: 0.82, 0.62 и 0.60.
+- Добавлен regression test, запрещающий неподтверждённые числовые targets в signal/recovery training rows и проверяющий generation holdout.
+- Создан отчёт `neuro-core-n1/research/2026-12-22-gpt-expert-review-numeric-target-audit-v1.md` с перечнем всех затронутых case IDs, аргументацией и ограничениями аудита.
+- Обновлены `manifest_v3.json`, v3 audit note и README: GPT review теперь явно отражён как отдельный AI expert review, а не человеческая аттестация.
+
+Ограничение: это была ретроспективная проверка prompt/target пар, не слепая проверка и не полная проверка каждого поля всех 128 строк. Полная case-by-case экспертиза оставшихся примеров ещё требуется.
+
+### Подготовка будущей слепой проверки результатов модели
+
+Обнаружено, что генеративный evaluator показывал reason/hypothesis и сравнивал структурированные поля, но не сохранял отдельный набор исходных ответов в форме, удобной для слепой экспертной оценки GPT.
+
+Добавлено:
+- `scripts/evaluate_generation.py` теперь сохраняет `blind_review_packet`: только `case_id`, исходный prompt и raw model output; без reference target и task label.
+- `scripts/evaluate.py` формирует аналогичный blind packet для классификационных результатов.
+- `verify_run_bundle.py` теперь требует и проверяет наличие blind packets для baseline/post-SFT classification (по 200 cases) и generation (по 24 cases), уникальность case IDs и отсутствие reference labels в пакетах.
+- Verifier дополнительно проверяет семантическую provenance обязательных результатов: baseline/post-SFT reports, dataset hashes, AI-reviewed flags, generation config equality, generation comparison, checkpoint package audit, offline reload audit и training metadata. Простого наличия хешированных файлов больше недостаточно.
+- Colab notebook включает GPT expert review protocol и targeted audit note в run bundle.
+
+### Основные файлы и коммиты
+- `research/2026-12-22-gpt-expert-review-protocol-v1.md` — commit `1a806b131f40e1c748b49988b2a7ebd15d8b88352425511bcc42ed26c334ccfa`.
+- `research/2026-12-22-gpt-expert-review-numeric-target-audit-v1.md` — commit `e330e2490bf95a363cd8de1ddfae1f79d7d5b4076cd9b3e31bbfe817850d1758`.
+- `scripts/verify_run_bundle.py` — обязательные семантические artifact gates и blind packet validation; исправление fixture вошло в CI #861.
+- `scripts/evaluate_generation.py`, `scripts/evaluate.py` — экспорт blind review packets.
+- `data/ai_curated/train_ai_reviewed_v3.jsonl` — 21 target correction.
+- `data/ai_curated/generation_eval_ai_reviewed_v1.jsonl` — 1 target correction.
+- `tests/test_ai_curated_corpus_v3.py`, `tests/test_evaluate_generation.py`, `tests/test_verify_run_bundle.py` — regression tests.
+- Colab notebook and notebook tests include both GPT review documents.
+
+### CI и устранение ошибок
+- CI #848 SUCCESS — 455 tests после первой версии semantic artifact audit.
+- CI #851 SUCCESS — исправление генеративного holdout target.
+- CI #853 SUCCESS — проверки корректировки training corpus и numeric-target regression.
+- CI #855 SUCCESS — generation evaluator blind packet.
+- CI #856 SUCCESS — generation blind packet tests.
+- CI #857 FAILURE и #858 FAILURE — промежуточные test fixtures не полностью содержали новые blind review packets; это не ошибка runtime/модели. Fixture исправлен.
+- CI #860 SUCCESS — Colab notebook включает протокол и audit note.
+- CI #861 SUCCESS — полный validation job, 458 tests, включая исправленные fixtures, verifier и notebook assertions.
+- Документальные изменения manifest/README после CI #861 не меняли код; текущий HEAD проверен отдельно.
+
+### Состояние веток
+- Текущий `feature/core-evolution` HEAD: `921a15e1677dc3343f6a4533ca51b6fa138e8a5e4803d2f8131304b8878e2f63`.
+- Сравнение с `main`: ahead 286, behind 0.
+- SHA `main`: `e2186d74ddba72ba5622df8ea7d23df7b0678329da08e99e0265515b66f3665b`, не изменился.
+- Production не затронут.
+
+### Что ещё не выполнено и готовность к Colab
+- Реального Colab run нет; baseline predictions, trained checkpoint и post-SFT outputs не созданы.
+- Blind review packets — это механизм сохранения исходных ответов для будущей проверки, а не уже проведённая экспертиза ответов модели.
+- GPT protocol и targeted numeric audit готовы; полная экспертная проверка оставшихся training examples, baseline/post-SFT outputs и подтверждение реального run bundle/Drive backup ещё впереди.
+- Обучение, загрузка весов и квантование не запускались.
+- Поэтому проект пока **не объявляется готовым к Colab обучению**. Следующий этап — продолжить полную GPT semantic review оставшегося корпуса и проверить оставшиеся notebook/run preflight gates; затем повторно подтвердить CI и готовность до перехода к Colab.
