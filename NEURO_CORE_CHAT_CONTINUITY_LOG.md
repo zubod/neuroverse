@@ -1558,3 +1558,14 @@ Added `neuro-core-n1/scripts/evaluate_generation.py`:
 - verify_checkpoint_reload.py проверяет, что best-checkpoint directory существует, и отдельно загружает root package, однако не доказывает, что root weights являются тем же самым выбранным checkpoint. Следующий инженерный шаг — добавить hash binding и fail-closed regression tests до Colab.
 - Это статический вывод по коду; реальный checkpoint/Colab runtime не запускались.
 - Подготовка к Colab остаётся НЕ ГОТОВА.
+
+
+### Продолжение инженерной работы после сверки журнала
+- В `neuro-core-n1/scripts/train.py` добавлена проверка SHA-256 весов: после `trainer.save_model(output_dir)` вычисляются хеши веса выбранного best-checkpoint и веса экспортированного пакета; training завершается ошибкой, если имена формата или хеши не совпадают.
+- В training metadata добавлены `best_checkpoint_weights_sha256` и `exported_weights_sha256`.
+- В `neuro-core-n1/scripts/verify_checkpoint_reload.py` добавлены fail-closed проверки: оба каталога должны содержать ровно один поддерживаемый корневой файл весов, формат и SHA-256 должны совпасть, а оба значения должны соответствовать metadata.
+- В `neuro-core-n1/tests/test_sft_training_configuration.py` добавлены regression assertions на hash binding и отказ при расхождении экспортированных весов.
+- Коммиты: `fd85219a6afb6032e29a890af542181531df59f5f3b328d65d0b109935966292`, `0c24436e1a2c78f7cf8d908e3e2eb60617fcc2670c873067b1ddb5942fa0c18c`, `6c49e4e9cd664133d9b848b12f3adb13afca3873664fe32e60f1c6c14f0d5abc`, `6a5c9036bbc3fbef3959a51b8301f5e36d98600effbc9688f60eb0770c1b6bfd`.
+- CI #765 (run `51039081819`) — in progress; #766–#768 — queued на момент записи. Успешное прохождение новых проверок пока не подтверждено.
+- Сравнение после изменений: feature/core-evolution ahead 169, behind 0; main SHA остаётся `e2186d74ddba72ba5622df8ea7d23df7b0678329da08e99e0265515b66f3665`.
+- Colab/GPU/обучение не запускались; готовность к Colab остаётся НЕ ГОТОВА до успешного CI и runtime preflight.
