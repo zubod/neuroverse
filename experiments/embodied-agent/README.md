@@ -44,3 +44,20 @@ Primary metrics: survival steps, food interactions, water interactions, episode 
 - No Qwen dependency in this first experiment; the learned policy must demonstrate that it can acquire basic behavior from experience alone.
 - PPO is the optimization algorithm, not a pretrained AI model.
 - The prototype does not establish consciousness, general intelligence, or open-ended evolution.
+
+
+## Independent-seed replication
+
+After the first successful pilot, repeat the experiment with fresh random initializations and a disjoint evaluation-seed range:
+
+```bash
+python train_replicates.py --timesteps 300000 --eval-episodes 100 --train-seeds 43 44 --eval-seed-start 20000
+```
+
+The replication script:
+- trains two independent policies from random initialization;
+- evaluates both and the same rule baseline on 100 episode seeds not used by the first pilot's evaluation;
+- saves each checkpoint, reloads it with Stable-Baselines3, and evaluates the reloaded checkpoint;
+- reports mean, median, population standard deviation, minimum and maximum for survival, food, water and episode return.
+
+This checks repeatability and checkpoint usability under the same environment distribution. It does **not** test transfer to novel task parameters or learning-to-learn. Those require a separate domain-shift/adaptation benchmark.
