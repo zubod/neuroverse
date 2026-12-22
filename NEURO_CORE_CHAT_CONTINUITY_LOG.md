@@ -2482,3 +2482,46 @@ GPT-6 провёл ретроспективный семантический п�
 
 ### Ограничения
 Пакет готовится автоматически только после реальных baseline/post-SFT outputs. Пока Colab run не выполнялся, поэтому фактическая экспертиза 448 model outputs не проведена. Для первого слепого этапа GPT получает только `gpt_blind_review_packet.jsonl`; unblind map остаётся закрытым до фиксации оценок.
+
+
+## Раздел 60 — Защищённая промежуточная копия checkpoint в Google Drive — 2026-12-22
+
+### Причина изменения
+Статический аудит показал риск: если SFT checkpoint успешно сохранён, но следующий post-SFT evaluation завершится ошибкой или Colab-сессия потеряется до финального шага, checkpoint мог остаться только во временной файловой системе runtime. Пользователь ранее просил сохранять важные этапы, а не только финальный результат.
+
+### Изменение Colab notebook
+После успешного package audit и offline checkpoint reload (cell 10) notebook теперь:
+- монтирует Google Drive;
+- создаёт уникальную папку `run_<RUN_ID>` без перезаписи;
+- копирует полный текущий stage (datasets, source, research, baseline reports, checkpoint, package/reload audits);
+- создаёт отдельный `run_<RUN_ID>_checkpoint_stage_manifest.json` в родительской папке с точным списком файлов, размерами и SHA-256;
+- проверяет совпадение исходной stage inventory с копией;
+- отклоняет symlink, существующие stage destination или stage manifest.
+
+В финальном шаге (cell 14) notebook:
+- требует существующий stage backup и его manifest;
+- проверяет run ID, Git commit, тип stage и file count;
+- проверяет неизменность всех исходных stage-файлов;
+- добавляет только отсутствующие финальные artifacts, не перезаписывая существующие;
+- сверяет полную финальную inventory с RUN_ROOT;
+- сверяет run_manifest bytes;
+- запускает тот же `verify_run_bundle.py` на завершённой копии в Drive, включая 448-case blind packet и unblind map.
+- Повторный запуск финального merge идемпотентен: уже существующие совпадающие файлы проходят проверку, несовпадающие блокируются.
+
+### Regression checks
+- `test_ai_curated_notebook.py` проверяет stage backup, manifest, no-overwrite merge, idempotency, symlink rejection и итоговую проверку Drive copy.
+- CI #905/#906 выявили устаревшие ожидания теста, что финальная копия создаётся только один раз; тесты приведены в соответствие с stage-first workflow.
+- CI #907 SUCCESS — 473 tests после первичного изменения stage backup.
+- CI #909 FAILURE — ещё один тест ожидал старую строку отказа от перезаписи; исправлен.
+- CI #910 SUCCESS — 473 tests после корректировки idempotent merge expectations.
+- CI #911 SUCCESS — **473 tests** после добавления symlink и stage manifest integrity guards.
+
+### Состояние
+- Кодовый CI #911 SUCCESS.
+- Обновлены `research/2026-12-22-run-bundle-provenance-audit-v1.md` и `neuro-core-n1/README.md`.
+- Colab/GPU обучение не запускалось; реальный Drive backup ещё не создан. Проверены код, fixtures, notebook syntax/source assertions и CI, но не реальное выполнение Google Drive API в Colab.
+
+### Ветки
+- Текущий `feature/core-evolution` HEAD: `6dff42ccedd94da59a6f173ab25feb72b7664238f862ffc2b765e7e4baf00122`.
+- Ahead 343, behind 0.
+- `main` SHA остаётся `e2186d74ddba72ba5622df8ea7d23df7b0678329da08e99e0265515b66f3665b`; main и Production не затронуты.
