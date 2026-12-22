@@ -93,3 +93,44 @@ jobs:
             experiments/embodied-agent/artifacts/embodied_agent/
           if-no-files-found: warn
           retention-days: 30
+
+  ppo-replicates:
+    name: PPO independent-seed replications
+    if: contains(github.event.head_commit.message, '[train-ppo-repeat]')
+    needs: environment-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    defaults:
+      run:
+        working-directory: experiments/embodied-agent
+    steps:
+      - name: Checkout SHA-256 feature branch
+        working-directory: .
+        run: |
+          git init --object-format=sha256 "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$GITHUB_SHA"
+          git -C "$GITHUB_WORKSPACE" checkout --detach FETCH_HEAD
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: experiments/embodied-agent/requirements.txt
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4"
+          python -m pip install -r requirements.txt
+      - name: Train independent policies and evaluate on held-out episode seeds
+        run: |
+          python train_replicates.py --timesteps 300000 --eval-episodes 100 --train-seeds 43 44 --eval-seed-start 20000
+      - name: Upload replication checkpoints and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neuro-core-ppo-replicates-${{ github.sha }}
+          path: |
+            experiments/embodied-agent/artifacts/embodied_agent_replicates/
+          if-no-files-found: warn
+          retention-days: 30
