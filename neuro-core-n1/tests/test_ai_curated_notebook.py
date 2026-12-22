@@ -167,7 +167,8 @@ class AICuratedNotebookTests(unittest.TestCase):
             "".join(cell.get("source", []))
             for cell in notebook["cells"] if cell.get("cell_type") == "code"
         )
-        self.assertIn("shutil.copytree(ROOT / 'tests', RUN_ROOT / 'source' / 'tests')", source)
+        self.assertIn("shutil.copytree(ROOT / 'tests', RUN_ROOT / 'source' / 'tests'", source)
+        self.assertIn("ignore=shutil.ignore_patterns('__pycache__', '*.pyc')", source)
         self.assertIn("shutil.copy2(ROOT / 'README.md', RUN_ROOT / 'source' / 'README.md')", source)
         self.assertIn("manifest_files", source)
 
