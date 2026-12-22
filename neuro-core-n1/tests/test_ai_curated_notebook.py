@@ -158,6 +158,19 @@ class AICuratedNotebookTests(unittest.TestCase):
         self.assertIn("post.get('model_tokenizer_compatibility', {}).get('output_vocabulary') == 32007", source)
 
 
+
+    def test_notebook_requires_complete_checkpoint_package_hash_audit(self):
+        path = Path(__file__).resolve().parents[1] / "notebooks" / "N1_AI_CURATED_SFT_TRAINING.ipynb"
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+        source = "\\n".join(
+            "".join(cell.get("source", []))
+            for cell in notebook["cells"] if cell.get("cell_type") == "code"
+        )
+        self.assertIn("'exported_package_files'", source)
+        self.assertIn("exported_package_file_count", source)
+        self.assertIn("exported_package_files_sha256", source)
+        self.assertIn("scripts/verify_checkpoint_reload.py", source)
+
     def test_notebook_requires_identical_baseline_and_post_sft_generation_config(self):
         path = Path(__file__).resolve().parents[1] / "notebooks" / "N1_AI_CURATED_SFT_TRAINING.ipynb"
         notebook = json.loads(path.read_text(encoding="utf-8"))
