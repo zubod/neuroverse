@@ -971,3 +971,20 @@ PPO training seed 44:
 - После подтверждения подготовить минимальное исправление: success только если позиция действительно изменилась (или действие питья/еды успешно); boundary no-op должен быть failure. Поскольку это влияет на reward и последующее обучение, не менять benchmark/environment/reward и не запускать обучение с исправленной средой без отдельного подтверждения пользователя.
 - Следующий независимый анализ: action-level advantages/gradients и связь boundary feedback с обучением drink policy. Reptile acceptance gate остаётся failed; checkpoint не интегрировать.
 - Все изменения Run #53 только в `feature/core-evolution`; `main`, Production, сайт и основная браузерная симуляция не менялись.
+
+
+## Section 106 — 2026-12-23: isolated boundary feedback regression probes
+
+### Изменения — сохранены в feature/core-evolution
+- Добавлен `experiments/embodied-agent/test_boundary_feedback.py`.
+- Добавлен тест boundary no-op: позиция (0,5), действие (-1,0), после clipping позиция не меняется. Тест проверяет `blocked_moves=1`, `last_action_success=0`, `invalid_action=-0.006) и согласованность episode_return с reward components.
+- До исправления среды этот тест помечен `expectedFailure`: он должен явно зафиксировать известный дефект, не выдавая его за исправленный и не ломая общий CI.
+- Добавлен контрольный тест движения вдоль границы: (0,5) → (0,6) должно оставаться успешным, без blocked move и invalid-action penalty.
+- Workflow `.github/workflows/embodied-agent.yml` обновлён, чтобы запускать новый тест вместе с environment/transfer/Reptile tests.
+- Коммиты: тесты `33b85539d3bc253c52ff1f7980f931f7597181a58fba85bbdcb0abf949ee14db`; подключение тестов к CI `5efb815936f948c1ec9e04c4f7d64fab26d5251dd5b292eec5ed9e1e0e889690`.
+
+### Статус проверки
+- Создание файлов и commit SHA подтверждены GitHub.
+- Ожидается CI run на commit `5efb815936f948c1ec9e04c4f7d64fab26d5251dd5b292eec5ed9e1e0e889690`; до получения job logs не объявлять тесты выполненными.
+- Production environment/reward не менялись; обучение не запускалось; checkpoint-ы не изменялись.
+- Следующий шаг после зелёного CI: изучить тестовый результат и представить минимальный patch для исправления boundary no-op. Само исправление среды/reward и новый benchmark/training запуск — только после отдельного согласования.
