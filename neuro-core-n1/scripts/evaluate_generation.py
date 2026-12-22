@@ -195,6 +195,36 @@ def validate_generation_context(model, prepared, max_new_tokens):
     return context
 
 
+def build_generation_config(tokenizer, model, max_input_length, max_new_tokens, stop_ids):
+    """Return the exact decoding and context contract used by model.generate."""
+    vocab = tokenizer.get_vocab()
+    if not isinstance(vocab, dict) or not vocab:
+        raise ValueError("tokenizer vocabulary is unavailable; refusing unpinned generation config")
+    vocab_payload = json.dumps(vocab, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    context_limit = model_context_limit(model)
+    if context_limit is None:
+        raise ValueError("model context limit is unavailable; refusing unverified generation")
+    pad_token_id = tokenizer.pad_token_id
+    if not isinstance(pad_token_id, int) or isinstance(pad_token_id, bool):
+        raise ValueError("tokenizer pad_token_id must be an integer")
+    if not isinstance(stop_ids, list) or not stop_ids or any(not isinstance(item, int) or isinstance(item, bool) for item in stop_ids):
+        raise ValueError("generation stop token IDs must be a non-empty integer list")
+    return {
+        "config_version": "generation.decode.v1",
+        "max_input_length": max_input_length,
+        "max_new_tokens": max_new_tokens,
+        "model_context_limit": context_limit,
+        "do_sample": False,
+        "num_beams": 1,
+        "repetition_penalty": 1.0,
+        "length_penalty": 1.0,
+        "pad_token_id": pad_token_id,
+        "eos_token_ids": list(stop_ids),
+        "tokenizer_vocab_size": len(vocab),
+        "tokenizer_vocab_sha256": hashlib.sha256(vocab_payload).hexdigest(),
+    }
+
+
 def generate_predictions(rows, model_id, revision, max_input_length=1024, max_new_tokens=180):
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -220,7 +250,10 @@ def generate_predictions(rows, model_id, revision, max_input_length=1024, max_ne
         prepared.append(encoded)
     model = AutoModelForCausalLM.from_pretrained(model_id, revision=revision)
     validate_generation_model_tokenizer(tokenizer, model)
-    validate_generation_context(model, prepared, max_new_tokens)
+    context_limit = validate_generation_context(model, prepared, max_new_tokens)
+    generation_config = build_generation_config(tokenizer, model, max_input_length, max_new_tokens, stop_ids)
+    if generation_config["model_context_limit"] != context_limit:
+        raise ValueError("generation config context limit changed during validation")
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model.to(device)
     model.eval()
@@ -229,15 +262,14 @@ def generate_predictions(rows, model_id, revision, max_input_length=1024, max_ne
         inputs = {key: value.to(device) for key, value in encoded.items()}
         with torch.inference_mode():
             output = model.generate(**inputs, max_new_tokens=max_new_tokens, do_sample=False,
+                                    num_beams=1, repetition_penalty=1.0, length_penalty=1.0,
                                     pad_token_id=tokenizer.pad_token_id, eos_token_id=stop_ids)
         raw = tokenizer.decode(output[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True)
         predictions.append({"case_id": row["case_id"], "raw": raw})
-    return predictions
+    return predictions, generation_config
 
 
-
-
-def attach_run_metadata(summary, dataset_path, train_path, model_id=None, revision=None, prediction_source="precomputed_predictions"):
+def attach_run_metadata(summary, dataset_path, train_path, model_id=None, revision=None, prediction_source="precomputed_predictions", generation_config=None):
     """Bind scores to the exact dataset bytes, training corpus, model request, and provenance."""
     dataset_path = Path(dataset_path)
     train_path = Path(train_path)
@@ -250,6 +282,7 @@ def attach_run_metadata(summary, dataset_path, train_path, model_id=None, revisi
         "evaluation_ai_reviewed": True,
         "evaluation_reviewed": False,
         "prediction_source": prediction_source,
+        "generation_config": generation_config,
     })
     return result
 
@@ -273,10 +306,11 @@ def main():
         parser.error("--max-input-length and --max-new-tokens must both be positive")
     rows = load_generation_eval(args.dataset, args.train)
     if args.model_id:
-        predictions = generate_predictions(rows, args.model_id, args.revision,
-                                           args.max_input_length, args.max_new_tokens)
+        predictions, generation_config = generate_predictions(rows, args.model_id, args.revision,
+                                                               args.max_input_length, args.max_new_tokens)
     else:
         predictions = [strict_json_loads(line) for line in Path(args.predictions).read_text(encoding="utf-8").splitlines() if line.strip()]
+        generation_config = None
     summary = attach_run_metadata(
         score_predictions(rows, predictions),
         args.dataset,
@@ -284,6 +318,7 @@ def main():
         model_id=args.model_id,
         revision=args.revision,
         prediction_source="model_generation" if args.model_id else "precomputed_predictions",
+        generation_config=generation_config,
     )
     Path(args.output).parent.mkdir(parents=True, exist_ok=True)
     Path(args.output).write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
