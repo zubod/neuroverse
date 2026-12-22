@@ -1321,3 +1321,33 @@ Added `neuro-core-n1/scripts/evaluate_generation.py`:
 - Изменение проверяет расположение файлов, но текущий audit contract по-прежнему распознаёт одиночные `model.safetensors` и `pytorch_model.bin`; поддержка стандартных sharded weight indexes требует отдельного осознанного изменения и тестов, если она понадобится.
 - Ни Colab, ни GPU training, ни скачивание модельных весов, ни baseline inference не выполнялись.
 - Подготовка к Colab остаётся НЕ ГОТОВА. Следующие действия: подтвердить CI, продолжить аудит формата сохранения весов/шардов и метаданных checkpoint, затем закрыть все статические и runtime preflight проверки до уведомления пользователя.
+
+## 36. Согласование notebook preflight с корневым контрактом checkpoint — 2026-12-22
+
+### Точное сообщение пользователя
+«Хорошо продолжай работу по языковой модели»
+
+### Выполненная работа
+- Повторно проверены `audit_bundle.py`, `train.py`, `N1_AI_CURATED_SFT_TRAINING.ipynb`, `requirements.txt`, `evaluate_generation.py`, `sft_encoding.py` и validation workflow.
+- Обнаружено расхождение: общий package audit требовал корневые `config.json`, `tokenizer.json` и файл весов, но предварительные проверки notebook искали часть файлов рекурсивно.
+- В Colab notebook изменено:
+  - обязательные файлы проверяются только через `CHECKPOINT.iterdir()`;
+  - распознаваемые одиночные веса проверяются только в корне;
+  - полный размер и число файлов по-прежнему подсчитываются рекурсивно через `rglob`, чтобы размерный отчёт совпадал с общим package audit и учитывал все вложенные артефакты.
+- Добавлен тест notebook, который отдельно проверяет корневые обязательные файлы/веса и рекурсивную инвентаризацию полного пакета.
+- Коммиты:
+  - notebook root preflight: `848c72466e26c223333c08c5a1ce427ab945d676fc13b4623e72466e335483ab`
+  - root weights check: `c0ae2ce29617ba0baa3736e07d93db0e1ac268c773eaaff5ae7efb53b50f626f`
+  - notebook regression test: `ce71cd16136bcde0da5a09d74fc05992a36e35fa974d77875722559c9b0db32b`
+
+### Проверка статуса
+- Повторно прочитаны notebook и тест; строки root preflight, root weights и recursive inventory присутствуют в ожидаемом виде.
+- GitHub Actions workflow runs для последнего SHA через доступный read endpoint не вернулись (пустой список); CI success не заявляется.
+- Combined status последнего SHA показывает только Vercel failure с URL, указывающим на build rate limit. Это не результат Python validation workflow и не доказательство ошибки языковой модели.
+- Сравнение: `feature/core-evolution` ahead of `main` на 134 коммита, behind на 0; base main SHA `e2186d74ddba72ba5622df8ea7d23df7b0678329da08e99e0265515b66f3665`. Слияние не выполнялось.
+
+### Ограничения и дальнейшая работа
+- Нынешний audit принимает только одиночные корневые `model.safetensors` или `pytorch_model.bin`; стандартные sharded checkpoint indexes пока не поддерживаются. Для текущей компактной модели сохранение ожидается одиночным файлом, но это пока не подтверждено runtime-запуском.
+- Проверки notebook — статические; Colab notebook не запускался.
+- Не скачивались модельные веса, не запускались baseline inference, обучение или GPU.
+- Подготовка к Colab остаётся НЕ ГОТОВА. Следующие безопасные шаги: проверить метаданные checkpoint и provenance-поля, затем завершить полный статический preflight. После подтверждения всех предпосылок сообщить пользователю о готовности; не запускать обучение без его отдельного запроса.
