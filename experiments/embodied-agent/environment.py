@@ -50,6 +50,24 @@ class EmbodiedSurvivalEnv(gym.Env):
         self.tolerance = 0.45
         self.food_eaten = self.water_drunk = self.water_attempts = 0
         self.episode_return = 0.0
+        self._reset_diagnostics()
+
+    def _reset_diagnostics(self):
+        self.eat_attempts = 0
+        self.failed_eat_attempts = 0
+        self.failed_drink_attempts = 0
+        self.blocked_moves = 0
+        self.action_counts = np.zeros(10, dtype=np.int64)
+        self.water_distance_sum = 0.0
+        self.water_distance_samples = 0
+        self.reward_totals = {
+            "need_relief": 0.0,
+            "survival_bonus": 0.0,
+            "exploration": 0.0,
+            "invalid_action": 0.0,
+            "clipped_reward": 0.0,
+            "terminal_penalty": 0.0,
+        }
 
     @staticmethod
     def _clip(value, low, high):
@@ -123,6 +141,7 @@ class EmbodiedSurvivalEnv(gym.Env):
         self.tolerance = float(self.np_random.uniform(0.25, 0.75))
         self.food_eaten = self.water_drunk = self.water_attempts = 0
         self.episode_return = 0.0
+        self._reset_diagnostics()
         self.visited.fill(False)
         self.visited[self.x, self.y] = True
         occupied = set(self._water_cells())
@@ -145,6 +164,7 @@ class EmbodiedSurvivalEnv(gym.Env):
         action = int(action)
         if not self.action_space.contains(action):
             raise ValueError(f"Invalid action: {action}")
+        self.action_counts[action] += 1
         old_hunger, old_thirst, old_energy = self.hunger, self.thirst, self.energy
         self.steps += 1
         self.age += 1
@@ -159,10 +179,15 @@ class EmbodiedSurvivalEnv(gym.Env):
             nx = int(np.clip(self.x + int(dx), 0, WORLD_SIZE-1))
             ny = int(np.clip(self.y + int(dy), 0, WORLD_SIZE-1))
             if (nx, ny) not in self._water_cells():
+                if (nx, ny) == (self.x, self.y):
+                    self.blocked_moves += 1
                 new_cell = not self.visited[nx, ny]
                 self.x, self.y = nx, ny
                 self.last_action_success = 1.0
+            else:
+                self.blocked_moves += 1
         elif action == 8:
+            self.eat_attempts += 1
             nearby = [p for p in self.plants if p["biomass"] > .08
                 and abs(p["x"]-self.x) + abs(p["y"]-self.y) <= 1
                 and p["toxicity"] < self.tolerance + .38]
@@ -174,6 +199,8 @@ class EmbodiedSurvivalEnv(gym.Env):
                 self.energy = self._clip(self.energy + eaten*62*plant["nutrition"], 0, 100)
                 self.food_eaten += 1
                 self.last_action_success = 1.0
+            else:
+                self.failed_eat_attempts += 1
         else:
             self.water_attempts += 1
             if min(abs(wx-self.x) + abs(wy-self.y) for wx, wy in self._water_cells()) <= 1:
@@ -181,6 +208,8 @@ class EmbodiedSurvivalEnv(gym.Env):
                 self.energy = self._clip(self.energy + 1.4, 0, 100)
                 self.water_drunk += 1
                 self.last_action_success = 1.0
+            else:
+                self.failed_drink_attempts += 1
 
         self.visited[self.x, self.y] = True
         for plant in self.plants:
@@ -189,17 +218,54 @@ class EmbodiedSurvivalEnv(gym.Env):
                        + .25*(self.energy-old_energy)) / 100.0
         exploration = .015 if new_cell else 0.0
         invalid = -.006 if self.last_action_success == 0.0 else 0.0
-        reward = float(np.clip(need_relief + .002 + exploration + invalid, -.1, .1))
+        survival_bonus = .002
+        unclipped_reward = need_relief + survival_bonus + exploration + invalid
+        clipped_reward = float(np.clip(unclipped_reward, -.1, .1))
         terminated = self.hunger >= 100 or self.thirst >= 100 or self.energy <= 0
         truncated = self.steps >= self.max_steps
-        if terminated:
-            reward -= 1.0
+        terminal_penalty = -1.0 if terminated else 0.0
+        reward = clipped_reward + terminal_penalty
+        self.reward_totals["need_relief"] += need_relief
+        self.reward_totals["survival_bonus"] += survival_bonus
+        self.reward_totals["exploration"] += exploration
+        self.reward_totals["invalid_action"] += invalid
+        self.reward_totals["clipped_reward"] += clipped_reward
+        self.reward_totals["terminal_penalty"] += terminal_penalty
         self.episode_return += reward
+        water_distance = min(abs(wx-self.x) + abs(wy-self.y) for wx, wy in self._water_cells())
+        self.water_distance_sum += water_distance
+        self.water_distance_samples += 1
+        if terminated:
+            termination_reason = (
+                "hunger" if self.hunger >= 100 else
+                "thirst" if self.thirst >= 100 else "energy"
+            )
+        elif truncated:
+            termination_reason = "max_steps"
+        else:
+            termination_reason = "ongoing"
+        reward_components = dict(self.reward_totals)
         info: dict[str, Any] = {
-            "food_eaten":self.food_eaten, "water_drunk":self.water_drunk,
-            "water_attempts":self.water_attempts,
-            "water_distance":min(abs(wx-self.x) + abs(wy-self.y) for wx, wy in self._water_cells()),
-            "survival_steps":self.steps, "episode_return":self.episode_return,
-            "hunger":self.hunger, "thirst":self.thirst, "energy":self.energy,
+            "food_eaten": self.food_eaten,
+            "water_drunk": self.water_drunk,
+            "water_attempts": self.water_attempts,
+            "eat_attempts": self.eat_attempts,
+            "failed_eat_attempts": self.failed_eat_attempts,
+            "failed_drink_attempts": self.failed_drink_attempts,
+            "blocked_moves": self.blocked_moves,
+            "move_actions": int(self.action_counts[:8].sum()),
+            "eat_actions": int(self.action_counts[8]),
+            "drink_actions": int(self.action_counts[9]),
+            "action_counts": self.action_counts.tolist(),
+            "water_distance": water_distance,
+            "water_distance_final": water_distance,
+            "water_distance_mean": self.water_distance_sum / max(1, self.water_distance_samples),
+            "survival_steps": self.steps,
+            "episode_return": self.episode_return,
+            "hunger": self.hunger,
+            "thirst": self.thirst,
+            "energy": self.energy,
+            "termination_reason": termination_reason,
+            "reward_components": reward_components,
         }
         return self._observation(), reward, terminated, truncated, info
