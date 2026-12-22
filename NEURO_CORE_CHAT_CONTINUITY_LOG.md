@@ -3375,3 +3375,12 @@ PPO training seed 44:
 
 ### Следующее действие
 Запустить workflow с маркером `[meta-learn]`, сначала проверить новые тесты, затем дождаться трёх meta-training seed и полного adaptation report. При ошибке исправлять её на feature branch и фиксировать только подтверждённые результаты.
+
+
+## Section 86 — 2026-12-22: benchmark отправлен в GitHub Actions
+
+- Создан trigger commit `bb9d48fccf1cb82d017f11e4b6f7a0d2cc075e1dbbbd705870e65367a73e3a17` с маркером `[meta-learn]`.
+- Benchmark workflow Run #24 / ID `51127353360` обнаружен на актуальном commit; на момент проверки он `pending` и ожидает последовательного выполнения workflow из-за concurrency group.
+- Предшествующий Run #23 / ID `51127271424` на commit `ff99422ada0ccba4c8befc464b2b5c0b6f739d60c340d8afc990c0e14ce9dd6a` выполняет environment tests; checkout завершён, шаг setup Python ещё выполнялся. Этот commit уже содержит benchmark code, tests и workflow.
+- Ни прохождение новых тестов, ни запуск трёх meta-training seed пока не подтверждены. Не считать обучение начатым до появления успешного test job и старта job `Transfer and fast-adaptation benchmark`.
+- Ссылка на ожидающий benchmark run: https://github.com/zubod/neuroverse/actions/runs/51127353360
