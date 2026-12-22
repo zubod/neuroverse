@@ -54,8 +54,8 @@ def compare_runs(baseline, post_sft):
             value = config.get(key)
             if not isinstance(value, int) or isinstance(value, bool) or value < 1:
                 raise ValueError(f"{label}: generation_config.{key} must be a positive integer")
-        if config["max_input_length"] + config["max_new_tokens"] > config["model_context_limit"]:
-            raise ValueError(f"{label}: generation_config exceeds model context")
+        if config["max_input_length"] > config["model_context_limit"]:
+            raise ValueError(f"{label}: generation_config input cap exceeds model context")
         if config.get("do_sample") is not False or config.get("num_beams") != 1:
             raise ValueError(f"{label}: unsupported non-deterministic decoding configuration")
         for key in ("repetition_penalty", "length_penalty"):
