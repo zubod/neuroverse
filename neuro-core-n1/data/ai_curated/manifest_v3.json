@@ -41,5 +41,19 @@
     "The corpus is still small and development-only. It does not prove generalization to real telemetry or simulation competence.",
     "Confidence is retained as a target field but is not calibrated as a probability of success.",
     "No model has been trained on v3."
-  ]
+  ],
+  "generative_evaluation": {
+    "path": "data/ai_curated/generation_eval_ai_reviewed_v1.jsonl",
+    "examples": 24,
+    "per_task": 3,
+    "provenance": "AI-authored and AI-audited; synthetic; not independently human-reviewed",
+    "source_groups": 24,
+    "separation": "Unique source_group_id per case; loader verifies no normalized prompt or source-group overlap with v3 training corpus.",
+    "scoring": "Strict n1.v1 JSON/schema validity; exact categorical field agreement; numeric target tolerance; confidence MAE; reason/hypothesis surfaced for manual review only.",
+    "limitations": [
+      "Small development holdout, not independent human evaluation.",
+      "No model predictions have been generated yet.",
+      "quality_claim_eligible is always false."
+    ]
+  }
 }
