@@ -51,7 +51,13 @@ HELD_OUT_TASKS = [
 ]
 
 ADAPTATION_BUDGETS = (0, 1024, 5120, 10240)
-METRICS = ("survival_steps", "food_eaten", "water_drunk", "water_attempts", "water_distance", "episode_return")
+METRICS = (
+    "survival_steps", "food_eaten", "water_drunk", "water_attempts",
+    "water_distance", "water_distance_mean", "water_distance_final",
+    "eat_attempts", "failed_eat_attempts", "failed_drink_attempts",
+    "blocked_moves", "move_actions", "eat_actions", "drink_actions",
+    "episode_return",
+)
 
 
 def make_env(task_config=None, task_configs=None):
@@ -91,7 +97,11 @@ def evaluate(model, task, seeds):
             action, _ = model.predict(obs, deterministic=True)
             obs, _, terminated, truncated, info = env.step(int(np.asarray(action).item()))
             done = terminated or truncated
-        rows.append({key: float(info[key]) for key in METRICS})
+        row = {key: float(info[key]) for key in METRICS}
+        row["action_counts"] = list(info["action_counts"])
+        row["termination_reason"] = info["termination_reason"]
+        row["reward_components"] = dict(info["reward_components"])
+        rows.append(row)
     env.close()
     return {
         "episodes": len(rows),
@@ -187,7 +197,13 @@ def main():
 
     results = {
         "experiment": "NEURO CORE transfer and fast-adaptation benchmark",
-        "protocol_version": 1,
+        "protocol_version": 2,
+        "diagnostics": (
+            "Episode reports include action histograms, failed interactions, mean/final "
+            "water distance, termination reason, and cumulative reward components. "
+            "These are diagnostic telemetry; the environment transition and reward "
+            "formula are unchanged from protocol version 1."
+        ),
         "meta_training_tasks": META_TRAIN_TASKS,
         "held_out_tasks": HELD_OUT_TASKS,
         "training_seeds": args.train_seeds,
@@ -257,6 +273,7 @@ def main():
                 }
             aggregate[key][method] = metric_rows
         aggregate[key]["paired_meta_minus_scratch"] = {}
+        aggregate[key]["paired_meta_minus_frozen"] = {}
         for metric in METRICS:
             deltas = []
             for seed_result in results["seed_results"]:
@@ -268,6 +285,19 @@ def main():
                 "mean_delta": statistics.fmean(deltas),
                 "population_sd_of_paired_deltas": statistics.pstdev(deltas),
                 "groups": len(deltas),
+            }
+            frozen_deltas = []
+            for seed_result in results["seed_results"]:
+                for task_result in seed_result["held_out_task_curves"]:
+                    meta_value = task_result["curves"]["meta_initialization_adapted"][key]["metrics"][metric]["mean"]
+                    frozen_value = task_result["curves"]["frozen_meta_policy"]["0"]["metrics"][metric]["mean"]
+                    frozen_deltas.append(meta_value - frozen_value)
+            aggregate[key]["paired_meta_minus_frozen"][metric] = {
+                "mean_delta": statistics.fmean(frozen_deltas),
+                "population_sd_of_paired_deltas": statistics.pstdev(frozen_deltas),
+                "positive_groups": sum(value > 0 for value in frozen_deltas),
+                "negative_groups": sum(value < 0 for value in frozen_deltas),
+                "groups": len(frozen_deltas),
             }
     results["aggregate_across_seeds_and_held_out_tasks"] = aggregate
 
