@@ -1,0 +1,45 @@
+{
+  "corpus_version": "neuro-core-n1-ai-curated-v3",
+  "created_at": "2026-12-22T12:00:00Z",
+  "authorship": "AI-authored and AI-audited; synthetic; not independently human-reviewed",
+  "training": {
+    "path": "data/ai_curated/train_ai_reviewed_v3.jsonl",
+    "examples": 128,
+    "per_task": {
+      "record_baseline": 16,
+      "inspect_low_activity_nodes": 16,
+      "test_safe_signal": 16,
+      "inspect_ecosystem_balance": 16,
+      "compare_forecast": 16,
+      "diagnose_runtime": 16,
+      "propose_recovery": 16,
+      "summarize_cycle": 16
+    },
+    "source_groups_per_task": 12,
+    "construction": "Preserves all 96 v2 records and adds 32 new scenario structures (4 per task) covering missing/stale/conflicting telemetry, safe abstention, permission and intensity boundaries, forecast comparability, runtime lifecycle faults, bounded recovery, and partial cycle outcomes."
+  },
+  "evaluation": {
+    "path": "data/ai_curated/eval_ai_reviewed_v1.jsonl",
+    "examples": 200,
+    "per_task": {
+      "record_baseline": 25,
+      "inspect_low_activity_nodes": 25,
+      "test_safe_signal": 25,
+      "inspect_ecosystem_balance": 25,
+      "compare_forecast": 25,
+      "diagnose_runtime": 25,
+      "propose_recovery": 25,
+      "summarize_cycle": 25
+    },
+    "source_groups_per_task": 5,
+    "role": "Frozen classification-oriented development holdout; not a generative assistant-target benchmark."
+  },
+  "separation": "v3 adds only new training scenarios to v2. No current 200-row evaluation prompts or source groups are included in training. Source-group-aware internal validation split remains required.",
+  "limitations": [
+    "All records remain synthetic, AI-authored, and AI-audited; this is not independent human validation.",
+    "The fixed 200-row evaluation set measures task classification and forbidden-task behavior; it does not yet measure the quality of generated reason, hypothesis, expected outcome, or verification fields.",
+    "The corpus is still small and development-only. It does not prove generalization to real telemetry or simulation competence.",
+    "Confidence is retained as a target field but is not calibrated as a probability of success.",
+    "No model has been trained on v3."
+  ]
+}
