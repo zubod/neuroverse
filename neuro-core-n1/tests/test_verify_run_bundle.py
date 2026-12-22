@@ -24,7 +24,13 @@ class RunBundleVerificationTests(unittest.TestCase):
             "git_remote_url": "https://github.com/zubod/neuroverse.git",
             "git_worktree_clean": True,
             "model_id": "mossez-systems/Mossez-100M-Instruct",
-            "model_revision": "c" * 64,
+            "model_revision": "6cd0780140510ed618e05256fe178196d50e0ee9",
+            "train_dataset_sha256": "d" * 64,
+            "eval_dataset_sha256": "e" * 64,
+            "generation_eval_dataset_sha256": "f" * 64,
+            "training_rows": 128,
+            "evaluation_rows": 200,
+            "provenance": "AI-authored / AI-reviewed; research-only",
         }), encoding="utf-8")
         files = []
         for path in sorted(p for p in root.rglob("*") if p.is_file()):
@@ -133,6 +139,25 @@ class RunBundleVerificationTests(unittest.TestCase):
             alias.symlink_to(root, target_is_directory=True)
             with self.assertRaisesRegex(ValueError, "run bundle root path contains a symlink"):
                 verify_run_bundle(alias)
+
+
+    def test_rejects_unapproved_model_revision_or_dataset_provenance(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = self.make_bundle(Path(directory) / "bundle")
+            context = json.loads((root / "run_context.json").read_text(encoding="utf-8"))
+            context["model_revision"] = "9" * 40
+            (root / "run_context.json").write_text(json.dumps(context), encoding="utf-8")
+            self.rewrite_manifest(root, lambda m: m.update({"model_revision": "9" * 40}))
+            with self.assertRaisesRegex(ValueError, "approved immutable candidate revision"):
+                verify_run_bundle(root)
+        with tempfile.TemporaryDirectory() as directory:
+            root = self.make_bundle(Path(directory) / "bundle")
+            context = json.loads((root / "run_context.json").read_text(encoding="utf-8"))
+            context["train_dataset_sha256"] = "invalid"
+            (root / "run_context.json").write_text(json.dumps(context), encoding="utf-8")
+            self.rewrite_manifest(root, lambda m: m.update({"train_dataset_sha256": "invalid"}))
+            with self.assertRaisesRegex(ValueError, "dataset SHA-256"):
+                verify_run_bundle(root)
 
     def test_rejects_manifest_that_lists_itself_or_has_wrong_count(self):
         with tempfile.TemporaryDirectory() as directory:
