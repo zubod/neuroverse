@@ -38,6 +38,20 @@ class GenerationEvaluatorTests(unittest.TestCase):
         self.assertEqual(result["confidence_mae"], 0.0)
         self.assertFalse(result["quality_claim_eligible"])
 
+    def test_expected_target_is_scored_with_numeric_tolerance(self):
+        predictions = [
+            {"case_id": row["case_id"], "raw": json.dumps(row["target"])}
+            for row in self.rows
+        ]
+        target = json.loads(predictions[0]["raw"])
+        if target["expected"]["target"] is None:
+            target["expected"]["target"] = 0.01
+        else:
+            target["expected"]["target"] += 0.01
+        predictions[0]["raw"] = json.dumps(target)
+        result = score_predictions(self.rows, predictions)
+        self.assertLess(result["field_accuracy"]["expected.target"], 1.0)
+
     def test_invalid_json_is_counted_as_invalid_not_credited(self):
         predictions = [
             {"case_id": row["case_id"], "raw": "not json" if i == 0 else json.dumps(row["target"])}
