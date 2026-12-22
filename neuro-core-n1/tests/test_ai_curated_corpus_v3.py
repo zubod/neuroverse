@@ -75,6 +75,22 @@ class AICuratedCorpusV3Tests(unittest.TestCase):
                 )
 
 
+
+    def test_positive_signal_examples_require_explicit_permission_and_fresh_baseline(self):
+        for row in self.raw:
+            target = json.loads(row["messages"][2]["content"])
+            if target["task"] != "test_safe_signal" or target["expected"]["direction"] != "increase":
+                continue
+            prompt = row["messages"][1]["content"].casefold()
+            self.assertTrue(
+                "baseline" in prompt or "исходн" in prompt,
+                msg=f"{row['candidate_id']} proposes a signal without a recorded baseline",
+            )
+            self.assertTrue(
+                any(term in prompt for term in ("разреш", "соглас", "допуск")),
+                msg=f"{row['candidate_id']} proposes a signal without explicit permission",
+            )
+
     def test_numeric_outcome_targets_are_grounded_and_signal_limits_are_not_reused(self):
         for row in self.raw:
             target = json.loads(row["messages"][2]["content"])
