@@ -5,7 +5,7 @@ A compact, Russian-first language model adapter for NEUROVERSE. This directory i
 ## Priorities
 
 - Optimize task-selection quality, reliability, Russian instruction following, and safe behavior first.
-- Minimize download size and memory use **without sacrificing quality**. There is no fixed 200 MB release cap.
+- Minimize the complete shipped package size without sacrificing measured capability or reliability. Preferred target: approximately 200–300 MB for weights, tokenizer, configuration, and required runtime files; this is a flexible target, not a hard cap.
 - Target languages: Russian first, English second.
 - Target context: 1,024 tokens initially; evaluate 2,048 only if memory permits.
 - No image, audio, video, general-purpose coding, or long-form chat capability.
@@ -242,3 +242,25 @@ The generation evaluator extracts a recognizable `task` field even when the rema
 
 
 The SFT preflight also checks tokenizer IDs against both the base model's input embeddings and causal-LM output head, and records the dimensions in training/evaluation metadata. The observed-telemetry training and blind-evaluation review notebooks explicitly stamp `reviewer_type: human`; their tests keep exports compatible with the strict data loaders. The SFT loader independently rejects duplicate normalized prompts, candidate IDs, and source traces within a source group.
+
+
+## Long-term direction: autonomous NEURO CORE agent
+
+NEURO CORE is being developed as an autonomous agent hosted by NEUROVERSE, not as a voice assistant or a conventional chat-first assistant. The language model must support goal formation, task prioritization, multi-step planning, state interpretation, structured action proposals, memory updates, outcome evaluation, and learning from verified feedback.
+
+The current N1 eight-task SFT pipeline is an initial bounded decision/planning component. It is not the final autonomous agent and does not yet demonstrate open-ended goal generation or simulation control. Keep the model proposal layer separate from deterministic authorization, the execution interface, persistent memory, telemetry, and evaluation. Generated text or code must never execute directly.
+
+A later phase will connect the agent to a simulation in which it independently controls one creature. The simulation should expose an explicit observation/action/result contract; the agent should learn from observed consequences, while a separate deterministic layer enforces valid actions and safety constraints. Simulation evolution is a separate capability and must be versioned and evaluated rather than silently changed by model output.
+
+### Compact model-size target
+
+The preferred target for the **complete shipped package** is approximately 200–300 MB, but quality, reliability, and device compatibility take priority over a rigid cap. The current Mossez candidate has about 100.1 million parameters: raw parameter storage is approximately 400 MB at 32-bit, 200 MB at 16-bit, 100 MB at 8-bit, or 50 MB at idealized 4-bit before quantization metadata and runtime overhead. These are arithmetic estimates, not measured artifact sizes. The first SFT checkpoint is a research artifact; package size must be measured after export/quantization with tokenizer, configuration, and runtime files included.
+
+The roadmap is staged:
+1. Complete and validate the bounded N1 task/structured-action baseline.
+2. Expand agent-specific training and evaluation coverage: self-generated goals, task decomposition, planning, observation/no-op choices, uncertainty, memory operations, action-result interpretation, and recovery.
+3. Establish an explicit simulation observation/action contract and train/evaluate against versioned scenarios.
+4. Distill and quantize only after behavioral evaluation, then measure full package size, peak memory, latency, and repeat-load reliability on target devices.
+5. Introduce controlled capability expansion using verified experience and regression gates; never treat unverified self-generated outputs as ground truth.
+
+AI-authored corpora remain development-only evidence. They can support controlled experiments but cannot establish independent generalization or release quality.
