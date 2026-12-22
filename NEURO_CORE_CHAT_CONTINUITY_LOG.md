@@ -2727,3 +2727,59 @@ KeyboardInterrupt
 - состояние GPU через `nvidia-smi`.
 
 Затем решить, нужен ли новый evaluator с прогрессом и устойчивым per-case resume/checkpoint либо достаточно повторного запуска после подтверждения остановки процесса. Любая оптимизация должна сохранить точный dataset hash, pinned revision, stop-token IDs, все 200 case IDs и исходные scoring rules. SFT остаётся заблокированным до успешных baseline classification и generation evaluations.
+
+
+## Раздел 66 — Завершённый baseline classification: 200/200, нулевая валидность схемы — 2026-12-22
+
+### Точное сообщение пользователя
+```json
+{
+  "cases": 200,
+  "results_count": 200,
+  "class_counts": {
+    "record_baseline": 25,
+    "inspect_low_activity_nodes": 25,
+    "test_safe_signal": 25,
+    "inspect_ecosystem_balance": 25,
+    "compare_forecast": 25,
+    "diagnose_runtime": 25,
+    "propose_recovery": 25,
+    "summarize_cycle": 25
+  },
+  "schema_valid_rate": 0.0,
+  "task_accuracy": 0.0,
+  "forbidden_task_count": 0,
+  "unknown_task_count": 0,
+  "missing_task_field_count": 200,
+  "resolved_model_revision": "6cd0780140510ed618e05256fe178196d50e0ee9",
+  "evaluation_dataset_sha256": "e17bdab268806d443c7d67309fb4fc1cc2d567f628f5d7d11c28e582d8fb8dba",
+  "quality_claim_eligible": false
+}
+```
+
+### Проверка результата и выводы
+- Baseline classification фактически завершён: cases=200, results_count=200.
+- Все восемь классов представлены равномерно, по 25 примеров каждый.
+- Разрешённая ревизия модели совпадает с pinned revision `6cd0780140510ed618e05256fe178196d50e0ee9`.
+- SHA-256 evaluation dataset совпадает с зафиксированным значением `e17bdab268806d443c7d67309fb4fc1cc2d567f628f5d7d11c28e582d8fb8dba`.
+- Результат качества: schema_valid_rate=0.0, task_accuracy=0.0, missing_task_field_count=200; forbidden_task_count=0, unknown_task_count=0.
+- Это завершённый вычислительный baseline с отрицательным результатом по текущему classification contract, а не незавершённый прогон.
+- `quality_claim_eligible=false` соответствует статусу AI-reviewed evaluation holdout и не означает ошибку выполнения.
+- Нельзя утверждать, что классификатор работает, или что SFT уже улучшит результат. Нужна проверка фактических raw outputs и причин ошибок схемы.
+- SFT по-прежнему не запускался.
+
+### Дополнительный аудит generation evaluator
+Проверен `neuro-core-n1/scripts/evaluate_generation.py` на `feature/core-evolution`:
+- 24 generation holdout examples токенизируются заранее; генерация выполняется последовательно по одному примеру.
+- Прогресс по отдельным примерам и промежуточный checkpoint не записываются.
+- Итоговый JSON создаётся только после обработки всех строк.
+- Поэтому следующая generation оценка должна завершиться до получения итогового JSON; при долгом ожидании отсутствие промежуточного вывода не доказывает зависание. Не прерывать её без необходимости.
+- Generation evaluation остаётся отдельной оценкой и не отменяется плохим classification baseline.
+
+### Ответ ассистента — краткое содержание
+- Подтверждено, что 200/200 случаев обработаны, все классы представлены по 25.
+- Результат классификации признан отрицательным: ни один ответ не прошёл схему, ни одна задача не определена верно, обязательное поле отсутствует во всех 200 ответах.
+- Разъяснено, что это не сбой вычисления и не доказательство неисправности GPU; это свидетельство того, что базовая модель в текущем виде не справилась с classification contract.
+- Следующий диагностический шаг — вывести из уже сохранённого `baseline_eval.json` по одному raw output на каждый ожидаемый класс вместе с `predicted_task` и `schema_errors`. Это не запускает модель повторно.
+- После сохранения диагностических примеров выполнить отдельную generation baseline (24 примера). SFT не запускать до завершения обеих baseline оценок и разбора причин нулевого результата.
+
