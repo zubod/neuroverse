@@ -53,6 +53,42 @@ class EmbodiedSurvivalEnvTests(unittest.TestCase):
         _, _, _, _, info = env.step(8)
         self.assertEqual(info["food_eaten"], 0)
 
+    def test_action_and_failed_eating_diagnostics(self):
+        env = EmbodiedSurvivalEnv()
+        env.reset(seed=13)
+        env.x, env.y = 4, 4
+        env.hunger = 70.0
+        env.tolerance = 0.5
+        env.plants = [{"x":5,"y":4,"biomass":0.8,"nutrition":1.0,"toxicity":0.1}]
+        _, _, _, _, first = env.step(8)
+        self.assertEqual(first["eat_attempts"], 1)
+        self.assertEqual(first["food_eaten"], 1)
+        self.assertEqual(first["failed_eat_attempts"], 0)
+        env.plants = []
+        _, _, _, _, second = env.step(8)
+        self.assertEqual(second["eat_attempts"], 2)
+        self.assertEqual(second["failed_eat_attempts"], 1)
+        self.assertEqual(second["action_counts"][8], 2)
+        self.assertAlmostEqual(
+            second["episode_return"],
+            second["reward_components"]["clipped_reward"]
+            + second["reward_components"]["terminal_penalty"],
+            places=7,
+        )
+
+    def test_water_diagnostics_include_mean_distance_and_action_counts(self):
+        env = EmbodiedSurvivalEnv()
+        env.reset(seed=14)
+        env.x, env.y = 14, 15
+        env.thirst = 70.0
+        _, _, terminated, _, info = env.step(9)
+        self.assertFalse(terminated)
+        self.assertEqual(info["water_drunk"], 1)
+        self.assertEqual(info["water_attempts"], 1)
+        self.assertEqual(info["failed_drink_attempts"], 0)
+        self.assertEqual(info["action_counts"][9], 1)
+        self.assertEqual(info["water_distance_mean"], info["water_distance_final"])
+
 
 if __name__ == "__main__":
     unittest.main()
