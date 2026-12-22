@@ -98,7 +98,7 @@ class SFTEncodingTests(unittest.TestCase):
             validate_resolved_model_revision(model, "def456")
         with self.assertRaisesRegex(ValueError, "resolved model revision mismatch"):
             validate_resolved_model_revision(SimpleNamespace(config=SimpleNamespace()), "abc123")
-        self.assertIsNone(validate_resolved_model_revision(model, None))
+        self.assertEqual(validate_resolved_model_revision(model, None), "abc123")
 
     def test_assistant_only_labels_mask_prompt_and_padding(self):
         result = encode_example(self.tokenizer, self.messages, 120, 3)
