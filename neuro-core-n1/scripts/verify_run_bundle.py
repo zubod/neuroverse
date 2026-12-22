@@ -21,6 +21,17 @@ def sha256_file(path):
     return digest.hexdigest()
 
 
+def strict_json_loads(payload):
+    def reject_duplicate_keys(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f"duplicate JSON object key: {key}")
+            result[key] = value
+        return result
+    return json.loads(payload, object_pairs_hook=reject_duplicate_keys)
+
+
 def validate_relative_path(value):
     if not isinstance(value, str) or not value or "\\" in value or "\x00" in value:
         raise ValueError("manifest path must be a non-empty canonical POSIX relative path")
@@ -49,14 +60,14 @@ def verify_run_bundle(directory, expected_git_commit=None):
     manifest_path = root / MANIFEST_NAME
     if manifest_path.is_symlink() or not manifest_path.is_file():
         raise ValueError("run manifest is missing or symlinked")
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest = strict_json_loads(manifest_path.read_text(encoding="utf-8"))
     if not isinstance(manifest, dict):
         raise ValueError("run manifest must be a JSON object")
 
     context_path = root / CONTEXT_NAME
     if context_path.is_symlink() or not context_path.is_file():
         raise ValueError("run context is missing or symlinked")
-    context = json.loads(context_path.read_text(encoding="utf-8"))
+    context = strict_json_loads(context_path.read_text(encoding="utf-8"))
     if not isinstance(context, dict):
         raise ValueError("run context must be a JSON object")
 
@@ -64,7 +75,7 @@ def verify_run_bundle(directory, expected_git_commit=None):
         "run_id", "repository", "branch", "git_commit", "git_tree_sha",
         "git_remote_url", "git_worktree_clean", "model_id", "model_revision",
         "train_dataset_sha256", "eval_dataset_sha256", "generation_eval_dataset_sha256",
-        "training_rows", "evaluation_rows", "provenance",
+        "training_rows", "evaluation_rows", "generation_evaluation_rows", "provenance",
     }
     if not required_context.issubset(context):
         raise ValueError(f"run context lacks required provenance fields: {sorted(required_context - set(context))}")
@@ -86,9 +97,10 @@ def verify_run_bundle(directory, expected_git_commit=None):
     for key in ("train_dataset_sha256", "eval_dataset_sha256", "generation_eval_dataset_sha256"):
         if not isinstance(context[key], str) or not SHA256_RE.fullmatch(context[key]):
             raise ValueError(f"run context dataset SHA-256 is missing or malformed: {key}")
-    for key in ("training_rows", "evaluation_rows"):
-        if not isinstance(context[key], int) or isinstance(context[key], bool) or context[key] <= 0:
-            raise ValueError(f"run context row count is invalid: {key}")
+    expected_rows = {"training_rows": 128, "evaluation_rows": 200, "generation_evaluation_rows": 24}
+    for key, expected_count in expected_rows.items():
+        if not isinstance(context[key], int) or isinstance(context[key], bool) or context[key] != expected_count:
+            raise ValueError(f"run context row count is invalid for this pinned corpus: {key}")
     if context["provenance"] != "AI-authored / AI-reviewed; research-only":
         raise ValueError("run context data provenance is missing or unexpected")
     if expected_git_commit is not None and context["git_commit"] != expected_git_commit:
@@ -108,8 +120,8 @@ def verify_run_bundle(directory, expected_git_commit=None):
             raise ValueError("run manifest file entry is malformed")
         relative = validate_relative_path(entry["path"])
         name = relative.as_posix()
-        if name == MANIFEST_NAME:
-            raise ValueError("run manifest must not list itself")
+        if name.casefold() == MANIFEST_NAME.casefold():
+            raise ValueError("run manifest must not list itself or a case-colliding alias")
         if name in expected or name.casefold() in folded:
             raise ValueError(f"run manifest contains duplicate or case-colliding paths: {name}")
         folded.add(name.casefold())
@@ -148,8 +160,17 @@ def verify_run_bundle(directory, expected_git_commit=None):
             raise ValueError(f"run bundle SHA-256 mismatch: {name}")
         total_bytes += actual_size
 
-    if manifest.get("file_count") != len(expected):
+    file_count = manifest.get("file_count")
+    if not isinstance(file_count, int) or isinstance(file_count, bool) or file_count != len(expected):
         raise ValueError("run manifest file_count does not match its inventory")
+    dataset_bindings = {
+        "datasets/train_ai_reviewed_v3.jsonl": context["train_dataset_sha256"],
+        "datasets/eval_ai_reviewed_v1.jsonl": context["eval_dataset_sha256"],
+        "datasets/generation_eval_ai_reviewed_v1.jsonl": context["generation_eval_dataset_sha256"],
+    }
+    for name, expected_hash in dataset_bindings.items():
+        if name not in expected or expected[name][1] != expected_hash:
+            raise ValueError(f"run bundle dataset file is missing or not bound to run context: {name}")
     return {
         "verified": True,
         "run_id": context["run_id"],
