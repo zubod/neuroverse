@@ -136,6 +136,8 @@ class AICuratedNotebookTests(unittest.TestCase):
         self.assertIn("checkpoint_package_size.json", source)
         self.assertIn("total_mib", source)
         self.assertIn("scripts/audit_bundle.py", source)
+        self.assertIn("saved_tokenizer_sha256", source)
+        self.assertIn("compatibility['tokenizer_sha256']", source)
         self.assertIn("checkpoint_package_audit.json", source)
         self.assertIn("package_audit.get('required_files_present') is True", source)
         self.assertIn("package_audit.get('recognized_weights_present') is True", source)
