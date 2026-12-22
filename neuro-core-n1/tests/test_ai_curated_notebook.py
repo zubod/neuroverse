@@ -198,6 +198,8 @@ class AICuratedNotebookTests(unittest.TestCase):
         self.assertIn("shutil.copy2(ROOT / 'README.md', RUN_ROOT / 'source' / 'README.md')", source)
         self.assertIn("manifest_files", source)
         self.assertIn("2026-12-22-run-bundle-provenance-audit-v1.md", source)
+        self.assertIn("2026-12-22-gpt-expert-review-protocol-v1.md", source)
+        self.assertIn("2026-12-22-gpt-expert-review-numeric-target-audit-v1.md", source)
 
     def test_notebook_requires_complete_checkpoint_package_hash_audit(self):
         path = Path(__file__).resolve().parents[1] / "notebooks" / "N1_AI_CURATED_SFT_TRAINING.ipynb"
