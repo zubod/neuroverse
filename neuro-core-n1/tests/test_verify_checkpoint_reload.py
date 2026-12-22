@@ -70,6 +70,19 @@ class CheckpointReloadMetadataTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exactly one recognized root weight file"):
             validate_checkpoint_metadata(self.root, self.metadata)
 
+    def test_symlinked_checkpoint_root_is_rejected(self):
+        alias = self.root.parent / "package-alias"
+        alias.symlink_to(self.root, target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, "root directory must not be a symlink"):
+            validate_checkpoint_metadata(alias, self.metadata)
+
+    def test_symlinked_checkpoint_path_component_is_rejected(self):
+        alias = self.root / "checkpoint-alias"
+        alias.symlink_to(self.best, target_is_directory=True)
+        self.metadata["best_model_checkpoint"] = "checkpoint-alias"
+        with self.assertRaisesRegex(ValueError, "path contains a symlink"):
+            validate_checkpoint_metadata(self.root, self.metadata)
+
     def test_tokenizer_tampering_is_rejected(self):
         (self.root / "tokenizer.json").write_text('{"version":"2"}', encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "tokenizer SHA-256 mismatch"):
