@@ -1,0 +1,57 @@
+import unittest
+import numpy as np
+
+from environment import EmbodiedSurvivalEnv
+
+
+class EmbodiedSurvivalEnvTests(unittest.TestCase):
+    def test_observation_shape_and_bounds(self):
+        env = EmbodiedSurvivalEnv()
+        obs, _ = env.reset(seed=123)
+        self.assertEqual(obs.shape, (17,))
+        self.assertTrue(np.all(obs >= -1.0))
+        self.assertTrue(np.all(obs <= 1.0))
+
+    def test_seed_reproduces_initial_world(self):
+        first = EmbodiedSurvivalEnv()
+        second = EmbodiedSurvivalEnv()
+        obs_a, _ = first.reset(seed=77)
+        obs_b, _ = second.reset(seed=77)
+        self.assertTrue(np.array_equal(obs_a, obs_b))
+        self.assertEqual(first.plants, second.plants)
+
+    def test_agent_can_drink_from_adjacent_tile(self):
+        env = EmbodiedSurvivalEnv()
+        env.reset(seed=10)
+        env.x, env.y = 14, 15
+        env.thirst = 70.0
+        _, _, terminated, _, info = env.step(9)
+        self.assertFalse(terminated)
+        self.assertEqual(info["water_drunk"], 1)
+        self.assertLess(env.thirst, 50.0)
+
+    def test_agent_can_eat_adjacent_non_toxic_plant(self):
+        env = EmbodiedSurvivalEnv()
+        env.reset(seed=11)
+        env.x, env.y = 4, 4
+        env.tolerance = 0.5
+        env.hunger = 70.0
+        env.plants = [{"x":5,"y":4,"biomass":0.8,"nutrition":1.0,"toxicity":0.1}]
+        _, _, terminated, _, info = env.step(8)
+        self.assertFalse(terminated)
+        self.assertEqual(info["food_eaten"], 1)
+        self.assertLess(env.hunger, 50.0)
+
+    def test_toxic_plant_is_not_eaten(self):
+        env = EmbodiedSurvivalEnv()
+        env.reset(seed=12)
+        env.x, env.y = 4, 4
+        env.tolerance = 0.1
+        env.hunger = 70.0
+        env.plants = [{"x":5,"y":4,"biomass":0.8,"nutrition":1.0,"toxicity":0.9}]
+        _, _, _, _, info = env.step(8)
+        self.assertEqual(info["food_eaten"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
