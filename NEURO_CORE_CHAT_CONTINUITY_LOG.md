@@ -2403,3 +2403,63 @@ GPT-6 провёл ретроспективный семантический п�
 - No Colab training, weights download, checkpoint creation, quantization, or real run bundle has been executed.
 - Need finish static notebook/run preflight, ensure all report fields and review packet export are correct, confirm latest CI, and only then declare ready for Colab.
 - Do not claim model training or measured model quality before the actual run.
+
+
+## Раздел 58 — Парный слепой GPT review packet для baseline/post-SFT — 2026-12-22
+
+### Цель
+После фактического Colab запуска GPT должен независимо оценить реальные ответы baseline и post-SFT модели, не видя до фиксации оценок, к какой стадии относится каждый ответ и какой у него эталон. Обычные evaluator reports сохраняют ссылки на expected/reference fields, поэтому добавлен отдельный paired blind packet.
+
+### Реализация
+Создан `neuro-core-n1/scripts/prepare_gpt_review_bundle.py`:
+- объединяет baseline/post-SFT classification outputs (200 + 200) и generation outputs (24 + 24);
+- формирует 448 записей: 400 classification и 48 generation;
+- каждая запись содержит только `blind_case_id`, `case_type`, `prompt`, `raw_output`;
+- не раскрывает в blind packet baseline/post-SFT label, исходный case ID или reference target;
+- создаёт отдельный `gpt_review_unblind_map.json` с фазой, исходным case ID и SHA-256 raw output;
+- shuffle детерминирован для конкретного run ID, поэтому review можно воспроизвести;
+- сохраняет `quality_claim_eligible=false` и не отмечает review завершённым.
+
+### Colab notebook
+В cell 12 добавлен вызов helper после baseline и post-SFT evaluation:
+- создаются `gpt_blind_review_packet.jsonl` и `gpt_review_unblind_map.json`;
+- проверяются 448 записей, 400 classification и 48 generation;
+- ноутбук явно выводит инструкцию: сначала передать GPT только blind packet, не открывать unblind map до фиксации case-level оценок;
+- notebook не заявляет, что GPT уже провёл review; фактическая экспертиза состоится в ChatGPT после передачи packet.
+
+Обновлён `gpt-expert-review-protocol-v1.md`: baseline и post-SFT predictions создаются в одном Colab run, затем GPT сначала оценивает paired packet вслепую, и только после замораживания оценок проводится отдельный reference/unblind pass. Внешний человеческий эксперт не требуется.
+
+### Защита целостности
+`verify_run_bundle.py` теперь требует оба файла и проверяет:
+- точное количество 448 записей и баланс типов;
+- отсутствие дополнительных полей, раскрывающих phase/reference;
+- уникальность blind IDs и корректные форматы;
+- наличие всех 224 исходных кейсов в обеих фазах;
+- равное число baseline/post-SFT по каждому типу;
+- совпадение raw-output SHA-256 между blind packet и unblind map;
+- совпадение run ID и research-only flags.
+
+Добавлены тесты:
+- `tests/test_prepare_gpt_review_bundle.py` — 6 сценариев: 448 records, blind field set, hash mapping, prompt drift, missing coverage, duplicate IDs, deterministic shuffle;
+- `tests/test_verify_run_bundle.py` — tampered map hash отклоняется;
+- `tests/test_ai_curated_notebook.py` — проверяет, что notebook вызывает helper и создаёт оба файла.
+
+### CI
+- #888 SUCCESS — helper script compilation/initial validation.
+- #889 FAILURE — тесты выявили, что JSONL writer записывал буквальные `\\n` вместо реальных переводов строк; исправлено.
+- #891 FAILURE — промежуточный run-bundle fixture ещё не включал новые packet/map artifacts; fixture расширен.
+- #892/#893 FAILURE — та же проблема newline и неполное notebook assertion; исправлено.
+- #895/#896 FAILURE — в notebook test отсутствовал второй аргумент у `assertIn`; исправлено.
+- #897 SUCCESS — полный validation job, **472 tests**.
+
+### Текущее состояние веток
+- Последний подтверждённый кодовый CI: #897 SUCCESS.
+- Текущий `feature/core-evolution` HEAD после документальных изменений: `d6f9468bc2ea3eaf6abf2628db55cbd20e68e27b1c6709bf7f83edb34a73d070`.
+- Ветка ahead 325, behind 0.
+- `main` остаётся на SHA `e2186d74ddba72ba5622df8ea7d23df7b0678329da08e99e0265515b66f3665b`; Production не затронут.
+
+### Ограничения
+- Blind packet и map созданы как код и покрыты CI; фактические predictions отсутствуют до запуска Colab.
+- GPT не может провести blind review несуществующих outputs. После Colab пользователь передаёт только `gpt_blind_review_packet.jsonl`; GPT сохраняет blind case-level scores, затем пользователь/процесс передаёт unblind map и reference datasets для второго прохода.
+- Colab training, weights download, quantization и Google Drive backup ещё не запускались.
+- Подготовка продолжается; readiness к Colab пока не объявлена.
