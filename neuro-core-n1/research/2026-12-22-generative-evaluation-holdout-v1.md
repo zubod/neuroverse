@@ -34,3 +34,7 @@ The Colab notebook now copies and hashes the generative holdout, evaluates the p
 - The pinned real model/tokenizer must still pass the notebook's runtime preflight in Colab.
 - GitHub Actions run #704 (ID `50987794434`) failed in the newly added CI holdout-validation step because the test snippet imported the module without adding `scripts/` to `sys.path`. The CI import path was corrected in a later commit, but a successful run on the corrected branch head has not yet been observed.
 - Therefore this work does not yet satisfy the final Colab readiness gate. Do not start training or claim model quality.
+
+## CI correction note
+
+GitHub Actions run #709 (ID `50987905939`) reached the full Python suite: 392 tests ran, with 391 passing and one failure in the v3 provenance test. The test incorrectly assumed all preserved pre-v3 rows had v1 provenance; some retained v2 rows correctly carry v2 provenance. The assertion was corrected to accept original v1 or v2 provenance for preserved rows and require v3 provenance only for newly added v3 rows. Correction commit: `ed000b33fcad98379ccc1a15b9c09032f46df89d17e384760619b4ca36078446`. A successful CI run on the corrected head is still pending and must be verified before declaring readiness.
