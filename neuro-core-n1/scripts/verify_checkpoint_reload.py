@@ -82,6 +82,43 @@ def validate_checkpoint_metadata(root, metadata):
         raise ValueError("exported weights SHA-256 differs from training metadata")
     if metadata.get("best_model_checkpoint_policy") != "validation_loss_minimum; path relative to output_dir":
         raise ValueError("unexpected best checkpoint selection policy")
+    package_manifest = metadata.get("exported_package_files")
+    if not isinstance(package_manifest, list) or not package_manifest:
+        raise ValueError("exported package file manifest is missing or empty")
+    expected_files = {}
+    for item in package_manifest:
+        if not isinstance(item, dict) or set(item) != {"path", "size_bytes", "sha256"}:
+            raise ValueError("exported package file manifest entry is malformed")
+        name = item.get("path")
+        size = item.get("size_bytes")
+        digest = item.get("sha256")
+        if not isinstance(name, str) or not name or Path(name).name != name or name == "n1_training_metadata.json":
+            raise ValueError("exported package manifest path must be a non-metadata root filename")
+        if name in expected_files:
+            raise ValueError("exported package manifest contains duplicate paths")
+        if not isinstance(size, int) or isinstance(size, bool) or size <= 0:
+            raise ValueError(f"exported package manifest size is invalid: {name}")
+        if not valid_sha256(digest):
+            raise ValueError(f"exported package manifest SHA-256 is invalid: {name}")
+        expected_files[name] = (size, digest)
+    actual_files = {}
+    for item in root.iterdir():
+        if item.name == "n1_training_metadata.json":
+            continue
+        if item.is_symlink():
+            raise ValueError(f"exported package contains a symlink: {item.name}")
+        if item.is_file():
+            actual_files[item.name] = item
+    if set(actual_files) != set(expected_files):
+        missing = sorted(set(expected_files) - set(actual_files))
+        extra = sorted(set(actual_files) - set(expected_files))
+        raise ValueError(f"exported package file inventory mismatch; missing={missing}, extra={extra}")
+    for name, item_path in actual_files.items():
+        expected_size, expected_hash = expected_files[name]
+        if item_path.stat().st_size != expected_size:
+            raise ValueError(f"exported package file size mismatch: {name}")
+        if sha256_file(item_path) != expected_hash:
+            raise ValueError(f"exported package file SHA-256 mismatch: {name}")
     if not valid_sha256(metadata.get("training_dataset_sha256")):
         raise ValueError("training dataset SHA-256 is missing or malformed")
     if not valid_sha256(metadata.get("best_checkpoint_weights_sha256")) or not valid_sha256(metadata.get("exported_weights_sha256")):
@@ -125,6 +162,10 @@ def audit_loaded_model(root, metadata, tokenizer, model):
         raise ValueError("reloaded model context limit differs from training metadata")
     return {
         "tokenizer_sha256": tokenizer_hash,
+        "exported_package_file_count": len(expected_files),
+        "exported_package_files_sha256": {
+            name: digest for name, (_, digest) in sorted(expected_files.items())
+        },
         "tokenizer_vocab_size": len(tokenizer),
         "model_context_limit": context,
         "generation_stop_token_ids": generation_stop_token_ids(tokenizer),
