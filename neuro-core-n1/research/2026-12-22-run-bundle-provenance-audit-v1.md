@@ -51,3 +51,8 @@ The manifest intentionally does not hash itself. Its exact bytes are compared be
 - Git commit/tree metadata and a clean checkout establish the source revision at the notebook's capture points. The byte-level run manifest independently protects the copied run files from subsequent alteration.
 - Dataset provenance remains AI-authored / AI-reviewed. This audit does not make the corpus independent or human-reviewed.
 - No checkpoint size, model quality, latency, quantization result, or mobile readiness is claimed.
+
+
+## Checkpoint-stage Drive backup — 2026-12-22
+
+The Colab notebook now creates a verified intermediate Drive copy immediately after the SFT checkpoint is saved and successfully reloaded offline, before post-SFT evaluation. A separate stage manifest outside the run directory records exact relative paths, sizes, and SHA-256 hashes. The stage copy is checked against this inventory. At finalization, the notebook verifies all stage files remain unchanged, adds only missing final-run artifacts without overwriting existing files, checks exact final inventory, and runs the same `verify_run_bundle.py` against the completed Drive copy. Symlinked files and malformed stage manifests fail closed. The final merge is idempotent and can be safely rerun.
