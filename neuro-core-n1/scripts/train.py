@@ -72,6 +72,8 @@ def main():
     reject_symlink_components(output_root_input, "output directory")
     if output_root_input.exists() and not output_root_input.is_dir():
         raise ValueError(f"output directory exists but is not a directory: {output_root_input}")
+    if output_root_input.exists() and any(output_root_input.iterdir()):
+        raise RuntimeError(f"output directory must be empty for a fresh reproducible SFT run: {output_root_input}")
 
     rows = load_rows(args.train, allow_legacy=args.allow_legacy_seed_smoke, allow_ai_reviewed=args.allow_ai_reviewed)
     if len(rows) < args.min_examples:
