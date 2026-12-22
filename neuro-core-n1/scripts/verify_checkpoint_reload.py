@@ -26,7 +26,10 @@ def valid_sha256(value):
 
 
 def validate_checkpoint_metadata(root, metadata):
-    root = Path(root).resolve()
+    root_input = Path(root).absolute()
+    if root_input.is_symlink():
+        raise ValueError("checkpoint root directory must not be a symlink")
+    root = root_input.resolve()
     if not root.is_dir():
         raise ValueError("checkpoint root directory is missing")
     if not isinstance(metadata, dict):
@@ -38,9 +41,20 @@ def validate_checkpoint_metadata(root, metadata):
     relative = metadata.get("best_model_checkpoint")
     if not isinstance(relative, str) or not relative:
         raise ValueError("best_model_checkpoint must be a non-empty relative path")
-    candidate = (root / relative).resolve()
+    relative_path = Path(relative)
+    if relative_path.is_absolute():
+        raise ValueError("best_model_checkpoint must be relative to checkpoint root")
+    unresolved_candidate = root / relative_path
+    cursor = root
+    for part in relative_path.parts:
+        if part in ("", "."):
+            continue
+        cursor = cursor / part
+        if cursor.is_symlink():
+            raise ValueError("best_model_checkpoint path contains a symlink")
+    candidate = unresolved_candidate.resolve()
     try:
-        candidate.relative_to(root.resolve())
+        candidate.relative_to(root)
     except ValueError as exc:
         raise ValueError("best_model_checkpoint escapes checkpoint root") from exc
     if not candidate.is_dir() or candidate.is_symlink():
