@@ -58,6 +58,10 @@ class AICuratedNotebookTests(unittest.TestCase):
             for cell in notebook["cells"] if cell.get("cell_type") == "code"
         )
         self.assertIn("RUN_ROOT = Path('artifacts/ai_curated_runs') / RUN_ID", source)
+        self.assertIn("shutil.copytree(ROOT / 'scripts', RUN_ROOT / 'source' / 'scripts')", source)
+        self.assertIn("shutil.copytree(ROOT / 'schemas', RUN_ROOT / 'source' / 'schemas')", source)
+        self.assertIn("metadata.get('resolved_model_revision') == MODEL_REVISION", source)
+        self.assertIn("post.get('evaluation_dataset_sha256') == RUN_CONTEXT['eval_dataset_sha256']", source)
         self.assertIn("exist_ok=False", source)
         self.assertIn("run_manifest.json", source)
         self.assertIn("hashlib.sha256(copied.read_bytes()).hexdigest()", source)
