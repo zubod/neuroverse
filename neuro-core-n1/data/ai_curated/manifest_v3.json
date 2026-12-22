@@ -36,6 +36,7 @@
   },
   "separation": "v3 adds only new training scenarios to v2. No current 200-row evaluation prompts or source groups are included in training. Source-group-aware internal validation split remains required.",
   "limitations": [
+    "GPT completed a retrospective semantic pass across all 128 training and 24 generation-holdout prompt/target pairs and corrected identified precondition/metric/verification inconsistencies; this is not a blind review of model outputs or human attestation.",
     "A targeted GPT expert review corrected 21 unsupported numeric training targets and one unsupported numeric generation-holdout target; the remaining corpus has not yet received full case-by-case expert review.",
     "All records remain synthetic, AI-authored, and AI-audited; this is not independent human validation.",
     "The fixed 200-row evaluation set measures task classification and forbidden-task behavior; it does not yet measure the quality of generated reason, hypothesis, expected outcome, or verification fields.",
@@ -60,8 +61,9 @@
   "gpt_expert_review": {
     "protocol": "research/2026-12-22-gpt-expert-review-protocol-v1.md",
     "targeted_audit": "research/2026-12-22-gpt-expert-review-numeric-target-audit-v1.md",
-    "scope": "21 training rows and 1 generation-holdout row with unsupported numeric expected.target values",
+    "scope": "All 128 training prompt/target pairs and 24 generation-holdout prompt/target pairs received a retrospective semantic pass focused on preconditions, task/metric alignment, verification, risk, and abstention; 21 numeric target corrections and additional semantic/prompt corrections are documented.",
     "result": "22 unsupported numeric targets set to null; two training and one generation-holdout compare_forecast targets retained because directly grounded in supplied facts",
-    "limitation": "Retrospective targeted audit only; not a full semantic review of every corpus row or blind model-output review."
+    "limitation": "Retrospective targeted audit only; not a full semantic review of every corpus row or blind model-output review.",
+    "semantic_consistency_audit": "research/2026-12-22-gpt-expert-review-semantic-consistency-v1.md"
   }
 }
