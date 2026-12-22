@@ -940,3 +940,34 @@ PPO training seed 44:
 - Проверить реальное распределение 17 observation features (range/mean/std, saturation/clipping) на исходных trajectory traces и в controlled probes; проверить, что thirst/water features соответствуют физическому состоянию.
 - Затем изолировать причину слабого выбора drink: сравнить task adaptation по шагам и action-level advantages/gradients, проверить стабильность по task/seed и только после этого планировать Reptile training ablations. Не менять среду/reward без отдельного подтверждения причин.
 - Все изменения и диагностика только в `feature/core-evolution`; `main`, Production, сайт и браузерная симуляция не изменялись. Исходные Run #39 checkpoint-ы не изменялись и не интегрировались.
+
+
+## Section 105 — 2026-12-23: аудит 17 observation features Run #53
+
+### Выполнение — подтверждено
+- GitHub Actions Run #53 ID `51163576489`, URL https://github.com/zubod/neuroverse/actions/runs/51163576489, branch `feature/core-evolution`, commit `e7ae4b186ad9ef789cf4f91a9cc113cb5aeb1d791c11ca1d53a2e77b8b92a8b3`: `completed / success`.
+- Environment tests job `158015497646`: success. Observation audit job `158016371687`: success.
+- Artifact ID `17591852101`, размер 39,779 bytes, SHA-256 `56217daec95691ff648a9456daaa05e306d0203f3d896bafafceeb4a126773b6`; JSON `run39_observation_feature_audit.json` (445,169 bytes).
+- Источник — неизменяемый Run #39 artifact ID `17585797518`; отчёт фиксирует `checkpoints_immutable=true`. 6 task configurations, seeds 101/202/303, 5 episode seeds; 14,424 Reptile observations и 15,247 multi-task PPO observations, всего 29,671.
+- Environment source SHA на Run #39 commit и Run #53 commit совпадает: `140d8cfc9e0ad8e36beda98dd065df908c9a8fecaa828e6d77046e06bc820312`.
+
+### Целостность и входные данные
+- non-finite observations = 0; out-of-bounds = 0; semantic reconstruction mismatches = 0; все 29,671 observations имеют shape 17 и dtype float32; integrity all_checks_passed=true.
+- Модель получает raw environment observation напрямую; VecNormalize не используется. Reconstruction проверяет согласованность полей среды с формулами observation, но не гарантирует, что смысл каждого признака полезен для обучения.
+- Reptile observations: thirst mean/std 0.171/0.481; water_distance feature mean/std -0.105/0.386 (соответствует примерно 27.8 клеткам); y mean/std 0.910/0.267, значение +1.0 в 12,424/14,424 observations; x достигает границ -1/+1 в 8,364/4,272 observations. Это согласуется с прежним наблюдением, что Reptile часто упирается в нижнюю границу и в целом держится далеко от воды.
+- Multi-task PPO: thirst mean/std 0.027/0.548; water_distance feature mean/std -0.651/0.283 (примерно 10.8 клеток); y mean/std -0.094/0.438. Сравнение подтверждает существенное отличие распределения посещаемых состояний, но само по себе не доказывает причинность.
+- age почти постоянно близок к -1 у обеих моделей, поскольку episodes заканчиваются намного раньше max_steps=3000. plant_distance в основном отрицателен (агент часто находится относительно близко к ближайшему растению). Это наблюдаемые смещения распределений, не ошибки диапазона.
+- Насыщение x/y — реальное достижение границ карты, не clipping ошибки нормализации. thirst, water_dx/dy/distance не имеют насыщения на ±0.999 у Reptile; следовательно, отсутствие реакции drink нельзя объяснить тем, что водные признаки постоянно обрезаны на границах.
+
+### Обнаруженная семантическая ошибка feedback feature
+- В `environment.py` (тот же SHA, что использовался в Run #39) при движении координаты сначала clip-ятся к границе. Если новая клетка равна текущей, увеличивается `blocked_moves`, но затем код всё равно устанавливает `last_action_success=1.0`.
+- Следовательно, столкновение с внешней границей карты кодируется как успешное действие, а `invalid_action=-0.006` не применяется. Это прямое несоответствие между физическим результатом и feedback feature/reward.
+- В Reptile trajectory audit `last_action_success` был +1 в 13,846/14,424 observations (около 96%), несмотря на большое число blocked moves. В Run #53 этот признак также насыщен на +1 в 13,846 observations. Такая частота согласуется с обнаруженной ошибкой; однако для строгого причинного вывода нужно изолированное воспроизведение конкретного boundary action и тест его reward/telemetry.
+- Не путать: движение вдоль границы, которое реально меняет клетку, является успешным; ошибка касается только случая, когда после clipping агент остаётся в той же клетке.
+
+### Вывод и следующий безопасный этап
+- Нормализация 17 входов не показывает выхода за declared bounds, NaN/Inf или постоянного clipping thirst/water features. Основной обнаруженный дефект — не численный масштаб, а семантика `last_action_success` при boundary collision.
+- До изменения среды/reward провести изолированный regression test: выбрать клетку на границе и действие, которое после clipping оставляет агента на той же клетке; проверить blocked_moves, last_action_success и reward components. Отдельно проверить движение вдоль границы с фактическим изменением клетки, чтобы не пометить его ошибочно.
+- После подтверждения подготовить минимальное исправление: success только если позиция действительно изменилась (или действие питья/еды успешно); boundary no-op должен быть failure. Поскольку это влияет на reward и последующее обучение, не менять benchmark/environment/reward и не запускать обучение с исправленной средой без отдельного подтверждения пользователя.
+- Следующий независимый анализ: action-level advantages/gradients и связь boundary feedback с обучением drink policy. Reptile acceptance gate остаётся failed; checkpoint не интегрировать.
+- Все изменения Run #53 только в `feature/core-evolution`; `main`, Production, сайт и основная браузерная симуляция не менялись.
