@@ -57,7 +57,7 @@ def validate_agent_decision(raw):
     goal = obj["goal"]
     if not isinstance(goal, dict) or set(goal) != {"origin", "description", "priority", "success_criteria"}:
         raise ValueError("invalid goal object")
-    if goal["origin"] not in GOAL_ORIGINS:
+    if not isinstance(goal["origin"], str) or goal["origin"] not in GOAL_ORIGINS:
         raise ValueError("invalid goal origin")
     _text(goal["description"], "goal.description", 500)
     _unit_interval(goal["priority"], "goal.priority")
@@ -88,7 +88,7 @@ def validate_agent_decision(raw):
             raise ValueError("plan dependencies must reference earlier steps only")
         seen.add(step["step_id"])
     selected = plan["selected_step_id"]
-    if selected is not None and selected not in seen:
+    if selected is not None and (not isinstance(selected, str) or selected not in seen):
         raise ValueError("selected_step_id must reference a plan step or be null")
 
     decision = obj["decision"]
@@ -97,7 +97,7 @@ def validate_agent_decision(raw):
     }:
         raise ValueError("invalid decision object")
     mode = decision["mode"]
-    if mode not in DECISION_MODES:
+    if not isinstance(mode, str) or mode not in DECISION_MODES:
         raise ValueError("invalid decision mode")
     action = decision["action_proposal"]
     if mode == "act":
