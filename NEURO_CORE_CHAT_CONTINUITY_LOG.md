@@ -783,3 +783,12 @@ Commits on feature/core-evolution:
 - The assertion was corrected to match the actual duplicate-ID rejection. No evaluator behavior was weakened.
 - Test correction commit: `c5043f45643fc763ca46f13eac9bd7a96a30c75a357603cab8f847b846c89bf8`.
 - CI #680 is a failed run and is not counted as successful. A fresh run is required for the corrected test head.
+
+
+### 21.6 Final CI verification
+
+- CI run #681, ID `50976887922`, completed successfully on evaluator/test commit `c5043f45643fc763ca46f13eac9bd7a96a30c75a357603cab8f847b846c89bf8`.
+- Result: 372 Python tests passed; all workflow steps completed successfully.
+- Link: https://github.com/zubod/neuroverse/actions/runs/50976887922
+- The successful run verifies the new evaluator and its regression tests. It does not evaluate a trained model because no model predictions or frozen agent reference corpus exist yet.
+- The latest subsequent commit is this continuity-log update only; it does not change code.
