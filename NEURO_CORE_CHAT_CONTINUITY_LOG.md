@@ -3177,3 +3177,15 @@ Workflow commit:
 ### Границы
 - Все изменения в `feature/core-evolution`.
 - `main`, Production, сайт и архив языковой модели не изменялись.
+
+
+
+## Section 80 — 2026-12-22: PPO-trigger workflow entered execution
+
+- Run #8 `51119644525` завершился `success`; подтверждены CPU-only PyTorch `2.16.0+cpu`, все 5 unit tests и Gymnasium checker.
+- PPO job в Run #8 был корректно `skipped`, поскольку commit не содержал маркер `[train-ppo]`.
+- Маркерный Run #9 `51119777124` перешёл из очереди в `in_progress`.
+- На момент записи активен job `Environment tests`; checkout SHA-256 прошёл успешно, выполняется `Set up Python`. PPO training job ещё не создан/не подтверждён как запущенный.
+- Ожидаемая конфигурация обучения: 300 000 timesteps, 30 evaluation episodes, train seed 42, случайная инициализация.
+- Не фиксировать запуск обучения как состоявшийся до появления отдельного job `PPO training`; не фиксировать завершение до checkpoint и evaluation artifact.
+- Все изменения по-прежнему только в `feature/core-evolution`; main/Production не затронуты.
