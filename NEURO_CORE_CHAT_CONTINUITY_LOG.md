@@ -3151,3 +3151,29 @@ Workflow commit:
 - Run #7: `51119021358` (коммит CPU-only PyTorch workflow) — ожидает выполнения в очереди.
 - На момент записи ни исправленные unit tests, ни Gymnasium checker, ни PPO не подтверждены как успешные.
 - Следующий шаг: дождаться Run #7, проверить логи; только после зелёных тестов добавить отдельный маркерный коммит `[train-ppo]` для обучения.
+
+
+
+## Section 79 — 2026-12-22: успешная runtime-валидация среды и запуск PPO trigger
+
+### Подтверждённые результаты
+- Run #4 `51118982967` завершился `success`: все 5 unit tests и Gymnasium `check_env` прошли.
+- Run #7 `51119021358` завершился `success`: повторно прошли все 5 unit tests и Gymnasium checker.
+- Логи Run #7 подтверждают установку именно CPU-only PyTorch `2.16.0+cpu` из официального CPU index; NVIDIA/CUDA пакеты не устанавливались в этом job.
+- Unit tests охватывают: соседнее питьё, поедание безопасного растения, диапазон и форму 17 признаков на 100 seed, воспроизводимость seed, отказ от токсичного растения.
+
+### Дополнительные исправления
+- README приведён в соответствие с фактическим размером observation: 17 признаков вместо устаревших 15.
+- Workflow checkout теперь fetch-ит точный `GITHUB_SHA`, а не подвижный branch ref.
+- CPU-only установка PyTorch добавлена также в PPO training job, чтобы обучение не тянуло CUDA wheel на CPU runner.
+- Эти изменения сохранены только в `feature/core-evolution`.
+
+### Текущий статус
+- Run #8 `51119644525` проверяет обновлённый workflow commit `ffc06dba...`; на момент записи выполнялся job Environment tests.
+- Маркерный коммит `ce2747e25f068721d4ec2f32068065af28e78e0a1e007acf2fc360986ec3499b` создан с сообщением `[train-ppo] launch initial embodied-agent PPO pilot after green tests`.
+- Соответствующий Run #9: `51119777124`, находится в очереди; он должен выполнить environment-tests, затем PPO training на 300 000 timesteps / 30 evaluation episodes / seed 42, если тестовый job завершится успешно.
+- На момент записи PPO ещё не запускался и checkpoint/evaluation artifact ещё не подтверждены.
+
+### Границы
+- Все изменения в `feature/core-evolution`.
+- `main`, Production, сайт и архив языковой модели не изменялись.
