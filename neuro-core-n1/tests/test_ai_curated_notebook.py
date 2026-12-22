@@ -148,7 +148,8 @@ class AICuratedNotebookTests(unittest.TestCase):
         notebook = json.loads(path.read_text(encoding="utf-8"))
         source = "\n".join("".join(cell.get("source", [])) for cell in notebook["cells"])
         self.assertIn("CHECKPOINT.iterdir()", source)
-        self.assertNotIn("CHECKPOINT.rglob('*')", source)
+        self.assertIn("weight_files = [p for p in CHECKPOINT.iterdir()", source)
+        self.assertIn("checkpoint_files = sorted(p for p in CHECKPOINT.rglob('*')", source)
         self.assertIn("scripts/audit_bundle.py", source)
 
 if __name__ == "__main__":
