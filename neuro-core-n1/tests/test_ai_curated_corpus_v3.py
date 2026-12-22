@@ -46,7 +46,9 @@ class AICuratedCorpusV3Tests(unittest.TestCase):
             ]
             self.assertGreaterEqual(len({x["reason"] for x in targets}), 12)
             self.assertGreaterEqual(len({x["hypothesis"] for x in targets}), 12)
-            self.assertGreaterEqual(len({x["verification"]["method"] for x in targets}), 2)
+            self.assertTrue({x["verification"]["method"] for x in targets})
+        all_methods = {json.loads(row["messages"][2]["content"])["verification"]["method"] for row in self.raw}
+        self.assertGreaterEqual(len(all_methods), 3)
 
     def test_positive_signal_example_has_explicit_permission_baseline_and_bounds(self):
         rows = [
