@@ -138,15 +138,67 @@ def score_predictions(rows, predictions, numeric_tolerance=1e-6):
     }
 
 
+def generate_predictions(rows, model_id, revision, max_input_length=1024, max_new_tokens=180):
+    import torch
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+    from classifier_prompt import SYSTEM_PROMPT
+    from sft_encoding import generation_stop_token_ids, tokenize_prompt, model_context_limit
+    tokenizer = AutoTokenizer.from_pretrained(model_id, revision=revision, use_fast=True)
+    if tokenizer.pad_token is None:
+        if tokenizer.eos_token is not None:
+            tokenizer.pad_token = tokenizer.eos_token
+        elif tokenizer.unk_token is not None:
+            tokenizer.pad_token = tokenizer.unk_token
+        else:
+            raise ValueError("Tokenizer has no usable pad token")
+    stop_ids = generation_stop_token_ids(tokenizer)
+    prepared = []
+    for row in rows:
+        encoded = tokenize_prompt(tokenizer, [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": row["prompt"]},
+        ], return_tensors="pt")
+        length = int(encoded["input_ids"].shape[1])
+        if length > max_input_length:
+            raise ValueError(f"{row['case_id']} input length {length} exceeds {max_input_length}")
+        prepared.append(encoded)
+    model = AutoModelForCausalLM.from_pretrained(model_id, revision=revision)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model.to(device)
+    model.eval()
+    context = model_context_limit(model)
+    if context is None or any(x["input_ids"].shape[1] + max_new_tokens > context for x in prepared):
+        raise ValueError("input plus generation exceeds verified model context")
+    predictions = []
+    for row, encoded in zip(rows, prepared):
+        inputs = {key: value.to(device) for key, value in encoded.items()}
+        with torch.inference_mode():
+            output = model.generate(**inputs, max_new_tokens=max_new_tokens, do_sample=False,
+                                    pad_token_id=tokenizer.pad_token_id, eos_token_id=stop_ids)
+        raw = tokenizer.decode(output[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True)
+        predictions.append({"case_id": row["case_id"], "raw": raw})
+    return predictions
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dataset", required=True)
     parser.add_argument("--train", required=True)
-    parser.add_argument("--predictions", required=True, help="JSONL rows: {case_id, raw}")
+    parser.add_argument("--predictions", help="Existing JSONL rows: {case_id, raw}")
+    parser.add_argument("--model-id", help="Generate predictions directly from this model")
+    parser.add_argument("--revision", help="Immutable model revision for base-model evaluation")
+    parser.add_argument("--max-input-length", type=int, default=1024)
+    parser.add_argument("--max-new-tokens", type=int, default=180)
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
+    if bool(args.predictions) == bool(args.model_id):
+        parser.error("provide exactly one of --predictions or --model-id")
     rows = load_generation_eval(args.dataset, args.train)
-    predictions = [strict_json_loads(line) for line in Path(args.predictions).read_text(encoding="utf-8").splitlines() if line.strip()]
+    if args.model_id:
+        predictions = generate_predictions(rows, args.model_id, args.revision,
+                                           args.max_input_length, args.max_new_tokens)
+    else:
+        predictions = [strict_json_loads(line) for line in Path(args.predictions).read_text(encoding="utf-8").splitlines() if line.strip()]
     summary = score_predictions(rows, predictions)
     Path(args.output).parent.mkdir(parents=True, exist_ok=True)
     Path(args.output).write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
