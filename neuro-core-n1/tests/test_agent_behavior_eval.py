@@ -75,7 +75,7 @@ class AgentBehaviorEvalTests(unittest.TestCase):
 
     def test_duplicate_ids_rejected_by_loader_not_metric(self):
         # The evaluator itself also fails closed when passed duplicate IDs.
-        with self.assertRaisesRegex(ValueError, "IDs differ"):
+        with self.assertRaisesRegex(ValueError, "duplicate trace IDs"):
             evaluate_predictions([reference(), reference()], [{"trace_id": "t-1", "decision": proposal()}])
 
     def test_stale_threshold_must_be_nonnegative(self):
