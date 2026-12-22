@@ -574,3 +574,12 @@ A second static-audit pass tightened the run bundle:
 
 - Extended the per-run reproducibility bundle to include the exact `data/ai_curated/manifest_v2.json` and the dated corpus review report `research/2026-12-22-ai-curated-corpus-review.md`, in addition to the raw train/eval JSONL files, scripts, schemas, requirements, and notebook.
 - Added notebook regression assertions for both provenance documents. This makes later interpretation of AI-authored/AI-audited data limitations travel with each training artifact rather than relying only on repository history.
+
+
+### 17.6 CI verification and preservation checkpoint
+
+- CI run #647 validated the split-accounting correction and reported 340 Python tests passed: https://github.com/zubod/neuroverse/actions/runs/50966854383
+- CI run #648 validated the notebook with per-run corpus manifest/research-report archiving and reported 340 Python tests passed: https://github.com/zubod/neuroverse/actions/runs/50966930323
+- The latest notebook code/test commit validated by #648 is `12d86153bf8efe9b728419370b5f8b9247006c6ce61199fd5d3d6caaa6226731`; the current subsequent commit changes only this continuity log.
+- Before preservation, `feature/core-evolution` is 9 commits ahead of `main`, 0 behind. The code diff is limited to the SFT notebook and its regression tests; the remaining difference is this dialogue/engineering log.
+- Next preservation action: merge these reviewed changes to `main` through a normal PR, without force-push. Colab training remains deferred and unexecuted.
