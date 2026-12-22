@@ -1407,3 +1407,38 @@ Added `neuro-core-n1/scripts/evaluate_generation.py`:
 2. Если CI пройдёт, зафиксировать этот факт; если нет — изучить точные logs и исправить причину.
 3. Продолжить статический аудит метаданных/checkpoint и экспортного контракта, затем подготовить явный Colab preflight checklist.
 4. Продолжать записывать последующие сообщения и существенные действия в новые разделы этого журнала.
+
+
+## 39. Метаданные генеративной оценки и привязка к точным датасетам — 2026-12-22
+
+### Точное сообщение пользователя
+«- Хорошо, продолжай работу над языковой моделью»
+
+### Продолжение работы
+- Проверен статус CI #749: run `51014229901`, commit `35aaa08ccf4c3097d129a8fa3414ba2f83915cf702c70292206fc0681611c1f1`, итог `success`. Исправление сериализации notebook подтвердилось полным успешным validation workflow.
+- Повторно просмотрены Colab notebook, `train.py`, `audit_bundle.py`, package audit tests и SFT training tests.
+- Найден следующий пробел воспроизводимости: генеративный evaluator сохранял оценки 24-case holdout, но не включал SHA-256 evaluation/training JSONL и не записывал model ID/revision/provenance в итоговый JSON. Notebook проверял число cases и `quality_claim_eligible=false`, но не мог подтвердить, что результаты относятся к тем самым bytes датасетов из `RUN_CONTEXT`.
+
+### Исправления
+- В `neuro-core-n1/scripts/evaluate_generation.py` добавлен `attach_run_metadata`: результат теперь содержит `evaluation_dataset_sha256`, `training_dataset_sha256`, `model_id`, `requested_model_revision`, `evaluation_ai_reviewed=true`, `evaluation_reviewed=false`, `prediction_source`.
+- Добавлен тест, проверяющий точные SHA-256 обоих JSONL, закреплённые model/revision и provenance-флаги, сохраняя `quality_claim_eligible=false`.
+- Colab notebook теперь проверяет dataset hashes и provenance отдельно для baseline generation и post-SFT generation. Для baseline закреплён исходный model ID/revision; для post-SFT ожидается локальный checkpoint и `requested_model_revision=null`.
+- Notebook regression test проверяет наличие этих hash assertions.
+
+### Коммиты
+- `ab230fdb2a4692e8bca1b8abffdb639a0d58599c2c4ddc9d9730fd200206933b` — initial generation metadata.
+- `ff1e93ebc6fad530b262bc4765da7a9b63c8d1d2e3c2b93130652cdbb7476f0f` — shared metadata helper.
+- `4d211c48801c65c2e826a5811dadb15a62ca92a5d3e3174173805712adb0d4f5` — metadata unit test.
+- `2cf18be751bb4fc1bed0e1b67cb54ce6ff9f6c7f666461e46799aaf1fa21bff3` — notebook baseline/post-SFT hash/provenance assertions.
+- `9e5f6aa3f520e88e9e56ee29f09b0a4785144b27a8877311a664965975b8b6dd` — notebook regression assertions.
+
+### CI status на момент записи
+- CI #749 — SUCCESS.
+- CI #750 (commit `ab230fd`) — SUCCESS.
+- CI #751 (commit `ff1e93e`) — SUCCESS.
+- CI #752 (commit `4d211c4`) — queued; CI #753 (commit `2cf18be`) — queued на момент проверки. Окончательный результат двух последних изменений ещё не подтверждён.
+
+### Ограничения и следующие шаги
+- Изменения только в `feature/core-evolution`; `main`/Production не затрагивались, merge не выполнялся.
+- Не запускались Colab, GPU, обучение, скачивание model weights или inference.
+- После завершения CI проверить, что notebook assertions соответствуют evaluator output. Продолжить проверку package reload/metadata и quantization benchmark preparation. Текущая готовность к Colab остаётся НЕ ГОТОВА.
