@@ -9,10 +9,18 @@ REQUIRED_PACKAGE_FILES = {"config.json", "tokenizer.json"}
 RECOGNIZED_WEIGHT_FILES = {"model.safetensors", "pytorch_model.bin"}
 
 
+def reject_symlink_components(path, label):
+    candidate = Path(path).absolute()
+    cursor = Path(candidate.anchor)
+    for part in candidate.parts[1:]:
+        cursor = cursor / part
+        if cursor.is_symlink():
+            raise ValueError(f"{label} path contains a symlink: {cursor}")
+
+
 def inventory_package(directory):
     root_input = Path(directory).absolute()
-    if root_input.is_symlink():
-        raise ValueError(f"Package root must not be a symlink: {root_input}")
+    reject_symlink_components(root_input, "Package root")
     root = root_input
     if not root.is_dir():
         raise ValueError(f"Not a directory: {root}")
