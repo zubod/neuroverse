@@ -1138,3 +1138,9 @@ Added `neuro-core-n1/scripts/evaluate_generation.py`:
 - GitHub Actions run #720 (ID 50994132463) завершился успешно. Полный шаг unittest discover прошёл; компиляция Python, проверка 24-row генеративного holdout и все остальные validation steps также завершились успешно.
 - Исправление local-checkpoint revision gate и новый регрессионный тест включены в успешный CI.
 - Несмотря на успешный CI, это подтверждает корректность статических проверок и тестов, но не выполнение notebook в Colab и не реальную генерацию моделью.
+
+### Дополнительная защита Colab notebook
+- Добавлен тест test_notebook_pins_remote_baseline_but_allows_local_post_sft_checkpoint: он проверяет, что baseline использует закреплённую Hub revision, а post-SFT использует локальный checkpoint без лишнего --revision и что evaluator применяет правило локального пути.
+- Коммит теста notebook: 6d6dcebe25f415ef4f0da56bfefc033b70e03c25eba5b7a1b0e31f5f2eea6d31.
+- GitHub Actions run #721 (ID 50994137982) успешно завершился для evaluator и его unit-теста.
+- Run #722 (ID 50994256498) проверяет новый notebook regression test; на момент записи ожидает запуска.
