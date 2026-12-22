@@ -159,7 +159,16 @@ def score_predictions(rows, predictions, numeric_tolerance=1e-6):
             result["error"] = str(exc)
         cases.append(result)
     count = len(rows)
+    blind_review_packet = [
+        {
+            "case_id": row["case_id"],
+            "prompt": row["prompt"],
+            "raw_output": by_id[row["case_id"]],
+        }
+        for row in rows
+    ]
     return {
+        "blind_review_packet": blind_review_packet,
         "cases": count,
         "schema_valid_count": valid_count,
         "schema_valid_rate": valid_count / count,
