@@ -10,6 +10,7 @@ from pathlib import Path
 
 from sft_data import load_rows
 from validate_data import strict_json_loads, validate_output
+from classifier_prompt import SYSTEM_PROMPT
 
 FIELDS = (
     "task", "expected.metric", "expected.direction", "expected.target", "verification.method",
@@ -51,10 +52,17 @@ def load_generation_eval(path, train_path=None):
         messages = row.get("messages")
         if not isinstance(messages, list) or len(messages) != 3:
             raise ValueError(f"{path}:{line_no}: expected system/user/assistant messages")
+        if any(not isinstance(message, dict) for message in messages):
+            raise ValueError(f"{path}:{line_no}: each message must be an object")
         if [m.get("role") for m in messages] != ["system", "user", "assistant"]:
             raise ValueError(f"{path}:{line_no}: invalid message roles")
-        prompt = " ".join(messages[1].get("content", "").split()).casefold()
-        if not prompt or prompt in seen_prompts:
+        if messages[0].get("content") != SYSTEM_PROMPT:
+            raise ValueError(f"{path}:{line_no}: system prompt differs from canonical N1 prompt")
+        prompt = messages[1].get("content")
+        if not isinstance(prompt, str) or not prompt.strip():
+            raise ValueError(f"{path}:{line_no}: user prompt must be non-empty text")
+        normalized_prompt = " ".join(prompt.split()).casefold()
+        if normalized_prompt in seen_prompts:
             raise ValueError(f"{path}:{line_no}: empty or duplicate normalized prompt")
         group = row.get("source_group_id")
         if not isinstance(group, str) or not group.strip() or group in seen_groups:
@@ -63,7 +71,7 @@ def load_generation_eval(path, train_path=None):
         validate_output(target_raw)
         target = strict_json_loads(target_raw)
         seen_ids.add(row["case_id"])
-        seen_prompts.add(prompt)
+        seen_prompts.add(normalized_prompt)
         seen_groups.add(group)
         rows.append({"case_id": row["case_id"], "prompt": prompt, "source_group_id": group,
                      "target": target, "reason": target["reason"], "hypothesis": target["hypothesis"]})
@@ -147,7 +155,6 @@ def score_predictions(rows, predictions, numeric_tolerance=1e-6):
 def generate_predictions(rows, model_id, revision, max_input_length=1024, max_new_tokens=180):
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
-    from classifier_prompt import SYSTEM_PROMPT
     from sft_encoding import generation_stop_token_ids, tokenize_prompt, model_context_limit
     tokenizer = AutoTokenizer.from_pretrained(model_id, revision=revision, use_fast=True)
     if tokenizer.pad_token is None:
@@ -199,6 +206,8 @@ def main():
     args = parser.parse_args()
     if bool(args.predictions) == bool(args.model_id):
         parser.error("provide exactly one of --predictions or --model-id")
+    if args.model_id and not args.revision:
+        parser.error("--revision is required with --model-id; use an immutable model revision")
     rows = load_generation_eval(args.dataset, args.train)
     if args.model_id:
         predictions = generate_predictions(rows, args.model_id, args.revision,
