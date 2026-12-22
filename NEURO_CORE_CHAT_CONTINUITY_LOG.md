@@ -2463,3 +2463,22 @@ GPT-6 провёл ретроспективный семантический п�
 - GPT не может провести blind review несуществующих outputs. После Colab пользователь передаёт только `gpt_blind_review_packet.jsonl`; GPT сохраняет blind case-level scores, затем пользователь/процесс передаёт unblind map и reference datasets для второго прохода.
 - Colab training, weights download, quantization и Google Drive backup ещё не запускались.
 - Подготовка продолжается; readiness к Colab пока не объявлена.
+
+
+## Раздел 59 — Дополнительная проверка парности blind prompts — 2026-12-22
+
+В продолжение раздела 58 усилена независимая проверка парного слепого пакета.
+
+### Новое условие verifier
+`verify_run_bundle.py` теперь не только проверяет уникальность blind IDs и SHA-256 каждого raw output, но и восстанавливает пары через отдельный unblind map и проверяет, что prompt у baseline и post-SFT для каждого исходного case ID совпадает. Это исключает незаметное сравнение разных prompt versions под одним case ID.
+
+Добавлен regression test, который меняет prompt одного из двух парных outputs, корректно пересчитывает manifest hash, но должен быть отклонён именно семантической проверкой paired prompts.
+
+### CI
+- CI #897 SUCCESS — 472 tests после первой интеграции paired packet builder.
+- CI #902 SUCCESS — **473 tests** после добавления проверки совпадения paired baseline/post-SFT prompts.
+- Helper tests проверяют 448 cases, разделение packet/map, уникальность IDs, hash binding, prompt drift, coverage и детерминированный shuffle.
+- Bundle verifier tests проверяют tampered map hash и несовпадение prompt в паре.
+
+### Ограничения
+Пакет готовится автоматически только после реальных baseline/post-SFT outputs. Пока Colab run не выполнялся, поэтому фактическая экспертиза 448 model outputs не проведена. Для первого слепого этапа GPT получает только `gpt_blind_review_packet.jsonl`; unblind map остаётся закрытым до фиксации оценок.
