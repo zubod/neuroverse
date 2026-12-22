@@ -1447,3 +1447,37 @@ Added `neuro-core-n1/scripts/evaluate_generation.py`:
 ### Подтверждение CI после раздела 39
 - GitHub Actions #752, #753 и #754 завершились с `success`; последние изменения evaluator и notebook regression tests прошли validation workflow.
 - Сравнение веток на момент записи: feature/core-evolution ahead 147, behind 0; main SHA `e2186d74ddba72ba5622df8ea7d23df7b0678329da08e99e0265515b66f3665b`. Merge не выполнялся.
+
+
+## 40. Строгое сравнение генерации baseline и post-SFT — 2026-12-22
+
+### Точное сообщение пользователя
+«- Хорошо, продолжай работу над языковой моделью»
+
+### Продолжение работы
+- Повторно проверены HEAD ветки `feature/core-evolution`, журнал и последние GitHub Actions. На старте этого этапа HEAD был `c2f079bcfc229a379d67d15de11044cd94cbe46dae6c48013e32d13776b3d28d`; CI #750–#754 завершились успешно.
+- Обнаружен пробел в исследовательском pipeline: baseline generation и post-SFT generation сохранялись раздельно и привязывались к SHA-256 датасетов, но отдельного fail-closed отчёта, вычисляющего разницу метрик и запрещающего сравнение разных входных данных, не было.
+- Добавлен `neuro-core-n1/scripts/compare_generation_runs.py`. Сравнение проверяет AI-reviewed provenance и запрет quality claim, валидность метрик, одинаковые SHA-256 train/eval JSONL, число кейсов и полный набор полей. Рассчитываются delta для schema-valid rate, каждого поля и confidence MAE. Несовпадение данных или метрик отклоняет сравнение.
+- Добавлен `neuro-core-n1/tests/test_compare_generation_runs.py`: проверены расчёт delta, разные evaluation/training hashes, разное число кейсов, несовпадающие поля, drift provenance/quality claim и невалидные метрики.
+- Colab notebook теперь запускает сравнение после baseline и post-SFT генеративных оценок, сохраняет `generation_comparison.json`, проверяет hash/provenance и добавляет результат в общий `run_manifest.json`.
+- Добавлены notebook regression assertions, подтверждающие запуск сравнения и сохранение отчёта.
+- При проверке кода найден и исправлен форматирующий дефект: сериализация отчёта должна завершаться настоящим newline, а не буквальной последовательностью обратный слеш+n. Исправление внесено отдельным commit.
+
+### Коммиты этого этапа
+- `4d2f346c53b754376fbbcea63d7a8d22bb5b31537ab8420181cac8fbbfe025c2` — добавить строгий same-holdout generation comparison.
+- `25ea56a543a16fd5ed8b47a103ea7957d4baaec3cb6b429afbaff2a6ae7b8ae6` — добавить unit tests сравнения.
+- `13b25ed07847a745968c69ca633b9e0695969fd2af3870ddf131cad46c14c4e7` — включить comparison report в Colab notebook и run manifest.
+- `f5a88bb5ee5508f3f26a09989c13c5e8ea1187b11f9f6069274bd9bd13ecfa99` — добавить notebook regression assertions.
+- `ae2df1d5531ac0de15060a079c5d77f06ac96b10ed19ee05a391092c13e41107` — исправить newline serialization comparison report.
+
+### CI и состояние ветки
+- GitHub Actions #755 (run `51031113490`, commit `4d2f346`) — SUCCESS.
+- GitHub Actions #756 (run `51031145288`, commit `25ea56a`) — SUCCESS.
+- GitHub Actions #757 (run `51031178402`, commit `13b25ed`) — SUCCESS.
+- CI #758 для notebook regression commit был запущен; итог на момент подготовки записи ещё проверяется. Отдельный CI для последующего newline fix также должен быть подтверждён.
+- Последнее сравнение с main: feature/core-evolution ahead 153, behind 0; main SHA `e2186d74ddba72ba5622df8ea7d23df7b0678329da08e99e0265515b66f3665b`. Main/Production не менялись, merge не выполнялся.
+
+### Ограничения
+- Сравнение предназначено для исследовательской регрессии на синтетическом AI-authored/AI-reviewed holdout из 24 кейсов. Оно не подтверждает независимое качество, реальную обобщающую способность или автономность модели.
+- Colab/GPU, обучение, загрузка весов и реальный inference не запускались. Никаких фактических baseline/post-SFT чисел не получено.
+- Готовность к Colab остаётся НЕ ГОТОВА до завершения статических проверок и отдельного разрешённого runtime-этапа.
