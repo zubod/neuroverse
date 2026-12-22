@@ -103,7 +103,8 @@
                 "uniqueItems": true,
                 "items": {
                   "type": "string",
-                  "maxLength": 64
+                  "maxLength": 64,
+                  "minLength": 1
                 }
               }
             }
@@ -244,5 +245,108 @@
         }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "decision": {
+            "properties": {
+              "mode": {
+                "const": "act"
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          }
+        },
+        "required": [
+          "decision"
+        ]
+      },
+      "then": {
+        "properties": {
+          "decision": {
+            "properties": {
+              "action_proposal": {
+                "type": "object"
+              }
+            }
+          },
+          "plan": {
+            "properties": {
+              "selected_step_id": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "decision": {
+            "properties": {
+              "mode": {
+                "enum": [
+                  "observe",
+                  "wait",
+                  "stop"
+                ]
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          }
+        },
+        "required": [
+          "decision"
+        ]
+      },
+      "then": {
+        "properties": {
+          "decision": {
+            "properties": {
+              "action_proposal": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "decision": {
+            "properties": {
+              "mode": {
+                "const": "stop"
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          }
+        },
+        "required": [
+          "decision"
+        ]
+      },
+      "then": {
+        "properties": {
+          "plan": {
+            "properties": {
+              "selected_step_id": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }
