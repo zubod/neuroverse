@@ -4,6 +4,7 @@
 This is a development evaluator only. It never grants quality/release eligibility.
 """
 import argparse
+import hashlib
 import json
 import math
 from datetime import datetime
@@ -259,6 +260,17 @@ def main():
     else:
         predictions = [strict_json_loads(line) for line in Path(args.predictions).read_text(encoding="utf-8").splitlines() if line.strip()]
     summary = score_predictions(rows, predictions)
+    dataset_path = Path(args.dataset)
+    train_path = Path(args.train)
+    summary.update({
+        "evaluation_dataset_sha256": hashlib.sha256(dataset_path.read_bytes()).hexdigest(),
+        "training_dataset_sha256": hashlib.sha256(train_path.read_bytes()).hexdigest(),
+        "model_id": args.model_id,
+        "requested_model_revision": args.revision,
+        "evaluation_ai_reviewed": True,
+        "evaluation_reviewed": False,
+        "prediction_source": "model_generation" if args.model_id else "precomputed_predictions",
+    })
     Path(args.output).parent.mkdir(parents=True, exist_ok=True)
     Path(args.output).write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({key: value for key, value in summary.items() if key != "results"}, ensure_ascii=False, indent=2))
