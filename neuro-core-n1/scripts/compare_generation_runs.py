@@ -45,6 +45,7 @@ def compare_runs(baseline, post_sft):
             "config_version", "max_input_length", "max_new_tokens", "model_context_limit",
             "do_sample", "num_beams", "repetition_penalty", "length_penalty",
             "pad_token_id", "eos_token_ids", "tokenizer_vocab_size", "tokenizer_vocab_sha256",
+            "tokenizer_backend_sha256", "chat_template_sha256", "special_tokens_map_sha256",
         }
         if not isinstance(config, dict) or set(config) != required_config:
             raise ValueError(f"{label}: missing or invalid generation_config fields")
@@ -67,9 +68,10 @@ def compare_runs(baseline, post_sft):
         stop_ids = config.get("eos_token_ids")
         if not isinstance(stop_ids, list) or not stop_ids or any(not isinstance(item, int) or isinstance(item, bool) for item in stop_ids):
             raise ValueError(f"{label}: generation_config.eos_token_ids must be a non-empty integer list")
-        vocab_hash = config.get("tokenizer_vocab_sha256")
-        if not isinstance(vocab_hash, str) or len(vocab_hash) != 64 or any(c not in "0123456789abcdef" for c in vocab_hash):
-            raise ValueError(f"{label}: invalid tokenizer vocabulary SHA-256")
+        for key in ("tokenizer_vocab_sha256", "tokenizer_backend_sha256", "chat_template_sha256", "special_tokens_map_sha256"):
+            digest = config.get(key)
+            if not isinstance(digest, str) or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
+                raise ValueError(f"{label}: invalid {key} SHA-256")
 
     if baseline["evaluation_dataset_sha256"] != post_sft["evaluation_dataset_sha256"]:
         raise ValueError("evaluation dataset SHA-256 mismatch; runs are not comparable")
