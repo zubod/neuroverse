@@ -93,7 +93,7 @@ def create_blind_review_bundle(
     random.Random(seed).shuffle(packet_rows)
     random.Random(seed).shuffle(mapping)
     Path(output_packet).write_text(
-        "".join(json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\\n" for row in packet_rows),
+        "".join(json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n" for row in packet_rows),
         encoding="utf-8",
     )
     map_payload = {
@@ -104,7 +104,7 @@ def create_blind_review_bundle(
         "quality_claim_eligible": False,
         "mapping": mapping,
     }
-    Path(output_map).write_text(json.dumps(map_payload, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    Path(output_map).write_text(json.dumps(map_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return {
         "packet_cases": len(packet_rows),
         "classification_cases": 400,
