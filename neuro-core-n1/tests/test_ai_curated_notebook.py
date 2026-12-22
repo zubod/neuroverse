@@ -87,6 +87,8 @@ class AICuratedNotebookTests(unittest.TestCase):
         self.assertIn("Refusing to overwrite unexpected backup artifact", source)
         self.assertIn("stage_manifest_path", source)
         self.assertIn("inventory_tree(destination) == source_inventory", source)
+        self.assertIn("destination_inventory.get(relative)", source)
+        self.assertIn("relative in destination_inventory", source)
         self.assertNotIn("except Exception as exc", source)
         self.assertNotIn("artifacts/ai_curated_v2/baseline_eval.json", source)
         self.assertNotIn("artifacts/ai_curated_v2/mossez_sft", source)
