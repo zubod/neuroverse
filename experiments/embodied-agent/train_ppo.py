@@ -12,9 +12,9 @@ def baseline_action(obs):
     hunger, thirst = (obs[0]+1)/2, (obs[1]+1)/2
     pdx, pdy, pdist = obs[6], obs[7], (obs[8]+1)/2
     wdx, wdy, wdist = obs[10], obs[11], (obs[12]+1)/2
-    if thirst > .34 and wdist < .08:
+    if thirst > .34 and wdist < (1.0 / 64.0):
         return 9
-    if hunger > .34 and pdist < .04:
+    if hunger > .34 and pdist < (1.0 / 64.0):
         return 8
     if thirst > hunger:
         dx, dy = int(np.sign(wdx)), int(np.sign(wdy))
