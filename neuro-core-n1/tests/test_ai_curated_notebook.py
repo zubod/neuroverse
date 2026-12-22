@@ -143,5 +143,13 @@ class AICuratedNotebookTests(unittest.TestCase):
         self.assertIn("post.get('model_id') == str(CHECKPOINT)", source)
         self.assertIn("post.get('model_tokenizer_compatibility', {}).get('output_vocabulary') == 32007", source)
 
+    def test_notebook_checkpoint_preflight_requires_root_level_package_files(self):
+        path = Path(__file__).resolve().parents[1] / "notebooks" / "N1_AI_CURATED_SFT_TRAINING.ipynb"
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+        source = "\n".join("".join(cell.get("source", [])) for cell in notebook["cells"])
+        self.assertIn("CHECKPOINT.iterdir()", source)
+        self.assertNotIn("CHECKPOINT.rglob('*')", source)
+        self.assertIn("scripts/audit_bundle.py", source)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
