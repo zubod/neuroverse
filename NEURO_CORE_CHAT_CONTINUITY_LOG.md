@@ -1268,3 +1268,25 @@ Added `neuro-core-n1/scripts/evaluate_generation.py`:
 - Следом требуется подключить этот inventory непосредственно к notebook run artifacts, проверить, что в манифесте отдельно фиксируются полный размер и весовая часть, и подготовить сравнимые варианты FP32/FP16/INT8/4-bit только после реального baseline и обучения. Не менять точность/квантование вслепую.
 - Colab/GPU обучение, загрузка весов и реальный baseline inference не выполнялись. Подготовка к обучению остаётся незавершённой.
 - Все изменения сделаны в feature/core-evolution; main/Production не изменялись.
+
+## 34. Подключение package audit к SFT notebook — 2026-12-22
+
+### Точное сообщение пользователя
+«Хорошо, продолжай работу над языковой моделью, не забывай вести записи в журнал нейро Кор чат конТинуйт лог»
+
+### Интеграция
+- В N1_AI_CURATED_SFT_TRAINING.ipynb после сохранения checkpoint теперь запускается общий scripts/audit_bundle.py.
+- Результат CLI JSON парсится и проверяется: обязательные config/tokenizer присутствуют, распознаваемые weights присутствуют, total_bytes и weight_bytes совпадают с независимым подсчётом в notebook.
+- Полный результат сохраняется в run artifacts как checkpoint_package_audit.json. Ручной inventory checkpoint_package_size.json сохраняется отдельно для краткого отчёта.
+- В tests/test_ai_curated_notebook.py добавлены статические проверки вызова package audit и проверки ключевых полей.
+- Коммиты:
+  - notebook integration: 1d224bc50aa6e036ab67d87712b45102626c739e8413b39432b158c5f53eff04
+  - notebook regression test: 45835443ec81bbb3cd9baa7cc44358432e11432965eabe51081689536ac968ed
+- CI #738 (ID 51002981860) — success.
+- CI #739 (ID 51003010149) — success.
+
+### Текущая готовность
+- Package audit теперь встроен в запланированный Colab research run и будет фиксировать фактический размер полного checkpoint и весов после обучения.
+- Реальные значения размера пока отсутствуют, поскольку notebook не запускался и модельные веса не скачивались.
+- Это всё ещё research checkpoint; 200–300 MB не подтверждены. Квантование и deployment packaging не выполнялись.
+- Изменения остаются в feature/core-evolution; main/Production не изменялись.
