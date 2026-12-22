@@ -900,3 +900,11 @@ Commits:
 The existing v2 set is balanced but still small and semantically narrow. The next data step is a separately versioned training v3 with genuinely new scenario structures and stronger conditional diversity, while keeping the current evaluation set frozen and excluded from training. Any new examples must retain explicit AI-authored/synthetic provenance and undergo strict schema, target-coherence, safety-precondition, and duplicate/leakage checks.
 
 No SFT training, Colab/GPU session, model-weight download, or simulator execution was performed. No model quality or generalization claim is made. The branch remains `feature/core-evolution`; `main` and Production were not modified.
+
+
+### 24.4 CI verification
+
+- GitHub Actions run #687, ID `50981904859`, on report commit `dc1fddd8a48b36bca9e7347f0a0afe3d0de4bbf3730b8bb7253edc60deb232b6`: **success**.
+- All workflow validation steps completed successfully, including taxonomy validation, synthetic-data checks, supervisor fixtures, package audit, and the Python test suite.
+- Link: https://github.com/zubod/neuroverse/actions/runs/50981904859
+- This is repository regression/validation evidence only; it is not an SFT training run or a language-model quality result.
