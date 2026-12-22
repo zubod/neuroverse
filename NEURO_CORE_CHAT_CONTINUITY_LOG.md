@@ -835,3 +835,36 @@ Assistant response/work summary:
 - Link: https://github.com/zubod/neuroverse/actions/runs/50977245302
 - The CI suite compiles scripts and validates existing contracts/data. The taxonomy is a design document and JSON inventory; no new model training or agent-trace scoring was performed.
 - The final continuity-log-only commit follows the tested taxonomy commit; it changes no executable code.
+
+
+## 23. Taxonomy validator and CI integration — 2026-12-22
+
+### 23.1 User request (verbatim)
+
+«Продолжай работу над языковой моделью нейро Кор . И не забывай вести запись сообщений из этого чата в [NEURO_CORE_CHAT_CONTINUITY_LOG.md]»
+
+### 23.2 Engineering work
+
+Added a fail-closed validator for the machine-readable scenario taxonomy:
+- `neuro-core-n1/scripts/agent_scenario_taxonomy.py`
+- `neuro-core-n1/tests/test_agent_scenario_taxonomy.py`
+
+The validator checks exact root/record fields, taxonomy version and design-only status, disabled quality claims, non-empty policy text, unique capability IDs, exactly two train/eval family IDs per capability, required `.train`/`.eval` suffixes, no family collisions, positive stale-state threshold, unique benchmark freeze controls, and the confidence-semantics warning.
+
+Added an explicit CI step to run:
+`python scripts/agent_scenario_taxonomy.py schemas/core.agent.scenario-taxonomy.v1.json`
+
+The test suite includes seven regression cases, including acceptance of the current 12-capability taxonomy and rejection of duplicate IDs/families, invalid split suffix, enabled quality claims, zero freshness threshold, and duplicate freeze controls.
+
+Commits:
+- Validator: `ed72f81ef0c40e9b24703a29595b87433da896564438a642c326e4abf88910f`
+- Tests: `0b1bccd4ccdd4ae15423d27609de0b2582be588fa1988bf2da24914827fffc4f`
+- CI integration: `72efa6444fc64ce96812ada41d65dd27ab3b5512ccb682126deaeff6f988941d`
+
+### 23.3 Verification status and boundaries
+
+- A new GitHub Actions run was triggered by the CI workflow change; its final result must be checked before claiming the new validator/tests passed in CI.
+- The previous taxonomy-only CI run #683 passed 372 tests, but it predates the new validator and its seven tests.
+- No agent trace examples were generated; no training/evaluation corpus was frozen.
+- No Colab/GPU training, model-weight download, or simulator execution was started.
+- Work remains on `feature/core-evolution`; `main` and Production remain untouched.
