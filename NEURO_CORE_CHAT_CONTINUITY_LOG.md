@@ -2858,8 +2858,8 @@ DECODED WITHOUT SPECIAL TOKENS:
 - SFT и повторные baseline не запускались.
 
 ### Проверка
-- GitHub Actions workflow NEURO CORE N1 validation был поставлен в очередь для commit e6ce56cc5cf858761f1f895b82061306c13acf4de8ea3341f9e9c88739b4363a; на момент записи итоговый статус ещё не получен.
-- До получения CI результата изменение нельзя считать прошедшим полный набор тестов.
+- GitHub Actions workflow NEURO CORE N1 validation для commit e6ce56cc5cf858761f1f895b82061306c13acf4de8ea3341f9e9c88739b4363a завершился со статусом completed / success (run #919). Полный workflow, включая py_compile и unittest discovery по tests/test_*.py, прошёл.
+- Это подтверждает прохождение автоматических проверок репозитория, но не заменяет проверку на реальном pinned tokenizer в Colab и не доказывает устранение echo-поведения.
 
 ### Следующий шаг
 Дождаться результата workflow, при необходимости исправить только выявленные тестовые ошибки. Затем провести read-only проверку на реальном pinned tokenizer: подтвердить, что новый encode_example даёт последовательность полного chat template плюс один distinct EOS и сохраняет prompt prefix. После этого отдельно диагностировать echo-поведение модели; SFT остаётся заблокированным до решения о пригодности кандидата.
