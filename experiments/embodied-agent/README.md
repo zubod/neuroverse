@@ -6,7 +6,7 @@ Status: isolated research prototype; **not connected to the live NEUROVERSE site
 
 Test whether a compact policy network can learn survival behavior from experience in a changing world without a pretrained game model, imported gameplay knowledge, or a language model.
 
-The policy starts with random weights. It receives a 15-value structured observation and selects one of ten actions: eight movement directions, eat, or drink. The environment returns measured changes in hunger, thirst, energy, survival and exploration. PPO updates the policy from collected trajectories.
+The policy starts with random weights. It receives a 17-value structured observation and selects one of ten actions: eight movement directions, eat, or drink. The environment returns measured changes in hunger, thirst, energy, survival and exploration. PPO updates the policy from collected trajectories.
 
 The agent is not given a map, resource coordinates, a scripted curriculum, or a pretrained policy.
 
