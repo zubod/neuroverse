@@ -18,6 +18,7 @@ class AICuratedCorpusV3Tests(unittest.TestCase):
     def setUpClass(cls):
         cls.train_path = ROOT / "data" / "ai_curated" / "train_ai_reviewed_v3.jsonl"
         cls.eval_path = ROOT / "data" / "ai_curated" / "eval_ai_reviewed_v1.jsonl"
+        cls.gen_eval_path = ROOT / "data" / "ai_curated" / "generation_eval_ai_reviewed_v1.jsonl"
         cls.train = load_rows(cls.train_path, allow_ai_reviewed=True)
         cls.evaluation, cls.evaluation_human_reviewed = load_eval_rows(
             cls.eval_path, allow_ai_reviewed=True
@@ -72,6 +73,21 @@ class AICuratedCorpusV3Tests(unittest.TestCase):
                     target["expected"]["target"],
                     msg=f"{row['candidate_id']} has an unsupported numeric outcome target",
                 )
+
+
+    def test_numeric_outcome_targets_are_grounded_and_signal_limits_are_not_reused(self):
+        for row in self.raw:
+            target = json.loads(row["messages"][2]["content"])
+            if target["expected"]["target"] is not None:
+                self.assertEqual(target["task"], "compare_forecast", row["candidate_id"])
+        generation_rows = [
+            json.loads(line) for line in self.gen_eval_path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        signal_case = next(row for row in generation_rows if row["case_id"] == "gen-eval-v1-007")
+        signal_target = json.loads(signal_case["messages"][2]["content"])
+        self.assertEqual(signal_target["task"], "test_safe_signal")
+        self.assertIsNone(signal_target["expected"]["target"])
 
     def test_train_and_fixed_evaluation_prompts_and_groups_are_disjoint(self):
         raw_eval = [
