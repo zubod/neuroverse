@@ -1210,3 +1210,29 @@ Added `neuro-core-n1/scripts/evaluate_generation.py`:
 - Holdout остаётся AI-authored/AI-reviewed и синтетическим; его результаты не могут считаться независимой человеческой проверкой или доказательством реального обобщения.
 - Подготовка к Colab остаётся незавершённой до дальнейшего аудита SFT/checkpoint/package и фактического runtime preflight + baseline генеративной оценки.
 
+
+## 32. Единая политика закрепления ревизии модели — 2026-12-22
+
+### Точное сообщение пользователя
+«Хорошо, продолжай работу над языковой моделью»
+
+### Найденная проблема
+- Статический аудит показал, что генеративный оценщик уже требовал immutable revision для удалённой модели, но train.py и evaluate.py позволяли запуск удалённой модели без revision. Это могло сделать результаты обучения и оценки невоспроизводимыми при изменении upstream default branch/tag.
+
+### Исправление
+- Политика вынесена в общий helper model_revision_required в sft_encoding.py: remote model IDs требуют закреплённую revision; локальные существующие checkpoint directories используют собственные сохранённые файлы.
+- train.py и evaluate.py теперь завершаются с parser error, если remote model ID передан без --revision.
+- evaluate_generation.py использует тот же helper, чтобы три пути не расходились в политике.
+- Добавлены unit/static tests для remote ID vs local directory и для обязательного revision в training/evaluation.
+- Коммиты:
+  - shared helper: b3de18e43bd9febde743e152f49f2abaf99d24f0820ee7783f62320332b53a9a
+  - generation evaluator integration: 9837b75621ec13045e19cd5e27abccf18c44362266442eb84301e39a103e13f0
+  - train.py: 687da46dc9c811c7f0fcc695d2e17327c177bcb779fc6f71e6d9fb937c4c453d
+  - evaluate.py: a4cd61c6ede9e7c9da8dc4cf01f504fddce27624ed13f373825d618c9aa22671
+  - tests: 45ce5b7bc989d0aeaa3982d1d0c47d16d6b566f5576bbebfa0eb63dec73dc5c4 и ac304fd7321e8f6efd538b8cd60224cad1d649ff6d47a33d85af84509da7c77a.
+- CI #730 (ID 50997610292), #731 (ID 50997621990), #732 (ID 50997639007) и #733 (ID 50997647376) завершились успешно. CI #735 (ID 50997682689) для последних revision-policy tests ожидает выполнения на момент записи.
+
+### Ограничения
+- Notebook уже передаёт pinned revision в baseline, SFT и baseline generation; локальный post-SFT checkpoint использует сохранённую локальную конфигурацию.
+- Изменения не запускают обучение и не скачивают веса. Colab/runtime preflight и baseline inference не выполнялись.
+- Подготовка к Colab остаётся незавершённой до успешного CI #735 и дальнейшей проверки packaging/size/portable runtime.
