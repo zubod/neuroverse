@@ -180,10 +180,13 @@ class EmbodiedSurvivalEnv(gym.Env):
             ny = int(np.clip(self.y + int(dy), 0, WORLD_SIZE-1))
             if (nx, ny) not in self._water_cells():
                 if (nx, ny) == (self.x, self.y):
+                    # Clipping can turn an outward boundary move into a no-op.
+                    # Report it as blocked/failed rather than successful movement.
                     self.blocked_moves += 1
-                new_cell = not self.visited[nx, ny]
-                self.x, self.y = nx, ny
-                self.last_action_success = 1.0
+                else:
+                    new_cell = not self.visited[nx, ny]
+                    self.x, self.y = nx, ny
+                    self.last_action_success = 1.0
             else:
                 self.blocked_moves += 1
         elif action == 8:
