@@ -43,6 +43,17 @@ class PackageAuditTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "empty files"):
                 inventory_package(root)
 
+    def test_rejects_symlinked_package_root(self):
+        with tempfile.TemporaryDirectory() as directory:
+            parent = Path(directory)
+            package = parent / "package"
+            package.mkdir()
+            self.make_package(package)
+            alias = parent / "package-alias"
+            alias.symlink_to(package, target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, "Package root must not be a symlink"):
+                inventory_package(alias)
+
     def test_rejects_symlinked_package_files(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
