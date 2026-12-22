@@ -43,7 +43,9 @@ jobs:
         working-directory: neuro-core-n1
         run: |
           python - <<'PY'
-          from scripts.evaluate_generation import load_generation_eval
+          import sys
+          sys.path.insert(0, 'scripts')
+          from evaluate_generation import load_generation_eval
           rows = load_generation_eval('data/ai_curated/generation_eval_ai_reviewed_v1.jsonl', 'data/ai_curated/train_ai_reviewed_v3.jsonl')
           assert len(rows) == 24, len(rows)
           print({'generation_holdout': len(rows), 'train_prompt_and_group_overlap': 0, 'quality_claim_eligible': False})
