@@ -65,12 +65,14 @@ class RunBundleVerificationTests(unittest.TestCase):
         })
         report("post_sft_eval.json", {
             **classification_common, "model_id": "artifacts/ai_curated_runs/test-run/mossez_sft",
+            "blind_review_packet": [{"case_id": f"classification-{i:04d}", "prompt": "prompt", "raw_output": "{}"} for i in range(1, 201)],
         })
         generation_common = {
             "cases": 24, "evaluation_dataset_sha256": generation_hash,
             "training_dataset_sha256": train_hash, "evaluation_ai_reviewed": True,
             "evaluation_reviewed": False, "quality_claim_eligible": False,
             "generation_config": generation_config,
+            "blind_review_packet": [{"case_id": f"generation-{i:04d}", "prompt": "prompt", "raw_output": "{}"} for i in range(1, 25)],
         }
         report("baseline_generation_eval.json", {
             **generation_common, "model_id": context["model_id"],
