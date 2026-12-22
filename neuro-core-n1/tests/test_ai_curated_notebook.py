@@ -94,5 +94,16 @@ class AICuratedNotebookTests(unittest.TestCase):
             self.assertIn(item, baseline)
         self.assertLess(code.index(baseline), code.index(sft))
 
+    def test_notebook_accounts_for_group_heldout_train_validation_split(self):
+        path = Path(__file__).resolve().parents[1] / "notebooks" / "N1_AI_CURATED_SFT_TRAINING.ipynb"
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+        source = "\n".join(
+            "".join(cell.get("source", []))
+            for cell in notebook["cells"] if cell.get("cell_type") == "code"
+        )
+        self.assertIn("metadata.get('total_reviewed_examples') == 96", source)
+        self.assertIn("metadata.get('training_examples', 0) + metadata.get('validation_examples', 0) == 96", source)
+        self.assertNotIn("metadata.get('training_examples') == 96", source)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
