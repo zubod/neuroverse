@@ -1,7 +1,6 @@
 """Regression probes for movement feedback at world boundaries.
 
-The no-op test is an expected failure until the separately approved environment
-fix is made. It records the desired contract without changing environment logic.
+The no-op test verifies that clipped boundary movement is reported as blocked.
 """
 import unittest
 
@@ -9,7 +8,6 @@ from environment import EmbodiedSurvivalEnv
 
 
 class BoundaryMovementFeedbackTests(unittest.TestCase):
-    @unittest.expectedFailure
     def test_boundary_noop_is_reported_as_failed_action(self):
         env = EmbodiedSurvivalEnv()
         env.reset(seed=5301)
