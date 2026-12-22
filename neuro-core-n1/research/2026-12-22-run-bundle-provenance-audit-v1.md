@@ -31,7 +31,7 @@ The run manifest lists every regular file other than the manifest itself. Each e
 
 The verifier rejects traversal paths, absolute paths, backslashes, duplicate/case-colliding names, symlinks, special filesystem entries, missing files, unlisted extra files, size mismatches, hash mismatches, and an incorrect file count. Hashing is streamed in 1 MiB chunks to avoid loading model weights into RAM.
 
-The verifier also checks that `run_context.json` and `run_manifest.json` agree on repository, branch, commit, tree, remote, model identity, dataset hashes, row counts, and AI-authored/AI-reviewed research-only provenance. It can require an exact expected Git commit supplied by the notebook.
+The verifier also checks that `run_context.json` and `run_manifest.json` agree on repository, branch, commit, tree, remote, model identity, dataset hashes, exact expected row counts, and AI-authored/AI-reviewed research-only provenance. The approved model ID/revision are pinned in the verifier. Each copied training/classification-eval/generation-eval dataset path must have the exact SHA-256 recorded in run context. JSON parsing rejects duplicate object keys rather than silently accepting the last value. The verifier can require an exact expected Git commit supplied by the notebook.
 
 ## Backup verification
 
