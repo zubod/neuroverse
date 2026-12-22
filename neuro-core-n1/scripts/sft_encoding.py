@@ -1,4 +1,11 @@
+from pathlib import Path
+
 """Dependency-light assistant-only causal-LM tokenization helpers."""
+
+
+def model_revision_required(model_id):
+    """Remote model IDs require immutable revisions; local checkpoint dirs are self-contained."""
+    return not Path(model_id).is_dir()
 
 
 def model_context_limit(model_or_config):
