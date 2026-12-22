@@ -513,3 +513,16 @@ A second static-audit pass tightened the run bundle:
 - Adds post-evaluation checks that the fixed evaluation corpus hash matches the run context and that the evaluation remains explicitly AI-reviewed/research-only.
 - Added matching notebook regression assertions.
 - These edits are still static preparation only; no Colab cells have been executed.
+
+
+### 16.6 CI and branch state after the changes
+
+- CI run #640 for notebook commit `327ef75b...`: success.
+- CI run #641 for initial notebook-test commit `e6f5b959...`: success.
+- CI run #642 for source-bundle notebook commit `d4374d3a...`: success.
+- CI run #643 for the latest regression-test commit `b64da526...`: success; the complete Python unit suite reported **338 tests passed**.
+- Latest CI URL: https://github.com/zubod/neuroverse/actions/runs/50964400986
+- The latest log-only commit follows the tested code/test commit; no code changed after the commit validated by run #643.
+- Compared branches before synchronization: `feature/core-evolution` is 7 commits ahead and 2 behind `main`. The tree differences are the continuity-log additions and the SFT notebook/test updates; the two main-only commits are log-history changes. Do not force-push or rewrite either branch.
+- The rollback branch created before the earlier main sync remains part of the preservation plan and must not be deleted.
+- Next preservation step: open a normal PR from `feature/core-evolution` to `main`, verify GitHub reports it mergeable, and merge without force-push so the tested SFT preparation and dialogue record are retained in main as well.
