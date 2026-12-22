@@ -100,7 +100,7 @@ def main():
                     for ep in episodes
                 ], dtype=object)
                 # Pool all per-step probabilities without padding episode lengths.
-                flat_probs = np.asarray([p for ep in episodes for p in ep["trace"] for p in [p["action_probabilities"]]], dtype=float)
+                flat_probs = np.asarray([step["action_probabilities"] for ep in episodes for step in ep["trace"]], dtype=float)
                 model_record = {
                     "seed": seed,
                     "model": model_name,
