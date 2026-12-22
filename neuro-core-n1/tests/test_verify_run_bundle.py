@@ -25,11 +25,12 @@ class RunBundleVerificationTests(unittest.TestCase):
             "git_worktree_clean": True,
             "model_id": "mossez-systems/Mossez-100M-Instruct",
             "model_revision": "6cd0780140510ed618e05256fe178196d50e0ee9",
-            "train_dataset_sha256": "d" * 64,
-            "eval_dataset_sha256": "e" * 64,
-            "generation_eval_dataset_sha256": "f" * 64,
+            "train_dataset_sha256": hashlib.sha256((root / "datasets" / "train_ai_reviewed_v3.jsonl").read_bytes()).hexdigest(),
+            "eval_dataset_sha256": hashlib.sha256((root / "datasets" / "eval_ai_reviewed_v1.jsonl").read_bytes()).hexdigest(),
+            "generation_eval_dataset_sha256": hashlib.sha256((root / "datasets" / "generation_eval_ai_reviewed_v1.jsonl").read_bytes()).hexdigest(),
             "training_rows": 128,
             "evaluation_rows": 200,
+            "generation_evaluation_rows": 24,
             "provenance": "AI-authored / AI-reviewed; research-only",
         }), encoding="utf-8")
         files = []
@@ -58,7 +59,7 @@ class RunBundleVerificationTests(unittest.TestCase):
             root = self.make_bundle(Path(directory) / "bundle")
             report = verify_run_bundle(root, "a" * 64)
             self.assertTrue(report["verified"])
-            self.assertEqual(report["file_count"], 2)
+            self.assertEqual(report["file_count"], 5)
             self.assertFalse(report["quality_claim_eligible"])
 
     def test_rejects_missing_or_extra_files(self):
@@ -157,6 +158,22 @@ class RunBundleVerificationTests(unittest.TestCase):
             (root / "run_context.json").write_text(json.dumps(context), encoding="utf-8")
             self.rewrite_manifest(root, lambda m: m.update({"train_dataset_sha256": "invalid"}))
             with self.assertRaisesRegex(ValueError, "dataset SHA-256"):
+                verify_run_bundle(root)
+
+
+    def test_rejects_duplicate_json_object_keys(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = self.make_bundle(Path(directory) / "bundle")
+            manifest = (root / "run_manifest.json").read_text(encoding="utf-8")
+            (root / "run_manifest.json").write_text(manifest.replace('"file_count": 5', '"file_count": 5, "file_count": 5'), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "duplicate JSON object key"):
+                verify_run_bundle(root)
+
+    def test_rejects_dataset_file_hash_not_bound_to_context(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = self.make_bundle(Path(directory) / "bundle")
+            self.rewrite_manifest(root, lambda m: m["files"][1].update({"sha256": "9" * 64}))
+            with self.assertRaisesRegex(ValueError, "dataset file is missing or not bound"):
                 verify_run_bundle(root)
 
     def test_rejects_manifest_that_lists_itself_or_has_wrong_count(self):
