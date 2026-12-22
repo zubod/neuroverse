@@ -700,3 +700,38 @@ PPO training seed 44:
 - Пользователь прямо подтвердил предложенную концепцию: PPO и Reptile совместно обучают способность персонажа учиться; после доказательства результата их механизм объединяется с NEURO CORE в единый механизм управления персонажем; дальнейшие улучшения симуляции начинаются после этой интеграции.
 - Это архитектурное решение/план, не утверждение о уже реализованном Reptile, интеграции или прохождении acceptance gate.
 
+
+
+## Section 97 — 2026-12-23: запуск диагностической репликации v2 и первая реализация Reptile + PPO
+
+### Сначала — диагностическая база protocol v2
+- В `experiments/embodied-agent/TRANSFER_ADAPTATION_PROTOCOL.md` добавлена запись запуска protocol v2: 20 evaluation episodes, 3 независимых seed (101/202/303), 4 held-out задачи, бюджеты 0/1,024/5,120/10,240. Это отдельная репликация существующего multi-task PPO baseline, не Reptile.
+- Trigger commit: `5aaef0a3aa338ce4bd1212d60243314f53a0bd42d4b0ef96402eaa151cf535af`.
+- GitHub Actions run #34: ID `51146875991`. Environment tests job `157956784691` завершился success (unit tests + Gymnasium checker); transfer benchmark job `157957642508` на момент записи in_progress. До получения артефакта и анализа baseline v2 не считать завершённым.
+
+### Добавлена экспериментальная реализация Reptile outer loop вокруг PPO
+- Новый файл `experiments/embodied-agent/train_reptile.py` реализует явный первый порядок Reptile: для каждой outer iteration несколько task-specific PPO learners стартуют с одной общей инициализации, обучаются на отдельных train tasks, после чего общая инициализация обновляется по среднему направлению `theta += epsilon * mean(phi_task - theta)`.
+- Плановый объём на один seed: 16 outer iterations × 4 задачи × 2,048 inner steps = 131,072 environment interactions. Используются три независимых seed 101/202/303.
+- Для сравнения скрипт также обучает multi-task PPO baseline с равным количеством pretraining interactions и на held-out задачах сравнивает Reptile frozen/adapted, multi-task PPO frozen/adapted и scratch PPO при одинаковых online budgets.
+- Добавлен `test_reptile.py` для проверки математики outer update, неизменности исходной инициализации и валидации входов. В процессе ручной проверки обнаружено и исправлено неверное ожидаемое значение в unit test до запуска CI.
+- Workflow `.github/workflows/embodied-agent.yml` расширен: unit tests включают `test_reptile.py`; отдельная job Reptile запускается только по commit message с маркером `[reptile]`, после environment tests, и сохраняет отдельный artifact. Сайт, main, Production и браузерная симуляция не менялись.
+
+### Коммиты и проверка
+- Protocol v2 trigger: `5aaef0a3aa338ce4bd1212d60243314f53a0bd42d4b0ef96402eaa151cf535af`.
+- Reptile trainer: `20c120085edd6600720a9c0617d1313b43a55b27031134c5298206c77997bde9`.
+- Reptile unit tests: `8414c41cc091626b031a9120057f38ee05d1e6326fbe8a66a4941975eca3d78c`.
+- Workflow integration: `aedfc2350c6dc1f5f82c511b8c12265cc78a1dd099655ba254821dbf201f9bd5`.
+- Unit-test correction: `ccf9fb7321af5efd8ff1f6e758e1c0c16e95dfb28ef9ced27f3c4d1f61afe8df`.
+- Latest trainer refinement (paired comparison includes adapted multi-task PPO): `19f1a23fcce4bdd94aef41504dd8f118677a76ee0ecefd43e1f58a063a4ee930`.
+- GitHub Actions run #39 ID `51147096283` создан для последнего Reptile commit; на момент записи pending, jobs ещё не появились. Reptile implementation и её тесты **не считать прошедшими CI**, пока job Environment tests не завершится success.
+
+### Следующий порядок действий
+1. Дождаться завершения run #34 и скачать/проверить artifact protocol v2; проанализировать paired meta-vs-frozen, метрики по каждой задаче и seed.
+2. После этого проверить run #39 (environment tests и Reptile benchmark), устранить все ошибки до анализа результатов.
+3. Проверить Reptile результаты относительно frozen Reptile, адаптированного и frozen multi-task PPO, и scratch PPO; не принимать gate по одному агрегату.
+4. Если результаты неубедительны — менять метод/протокол и повторять. Не интегрировать checkpoint в NEURO CORE и не расширять основную симуляцию до воспроизводимого прохождения acceptance gate.
+
+### Статус
+- Reptile+PPO код добавлен на `feature/core-evolution`, но CI и экспериментальные результаты пока pending.
+- Learning-to-learn не доказано. Никакие checkpoint не интегрированы в браузерную симуляцию.
+- `main`, Production, сайт и исходные/recovery notebooks не изменялись.
