@@ -10,7 +10,7 @@ import random
 from pathlib import Path
 
 from sft_data import load_rows
-from sft_encoding import assistant_end_token_id, encode_example, generation_stop_token_ids, model_context_limit, validate_model_tokenizer_compatibility
+from sft_encoding import assistant_end_token_id, encode_example, generation_stop_token_ids, model_context_limit, model_revision_required, validate_model_tokenizer_compatibility
 from classifier_data import group_aware_split
 from validate_data import TASKS
 
@@ -41,6 +41,8 @@ def main():
     parser.add_argument("--allow-legacy-seed-smoke", action="store_true", help="Allow provenance-free historical seed rows for smoke tests only; synthetic data remains blocked")
     parser.add_argument("--allow-ai-reviewed", action="store_true", help="Allow explicitly AI-authored and AI-audited generated rows for experimental training; never eligible for human-reviewed quality claims")
     args = parser.parse_args()
+    if model_revision_required(args.model_id) and not args.revision:
+        parser.error("--revision is required for remote --model-id; local checkpoint directories use their saved files")
     if args.allow_ai_reviewed and args.allow_legacy_seed_smoke:
         parser.error("--allow-ai-reviewed and --allow-legacy-seed-smoke are mutually exclusive provenance modes")
     if args.max_length < 8 or args.min_examples < 1 or args.epochs <= 0 or args.batch_size < 1 or args.grad_accumulation < 1 or args.learning_rate <= 0:
