@@ -11,7 +11,7 @@ class ReptileUpdateTests(unittest.TestCase):
         task_a = {"w": torch.tensor([2.0, 4.0])}
         task_b = {"w": torch.tensor([4.0, 0.0])}
         updated = reptile_outer_update(initial, [task_a, task_b], 0.25)
-        expected = torch.tensor([0.75, 1.75])
+        expected = torch.tensor([0.75, 2.0])
         self.assertTrue(torch.allclose(updated["w"], expected))
         self.assertTrue(torch.equal(initial["w"], torch.tensor([0.0, 2.0])))
 
