@@ -264,3 +264,8 @@ The roadmap is staged:
 5. Introduce controlled capability expansion using verified experience and regression gates; never treat unverified self-generated outputs as ground truth.
 
 AI-authored corpora remain development-only evidence. They can support controlled experiments but cannot establish independent generalization or release quality.
+
+
+### GPT expert review after a Colab run
+
+The SFT notebook creates `gpt_blind_review_packet.jsonl` with 448 paired baseline/post-SFT outputs (400 classification + 48 generation). The packet contains only opaque blind IDs, case type, prompt and raw output; the separate `gpt_review_unblind_map.json` binds IDs to phase and original case IDs and is hash-verified by `verify_run_bundle.py`. Share the blind packet with GPT first and keep the unblind map/reference targets closed until case-level blind scores are frozen. The notebook only prepares the packet; it does not claim GPT has reviewed it.
