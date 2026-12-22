@@ -1292,3 +1292,32 @@ Added `neuro-core-n1/scripts/evaluate_generation.py`:
 - Изменения остаются в feature/core-evolution; main/Production не изменялись.
 
 - Контрольное сравнение после интеграции: feature/core-evolution ahead of main на 126 коммитов, behind на 0; base main SHA e2186d74ddba72ba5622df8ea7d23df7b0678329da08e99e0265515b66f3665b. Merge не выполнялся.
+
+## 35. Исправление проверки корневой структуры checkpoint — 2026-12-22
+
+### Точное сообщение пользователя
+«Продолжай работу над языковой моделью нейро Кор . И не забывай вести запись сообщений из этого чата в [NEURO_CORE_CHAT_CONTINUITY_LOG.md]
+И не забудь как все будет готово к обучению в колаб»
+
+### Ответ ассистента — краткое содержание
+- Подтверждено продолжение работы на ветке `feature/core-evolution`.
+- Сообщено о найденном дефекте package audit: прежняя проверка могла принять файлы конфигурации, токенизатора и весов из вложенных директорий, хотя контракт checkpoint требует их в корне.
+- Подтверждено, что `main` и Production не затрагиваются, а переход к Colab будет только после завершения проверок готовности.
+
+### Выполненная проверка и исправление
+- Повторно прочитаны `neuro-core-n1/scripts/audit_bundle.py`, `neuro-core-n1/tests/test_audit_bundle.py`, `neuro-core-n1/scripts/train.py` и SFT notebook.
+- Подтверждено, что notebook audit находится в cell index 10; переменные `checkpoint_bytes` и `checkpoint_size_report` создаются в той же ячейке до вызова общего audit tool. Полный runtime notebook не выполнялся.
+- В `audit_bundle.py` обязательные `config.json`, `tokenizer.json` и распознаваемый файл весов теперь ищутся только в корне пакета. В подсчёт `weight_bytes` включаются только корневые файлы весов.
+- Добавлены отрицательные тесты:
+  - вложенные config/tokenizer/weights не удовлетворяют контракту корня;
+  - корневые config/tokenizer при вложенном файле весов также отклоняются.
+- Коммиты:
+  - audit implementation: `ebe694a2b8971fd1094860e3de8beccdec4b9927ebc86a6523b03252825ba21f`
+  - regression tests: `bb03bb32de5e2f07a1d23f89dd3c2aefc2cc2844be75822ce6cb50a9da003bde`
+- Проверка Actions по этим commit SHA пока не вернула workflow run; следовательно, CI для этих двух коммитов нельзя объявлять успешным. Vercel status на последнем проверенном commit был pending и не относится к Python validation.
+- Сравнение после изменений: `feature/core-evolution` ahead of `main` на 129 коммитов, behind на 0; base main SHA `e2186d74ddba72ba5622df8ea7d23df7b0678329da08e99e0265515b66f3665b`. Merge не выполнялся.
+
+### Ограничения и следующий этап
+- Изменение проверяет расположение файлов, но текущий audit contract по-прежнему распознаёт одиночные `model.safetensors` и `pytorch_model.bin`; поддержка стандартных sharded weight indexes требует отдельного осознанного изменения и тестов, если она понадобится.
+- Ни Colab, ни GPU training, ни скачивание модельных весов, ни baseline inference не выполнялись.
+- Подготовка к Colab остаётся НЕ ГОТОВА. Следующие действия: подтвердить CI, продолжить аудит формата сохранения весов/шардов и метаданных checkpoint, затем закрыть все статические и runtime preflight проверки до уведомления пользователя.
