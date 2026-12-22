@@ -735,3 +735,37 @@ PPO training seed 44:
 - Reptile+PPO код добавлен на `feature/core-evolution`, но CI и экспериментальные результаты пока pending.
 - Learning-to-learn не доказано. Никакие checkpoint не интегрированы в браузерную симуляцию.
 - `main`, Production, сайт и исходные/recovery notebooks не изменялись.
+
+
+
+## Section 98 — 2026-12-23: завершён diagnostic protocol v2; Reptile CI выполняется
+
+### Run #34 — baseline protocol v2: подтверждённое завершение
+- GitHub Actions run #34 ID `51146875991`, trigger commit `5aaef0a3aa338ce4bd1212d60243314f53a0bd42d4b0ef96402eaa151cf535af`, branch `feature/core-evolution`; run завершился `completed / success`.
+- Environment tests job `157956784691`: success. Transfer benchmark job `157957642508`: обучение завершилось, artifact upload завершился; run overall success.
+- Artifact ID `17583424824`, размер 2,524,987 bytes, GitHub digest и локально рассчитанный SHA-256 совпали: `579f0d4194a6bd0eead3dcdb18d067ee8e0d818ff7fb54e710501210f143a640`. ZIP успешно распакован; присутствуют summary, три seed reports, три meta checkpoints и 12 adapted checkpoints.
+- Протокол: 20 evaluation episodes, 3 training seeds (101/202/303), 4 held-out задачи, adaptation budgets 0/1,024/5,120/10,240. Это диагностическая репликация multi-task PPO, не Reptile.
+- Aggregate mean episode return (12 seed-task groups):
+  - Frozen multi-task PPO / 0 steps: `-1.214`.
+  - Adapted multi-task PPO / 1,024: `-1.130`; paired delta vs frozen `+0.084`, SD `0.372`, positive groups 7/12.
+  - Adapted / 5,120: `-1.103`; paired delta `+0.111`, SD `0.482`, positive groups 8/12.
+  - Adapted / 10,240: `-1.414`; paired delta `-0.200`, SD `0.740`, positive groups 6/12.
+  - Scratch PPO: `-2.395` at 0; `-2.190` at 1,024; `-2.305` at 5,120; `-1.916` at 10,240.
+- Meta-initialized policy remains substantially better than scratch at all measured budgets, but the advantage is already present at zero online steps. Adaptation is only weakly positive at 1,024/5,120 and heterogeneous; by 10,240 mean return is worse than frozen. Survival rises at 10,240 (mean 231.0 vs frozen 145.5), but mean return falls and dispersion rises; survival alone is not an acceptance metric.
+- Conclusion: protocol v2 baseline replication is complete and consistent with prior Run #28 diagnosis. It demonstrates multi-task transfer, not genuine learning-to-learn. Acceptance gate remains NOT PASSED.
+
+### Run #39 — настоящий Reptile + PPO: CI still in progress
+- GitHub Actions run #39 ID `51147096283`, head commit `19f1a23fcce4bdd94aef41504dd8f118677a76ee0ecefd43e1f58a063a4ee930`, branch `feature/core-evolution`.
+- At latest check run status `in_progress`; Environment tests job `157962125409` was installing dependencies. Checkout and Python setup succeeded; unit tests and Gymnasium checker had not yet started. Reptile training job is downstream of Environment tests and has not started.
+- No Reptile artifact/results are available yet. Do not mark the trainer/tests as CI-passed and do not infer benchmark completion.
+- Run #39 is for the Reptile trainer refinement comparing against both frozen and adapted multi-task PPO; do not confuse it with Run #34 baseline.
+
+### Next actions
+1. Continue monitoring Run #39. Confirm Environment tests (including `test_reptile.py`) pass before considering Reptile benchmark execution valid.
+2. If CI passes, inspect the Reptile job and artifact, verify ZIP digest, extract all reports and analyze per-seed/per-task paired return curves against frozen Reptile, frozen/adapted multi-task PPO and scratch PPO.
+3. If CI fails, inspect the failing step/log and fix only on `feature/core-evolution`, then rerun.
+4. Keep acceptance gate closed unless Reptile shows reproducible improvement over its own frozen initialization and appropriate PPO baselines across independent seeds and held-out tasks, without unacceptable instability.
+
+### Ограничения
+- Изменения в этой записи относятся только к журналу на `feature/core-evolution`.
+- `main`, Production, сайт и браузерная симуляция не изменялись; ни один checkpoint не интегрирован.
