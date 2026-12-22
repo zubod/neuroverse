@@ -33,6 +33,9 @@ jobs:
           python-version: "3.11"
       - name: Compile Python scripts
         run: python -m py_compile neuro-core-n1/scripts/*.py
+      - name: Validate agent scenario taxonomy
+        working-directory: neuro-core-n1
+        run: python scripts/agent_scenario_taxonomy.py schemas/core.agent.scenario-taxonomy.v1.json
       - name: Check candidate shell scripts
         run: bash -n neuro-core-n1/scripts/*.sh
       - name: Generate labelled synthetic coverage
