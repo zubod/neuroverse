@@ -38,7 +38,8 @@ def validate_trace(row):
     source = row["source"]
     if not isinstance(source, dict) or set(source) != {"kind", "source_group_id", "record_id", "created_at", "review_status"}:
         raise ValueError("invalid source provenance")
-    if (not isinstance(source["kind"], str) or source["kind"] not in SOURCE_KINDS\n            or not isinstance(source["review_status"], str) or source["review_status"] not in REVIEW):
+    if (not isinstance(source["kind"], str) or source["kind"] not in SOURCE_KINDS
+            or not isinstance(source["review_status"], str) or source["review_status"] not in REVIEW):
         raise ValueError("invalid source kind or review status")
     for key, limit in (("source_group_id", 160), ("record_id", 200), ("created_at", 40)):
         _text(source[key], f"source.{key}", limit)
