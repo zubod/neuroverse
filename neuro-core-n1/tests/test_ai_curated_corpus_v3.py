@@ -97,7 +97,11 @@ class AICuratedCorpusV3Tests(unittest.TestCase):
             self.assertEqual(row["review_status"], "ai_reviewed")
             self.assertEqual(row["source_type"], "ai_authored")
             self.assertEqual(row["review"]["reviewer_type"], "ai")
-            expected_provenance = ("neuro_core_n1_ai_authored_curation_v3"\n                                 if row["candidate_id"].startswith("ai-train-v3-")\n                                 else "neuro_core_n1_ai_authored_curation_v1")\n            self.assertEqual(row["provenance"], expected_provenance)
+            expected_provenance = (
+                "neuro_core_n1_ai_authored_curation_v3"
+                if row["candidate_id"].startswith("ai-train-v3-")
+                else "neuro_core_n1_ai_authored_curation_v1"
+            )\n            self.assertEqual(row["provenance"], expected_provenance)
         self.assertFalse(self.evaluation_human_reviewed)
 
 
