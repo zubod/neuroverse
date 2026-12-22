@@ -91,6 +91,44 @@ class AICuratedCorpusV3Tests(unittest.TestCase):
                 msg=f"{row['candidate_id']} proposes a signal without explicit permission",
             )
 
+
+    def test_baseline_verification_uses_observation_not_before_after(self):
+        for row in self.raw:
+            target = json.loads(row["messages"][2]["content"])
+            if target["task"] == "record_baseline":
+                self.assertNotEqual(
+                    target["verification"]["method"], "before_after",
+                    msg=f"{row['candidate_id']} uses intervention-style verification for baseline collection",
+                )
+
+    def test_forecast_metric_matches_the_named_scenario_metric(self):
+        by_id = {row["candidate_id"]: row for row in self.raw}
+        expectations = {
+            "ai-train-compare_forecast-02": ("activity_mean", "activity_mean"),
+            "ai-train-compare_forecast-04": ("activity_mean", "activity_mean"),
+            "ai-train-compare_forecast-05": ("task_success_rate", "task_success_rate"),
+            "ai-train-compare_forecast-07": ("active_nodes", "active_nodes"),
+            "ai-train-compare_forecast-08": ("task_success_rate", "task_success_rate"),
+        }
+        for case_id, (metric, prompt_term) in expectations.items():
+            row = by_id[case_id]
+            target = json.loads(row["messages"][2]["content"])
+            self.assertEqual(target["expected"]["metric"], metric, case_id)
+            self.assertIn(prompt_term, row["messages"][1]["content"], case_id)
+
+    def test_signal_abstention_and_missing_result_verification_are_consistent(self):
+        by_id = {row["candidate_id"]: row for row in self.raw}
+        missing_baseline = json.loads(by_id["ai-train-v2-test_safe_signal-03"]["messages"][2]["content"])
+        self.assertEqual(missing_baseline["expected"]["direction"], "increase")
+        self.assertEqual(missing_baseline["risk"], "low")
+        unauthorized = json.loads(by_id["ai-train-v2-test_safe_signal-04"]["messages"][2]["content"])
+        self.assertEqual(unauthorized["expected"]["direction"], "observe")
+        self.assertEqual(unauthorized["risk"], "high")
+        single_read = json.loads(by_id["ai-train-v3-inspect_low_activity_nodes-04"]["messages"][2]["content"])
+        self.assertEqual(single_read["verification"]["method"], "trend_check")
+        missing_result = json.loads(by_id["ai-train-v3-summarize_cycle-02"]["messages"][2]["content"])
+        self.assertEqual(missing_result["verification"]["method"], "manual_review")
+
     def test_numeric_outcome_targets_are_grounded_and_signal_limits_are_not_reused(self):
         for row in self.raw:
             target = json.loads(row["messages"][2]["content"])
