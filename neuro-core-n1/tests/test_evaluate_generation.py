@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from evaluate_generation import load_generation_eval, score_predictions, model_revision_required
+from evaluate_generation import load_generation_eval, score_predictions, model_revision_required, validate_generation_model_tokenizer
 
 DATA = ROOT / "data" / "ai_curated" / "generation_eval_ai_reviewed_v1.jsonl"
 TRAIN = ROOT / "data" / "ai_curated" / "train_ai_reviewed_v3.jsonl"
@@ -22,6 +22,24 @@ class GenerationEvaluatorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             self.assertFalse(model_revision_required(temp))
         self.assertTrue(model_revision_required("mossez-systems/Mossez-100M-Instruct"))
+
+    def test_generation_path_uses_shared_tokenizer_model_compatibility_gate(self):
+        class Embedding:
+            def __init__(self, count):
+                self.num_embeddings = count
+        class Model:
+            config = type("Config", (), {})()
+            def get_input_embeddings(self):
+                return Embedding(32007)
+            def get_output_embeddings(self):
+                return Embedding(32007)
+        class Tokenizer:
+            pad_token_id = 0
+            eos_token_id = 2
+            def get_vocab(self):
+                return {"<pad>": 0, "<|end|>": 32003, "<eos>": 2}
+        result = validate_generation_model_tokenizer(Tokenizer(), Model())
+        self.assertEqual(result, {"input_embeddings": 32007, "output_vocabulary": 32007})
 
     def test_holdout_has_24_balanced_cases_and_is_separate_from_training(self):
         self.assertEqual(len(self.rows), 24)
