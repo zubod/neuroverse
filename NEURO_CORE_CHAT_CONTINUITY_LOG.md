@@ -568,3 +568,9 @@ A second static-audit pass tightened the run bundle:
 - Corrected the gate to require `total_reviewed_examples == 96`, positive training and validation partition sizes, and `training_examples + validation_examples == 96`.
 - Added a regression test that explicitly rejects the old incorrect assertion.
 - This was caught by static cross-file inspection before any Colab execution; no GPU time or model run was wasted.
+
+
+### 17.5 Corpus provenance archived per run
+
+- Extended the per-run reproducibility bundle to include the exact `data/ai_curated/manifest_v2.json` and the dated corpus review report `research/2026-12-22-ai-curated-corpus-review.md`, in addition to the raw train/eval JSONL files, scripts, schemas, requirements, and notebook.
+- Added notebook regression assertions for both provenance documents. This makes later interpretation of AI-authored/AI-audited data limitations travel with each training artifact rather than relying only on repository history.
