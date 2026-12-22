@@ -71,7 +71,7 @@ class AICuratedNotebookTests(unittest.TestCase):
             for cell in notebook["cells"] if cell.get("cell_type") == "code"
         )
         self.assertIn("RUN_ROOT = Path('artifacts/ai_curated_runs') / RUN_ID", source)
-        self.assertIn("shutil.copytree(ROOT / 'scripts', RUN_ROOT / 'source' / 'scripts')", source)
+        self.assertIn("shutil.copytree(ROOT / 'scripts', RUN_ROOT / 'source' / 'scripts', ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))", source)
         self.assertIn("shutil.copytree(ROOT / 'schemas', RUN_ROOT / 'source' / 'schemas')", source)
         self.assertIn("manifest_v3.json", source)
         self.assertIn("2026-12-22-ai-curated-corpus-review.md", source)
