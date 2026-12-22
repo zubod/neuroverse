@@ -7,10 +7,11 @@ from environment import EmbodiedSurvivalEnv
 class EmbodiedSurvivalEnvTests(unittest.TestCase):
     def test_observation_shape_and_bounds(self):
         env = EmbodiedSurvivalEnv()
-        obs, _ = env.reset(seed=123)
-        self.assertEqual(obs.shape, (17,))
-        self.assertTrue(np.all(obs >= -1.0))
-        self.assertTrue(np.all(obs <= 1.0))
+        for seed in range(100):
+            obs, _ = env.reset(seed=seed)
+            self.assertEqual(obs.shape, (17,))
+            self.assertTrue(np.all(obs >= -1.0), f"observation below -1 for seed {seed}: {obs}")
+            self.assertTrue(np.all(obs <= 1.0), f"observation above 1 for seed {seed}: {obs}")
 
     def test_seed_reproduces_initial_world(self):
         first = EmbodiedSurvivalEnv()
