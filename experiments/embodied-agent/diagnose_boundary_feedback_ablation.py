@@ -70,7 +70,7 @@ def selected_tasks():
     return tasks
 
 
-def rollout(model, env_class, task, episode_seed, mode, torch_seed, move_vectors):
+def rollout(model, env_class, task, episode_seed, mode, torch_seed, move_vectors, world_size):
     env = env_class(task_config=task)
     obs, _ = env.reset(seed=episode_seed)
     if mode == "stochastic":
@@ -87,8 +87,8 @@ def rollout(model, env_class, task, episode_seed, mode, torch_seed, move_vectors
         is_boundary_noop = False
         if action < 8:
             dx, dy = move_vectors[action]
-            nx = int(np.clip(old_x + int(dx), 0, env.WORLD_SIZE - 1))
-            ny = int(np.clip(old_y + int(dy), 0, env.WORLD_SIZE - 1))
+            nx = int(np.clip(old_x + int(dx), 0, world_size - 1))
+            ny = int(np.clip(old_y + int(dy), 0, world_size - 1))
             is_boundary_noop = (nx, ny) == (old_x, old_y)
 
         obs, _, terminated, truncated, info = env.step(action)
@@ -205,7 +205,7 @@ def main():
                         for env_label, env_class in env_versions.items():
                             row = rollout(
                                 model, env_class, task, episode_seed, mode,
-                                pair_seed, move_vectors,
+                                pair_seed, move_vectors, world_size,
                             )
                             row.update({
                                 "task": task_entry["label"],
