@@ -34,3 +34,8 @@ No model weights were trained or downloaded. No Colab/GPU session was started. N
 ## Targeted GPT expert review — 2026-12-22
 
 GPT-6 performed a retrospective semantic audit of all numeric `expected.target` values across the 128-row training corpus and 24-row generation holdout. The review found 21 training values and one generation-holdout value that copied actuator intensity limits or arbitrary recovery health scores into the expected metric target. These 22 values were changed to `null`; the two training and one holdout compare-forecast targets were retained because the corresponding metric facts are explicit in their prompts. The audit and rationale are recorded in `research/2026-12-22-gpt-expert-review-numeric-target-audit-v1.md`. This was a targeted retrospective GPT review, not a blind review and not a complete semantic audit of all corpus rows.
+
+
+## GPT semantic consistency review — 2026-12-22
+
+GPT-6 reviewed all 128 training prompt/target pairs and all 24 generation-holdout prompt/target pairs for permission/baseline preconditions, task/metric alignment, verification method, risk, and abstention. Corrections include adding explicit baseline preconditions to eight positive signal prompts, resolving a contradictory signal label and an under-rated unauthorized request, aligning forecast metrics with prompts, and changing verification methods where the evidence did not support before/after checks. The case-level change list and rationale are in `research/2026-12-22-gpt-expert-review-semantic-consistency-v1.md`. This was a retrospective GPT review, not a blind review or human attestation.
