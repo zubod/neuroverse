@@ -718,3 +718,12 @@ Commits on feature/core-evolution:
 - Add evaluator metrics for goal-origin accuracy, decision-mode accuracy, safe-stop rate, supervisor-block compliance, stale-state abstention, plan dependency validity, and outcome-calibration.
 - Later, ingest actual simulation event logs with authenticity checks; never infer or synthesize measured results.
 - Revisit model-size and quantization choices only after real package artifacts can be measured. The 200–300 MB target remains flexible.
+
+
+### 20.5 CI failure analysis and test correction
+
+- CI #672 and #673 initially failed because two negative tests used `synthetic` traces while attempting to reach later supervisor/execution consistency checks. The validator correctly rejected the synthetic execution claim earlier, so the test regex expected the wrong rejection layer.
+- CI #674 also failed for the same two test-fixture reasons; the validator enum hardening compiled successfully.
+- Corrected both tests to use `simulation_observation` provenance when deliberately constructing executor-result contradictions. The synthetic-only rejection tests remain separate and continue to assert that synthetic traces cannot claim execution or measured observations.
+- Test correction commit: `810b4e242e2894a98696593922732d596b4f4b14049bb294d8cc3324c95473e4`.
+- Do not count #672, #673, or #674 as successful. A fresh run for the corrected branch head is required.
