@@ -24,6 +24,14 @@ class SFTTrainingConfigurationTests(unittest.TestCase):
             and node.func.id == name
         )
 
+    def test_remote_training_and_evaluation_require_pinned_revision(self):
+        evaluate_script = SCRIPTS_DIR / "evaluate.py"
+        train_source = TRAIN_SCRIPT.read_text(encoding="utf-8")
+        evaluate_source = evaluate_script.read_text(encoding="utf-8")
+        for source in (train_source, evaluate_source):
+            self.assertIn("model_revision_required(args.model_id)", source)
+            self.assertIn("--revision is required for remote --model-id", source)
+
     def test_normal_sft_uses_group_aware_split(self):
         calls = [
             node for node in ast.walk(self.tree)
