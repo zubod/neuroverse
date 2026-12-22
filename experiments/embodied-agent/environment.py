@@ -48,7 +48,7 @@ class EmbodiedSurvivalEnv(gym.Env):
         self.hunger = self.thirst = self.energy = 0.0
         self.last_action_success = 0.0
         self.tolerance = 0.45
-        self.food_eaten = self.water_drunk = 0
+        self.food_eaten = self.water_drunk = self.water_attempts = 0
         self.episode_return = 0.0
 
     @staticmethod
@@ -121,7 +121,7 @@ class EmbodiedSurvivalEnv(gym.Env):
         self.energy = float(self.np_random.uniform(82, 100))
         self.last_action_success = 0.0
         self.tolerance = float(self.np_random.uniform(0.25, 0.75))
-        self.food_eaten = self.water_drunk = 0
+        self.food_eaten = self.water_drunk = self.water_attempts = 0
         self.episode_return = 0.0
         self.visited.fill(False)
         self.visited[self.x, self.y] = True
@@ -158,7 +158,7 @@ class EmbodiedSurvivalEnv(gym.Env):
             dx, dy = MOVE_VECTORS[action]
             nx = int(np.clip(self.x + int(dx), 0, WORLD_SIZE-1))
             ny = int(np.clip(self.y + int(dy), 0, WORLD_SIZE-1))
-            if not (15 <= nx <= 16 and 15 <= ny <= 17):
+            if (nx, ny) not in self._water_cells():
                 new_cell = not self.visited[nx, ny]
                 self.x, self.y = nx, ny
                 self.last_action_success = 1.0
@@ -175,6 +175,7 @@ class EmbodiedSurvivalEnv(gym.Env):
                 self.food_eaten += 1
                 self.last_action_success = 1.0
         else:
+            self.water_attempts += 1
             if min(abs(wx-self.x) + abs(wy-self.y) for wx, wy in self._water_cells()) <= 1:
                 self.thirst = self._clip(self.thirst - 24, 0, 100)
                 self.energy = self._clip(self.energy + 1.4, 0, 100)
@@ -196,6 +197,8 @@ class EmbodiedSurvivalEnv(gym.Env):
         self.episode_return += reward
         info: dict[str, Any] = {
             "food_eaten":self.food_eaten, "water_drunk":self.water_drunk,
+            "water_attempts":self.water_attempts,
+            "water_distance":min(abs(wx-self.x) + abs(wy-self.y) for wx, wy in self._water_cells()),
             "survival_steps":self.steps, "episode_return":self.episode_return,
             "hunger":self.hunger, "thirst":self.thirst, "energy":self.energy,
         }
