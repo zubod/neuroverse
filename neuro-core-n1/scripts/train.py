@@ -206,8 +206,17 @@ def main():
     final_package_files = {item.name for item in Path(args.output_dir).iterdir() if item.is_file()}
     if "config.json" not in final_package_files or "tokenizer.json" not in final_package_files:
         raise RuntimeError("final SFT package is missing model or tokenizer configuration")
-    if not ({"model.safetensors", "pytorch_model.bin"} & final_package_files):
-        raise RuntimeError("final SFT package is missing recognized model weights")
+    recognized_weight_names = {"model.safetensors", "pytorch_model.bin"}
+    best_weight_names = recognized_weight_names & best_checkpoint_files
+    exported_weight_names = recognized_weight_names & final_package_files
+    if len(best_weight_names) != 1 or len(exported_weight_names) != 1:
+        raise RuntimeError("best checkpoint and exported package must each contain exactly one recognized root weight file")
+    best_weight_path = best_checkpoint_path / next(iter(best_weight_names))
+    exported_weight_path = Path(args.output_dir) / next(iter(exported_weight_names))
+    best_checkpoint_weights_sha256 = hashlib.sha256(best_weight_path.read_bytes()).hexdigest()
+    exported_weights_sha256 = hashlib.sha256(exported_weight_path.read_bytes()).hexdigest()
+    if best_weight_path.name != exported_weight_path.name or best_checkpoint_weights_sha256 != exported_weights_sha256:
+        raise RuntimeError("exported model weights do not exactly match the validation-loss-selected best checkpoint")
     try:
         transformers_version = importlib.metadata.version("transformers")
     except importlib.metadata.PackageNotFoundError:
@@ -242,6 +251,8 @@ def main():
         "best_validation_loss": trainer.state.best_metric,
         "best_model_checkpoint": best_checkpoint_relative.as_posix(),
         "best_model_checkpoint_exists": True,
+        "best_checkpoint_weights_sha256": best_checkpoint_weights_sha256,
+        "exported_weights_sha256": exported_weights_sha256,
         "best_model_checkpoint_policy": "validation_loss_minimum; path relative to output_dir",
         "max_length": args.max_length,
         "model_context_limit": resolved_context_limit,
