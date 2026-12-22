@@ -3070,3 +3070,35 @@ DECODED WITHOUT SPECIAL TOKENS:
 - Все изменения сделаны только в `feature/core-evolution`.
 - `index.html`, активный сайт, архив языковой модели, `main` и Production не изменялись.
 - Создание прототипа подтверждено GitHub commits; обучение и тесты остаются невыполненными.
+
+
+
+## Section 76 — 2026-12-22: GitHub Actions для автономных проверок и PPO
+
+### Решение пользователя
+Пользователь уточнил, обязательно ли пользоваться Colab, и предложил выполнять обучение и проверки непосредственно на GitHub. Решено использовать GitHub Actions как основной исполнитель экспериментов, без обязательного участия Colab.
+
+### Изменения в ветке
+В `feature/core-evolution` добавлен workflow:
+- `.github/workflows/embodied-agent.yml`
+- job `environment-tests`: установка Python 3.11 и зависимостей, запуск unittest и Gymnasium checker;
+- job `ppo-training`: выполняется только при наличии маркера `[train-ppo]` в сообщении push-коммита и только после успешных тестов;
+- запланированы 300 000 PPO timesteps, 30 evaluation episodes, seed 42;
+- checkpoint и evaluation JSON должны загружаться в GitHub Actions artifacts.
+
+Создан маркерный файл `experiments/embodied-agent/TRAINING_RUN.md`; коммит:
+`3994571a04651ac08ad2ddc40ae3c88422062f5e09e6d98708c29bc17bba241f`
+сообщение: `[train-ppo] launch initial embodied-agent PPO pilot`.
+
+Workflow commit:
+`6a4457257956bf6aca5e5b60b20ee1eeb880b8b260516549a5ef3443dc466f89`.
+
+### Статус выполнения — важное разграничение
+- Workflow и триггер сохранены в GitHub.
+- Через доступный GitHub Actions API/connector запуск по SHA пока не обнаружен (список runs вернул пустой; endpoint чтения workflow вернул 404). Поэтому нельзя утверждать, что GitHub runner уже начал или завершил тесты/обучение.
+- Необходимо проверить в интерфейсе Actions, разрешены ли Actions для репозитория и зарегистрировался ли push workflow. Если нет, выяснить ограничения доступа/настроек и исправить.
+- Никакой результат тестов, обучения или checkpoint пока не подтверждён.
+- GitHub-hosted runner выбран как CPU-first; наличие GPU не предполагается.
+
+### Границы изменений
+Все изменения только в `feature/core-evolution`. `main`, Production, сайт и архив языковой модели не затронуты.
