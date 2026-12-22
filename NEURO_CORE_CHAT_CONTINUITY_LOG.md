@@ -1351,3 +1351,29 @@ Added `neuro-core-n1/scripts/evaluate_generation.py`:
 - Проверки notebook — статические; Colab notebook не запускался.
 - Не скачивались модельные веса, не запускались baseline inference, обучение или GPU.
 - Подготовка к Colab остаётся НЕ ГОТОВА. Следующие безопасные шаги: проверить метаданные checkpoint и provenance-поля, затем завершить полный статический preflight. После подтверждения всех предпосылок сообщить пользователю о готовности; не запускать обучение без его отдельного запроса.
+
+## 37. Контроль сохранности токенизатора в SFT checkpoint — 2026-12-22
+
+### Точное сообщение пользователя
+«Хорошо продолжай работу по языковой модели»
+
+### Выполненная работа
+- В ходе аудита воспроизводимости выявлен пробел: notebook сверял SHA-256 исходного pinned tokenizer на этапе preflight, но training metadata не фиксировала хеш токенизатора, реально сохранённого в SFT checkpoint.
+- В `neuro-core-n1/scripts/train.py` добавлено поле `saved_tokenizer_sha256`: SHA-256 вычисляется по фактическому `tokenizer.json` в output directory после `save_pretrained`.
+- В SFT notebook добавлена проверка, что сохранённый токенизатор имеет тот же SHA-256, что и pinned tokenizer, проверенный до обучения.
+- В `test_ai_curated_notebook.py` добавлены статические проверки наличия метаданных и сравнения хешей.
+- Коммиты:
+  - train metadata: `6c55cd26f836c2a126c2ab4d73be95d0cd4eda1862e3c7a53002884145a0559d`
+  - notebook hash assertion: `d61681d16cda215a50ecbffae7b4cb2480aaf6784f8ebbf91bd114c4a2f7ff19`
+  - notebook regression test: `95c364701a78e4e14e431a82a6c9b9de7afda0f5578bbfd843e975f318fe37dd`
+
+### Проверка статуса
+- Повторно прочитаны все три изменённых файла; поле SHA-256 в training metadata, проверка notebook и статический тест присутствуют.
+- Workflow run lookup по последнему commit SHA вернул пустой список; успешный CI не подтверждён и не заявляется.
+- Ветка `feature/core-evolution` ahead of `main` на 138 коммитов, behind на 0; base main SHA `e2186d74ddba72ba5622df8ea7d23df7b0678329da08e99e0265515b66f3665`. Main/Production не менялись, merge не выполнялся.
+
+### Ограничения и следующий этап
+- Хеш проверяется в Colab notebook после сохранения checkpoint; сам notebook не запускался, поэтому совпадение в реальном runtime ещё не подтверждено.
+- Обучение, baseline inference, скачивание весов и GPU runtime не запускались.
+- Данные остаются AI-authored/AI-reviewed; никакие независимые human-reviewed quality claims не допускаются.
+- Подготовка к Colab остаётся НЕ ГОТОВА до подтверждения CI и выполнения необходимых runtime preflight checks. Следующие шаги: продолжить аудит metadata/weights/export contract, затем зафиксировать проверяемый список готовности к Colab и сообщить пользователю, когда он будет закрыт.
