@@ -1236,3 +1236,5 @@ Added `neuro-core-n1/scripts/evaluate_generation.py`:
 - Notebook уже передаёт pinned revision в baseline, SFT и baseline generation; локальный post-SFT checkpoint использует сохранённую локальную конфигурацию.
 - Изменения не запускают обучение и не скачивают веса. Colab/runtime preflight и baseline inference не выполнялись.
 - Подготовка к Colab остаётся незавершённой до успешного CI #735 и дальнейшей проверки packaging/size/portable runtime.
+
+- Подтверждение: GitHub Actions run #735 (ID 50997682689) завершился успешно. Все validation steps прошли, включая полный unittest discover; новая политика закрепления ревизии для train.py/evaluate.py и shared helper прошли CI.
