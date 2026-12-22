@@ -149,13 +149,6 @@ def adapt_and_compare(reptile_checkpoint, multitask_checkpoint, seed,
     reptile.policy.optimizer.state.clear()
     multitask.policy.optimizer.state.clear()
 
-    methods = {
-        "reptile_ppo_frozen": reptile,
-        "reptile_ppo_adapted": reptile,
-        "multitask_ppo_frozen": multitask,
-        "multitask_ppo_adapted": multitask,
-        "scratch_ppo": scratch,
-    }
     curves = {
         "reptile_ppo_frozen": {"0": evaluate(reptile, task, eval_seeds)},
         "reptile_ppo_adapted": {"0": evaluate(reptile, task, eval_seeds)},
@@ -179,7 +172,7 @@ def adapt_and_compare(reptile_checkpoint, multitask_checkpoint, seed,
     multitask.save(output_dir / f"adapted_multitask_seed_{seed}_task_{task_index}")
     for env in (reptile_env, multitask_env, scratch_env):
         env.close()
-    del methods, reptile, multitask, scratch
+    del reptile, multitask, scratch
     return curves
 
 
@@ -209,7 +202,7 @@ def summarize(results):
                     "population_sd_across_seed_task_groups": statistics.pstdev(values),
                     "groups": len(values),
                 }
-        for reference in ("multitask_ppo_frozen", "scratch_ppo"):
+        for reference in ("multitask_ppo_frozen", "multitask_ppo_adapted", "scratch_ppo"):
             aggregate[key][f"paired_reptile_minus_{reference}"] = {}
             for metric in METRICS:
                 deltas = []
