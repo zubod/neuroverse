@@ -51,6 +51,15 @@ class SFTTrainingConfigurationTests(unittest.TestCase):
         self.assertEqual(ast.literal_eval(keywords["metric_for_best_model"]), "eval_loss")
         self.assertIs(ast.literal_eval(keywords["greater_is_better"]), False)
 
+    def test_best_checkpoint_is_verified_and_metadata_path_is_portable(self):
+        source = TRAIN_SCRIPT.read_text(encoding="utf-8")
+        self.assertLess(source.index("trainer.train()"), source.index("best_checkpoint_path ="))
+        self.assertLess(source.index("best_checkpoint_path ="), source.index("trainer.save_model(args.output_dir)"))
+        self.assertIn("best_checkpoint_path.relative_to(output_root)", source)
+        self.assertIn('"model.safetensors", "pytorch_model.bin"', source)
+        self.assertIn('"best_model_checkpoint": best_checkpoint_relative.as_posix()', source)
+        self.assertIn('"best_model_checkpoint_exists": True', source)
+
     def test_group_split_leaves_two_train_groups_and_one_validation_group_per_task(self):
         rows = []
         for task in sorted(TASKS):
