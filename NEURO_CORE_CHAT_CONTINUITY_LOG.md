@@ -1144,3 +1144,5 @@ Added `neuro-core-n1/scripts/evaluate_generation.py`:
 - Коммит теста notebook: 6d6dcebe25f415ef4f0da56bfefc033b70e03c25eba5b7a1b0e31f5f2eea6d31.
 - GitHub Actions run #721 (ID 50994137982) успешно завершился для evaluator и его unit-теста.
 - Run #722 (ID 50994256498) проверяет новый notebook regression test; на момент записи ожидает запуска.
+
+- GitHub Actions run #722 (ID 50994256498) завершился успешно. Все проверки прошли, включая полный unittest discover; новый notebook regression test не выявил несоответствий.
