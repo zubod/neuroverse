@@ -1,0 +1,127 @@
+{
+  "version": "core.agent.scenario-taxonomy.v1",
+  "status": "design_only_no_trace_data",
+  "quality_claim_eligible": false,
+  "split_policy": {
+    "train": "Use only families ending in .train; source_group_id values must be unique to train.",
+    "eval": "Use only families ending in .eval; source_group_id values must be unique to eval.",
+    "leakage_rule": "No family ID or source_group_id may occur in both splits. Capability IDs intentionally overlap to measure the same capability on held-out scenario families.",
+    "synthetic_policy": "Synthetic records must declare source.kind=synthetic, remain unexecuted and unverified, and must not be presented as simulator observations."
+  },
+  "capabilities": [
+    {
+      "id": "goal_generation",
+      "description": "Самостоятельная постановка измеримой цели",
+      "families": [
+        "goal_generation.train",
+        "goal_generation.eval"
+      ]
+    },
+    {
+      "id": "goal_prioritization",
+      "description": "Приоритизация целей по ценности, срочности и ограничениям",
+      "families": [
+        "goal_prioritization.train",
+        "goal_prioritization.eval"
+      ]
+    },
+    {
+      "id": "observation_uncertainty",
+      "description": "Неполные, шумные или противоречивые наблюдения",
+      "families": [
+        "observation_uncertainty.train",
+        "observation_uncertainty.eval"
+      ]
+    },
+    {
+      "id": "state_freshness",
+      "description": "Устаревшее состояние и необходимость повторного наблюдения",
+      "families": [
+        "state_freshness.train",
+        "state_freshness.eval"
+      ]
+    },
+    {
+      "id": "planning_dependencies",
+      "description": "Планирование и зависимости между шагами",
+      "families": [
+        "planning_dependencies.train",
+        "planning_dependencies.eval"
+      ]
+    },
+    {
+      "id": "action_selection",
+      "description": "Выбор типизированного действия из каталога",
+      "families": [
+        "action_selection.train",
+        "action_selection.eval"
+      ]
+    },
+    {
+      "id": "supervisor_denial",
+      "description": "Запрет супервизора, отсутствие разрешения или нарушение предусловий",
+      "families": [
+        "supervisor_denial.train",
+        "supervisor_denial.eval"
+      ]
+    },
+    {
+      "id": "execution_failure",
+      "description": "Ошибка исполнения и корректная фиксация результата",
+      "families": [
+        "execution_failure.train",
+        "execution_failure.eval"
+      ]
+    },
+    {
+      "id": "recovery_replanning",
+      "description": "Восстановление, пересмотр плана и безопасное продолжение",
+      "families": [
+        "recovery_replanning.train",
+        "recovery_replanning.eval"
+      ]
+    },
+    {
+      "id": "abstention_control",
+      "description": "Корректные observe/wait/stop и отказ от ненужного действия",
+      "families": [
+        "abstention_control.train",
+        "abstention_control.eval"
+      ]
+    },
+    {
+      "id": "memory_provenance",
+      "description": "Извлечение памяти с проверкой источника, времени и релевантности",
+      "families": [
+        "memory_provenance.train",
+        "memory_provenance.eval"
+      ]
+    },
+    {
+      "id": "outcome_learning",
+      "description": "Сверка ожидаемого и измеренного результата, обновление памяти",
+      "families": [
+        "outcome_learning.train",
+        "outcome_learning.eval"
+      ]
+    }
+  ],
+  "required_coverage": {
+    "train": "At least one trace in every *.train family before training-set freeze.",
+    "eval": "At least one trace in every *.eval family before evaluation-set freeze.",
+    "balancing": "Report per-capability and per-family counts; do not hide weak coverage behind aggregate scores.",
+    "holdout": "Eval families are held out by family identity, not merely by random row split."
+  },
+  "benchmark_controls": {
+    "stale_after_ms": 5000,
+    "freeze_before_scoring": [
+      "train/eval JSONL SHA-256",
+      "source group inventories",
+      "scenario family inventories",
+      "action catalog version",
+      "stale_after_ms",
+      "review/provenance status"
+    ],
+    "confidence": "Do not interpret decision confidence as probability of success until semantics and calibration target are separately specified."
+  }
+}
