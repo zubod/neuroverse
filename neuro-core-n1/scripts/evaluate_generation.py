@@ -12,7 +12,7 @@ from sft_data import load_rows
 from validate_data import strict_json_loads, validate_output
 
 FIELDS = (
-    "task", "expected.metric", "expected.direction", "verification.method",
+    "task", "expected.metric", "expected.direction", "expected.target", "verification.method",
     "verification.minimum_observations", "risk",
 )
 
@@ -110,10 +110,16 @@ def score_predictions(rows, predictions, numeric_tolerance=1e-6):
             result["schema_valid"] = True
             for field in FIELDS:
                 expected, actual = _get(row["target"], field), _get(pred, field)
-                equal = (actual is not None and expected is not None and
-                         isinstance(actual, (int, float)) and not isinstance(actual, bool) and
-                         isinstance(expected, (int, float)) and not isinstance(expected, bool) and
-                         abs(actual - expected) <= numeric_tolerance) if field == "verification.minimum_observations" else actual == expected
+                if field in {"expected.target", "verification.minimum_observations"}:
+                    if actual is None or expected is None:
+                        equal = actual is expected
+                    else:
+                        equal = (isinstance(actual, (int, float)) and not isinstance(actual, bool)
+                                 and isinstance(expected, (int, float)) and not isinstance(expected, bool)
+                                 and math.isfinite(actual) and math.isfinite(expected)
+                                 and abs(actual - expected) <= numeric_tolerance)
+                else:
+                    equal = actual == expected
                 if equal:
                     field_correct[field] += 1
                 result[field.replace(".", "_") + "_match"] = bool(equal)
