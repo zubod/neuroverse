@@ -647,3 +647,38 @@ Commits on feature/core-evolution:
 - CI run #655, ID 50970515730, completed successfully: 340 Python tests passed. Link: https://github.com/zubod/neuroverse/actions/runs/50970515730.
 - The successful CI run verifies repository tests and notebook code-cell compilation. It does not execute Colab, download model weights, measure a real checkpoint, or train the model.
 - Latest comparison still shows feature/core-evolution 7 commits ahead of main and 0 behind. Main remains at e2186d74ddba72ba5622df8ea7d23df7b0678329da08e99e0265515b66f3665; no direct main write or merge was performed.
+
+## 19. Autonomous decision contract and portable best-checkpoint audit — 2026-12-22
+
+### 19.1 User request (verbatim)
+
+«Продолжай работу над языковой моделью»
+
+### 19.2 New future-facing autonomous-agent contract
+
+- Added `neuro-core-n1/schemas/core.agent.v1.schema.json`, a versioned JSON Schema for autonomous decisions.
+- Added `neuro-core-n1/scripts/agent_decision.py`, a dependency-light strict validator that rejects duplicate JSON keys, unknown root/object fields, invalid numeric values, malformed plans, forward/unknown plan dependencies, and inconsistent action modes.
+- The v1 proposal carries a goal origin (`self_generated`, `assigned`, or `maintenance`), priority and success criteria; a dependency-ordered plan of up to eight steps; `act` / `observe` / `wait` / `stop` mode; expected outcome and verification condition; confidence; and bounded memory read/write proposals tied to snapshot identifiers.
+- `act` requires a selected plan step and a structured typed action proposal. `observe`, `wait`, and `stop` cannot carry an action proposal; `stop` cannot select a plan step. The contract does not whitelist live simulation actions: a separate trusted supervisor must check action-catalog version, allowlist, arguments, state freshness, preconditions, permissions, and stop conditions before execution.
+- Added `neuro-core-n1/tests/test_agent_decision.py` and `neuro-core-n1/research/2026-12-22-agent-decision-contract-v1.md`.
+- This contract is a future interface prototype only. It does not replace the existing N1 eight-task contract, add unreviewed examples to the SFT corpus, or demonstrate that the model already has autonomous goal formation or simulation-control capability.
+
+### 19.3 Best-checkpoint and reproducibility hardening
+
+- Static review confirmed that `Trainer` is configured with `load_best_model_at_end=True`, `metric_for_best_model='eval_loss'`, and lower-is-better selection. The training script previously recorded `trainer.state.best_model_checkpoint` without verifying that the path still existed or that it was part of the portable run artifact.
+- `scripts/train.py` now fails closed if no best checkpoint/validation loss is recorded, verifies that the selected checkpoint directory is inside the configured output directory and contains `config.json` plus recognized model weights, then verifies that the final exported SFT directory contains config, tokenizer JSON, and recognized weights.
+- The recorded best-checkpoint path is now relative to the output directory, with an explicit existence flag and selection-policy description. This avoids embedding a Colab workspace path in metadata that will be copied to Google Drive.
+- Added training-configuration regression checks and notebook assertions for the relative path and checkpoint-existence metadata.
+- The notebook's modified SFT cell was restored from the clean code-cell representation and the new assertions reapplied while preserving embedded line breaks. CI caught earlier serialization attempts that flattened the cell; those failed runs were not treated as passing.
+
+### 19.4 CI verification
+
+- CI run #669, ID 50974567485, completed successfully: 352 Python tests passed. Link: https://github.com/zubod/neuroverse/actions/runs/50974567485.
+- The successful run includes notebook code-cell compilation, new autonomous decision contract tests, and new best-checkpoint portability regression checks.
+- Earlier CI failures during this work were caused by a malformed stop-mode test expectation and by notebook code-cell newline serialization. Both were corrected before #669; no model training was run during these checks.
+
+### 19.5 Execution and preservation boundary
+
+- All changes were made on `feature/core-evolution`; `main`, Production, and protected source/recovery notebooks were not directly edited.
+- No Colab session was started, no model weights were downloaded, no baseline inference or SFT training was run, and no trained model/package size measurement is claimed.
+- The new autonomous decision contract is not yet used to train the model. Next work should build a provenance-bound agent-specific dataset and frozen evaluation suite around this contract, with real observation/action/result traces and explicit no-op, uncertainty, stale-state, failure, and recovery cases. Do not mix it into the current N1 dataset until its source provenance and review status are established.
