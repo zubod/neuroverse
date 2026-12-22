@@ -201,6 +201,17 @@ def build_generation_config(tokenizer, model, max_input_length, max_new_tokens, 
     if not isinstance(vocab, dict) or not vocab:
         raise ValueError("tokenizer vocabulary is unavailable; refusing unpinned generation config")
     vocab_payload = json.dumps(vocab, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    backend = getattr(tokenizer, "backend_tokenizer", None)
+    if backend is None or not callable(getattr(backend, "to_str", None)):
+        raise ValueError("fast tokenizer backend serialization is unavailable; refusing incomplete tokenizer fingerprint")
+    backend_payload = backend.to_str().encode("utf-8")
+    chat_template = getattr(tokenizer, "chat_template", None)
+    if not isinstance(chat_template, str) or not chat_template:
+        raise ValueError("tokenizer chat template is unavailable; refusing unpinned prompt formatting")
+    special_tokens = getattr(tokenizer, "special_tokens_map", None)
+    if not isinstance(special_tokens, dict):
+        raise ValueError("tokenizer special token map is unavailable; refusing incomplete tokenizer fingerprint")
+    special_payload = json.dumps(special_tokens, sort_keys=True, ensure_ascii=False, default=str, separators=(",", ":")).encode("utf-8")
     context_limit = model_context_limit(model)
     if context_limit is None:
         raise ValueError("model context limit is unavailable; refusing unverified generation")
@@ -222,6 +233,9 @@ def build_generation_config(tokenizer, model, max_input_length, max_new_tokens, 
         "eos_token_ids": list(stop_ids),
         "tokenizer_vocab_size": len(vocab),
         "tokenizer_vocab_sha256": hashlib.sha256(vocab_payload).hexdigest(),
+        "tokenizer_backend_sha256": hashlib.sha256(backend_payload).hexdigest(),
+        "chat_template_sha256": hashlib.sha256(chat_template.encode("utf-8")).hexdigest(),
+        "special_tokens_map_sha256": hashlib.sha256(special_payload).hexdigest(),
     }
 
 
