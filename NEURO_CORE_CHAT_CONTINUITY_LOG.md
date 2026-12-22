@@ -1504,7 +1504,7 @@ Added `neuro-core-n1/scripts/evaluate_generation.py`:
 - `ba09abab544c79658d3ff9aef5f9ca5029bc160e2aaec9d251deb733d1402625` — добавить reload gate в Colab notebook.
 - `e70c925e4c4f05d82f6679484fb03137457147fd3b34a750fbbf6f804f751f63` — добавить notebook regression assertions.
 - GitHub Actions #760 (run `51038080672`, commit `13ab691`) — SUCCESS.
-- CI #761 (run `51038106156`, commit `e48d766`) и #762 (run `51038128938`, commit `ba09aba`) выполняются на момент записи; результат будет проверен отдельно.
+- GitHub Actions #761 (run `51038106156`, commit `e48d766`) — SUCCESS; #762 (run `51038128938`, commit `ba09aba`) — SUCCESS; #763 (run `51038151320`, commit `e70c925`, notebook regression assertions) — SUCCESS.
 - Последнее сравнение с main до текущих коммитов: feature branch была ahead 156, behind 0. Новое сравнение будет обновлено после завершения CI.
 
 ### Ограничения
