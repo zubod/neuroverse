@@ -140,10 +140,11 @@ def adapt_and_measure(meta_checkpoint, seed, task_index, task, eval_seeds, outpu
     scratch = make_ppo(scratch_env, seed * 10000 + task_index + 7000)
 
     frozen = evaluate(meta, task, eval_seeds)
+    scratch_initial = evaluate(scratch, task, eval_seeds)
     curves = {
         "frozen_meta_policy": {"0": frozen},
-        "meta_initialization_adapted": {},
-        "random_initialization_scratch": {},
+        "meta_initialization_adapted": {"0": frozen},
+        "random_initialization_scratch": {"0": scratch_initial},
     }
 
     previous_budget = 0
@@ -228,9 +229,47 @@ def main():
                 "evaluation_seeds": eval_seeds,
                 "curves": curves,
             })
-        results["seed_results"].append(seed_record)
+            results["seed_results"].append(seed_record)
         report = args.output / f"transfer_seed_{seed}.json"
         report.write_text(json.dumps(seed_record, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    # Paired aggregation over every independent training seed and held-out task.
+    aggregate = {}
+    for budget in ADAPTATION_BUDGETS:
+        key = str(budget)
+        aggregate[key] = {}
+        for method in (
+            "frozen_meta_policy",
+            "meta_initialization_adapted",
+            "random_initialization_scratch",
+        ):
+            metric_rows = {}
+            for metric in METRICS:
+                values = []
+                for seed_result in results["seed_results"]:
+                    for task_result in seed_result["held_out_task_curves"]:
+                        curve_key = "0" if method == "frozen_meta_policy" else key
+                        values.append(task_result["curves"][method][curve_key]["metrics"][metric]["mean"])
+                metric_rows[metric] = {
+                    "mean_across_seed_task_groups": statistics.fmean(values),
+                    "population_sd_across_seed_task_groups": statistics.pstdev(values),
+                    "groups": len(values),
+                }
+            aggregate[key][method] = metric_rows
+        aggregate[key]["paired_meta_minus_scratch"] = {}
+        for metric in METRICS:
+            deltas = []
+            for seed_result in results["seed_results"]:
+                for task_result in seed_result["held_out_task_curves"]:
+                    meta_value = task_result["curves"]["meta_initialization_adapted"][key]["metrics"][metric]["mean"]
+                    scratch_value = task_result["curves"]["random_initialization_scratch"][key]["metrics"][metric]["mean"]
+                    deltas.append(meta_value - scratch_value)
+            aggregate[key]["paired_meta_minus_scratch"][metric] = {
+                "mean_delta": statistics.fmean(deltas),
+                "population_sd_of_paired_deltas": statistics.pstdev(deltas),
+                "groups": len(deltas),
+            }
+    results["aggregate_across_seeds_and_held_out_tasks"] = aggregate
 
     summary_path = args.output / "transfer_adaptation_summary.json"
     summary_path.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
