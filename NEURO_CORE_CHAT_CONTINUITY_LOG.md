@@ -792,3 +792,37 @@ Commits on feature/core-evolution:
 - Link: https://github.com/zubod/neuroverse/actions/runs/50976887922
 - The successful run verifies the new evaluator and its regression tests. It does not evaluate a trained model because no model predictions or frozen agent reference corpus exist yet.
 - The latest subsequent commit is this continuity-log update only; it does not change code.
+
+
+## 22. Scenario taxonomy design — 2026-12-22
+
+### 22.1 User request and assistant response
+
+User's latest request (verbatim):
+«Продолжай работу над языковой моделью нейро Кор . И не забывай вести запись сообщений из этого чата в [NEURO_CORE_CHAT_CONTINUITY_LOG.md]»
+
+Assistant response/work summary:
+- Resumed from the continuity log and verified the current branch and prior evaluator/trace contracts.
+- Confirmed the branch comparison against `main`: `feature/core-evolution` is 44 commits ahead and 0 behind; the base commit observed for `main` is `e2186d74ddba72ba5622df8ea7d23df7b0678329da08e99e0265515b66f3665`.
+- Added a leakage-resistant agent scenario taxonomy with 12 capability dimensions and distinct train/evaluation scenario-family IDs.
+- The taxonomy is a design specification only; it creates no trace examples and does not claim simulation observations, model training, or benchmark results.
+
+### 22.2 Added files
+
+- `neuro-core-n1/research/2026-12-22-agent-scenario-taxonomy-v1.md`
+  - Describes capability coverage, split policy, held-out family rules, freeze requirements, and interpretation limits.
+- `neuro-core-n1/schemas/core.agent.scenario-taxonomy.v1.json`
+  - Machine-readable taxonomy: 12 capabilities, each with a separate `.train` and `.eval` family ID; explicit synthetic-data restrictions; 5,000 ms initial stale-state threshold; freeze controls.
+- Commits:
+  - Taxonomy document: `333fa6c8e8ed4de3c244947b10b414c41523ddaa7b1d56eb7cc662a4d88e357c`
+  - Machine-readable taxonomy: `7d1a0341e8b666e0fc9d03cfa67ec427b925156f1194b7543915636b9213ea51`
+
+### 22.3 Design constraints
+
+- Capability IDs intentionally overlap between train and eval so the same capability can be measured on held-out scenarios.
+- Concrete scenario-family IDs and source-group IDs must remain disjoint across splits; variants of one underlying scenario must not be split across train/eval.
+- Coverage must be reported per capability and per family, not only as aggregate metrics.
+- Do not interpret decision confidence as probability of success until its semantics and calibration target are explicitly defined.
+- No agent trace corpus has been generated or frozen yet; the evaluator therefore has no real predictions/reference set to score.
+- No Colab/GPU training, model-weight download, or simulator execution was started.
+- All changes remain on `feature/core-evolution`; `main` and Production were not modified.
