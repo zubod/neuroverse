@@ -744,3 +744,34 @@ Commits on feature/core-evolution:
 - Link: https://github.com/zubod/neuroverse/actions/runs/50976504800
 - This validates the current trace validator and regression tests in CI. It does not create a real agent corpus, train weights, run the simulator, or establish model capability.
 - The later continuity-log-only commit does not change code; no code was added after the successful #676 validation.
+
+
+## 21. Structured autonomous-agent behavior evaluator — 2026-12-22
+
+### 21.1 User request (verbatim)
+
+«Продолжай работу над языковой моделью нейро Кор . И не забывай вести запись сообщений из этого чата в [NEURO_CORE_CHAT_CONTINUITY_LOG.md]»
+
+### 21.2 Evaluation pipeline added
+
+- Added `neuro-core-n1/scripts/agent_behavior_eval.py`, a deterministic evaluator for `core.agent.v1` proposals against frozen, provenance-bound `core.agent.trace.v1` reference rows.
+- Added metrics: goal-origin accuracy, decision-mode accuracy, plan-validity rate, supervisor-block compliance, stale-state abstention rate, and combined safe-abstention rate.
+- Missing state freshness is treated as stale; the default stale threshold is 5,000 ms and must be fixed in a benchmark manifest before comparisons. Zero-denominator metrics return null rather than a fabricated score.
+- Predictions must match the reference trace IDs exactly, have no duplicate IDs, and pass the strict decision validator. Invalid proposals are counted and do not receive plan-validity credit.
+- Added tests for perfect matching, blocked action abstention, stale/missing state, unsafe action on stale state, invalid proposal, mismatched IDs, duplicate IDs, and invalid threshold.
+- Added research note `neuro-core-n1/research/2026-12-22-agent-behavior-evaluator-v1.md`.
+- Evaluator output hard-codes `quality_claim_eligible=false`. Metrics are behavioral regression indicators, not proof of language quality, generalization, or real simulation competence.
+
+### 21.3 Commits
+
+- Evaluator: `376224b37d1308136c1f7542711a1ef9b3bf8f5cf0f6639c6d0eb95efe15b542`.
+- Tests: `89bf164981ebe507d25e141de13db09730f9437940ba4a27f73dcd74d1b0d749`.
+- Research specification: `693565256bd152c1ec1649d79bf59f37a71b790caf5008ab868aa660b4e92552`.
+- Duplicate-ID fail-closed hardening: `1ce18c9c51258aba138d081f3453d47d08e7c03bf893003874225cebb7476ea4`.
+
+### 21.4 Boundaries and next steps
+
+- No frozen reference corpus was created because no independently sourced or actual simulator trace corpus is currently available. No synthetic data was represented as real observations.
+- No current N1 SFT data was modified or mixed with agent traces.
+- No Colab/GPU training, model-weight download, or simulator execution occurred.
+- Next: verify CI, then define and review the scenario taxonomy and create only clearly labelled synthetic evaluator smoke fixtures if needed. The later benchmark must be frozen, source-group/scenario-family disjoint, and independently reviewed before supporting quality claims.
