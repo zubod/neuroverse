@@ -8,3 +8,8 @@ Requested run:
 - 30 fixed evaluation episodes
 - training seed 42
 - random policy initialization
+
+
+## PPO pilot trigger — 2026-12-22
+
+Requested initial CPU PPO training: 300,000 timesteps, 30 fixed evaluation episodes, training seed 42. This marker only requests execution; completion and artifacts must be verified from the corresponding GitHub Actions run.
