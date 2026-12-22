@@ -3301,3 +3301,51 @@ Trained PPO policy:
 2. Скачать replication artifact, проверить каждый checkpoint через факт успешного `PPO.load`, изучить индивидуальные результаты и разброс.
 3. Только после этого перейти к отдельному benchmark meta-learning: разнообразие задач на meta-train, отложенные комбинации параметров, сравнение frozen / fine-tuned learned initialization / scratch при одинаковом online data budget, learning curves 0/1k/5k/10k и минимум три независимых meta-training seed.
 4. Не считать повторяемость на новых seed доказательством learning-to-learn и не менять live simulation до прохождения пользовательского acceptance gate.
+
+
+## Section 84 — 2026-12-22: независимые PPO-повторы завершены успешно
+
+### Подтверждённое выполнение
+- GitHub Actions Run #14 / Run ID `51122858325` на `feature/core-evolution` завершился `completed / success`.
+- Ссылка: https://github.com/zubod/neuroverse/actions/runs/51122858325
+- Job `Environment tests` ID `157873599876`: success; все 5 unit tests и Gymnasium environment checker прошли.
+- Job `PPO independent-seed replications` ID `157874382384`: success.
+- PPO обучен с нуля для training seeds 43 и 44; каждому задано 300 000 timesteps, фактическое значение SB3 — 301 056.
+- Каждая модель оценена на 100 episode seeds 20000–20099; baseline оценён на тех же эпизодах.
+- В обоих случаях `checkpoint_reload_verified: true`: скрипт успешно загрузил сохранённый checkpoint через `PPO.load` и провёл оценку повторно загруженной модели.
+- Artifact успешно загружен: ID `17572934925`, имя `neuro-core-ppo-replicates-7b447b0d957e0814c90dfaae87a052d2f74f002a6538236edd06e5835baff1ca`, размер 285 696 bytes, digest `sha256:442e571b58ebc7d411890bf567f1687942704295706638081eef0cc813aa47dc`, срок хранения до 2027-01-21T17:36:31Z. Содержит 5 файлов.
+
+### Метрики на 100 одинаковых held-out episode seeds
+Rule-based baseline (одинаковый для обеих реплик):
+- survival steps: mean 163.19, median 163, population SD 9.21, min 147, max 177.
+- food eaten: mean 0.47.
+- water drunk: mean 0.
+- episode return: mean -2.7932.
+
+PPO training seed 43:
+- survival steps: mean 540.58, median 445, population SD 367.26, min 147, max 1779.
+- food eaten: mean 18.11.
+- water drunk: mean 46.71.
+- episode return: mean -1.8103, median -1.8154, population SD 1.0879, min -3.7925, max 1.24265.
+- checkpoint reload verified: true.
+
+PPO training seed 44:
+- survival steps: mean 626.21, median 441.5, population SD 523.92, min 151, max 2237.
+- food eaten: mean 21.28.
+- water drunk: mean 31.04.
+- episode return: mean -2.5709, median -2.5610, population SD 1.2510, min -10.9077, max -0.11145.
+- checkpoint reload verified: true.
+
+### Интерпретация и ограничения
+- Обе независимые модели существенно превзошли прозрачный baseline по среднему survival (примерно 3.31x и 3.84x) и по средней episode return (улучшение примерно +0.983 и +0.222 соответственно).
+- Результат подтверждает воспроизводимое приобретение базовых полезных действий на двух дополнительных training seeds и успешность сохранения/загрузки checkpoints.
+- Разброс результатов остаётся высоким: population SD survival 367 и 524 при median около 445; отдельные эпизоды могут быть значительно хуже среднего. Seed 44 показывает более слабую среднюю reward, чем seed 43. Нельзя описывать поведение как стабильное или решённое.
+- Первый training seed 42 был оценён ранее только на 30 эпизодах (seeds 10000–10029), поэтому его результаты не полностью сопоставимы с двумя повторами на 100 общих episode seeds.
+- Повторяемость на новых episode seeds внутри того же распределения среды — это не перенос на новые задачи и не доказательство learning-to-learn. В отчёте workflow явно зафиксировано это ограничение.
+- Текущий эксперимент остаётся упрощённым training twin, не точной копией браузерной симуляции; модели не подключены к сайту или визуальной сети «Нейро Кор».
+- Следующий этап: разработать отдельный transfer / fast-adaptation benchmark с meta-train task distribution и исключёнными held-out task combinations; сравнить frozen policy, learned initialization с ограниченной адаптацией и scratch control при равном online data/compute budget; измерять learning curves на 0/1k/5k/10k шагов и повторить минимум на трёх независимых meta-training seeds.
+- До прохождения acceptance gate не заявлять, что персонаж научился учиться, и не начинать глубокую переработку живой симуляции.
+- Все изменения остаются в `feature/core-evolution`; main, Production и сайт не изменялись.
+
+### Последний запрос пользователя
+Пользователь спросил о текущих успехах. Проверены статус run, job summaries и полный лог replication job; подтверждены успешные тесты, два обучения, загрузка checkpoints через PPO.load и artifact upload. Пользователю сообщены метрики и оговорено, что следующий шаг — проверка learning-to-learn через отдельный transfer/adaptation benchmark.
