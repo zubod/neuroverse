@@ -184,7 +184,8 @@ def validate_generation_context(model, prepared, max_new_tokens):
     if context is None:
         raise ValueError("model context limit is unavailable; refusing unverified generation")
     for index, encoded in enumerate(prepared):
-        input_ids = encoded.get("input_ids") if isinstance(encoded, dict) else None
+        getter = getattr(encoded, "get", None)
+        input_ids = getter("input_ids") if callable(getter) else None
         shape = getattr(input_ids, "shape", None)
         if shape is None or len(shape) < 2:
             raise ValueError(f"prepared input {index} has no verifiable token sequence length")
