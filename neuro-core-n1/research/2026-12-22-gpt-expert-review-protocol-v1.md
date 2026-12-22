@@ -108,3 +108,8 @@ The review must complement—not replace—the deterministic schema validator, b
 11. Verify the complete bundle and independent Drive copy. Do not claim the run is complete if any required packet, map, report, or backup artifact is absent.
 
 The GPT review occurs in an active ChatGPT session after the Colab outputs are available. The Colab notebook can prepare and hash the blinded packet, but it cannot truthfully claim GPT review has happened merely by creating a packet or invoking a local script. The user can share the packet file with GPT; no external human reviewer is required.
+
+
+## 9. Paired blind packet artifact contract
+
+The Colab helper `scripts/prepare_gpt_review_bundle.py` combines baseline/post-SFT classification and generation outputs into 448 shuffled records. Each packet record contains exactly `blind_case_id`, `case_type`, `prompt`, and `raw_output`. The unblind map is a separate file with phase, original case ID, and raw-output SHA-256. The run-bundle verifier checks exact coverage (200+200 classification, 24+24 generation), unique IDs, prompt stability across phases, packet/map binding, raw-output hashes, and research-only flags. The packet order is deterministic for a run ID so the review is reproducible. GPT must review the packet without opening the unblind map; only after the case-level scores are frozen may the map and reference datasets be used.
