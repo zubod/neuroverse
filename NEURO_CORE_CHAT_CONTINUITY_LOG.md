@@ -593,3 +593,49 @@ A second static-audit pass tightened the run bundle:
 - Verified GitHub comparison reports `main` and `feature/core-evolution` identical (0 ahead, 0 behind, no changed files).
 - The baseline provenance gates, corrected SFT split accounting, per-run corpus provenance archive, regression tests, and this conversation's audit history are now preserved in `main`.
 - Colab remains unexecuted; no claim of model training or measured model quality is made.
+
+## 18. Autonomous-agent direction and checkpoint/package audit — 2026-12-22
+
+### 18.1 User clarification (verbatim)
+
+«Я не знаю что именно ты помнишь, поэтому в этом сообщении опишу общую картину того что мы создаем, мы делаем сайт на котором будет наш ии, он будет не голосовым помощником, а полностью самостоятельным, со своими задачами которые он сам себе будет ставить, поэтому языковую модель нужно разробатывать с учетом того что это не голосовой помощник,   в данный момент мы занимаемся разработкой языковой модели для нашего ии, у нас еще есть задача сделать итоговый общий размер языковой модели как можно меньше, строгого лимита нет, но желательно 200-300 мб-но это не строгое ограничение. В дальнейшем наш ии должен будет самостоятельно управлять одним существом в симуляции, а сама симуляция в дальнейшем будет тоже улучшаться»
+
+User's continuation request (verbatim):
+«Продолжай работу над языковой моделью»
+
+### 18.2 Architectural interpretation recorded
+
+- NEURO CORE is a self-directed agent inside NEUROVERSE, not a voice assistant or chat-first product.
+- The model should support state interpretation, goal formation, task prioritization/decomposition, multi-step planning, structured action proposals, memory operations, feedback interpretation, and self-evaluation.
+- A later phase must support controlling one creature inside a versioned simulation. The simulation itself may evolve, but its action/observation contract and safety checks must remain explicit and testable.
+- Keep the language model separate from trusted goal/task management, memory, simulation interface, deterministic supervisor, executor, and evaluator. Model output is a proposal, never an authorization or proof that an action happened.
+- The preferred complete shipped package size is approximately 200–300 MB, flexible rather than mandatory. Quality, reliability, and device compatibility take priority. Approximate raw storage for the current ~100.1M-parameter candidate is 400.4 MB FP32, 200.2 MB FP16/BF16, 100.1 MB INT8, or 50.0 MB idealized 4-bit before quantization overhead, tokenizer/config/runtime. These are arithmetic estimates, not measured artifact sizes.
+- Current N1 remains a bounded eight-task research baseline, not the finished autonomous agent. The existing AI-authored train/eval corpus remains development-only evidence.
+
+### 18.3 Repository changes on feature/core-evolution
+
+At the start of this continuation, GitHub comparison reported main and feature/core-evolution identical at e2186d74ddba72ba5622df8ea7d23df7b0678329da08e99e0265515b66f3665. All new commits below were written to feature/core-evolution; main, Production, and protected source/recovery notebooks were not edited.
+
+- Updated neuro-core-n1/README.md to replace the obsolete 'no fixed 200 MB release cap' wording with the user's flexible 200–300 MB complete-package target and to describe the autonomous-agent/simulation direction.
+- Added neuro-core-n1/research/2026-12-22-autonomous-agent-language-model-roadmap.md. It distinguishes the current eight-task N1 baseline from the future autonomous agent, specifies the model/supervisor/memory/executor/simulation boundaries, outlines an agent-specific data curriculum and evaluation gates, and describes compact deployment measurement/quantization.
+- Strengthened neuro-core-n1/notebooks/N1_AI_CURATED_SFT_TRAINING.ipynb:
+  - after SFT, require recorded best checkpoint and validation loss;
+  - check for config, training metadata, tokenizer JSON, and recognized model-weight file;
+  - inventory all checkpoint files and record total/weight bytes and MiB in checkpoint_package_size.json;
+  - do not enforce a hard 200–300 MB cutoff at this research-checkpoint stage;
+  - after post-SFT evaluation, assert that evaluation loaded the local checkpoint path and that tokenizer vocabulary, model context, generation stop IDs, and input/output vocabulary dimensions match the pinned preflight.
+- Extended neuro-core-n1/tests/test_ai_curated_notebook.py with regression assertions for checkpoint completeness, package-size inventory, and exact checkpoint reload/evaluation metadata.
+
+Commits on feature/core-evolution:
+- 97ecd7285f21c91287dd08328a57c23a4d35dc93635cf0458a79b743d25ff772 — checkpoint completeness and size inventory in notebook.
+- 964d0192aad5b431033a1e6835c73d0981d53edb380ff47bdfecdb54a9957b41 — notebook regression assertions.
+- c6f9a16e62ffc83214b684ca17439b2e7966ee1a0eeeef1cf40b1f46f0a7837d — README direction and size target.
+- cbead09be30a9710599c6c851520881ce93d1ee62130ea8c5b2b7cb4df4ada2e — autonomous-agent roadmap.
+- 77794be3b60c56221f4ed8130c29d0308515300833a769b7b3b294b1621706be — corrected notebook source serialization to preserve code-cell newlines.
+
+### 18.4 CI findings and execution boundary
+
+- CI runs #650 and #651 failed because the first notebook edit accidentally serialized a modified code cell without line breaks. The failure was detected by the notebook code-cell compilation test; it was not a model-training or runtime failure.
+- Corrected the notebook serialization in commit 77794be3... CI for this corrected commit and the documentation changes was pending at the time of this log update; do not report those runs as passing until their conclusions and test counts are checked.
+- No Colab runtime was opened. No model weights were downloaded, no baseline inference was run, and no SFT training/checkpoint was produced. The new checkpoint size inventory will only produce a real measurement during the later authorized Colab run.
+- Continue static audits and CI on feature/core-evolution. Colab remains deferred until the user explicitly asks to run it.
