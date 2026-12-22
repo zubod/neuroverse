@@ -311,12 +311,45 @@ def main():
         "world_size": getattr(training_args, "world_size", 1),
         "environment": {
             "python": platform.python_version(),
+            "platform": platform.platform(),
             "torch": torch.__version__,
+            "torch_git_version": getattr(torch.version, "git_version", None),
             "transformers": transformers_version,
             "datasets": datasets_version,
+            "accelerate": importlib.metadata.version("accelerate"),
+            "installed_distributions": sorted(
+                f"{dist.metadata.get('Name', 'unknown')}=={dist.version}"
+                for dist in importlib.metadata.distributions()
+                if dist.metadata.get("Name")
+            ),
             "cuda_available": torch.cuda.is_available(),
             "cuda_version": torch.version.cuda,
+            "cudnn_version": torch.backends.cudnn.version() if torch.cuda.is_available() else None,
+            "cuda_devices": [
+                {
+                    "index": index,
+                    "name": torch.cuda.get_device_name(index),
+                    "total_memory_bytes": torch.cuda.get_device_properties(index).total_memory,
+                    "multi_processor_count": torch.cuda.get_device_properties(index).multi_processor_count,
+                    "compute_capability": list(torch.cuda.get_device_capability(index)),
+                }
+                for index in range(torch.cuda.device_count())
+            ],
+            "deterministic_algorithms_enabled": torch.are_deterministic_algorithms_enabled(),
+            "cudnn_deterministic": torch.backends.cudnn.deterministic,
+            "cudnn_benchmark": torch.backends.cudnn.benchmark,
+            "cudnn_allow_tf32": torch.backends.cudnn.allow_tf32,
+            "cuda_matmul_allow_tf32": torch.backends.cuda.matmul.allow_tf32,
         },
+        "training_arguments": training_args.to_dict(),
+        "trainer_state": {
+            "global_step": trainer.state.global_step,
+            "epoch": trainer.state.epoch,
+            "best_metric": trainer.state.best_metric,
+            "best_model_checkpoint": best_checkpoint_relative.as_posix(),
+        },
+        "training_case_ids": [row.get("case_id") for row in train_rows],
+        "validation_case_ids": [row.get("case_id") for row in validation_rows],
         "status": "research_checkpoint_not_mobile_release",
         "reproducibility_note": "Pin requested_model_revision to an immutable commit; resolved_model_revision records the fetched commit when exposed by Transformers.",
         "warning": "AI-authored synthetic rows are permitted only with --allow-ai-reviewed for experimental training; pending-review rows remain blocked, and AI-authored data cannot support human-reviewed or release-quality claims. Legacy seed opt-in is smoke-test only.",
