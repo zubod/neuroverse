@@ -1290,3 +1290,5 @@ Added `neuro-core-n1/scripts/evaluate_generation.py`:
 - Реальные значения размера пока отсутствуют, поскольку notebook не запускался и модельные веса не скачивались.
 - Это всё ещё research checkpoint; 200–300 MB не подтверждены. Квантование и deployment packaging не выполнялись.
 - Изменения остаются в feature/core-evolution; main/Production не изменялись.
+
+- Контрольное сравнение после интеграции: feature/core-evolution ahead of main на 126 коммитов, behind на 0; base main SHA e2186d74ddba72ba5622df8ea7d23df7b0678329da08e99e0265515b66f3665b. Merge не выполнялся.
