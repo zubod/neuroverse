@@ -101,6 +101,22 @@ class AICuratedNotebookTests(unittest.TestCase):
             self.assertIn(item, baseline)
         self.assertLess(code.index(baseline), code.index(sft))
 
+    def test_notebook_pins_remote_baseline_but_allows_local_post_sft_checkpoint(self):
+        path = Path(__file__).resolve().parents[1] / "notebooks" / "N1_AI_CURATED_SFT_TRAINING.ipynb"
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+        code = [
+            "".join(cell.get("source", []))
+            for cell in notebook["cells"] if cell.get("cell_type") == "code"
+        ]
+        baseline = next(cell for cell in code if "gen_cmd = [" in cell)
+        post = next(cell for cell in code if "gen_post_cmd = [" in cell)
+        self.assertIn("'--model-id', MODEL_ID, '--revision', MODEL_REVISION", baseline)
+        self.assertIn("'--model-id', str(CHECKPOINT)", post)
+        self.assertNotIn("'--revision'", post)
+        self.assertIn("model_revision_required(args.model_id)", (
+            Path(__file__).resolve().parents[1] / "scripts" / "evaluate_generation.py"
+        ).read_text(encoding="utf-8"))
+
     def test_notebook_accounts_for_group_heldout_train_validation_split(self):
         path = Path(__file__).resolve().parents[1] / "notebooks" / "N1_AI_CURATED_SFT_TRAINING.ipynb"
         notebook = json.loads(path.read_text(encoding="utf-8"))
