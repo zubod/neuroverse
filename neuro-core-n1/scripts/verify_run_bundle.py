@@ -91,6 +91,23 @@ def _validate_eval_provenance(report, label, dataset_hash, cases):
         raise ValueError(f"{label}: quality_claim_eligible must be false")
 
 
+
+def _validate_blind_packet(report, label, expected_cases):
+    packet = report.get("blind_review_packet")
+    if not isinstance(packet, list) or len(packet) != expected_cases:
+        raise ValueError(f"{label}: blind GPT review packet has an unexpected case count")
+    seen = set()
+    for item in packet:
+        if not isinstance(item, dict) or set(item) != {"case_id", "prompt", "raw_output"}:
+            raise ValueError(f"{label}: blind GPT review packet contains reference labels or malformed fields")
+        case_id = item.get("case_id")
+        if not isinstance(case_id, str) or not case_id or case_id in seen:
+            raise ValueError(f"{label}: blind GPT review packet case IDs must be unique non-empty strings")
+        seen.add(case_id)
+        for key in ("prompt", "raw_output"):
+            if not isinstance(item.get(key), str) or not item[key].strip():
+                raise ValueError(f"{label}: blind GPT review packet {key} must be non-empty text")
+
 def validate_run_artifacts(root, context):
     """Validate the semantic provenance of required reports, not only their file hashes."""
     missing = sorted(REQUIRED_RUN_ARTIFACTS - {
@@ -104,6 +121,8 @@ def validate_run_artifacts(root, context):
     post = _load_artifact(root, "post_sft_eval.json")
     _validate_eval_provenance(baseline, "baseline_eval.json", context["eval_dataset_sha256"], 200)
     _validate_eval_provenance(post, "post_sft_eval.json", context["eval_dataset_sha256"], 200)
+    _validate_blind_packet(baseline, "baseline_eval.json", 200)
+    _validate_blind_packet(post, "post_sft_eval.json", 200)
     pinned_revision = context["model_revision"]
     if baseline.get("model_id") != context["model_id"]:
         raise ValueError("baseline_eval.json: model ID differs from pinned run context")
@@ -118,6 +137,8 @@ def validate_run_artifacts(root, context):
     gen_post = _load_artifact(root, "post_sft_generation_eval.json")
     _validate_eval_provenance(gen_baseline, "baseline_generation_eval.json", context["generation_eval_dataset_sha256"], 24)
     _validate_eval_provenance(gen_post, "post_sft_generation_eval.json", context["generation_eval_dataset_sha256"], 24)
+    _validate_blind_packet(gen_baseline, "baseline_generation_eval.json", 24)
+    _validate_blind_packet(gen_post, "post_sft_generation_eval.json", 24)
     for label, report in (("baseline_generation_eval.json", gen_baseline), ("post_sft_generation_eval.json", gen_post)):
         if report.get("training_dataset_sha256") != context["train_dataset_sha256"]:
             raise ValueError(f"{label}: training dataset SHA-256 mismatch")
