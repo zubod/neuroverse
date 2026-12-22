@@ -10,7 +10,7 @@ import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from validate_data import strict_json_loads, validate_output
 from sft_data import SYSTEM_PROMPT
-from sft_encoding import model_context_limit, model_revision_required, tokenize_prompt, generation_stop_token_ids, validate_model_tokenizer_compatibility
+from sft_encoding import model_context_limit, model_revision_required, tokenize_prompt, generation_stop_token_ids, validate_model_tokenizer_compatibility, validate_resolved_model_revision
 from sft_eval_metrics import extract_forbidden_tasks, extract_predicted_task, task_prediction_flags
 from sft_eval_data import load_eval_rows, quality_claim_eligible
 
@@ -107,6 +107,7 @@ def main():
         prepared_inputs.append(encoded)
 
     model = AutoModelForCausalLM.from_pretrained(args.model_id, revision=args.revision)
+    resolved_model_revision = validate_resolved_model_revision(model, args.revision)
     tokenizer_model_compatibility = validate_model_tokenizer_compatibility(tokenizer, model)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model.to(device)
