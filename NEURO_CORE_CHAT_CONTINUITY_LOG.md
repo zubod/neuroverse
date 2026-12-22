@@ -727,3 +727,11 @@ Commits on feature/core-evolution:
 - Corrected both tests to use `simulation_observation` provenance when deliberately constructing executor-result contradictions. The synthetic-only rejection tests remain separate and continue to assert that synthetic traces cannot claim execution or measured observations.
 - Test correction commit: `810b4e242e2894a98696593922732d596b4f4b14049bb294d8cc3324c95473e4`.
 - Do not count #672, #673, or #674 as successful. A fresh run for the corrected branch head is required.
+
+
+### 20.6 Syntax issue found by CI and repaired
+
+- CI #675 caught a literal escaped newline accidentally inserted into the enum guard during the hardening edit. Python compilation stopped before running tests.
+- Corrected the source line so the boolean guard is a normal two-line Python expression.
+- Fix commit: `d4161f48e6dc614b74a3ba400beb24c760b39a55ab5a3fd40f51d419f7a09873`.
+- #675 remains a failed run and is not counted as verification. Await a new CI result for the corrected validator.
