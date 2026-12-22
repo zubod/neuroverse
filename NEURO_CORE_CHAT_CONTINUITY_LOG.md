@@ -3102,3 +3102,27 @@ Workflow commit:
 
 ### Границы изменений
 Все изменения только в `feature/core-evolution`. `main`, Production, сайт и архив языковой модели не затронуты.
+
+
+
+## Section 77 — 2026-12-22: исправление Git SHA-256 в GitHub Actions
+
+### Подтверждённая причина первого сбоя
+- Run #2: https://github.com/zubod/neuroverse/actions/runs/51118067255 завершился failure на шаге checkout.
+- Job log показал точную ошибку Git: `fatal: mismatched algorithms: client sha1; server sha256`.
+- Python setup, установка зависимостей, тесты и обучение в первом run были пропущены.
+
+### Исправление
+- В `.github/workflows/embodied-agent.yml` оба шага `actions/checkout@v4` заменены на явную инициализацию Git с `git init --object-format=sha256`, fetch целевой ветки и checkout FETCH_HEAD.
+- Изменение сохранено только в `feature/core-evolution`.
+- Commit: `7ecc91be2dcc047e1116e05e143ef4a4aa7e3549e9f2e2957279429b7771ef45`.
+- Run #3: https://github.com/zubod/neuroverse/actions/runs/51118531573.
+
+### Проверенное состояние на момент записи
+- Новый runner успешно выполнил SHA-256 checkout и setup Python 3.11.
+- Установка зависимостей ещё выполнялась.
+- Unit tests, Gymnasium checker и PPO training ещё не были выполнены/подтверждены.
+- Не объявлять тесты или обучение успешными до завершения run и проверки артефактов.
+
+### Границы
+- `main`, Production, сайт и архив языковой модели не изменялись.
