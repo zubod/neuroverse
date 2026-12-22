@@ -67,6 +67,10 @@ class SFTTrainingConfigurationTests(unittest.TestCase):
         self.assertIn('"model.safetensors", "pytorch_model.bin"', source)
         self.assertIn('"best_model_checkpoint": best_checkpoint_relative.as_posix()', source)
         self.assertIn('"best_model_checkpoint_exists": True', source)
+        self.assertIn('"best_checkpoint_weights_sha256": best_checkpoint_weights_sha256', source)
+        self.assertIn('"exported_weights_sha256": exported_weights_sha256', source)
+        self.assertIn('best_checkpoint_weights_sha256', source)
+        self.assertIn('exported weights do not exactly match', source)
 
     def test_group_split_leaves_two_train_groups_and_one_validation_group_per_task(self):
         rows = []
