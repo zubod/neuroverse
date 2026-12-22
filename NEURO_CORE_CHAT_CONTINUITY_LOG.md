@@ -503,3 +503,13 @@ Added regression assertions to `neuro-core-n1/tests/test_ai_curated_notebook.py`
 - Continue static audit for notebook variable flow, output paths, checkpoint reload, training metadata, evaluation stop-token behavior, and backup coverage.
 - Keep all changes on `feature/core-evolution`; do not directly modify `main`, Production, or original/recovery notebooks.
 - The user explicitly deferred Colab training until later. Do not ask them to start it now or imply that a model has been trained.
+
+
+### 16.5 Reproducibility bundle strengthened
+
+A second static-audit pass tightened the run bundle:
+- Copies the exact `scripts/`, `schemas/`, and `requirements.txt` used for the run into the per-run source archive before evaluation/training.
+- Adds explicit checks that SFT metadata reports the pinned base-model revision, the same assistant-end/EOS stop-token IDs as preflight, the exact training-corpus SHA-256, and 96 training rows.
+- Adds post-evaluation checks that the fixed evaluation corpus hash matches the run context and that the evaluation remains explicitly AI-reviewed/research-only.
+- Added matching notebook regression assertions.
+- These edits are still static preparation only; no Colab cells have been executed.
