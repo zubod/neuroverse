@@ -47,6 +47,14 @@ class CheckpointReloadMetadataTests(unittest.TestCase):
         self.assertEqual(tokenizer_hash, self.metadata["saved_tokenizer_sha256"])
 
 
+    def test_symlinked_metadata_file_is_rejected(self):
+        metadata_path = self.root / "n1_training_metadata.json"
+        external = self.root.parent / "external-metadata.json"
+        external.write_text("{}", encoding="utf-8")
+        metadata_path.symlink_to(external)
+        with self.assertRaisesRegex(ValueError, "metadata file must not be a symlink"):
+            validate_checkpoint_metadata(self.root, self.metadata)
+
     def test_config_tampering_is_rejected_by_package_manifest(self):
         (self.root / "config.json").write_text('{"model_type":"tampered"}', encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "package file size mismatch|package file SHA-256 mismatch"):
