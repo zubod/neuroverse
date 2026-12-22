@@ -28,9 +28,13 @@ class SFTTrainingConfigurationTests(unittest.TestCase):
         evaluate_script = SCRIPTS_DIR / "evaluate.py"
         train_source = TRAIN_SCRIPT.read_text(encoding="utf-8")
         evaluate_source = evaluate_script.read_text(encoding="utf-8")
-        for source in (train_source, evaluate_source):
+        generation_source = (SCRIPTS_DIR / "evaluate_generation.py").read_text(encoding="utf-8")
+        for source in (train_source, evaluate_source, generation_source):
             self.assertIn("model_revision_required(args.model_id)", source)
             self.assertIn("--revision is required for remote --model-id", source)
+            self.assertIn("validate_resolved_model_revision(model, revision" if source is generation_source else "validate_resolved_model_revision(model, args.revision)", source)
+        self.assertIn("resolved_model_revision = validate_resolved_model_revision(model, args.revision)", train_source)
+        self.assertLess(train_source.index("validate_resolved_model_revision(model, args.revision)"), train_source.index("Trainer("))
 
     def test_normal_sft_uses_group_aware_split(self):
         calls = [
