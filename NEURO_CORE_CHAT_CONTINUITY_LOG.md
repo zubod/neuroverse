@@ -1000,3 +1000,19 @@ PPO training seed 44:
 - Interpretation: CI is green because the known no-op defect is deliberately annotated as `expectedFailure`; this is not a fix. Evidence now includes a reproducible regression probe and a passing control case.
 - No environment/reward code, production, main branch, or checkpoints changed in this run.
 - Next: prepare a minimal fix making movement success conditional on an actual position change (while preserving successful boundary-parallel movement); then remove `expectedFailure` and rerun CI. Do not start benchmark/training on changed reward dynamics until the fix and tests are verified.
+
+
+## Section 108 — 2026-12-23: минимальное исправление boundary no-op feedback
+
+### Изменения — сохранены в feature/core-evolution
+- В `experiments/embodied-agent/environment.py` движение считается успешным только если после clipping координаты действительно изменились и целевая клетка не заблокирована водой.
+- Если clipping оставляет персонажа в прежней клетке, увеличивается `blocked_moves`; позиция не переприсваивается, `last_action_success` остаётся 0.0, поэтому существующая reward-логика применяет `invalid_action=-0.006`.
+- Движение вдоль границы, которое меняет клетку, сохраняет успешную семантику; `new_cell` также вычисляется только для фактического перемещения.
+- В `test_boundary_feedback.py` снят декоратор `expectedFailure`; regression test теперь обязан пройти как обычный тест. Контроль движения вдоль границы оставлен.
+- Коммиты: environment fix `87a7c5de273be0184a8296322f9be390426989d9a1337a45913da315ded49bc7`; включение обычного regression test `46c59acd839d1f5fd02807079b93fc2d5258004cf821b927190626919f5398d1`.
+
+### Статус проверки на момент записи
+- Изменения находятся только в `feature/core-evolution`; `main`, Production, сайт, основная браузерная симуляция и checkpoint-ы не менялись.
+- Workflow `.github/workflows/embodied-agent.yml` запускает environment tests на push в эту ветку при изменении `experiments/embodied-agent/**`. Включённый suite содержит environment, transfer, Reptile и boundary feedback tests, затем Gymnasium checker.
+- После коммита теста ожидается отдельный CI run. До получения его результата исправление не считать проверенным.
+- PPO/Reptile training и benchmark не запускались: commit messages не содержат специальных триггеров `[train-ppo]`, `[meta-learn]` или `[reptile]`. Это намеренно — изменение reward feedback требует сначала подтвердить тестами корректность среды.
