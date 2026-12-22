@@ -10,7 +10,10 @@ RECOGNIZED_WEIGHT_FILES = {"model.safetensors", "pytorch_model.bin"}
 
 
 def inventory_package(directory):
-    root = Path(directory)
+    root_input = Path(directory).absolute()
+    if root_input.is_symlink():
+        raise ValueError(f"Package root must not be a symlink: {root_input}")
+    root = root_input
     if not root.is_dir():
         raise ValueError(f"Not a directory: {root}")
 
