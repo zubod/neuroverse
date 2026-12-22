@@ -12,6 +12,7 @@ from pathlib import Path
 from sft_data import load_rows
 from validate_data import strict_json_loads, validate_output
 from classifier_prompt import SYSTEM_PROMPT
+from sft_encoding import validate_model_tokenizer_compatibility
 
 FIELDS = (
     "task", "expected.metric", "expected.direction", "expected.target", "verification.method",
