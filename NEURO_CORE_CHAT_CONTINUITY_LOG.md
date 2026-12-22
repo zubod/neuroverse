@@ -2525,3 +2525,41 @@ GPT-6 провёл ретроспективный семантический п�
 - Текущий `feature/core-evolution` HEAD: `6dff42ccedd94da59a6f173ab25feb72b7664238f862ffc2b765e7e4baf00122`.
 - Ahead 343, behind 0.
 - `main` SHA остаётся `e2186d74ddba72ba5622df8ea7d23df7b0678329da08e99e0265515b66f3665b`; main и Production не затронуты.
+
+
+## Раздел 61 — Начало перехода к Colab runtime preflight — 2026-12-22
+
+### Точное сообщение пользователя
+> Хорошо начинаем
+
+### Действие
+Пользователь явно разрешил начать следующий этап — Colab runtime preflight и первый исследовательский запуск SFT. Это разрешение относится к запуску подготовленного Colab workflow; оно не означает, что Colab уже был открыт или что обучение фактически началось.
+
+Проверен текущий notebook:
+- `neuro-core-n1/notebooks/N1_AI_CURATED_SFT_TRAINING.ipynb`;
+- 15 ячеек, из них 9 исполняемых;
+- в первой ячейке клонируется и проверяется чистая ветка `feature/core-evolution`;
+- вторая ячейка требует доступный GPU и останавливается на CPU-only runtime;
+- далее устанавливаются зависимости, запускаются compileall и полный unittest suite;
+- проверяются три зафиксированных датасета (128 train, 200 classification eval, 24 generation eval), provenance и hashes;
+- проверяется закреплённая ревизия Mossez-100M-Instruct и tokenizer;
+- baseline оценки идут до SFT; после них выполняется SFT, checkpoint audit/reload, промежуточный Drive backup, post-SFT оценки, paired blind packet и финальная проверка архива.
+
+### Ссылка на Colab
+`https://colab.research.google.com/github/zubod/neuroverse/blob/feature/core-evolution/neuro-core-n1/notebooks/N1_AI_CURATED_SFT_TRAINING.ipynb`
+
+### Ограничение текущего интерфейса
+В этой сессии доступны GitHub-инструменты, но нет подключённого управления браузером/аккаунтом Google Colab. Поэтому я не могу сам выбрать GPU runtime, подтвердить Google Drive mount или нажать Run в пользовательской Colab-сессии. Не утверждаю, что runtime уже запущен. Для фактического старта пользователь должен открыть ссылку, выбрать GPU runtime (Runtime → Change runtime type → GPU) и выполнить ячейки сверху вниз. После первой ячейки, подтверждающей ветку/commit, и второй ячейки с названием GPU, пользователь передаёт вывод сюда; дальше GPT проверяет каждый gate и ведёт разбор ошибок, не обходя fail-closed проверки.
+
+### Текущие подтверждённые статусы
+- Статическая подготовка: завершена.
+- Последний полный CI #911: SUCCESS, 473 tests.
+- `feature/core-evolution`: ahead 345, behind 0.
+- `main`: SHA `e2186d74ddba72ba5622df8ea7d23df7b0678329da08e99e0265515b66f3665b`, не изменён.
+- Production: не затронут.
+- Colab runtime/GPU: ещё не подтверждены.
+- Обучение и скачивание весов: ещё не начались.
+- Важное решение о GPT-экспертизе в роли экспертного оценщика отмечено отдельно в журнале; после Colab GPT проведёт слепую оценку реальных outputs по подготовленному протоколу. Это экспертная оценка ИИ, а не человеческая аттестация.
+
+### Следующий шаг
+Открыть notebook по Colab-ссылке, включить GPU и выполнить первые две ячейки. До успешного подтверждения GPU, source commit, dependency installation, test suite, pinned model/tokenizer и baseline evaluations SFT не запускается.
