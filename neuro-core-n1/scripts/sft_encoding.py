@@ -217,3 +217,16 @@ def encode_example(tokenizer, messages, max_length, end_token_id):
     labels += [-100] * pad_count
     attention_mask += [0] * pad_count
     return {"input_ids": input_ids, "attention_mask": attention_mask, "labels": labels}
+
+
+def validate_resolved_model_revision(model, requested_revision):
+    """Fail closed when a pinned remote model does not resolve to that exact commit."""
+    resolved = getattr(getattr(model, "config", None), "_commit_hash", None)
+    if requested_revision is not None:
+        if not isinstance(requested_revision, str) or not requested_revision.strip():
+            raise ValueError("requested model revision must be a non-empty immutable revision")
+        if resolved != requested_revision:
+            raise ValueError(
+                f"resolved model revision mismatch: requested {requested_revision!r}, got {resolved!r}"
+            )
+    return resolved
