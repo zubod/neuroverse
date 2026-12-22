@@ -40,6 +40,36 @@ def compare_runs(baseline, post_sft):
         mae = run.get("confidence_mae")
         if mae is not None and (not isinstance(mae, (int, float)) or isinstance(mae, bool) or not math.isfinite(mae) or mae < 0):
             raise ValueError(f"{label}: confidence_mae must be null or a finite non-negative number")
+        config = run.get("generation_config")
+        required_config = {
+            "config_version", "max_input_length", "max_new_tokens", "model_context_limit",
+            "do_sample", "num_beams", "repetition_penalty", "length_penalty",
+            "pad_token_id", "eos_token_ids", "tokenizer_vocab_size", "tokenizer_vocab_sha256",
+        }
+        if not isinstance(config, dict) or set(config) != required_config:
+            raise ValueError(f"{label}: missing or invalid generation_config fields")
+        if config.get("config_version") != "generation.decode.v1":
+            raise ValueError(f"{label}: unsupported generation_config version")
+        for key in ("max_input_length", "max_new_tokens", "model_context_limit", "num_beams", "tokenizer_vocab_size"):
+            value = config.get(key)
+            if not isinstance(value, int) or isinstance(value, bool) or value < 1:
+                raise ValueError(f"{label}: generation_config.{key} must be a positive integer")
+        if config["max_input_length"] + config["max_new_tokens"] > config["model_context_limit"]:
+            raise ValueError(f"{label}: generation_config exceeds model context")
+        if config.get("do_sample") is not False or config.get("num_beams") != 1:
+            raise ValueError(f"{label}: unsupported non-deterministic decoding configuration")
+        for key in ("repetition_penalty", "length_penalty"):
+            value = config.get(key)
+            if not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value) or value <= 0:
+                raise ValueError(f"{label}: invalid generation_config.{key}")
+        if not isinstance(config.get("pad_token_id"), int) or isinstance(config.get("pad_token_id"), bool):
+            raise ValueError(f"{label}: generation_config.pad_token_id must be an integer")
+        stop_ids = config.get("eos_token_ids")
+        if not isinstance(stop_ids, list) or not stop_ids or any(not isinstance(item, int) or isinstance(item, bool) for item in stop_ids):
+            raise ValueError(f"{label}: generation_config.eos_token_ids must be a non-empty integer list")
+        vocab_hash = config.get("tokenizer_vocab_sha256")
+        if not isinstance(vocab_hash, str) or len(vocab_hash) != 64 or any(c not in "0123456789abcdef" for c in vocab_hash):
+            raise ValueError(f"{label}: invalid tokenizer vocabulary SHA-256")
 
     if baseline["evaluation_dataset_sha256"] != post_sft["evaluation_dataset_sha256"]:
         raise ValueError("evaluation dataset SHA-256 mismatch; runs are not comparable")
@@ -47,6 +77,8 @@ def compare_runs(baseline, post_sft):
         raise ValueError("training dataset SHA-256 mismatch; runs are not comparable")
     if baseline["cases"] != post_sft["cases"]:
         raise ValueError("case count mismatch; runs are not comparable")
+    if baseline["generation_config"] != post_sft["generation_config"]:
+        raise ValueError("generation config mismatch; decoding conditions are not comparable")
     if set(baseline["field_accuracy"]) != set(post_sft["field_accuracy"]):
         raise ValueError("field accuracy keys mismatch; runs are not comparable")
 
@@ -66,6 +98,7 @@ def compare_runs(baseline, post_sft):
         "cases": baseline["cases"],
         "evaluation_dataset_sha256": baseline["evaluation_dataset_sha256"],
         "training_dataset_sha256": baseline["training_dataset_sha256"],
+        "generation_config": baseline["generation_config"],
         "baseline_model_id": baseline.get("model_id"),
         "post_sft_model_id": post_sft.get("model_id"),
         "schema_valid_rate": {
