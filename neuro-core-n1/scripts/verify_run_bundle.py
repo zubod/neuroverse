@@ -63,6 +63,8 @@ def verify_run_bundle(directory, expected_git_commit=None):
     required_context = {
         "run_id", "repository", "branch", "git_commit", "git_tree_sha",
         "git_remote_url", "git_worktree_clean", "model_id", "model_revision",
+        "train_dataset_sha256", "eval_dataset_sha256", "generation_eval_dataset_sha256",
+        "training_rows", "evaluation_rows", "provenance",
     }
     if not required_context.issubset(context):
         raise ValueError(f"run context lacks required provenance fields: {sorted(required_context - set(context))}")
@@ -77,8 +79,18 @@ def verify_run_bundle(directory, expected_git_commit=None):
         raise ValueError("run context origin remote is not the expected NEUROVERSE repository")
     if context["git_worktree_clean"] is not True:
         raise ValueError("run context was captured from a dirty Git worktree")
-    if not isinstance(context["model_revision"], str) or not GIT_SHA_RE.fullmatch(context["model_revision"]):
-        raise ValueError("pinned model revision is missing or malformed")
+    if context["model_id"] != "mossez-systems/Mossez-100M-Instruct":
+        raise ValueError("run context model ID is not the approved pinned SFT candidate")
+    if context["model_revision"] != "6cd0780140510ed618e05256fe178196d50e0ee9":
+        raise ValueError("run context model revision is not the approved immutable candidate revision")
+    for key in ("train_dataset_sha256", "eval_dataset_sha256", "generation_eval_dataset_sha256"):
+        if not isinstance(context[key], str) or not SHA256_RE.fullmatch(context[key]):
+            raise ValueError(f"run context dataset SHA-256 is missing or malformed: {key}")
+    for key in ("training_rows", "evaluation_rows"):
+        if not isinstance(context[key], int) or isinstance(context[key], bool) or context[key] <= 0:
+            raise ValueError(f"run context row count is invalid: {key}")
+    if context["provenance"] != "AI-authored / AI-reviewed; research-only":
+        raise ValueError("run context data provenance is missing or unexpected")
     if expected_git_commit is not None and context["git_commit"] != expected_git_commit:
         raise ValueError("run bundle Git commit does not match the expected source commit")
 
