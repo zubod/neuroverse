@@ -263,6 +263,7 @@ def main():
         "assistant_end_token": tokenizer.convert_ids_to_tokens(end_token_id),
         "tokenizer_name_or_path": getattr(tokenizer, "name_or_path", None),
         "tokenizer_revision": args.revision,
+        "saved_tokenizer_sha256": hashlib.sha256(Path(args.output_dir, "tokenizer.json").read_bytes()).hexdigest(),
         "tokenizer_padding_side": tokenizer.padding_side,
         "tokenizer_pad_token_id": tokenizer.pad_token_id,
         "tokenizer_vocab_size": len(tokenizer),
