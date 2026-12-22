@@ -43,14 +43,15 @@ Meta-initialized and scratch policies use identical PPO hyperparameters and inte
 
 - Independent meta-training seeds: 101, 202, 303.
 - Held-out tasks: 4.
-- Evaluation episodes per task/checkpoint: 5 by default.
+- Evaluation episodes per task/checkpoint: 20 in the next replication (the earlier Run #28 used 5).
 - Online adaptation budgets: 0, 1,024, 5,120, 10,240 environment steps.
 - Metrics: survival, food interactions, water interactions, episode return.
-- Reports preserve episode-level results, means, medians, population standard deviations, min/max, and paired meta-minus-scratch differences for each budget.
+- Reports preserve episode-level results, means, medians, population standard deviations, min/max, and paired meta-minus-scratch and meta-minus-frozen differences for each budget.
+- Diagnostic telemetry includes per-action counts, failed eating/drinking attempts, blocked movement, mean and final distance to water, termination reason, and cumulative reward components. These diagnostics do not alter the transition or reward function.
 
 ## Decision rule
 
-Do not claim learning-to-learn from zero-shot performance alone. Evidence requires the meta-initialized policy to improve faster than scratch under equal online data budgets across several held-out tasks and all independent seeds, with dispersion and failures visible. A positive aggregate must not hide a consistent failure on particular held-out tasks.
+Do not claim learning-to-learn from zero-shot performance alone. Evidence requires the meta-initialized policy to improve faster than scratch under equal online data budgets across several held-out tasks and all independent seeds, with dispersion and failures visible. A positive aggregate must not hide a consistent failure on particular held-out tasks. Improvement must also be assessed against the frozen meta-policy, not only against scratch, because zero-shot transfer can otherwise be mistaken for fast adaptation.
 
 A successful result would support faster adaptation within this specific environment family. It would not prove consciousness, unrestricted transfer, open-ended self-development, or readiness for integration into the live NEUROVERSE simulation.
 
