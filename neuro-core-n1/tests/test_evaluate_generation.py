@@ -93,6 +93,23 @@ class GenerationEvaluatorTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "duplicate case_id"):
                 load_generation_eval(path, TRAIN)
 
+    def test_ai_review_record_requires_timestamp_and_rationale(self):
+        rows = [json.loads(line) for line in DATA.read_text(encoding="utf-8").splitlines()]
+        rows[0]["review"]["reviewed_at"] = "2026-12-22T13:00:00"
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "missing-timezone.jsonl"
+            path.write_text("\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "must include a timezone"):
+                load_generation_eval(path, TRAIN)
+
+        rows[0]["review"]["reviewed_at"] = "2026-12-22T13:00:00Z"
+        rows[0]["review"]["rationale"] = "short"
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "weak-rationale.jsonl"
+            path.write_text("\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "substantive AI review rationale"):
+                load_generation_eval(path, TRAIN)
+
     def test_ai_provenance_cannot_be_mislabeled_as_human(self):
         rows = [json.loads(line) for line in DATA.read_text(encoding="utf-8").splitlines()]
         rows[0]["review"]["reviewer_type"] = "human"
