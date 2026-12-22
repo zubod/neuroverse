@@ -410,3 +410,56 @@ jobs:
           path: experiments/embodied-agent/artifacts/reptile_observation_audit/
           if-no-files-found: warn
           retention-days: 30
+
+  boundary-feedback-ablation:
+    name: Paired Run 39 replay before and after boundary feedback fix
+    if: contains(github.event.head_commit.message, '[boundary-feedback-ablation]')
+    needs: environment-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: experiments/embodied-agent
+    steps:
+      - name: Checkout SHA-256 feature branch
+        working-directory: .
+        run: |
+          git init --object-format=sha256 "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/\${{ github.repository }}.git"
+          git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$\{{ github.sha }}"
+          git -C "$GITHUB_WORKSPACE" checkout --detach FETCH_HEAD
+      - name: Fetch immutable pre-fix environment source
+        run: |
+          git fetch --no-tags --depth=1 origin 19f1a23fcce4bdd94aef41504dd8f118677a76ee0ecefd43e1f58a063a4ee930
+          git show 19f1a23fcce4bdd94aef41504dd8f118677a76ee0ecefd43e1f58a063a4ee930:experiments/embodied-agent/environment.py > environment_before_boundary_fix.py
+          sha256sum environment_before_boundary_fix.py environment.py
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: experiments/embodied-agent/requirements.txt
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4"
+          python -m pip install -r requirements.txt
+      - name: Download immutable Run 39 checkpoint artifact
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 17585797518
+          github-token: \${{ secrets.GITHUB_TOKEN }}
+          repository: \${{ github.repository }}
+          run-id: 51147096283
+          path: experiments/embodied-agent/artifacts/run39
+      - name: Replay frozen policies in paired pre-fix and post-fix environments
+        run: python diagnose_boundary_feedback_ablation.py
+      - name: Upload paired boundary feedback report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neuro-core-run39-boundary-feedback-ablation-\${{ github.sha }}
+          path: experiments/embodied-agent/artifacts/boundary_feedback_ablation/
+          if-no-files-found: warn
+          retention-days: 30
+
