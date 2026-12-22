@@ -18,8 +18,12 @@ class TransferEnvironmentTests(unittest.TestCase):
         self.assertTrue(all(tuple(task["water_center"]) not in train_centers for task in HELD_OUT_TASKS))
         train_counts = {task["plant_count"] for task in META_TRAIN_TASKS}
         train_toxicity = {task["toxicity_max"] for task in META_TRAIN_TASKS}
+        train_hunger = {task["hunger_rate"] for task in META_TRAIN_TASKS}
+        train_thirst = {task["thirst_rate"] for task in META_TRAIN_TASKS}
         self.assertTrue(all(task["plant_count"] not in train_counts for task in HELD_OUT_TASKS))
         self.assertTrue(all(task["toxicity_max"] not in train_toxicity for task in HELD_OUT_TASKS))
+        self.assertTrue(all(task["hunger_rate"] not in train_hunger for task in HELD_OUT_TASKS))
+        self.assertTrue(all(task["thirst_rate"] not in train_thirst for task in HELD_OUT_TASKS))
 
     def test_task_config_changes_resource_layout_and_rates(self):
         task = {
