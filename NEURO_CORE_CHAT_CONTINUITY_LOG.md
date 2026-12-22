@@ -1174,3 +1174,15 @@ Added `neuro-core-n1/scripts/evaluate_generation.py`:
 - Run #724 (ID 50995482544) выявил ошибку только в новом unit-тесте: NameError из-за того, что общий compatibility validator был импортирован внутри generate_predictions, тогда как новый тест вызывал адаптер отдельно.
 - Исправлено переносом импорта validate_model_tokenizer_compatibility на уровень модуля; commit 3cc84b8e4fe054c9a8bbb457faf006ad1d21fe6a08baa8d0688dc7832b0df400.
 - Run #724 не прошёл; исправление сделано отдельным коммитом. Повторный CI для исправления ожидается. Не считать тесты compatibility gate подтверждёнными до успешного повторного запуска.
+
+
+### Подтверждение исправления compatibility gate — продолжение раздела 30
+
+### Точное сообщение пользователя
+«Хорошо, продолжай работу над языковой моделью»
+
+- GitHub Actions run #725 (ID 50995572389) завершился успешно после исправления импорта в commit 3cc84b8e4fe054c9a8bbb457faf006ad1d21fe6a08baa8d0688dc7832b0df400.
+- Все шаги workflow validate завершились успешно, включая компиляцию Python, проверки agent scenario taxonomy, корпуса и holdout, синтетических наборов, supervisor fixtures, RepairController V4 и package audit tool.
+- Следовательно, исправленный compatibility gate и unit-тест прошли CI. Это подтверждает корректность проверяемого кода, но не реальную генерацию, качество модели или выполнение Colab notebook.
+- Следующий этап: продолжить статический аудит генеративного оценщика и SFT-пути, особенно отрицательные тесты fail-closed для несовместимого vocabulary и согласованность ограничений генерации с tokenizer/model context.
+- Colab, GPU обучение, загрузка весов и реальный baseline inference не запускались. Готовность к обучению пока не подтверждена.
