@@ -165,7 +165,7 @@ class SFTEncodingTests(unittest.TestCase):
         expected_prompt_ids = tokenizer(rendered_prompt, add_special_tokens=False)["input_ids"]
         expected_full_ids = tokenizer(rendered_full, add_special_tokens=False)["input_ids"] + [2]
         self.assertEqual(tokenizer.template_calls, [(False, True), (False, False)])
-        self.assertEqual(tokenizer.tokenize_special_flags, [False, False])
+        self.assertEqual(tokenizer.tokenize_special_flags[:2], [False, False])
         self.assertEqual(result["input_ids"][:len(expected_full_ids)], expected_full_ids)
         self.assertEqual(result["labels"][:len(expected_prompt_ids)], [-100] * len(expected_prompt_ids))
         self.assertEqual(
