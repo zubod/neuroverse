@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from evaluate_generation import load_generation_eval, score_predictions, model_revision_required, validate_generation_model_tokenizer, validate_generation_context
+from evaluate_generation import load_generation_eval, score_predictions, model_revision_required, validate_generation_model_tokenizer, validate_generation_context, attach_run_metadata
 
 DATA = ROOT / "data" / "ai_curated" / "generation_eval_ai_reviewed_v1.jsonl"
 TRAIN = ROOT / "data" / "ai_curated" / "train_ai_reviewed_v3.jsonl"
@@ -17,6 +17,27 @@ class GenerationEvaluatorTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.rows = load_generation_eval(DATA, TRAIN)
+
+    def test_run_metadata_pins_dataset_hashes_and_ai_provenance(self):
+        summary = score_predictions(self.rows, [
+            {"case_id": row["case_id"], "raw": json.dumps(row["target"])}
+            for row in self.rows
+        ])
+        result = attach_run_metadata(
+            summary, DATA, TRAIN,
+            model_id="mossez-systems/Mossez-100M-Instruct",
+            revision="6cd0780140510ed618e05256fe178196d50e0ee9",
+            prediction_source="model_generation",
+        )
+        import hashlib
+        self.assertEqual(result["evaluation_dataset_sha256"], hashlib.sha256(DATA.read_bytes()).hexdigest())
+        self.assertEqual(result["training_dataset_sha256"], hashlib.sha256(TRAIN.read_bytes()).hexdigest())
+        self.assertEqual(result["model_id"], "mossez-systems/Mossez-100M-Instruct")
+        self.assertEqual(result["requested_model_revision"], "6cd0780140510ed618e05256fe178196d50e0ee9")
+        self.assertTrue(result["evaluation_ai_reviewed"])
+        self.assertFalse(result["evaluation_reviewed"])
+        self.assertEqual(result["prediction_source"], "model_generation")
+        self.assertFalse(result["quality_claim_eligible"])
 
     def test_remote_model_requires_revision_but_local_checkpoint_does_not(self):
         with tempfile.TemporaryDirectory() as temp:
