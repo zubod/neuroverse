@@ -176,7 +176,16 @@ class RunBundleVerificationTests(unittest.TestCase):
     def test_rejects_dataset_file_hash_not_bound_to_context(self):
         with tempfile.TemporaryDirectory() as directory:
             root = self.make_bundle(Path(directory) / "bundle")
-            self.rewrite_manifest(root, lambda m: m["files"][1].update({"sha256": "9" * 64}))
+            context_path = root / "run_context.json"
+            context = json.loads(context_path.read_text(encoding="utf-8"))
+            context["train_dataset_sha256"] = "9" * 64
+            context_path.write_text(json.dumps(context), encoding="utf-8")
+            def update_context_binding(manifest):
+                manifest["train_dataset_sha256"] = "9" * 64
+                item = next(entry for entry in manifest["files"] if entry["path"] == "run_context.json")
+                item["size_bytes"] = context_path.stat().st_size
+                item["sha256"] = hashlib.sha256(context_path.read_bytes()).hexdigest()
+            self.rewrite_manifest(root, update_context_binding)
             with self.assertRaisesRegex(ValueError, "dataset file is missing or not bound"):
                 verify_run_bundle(root)
 
