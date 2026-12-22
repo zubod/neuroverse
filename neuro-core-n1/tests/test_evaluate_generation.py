@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from evaluate_generation import load_generation_eval, score_predictions, model_revision_required, validate_generation_model_tokenizer, validate_generation_context, attach_run_metadata
+from evaluate_generation import load_generation_eval, score_predictions, model_revision_required, validate_generation_model_tokenizer, validate_generation_context, attach_run_metadata, build_generation_config
 
 DATA = ROOT / "data" / "ai_curated" / "generation_eval_ai_reviewed_v1.jsonl"
 TRAIN = ROOT / "data" / "ai_curated" / "train_ai_reviewed_v3.jsonl"
@@ -38,6 +38,24 @@ class GenerationEvaluatorTests(unittest.TestCase):
         self.assertFalse(result["evaluation_reviewed"])
         self.assertEqual(result["prediction_source"], "model_generation")
         self.assertFalse(result["quality_claim_eligible"])
+
+
+    def test_generation_config_pins_decoding_context_and_tokenizer(self):
+        class Tokenizer:
+            pad_token_id = 0
+            def get_vocab(self):
+                return {"a": 0, "b": 1, "c": 2}
+        class Model:
+            config = type("Config", (), {"max_position_embeddings": 1024})()
+        config = build_generation_config(Tokenizer(), Model(), 1024, 180, [2, 3])
+        self.assertEqual(config["config_version"], "generation.decode.v1")
+        self.assertFalse(config["do_sample"])
+        self.assertEqual(config["num_beams"], 1)
+        self.assertEqual(config["max_input_length"], 1024)
+        self.assertEqual(config["max_new_tokens"], 180)
+        self.assertEqual(config["model_context_limit"], 1024)
+        self.assertEqual(config["eos_token_ids"], [2, 3])
+        self.assertEqual(len(config["tokenizer_vocab_sha256"]), 64)
 
     def test_remote_model_requires_revision_but_local_checkpoint_does_not(self):
         with tempfile.TemporaryDirectory() as temp:
