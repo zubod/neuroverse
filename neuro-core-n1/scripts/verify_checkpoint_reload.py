@@ -25,10 +25,18 @@ def valid_sha256(value):
     return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) is not None
 
 
+def reject_symlink_components(path, label):
+    candidate = Path(path).absolute()
+    cursor = Path(candidate.anchor)
+    for part in candidate.parts[1:]:
+        cursor = cursor / part
+        if cursor.is_symlink():
+            raise ValueError(f"{label} path contains a symlink")
+
+
 def validate_checkpoint_metadata(root, metadata):
     root_input = Path(root).absolute()
-    if root_input.is_symlink():
-        raise ValueError("checkpoint root directory must not be a symlink")
+    reject_symlink_components(root_input, "checkpoint root")
     root = root_input.resolve()
     if not root.is_dir():
         raise ValueError("checkpoint root directory is missing")
@@ -130,7 +138,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("checkpoint")
     args = parser.parse_args()
-    root = Path(args.checkpoint).resolve()
+    root_input = Path(args.checkpoint).absolute()
+    reject_symlink_components(root_input, "checkpoint root")
+    root = root_input.resolve()
     metadata_path = root / "n1_training_metadata.json"
     if not metadata_path.is_file():
         raise SystemExit("checkpoint metadata file is missing")
