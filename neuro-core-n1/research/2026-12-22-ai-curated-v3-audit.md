@@ -29,3 +29,8 @@ The fixed 200-row `eval_ai_reviewed_v1.jsonl` remains unchanged and is excluded 
 The current `scripts/evaluate.py` measures task selection, JSON schema validity, and forbidden-task behavior against the classification holdout. It does not compare generated reason, hypothesis, expected metric/direction/target, verification method, risk, or confidence with reference assistant targets. Therefore the project is **not yet fully ready for an informative Colab SFT experiment** until a separate generative holdout and evaluator are prepared, or the experiment is explicitly limited to a smoke test with no generative-quality conclusions.
 
 No model weights were trained or downloaded. No Colab/GPU session was started. No performance or generalization claim is made.
+
+
+## Targeted GPT expert review — 2026-12-22
+
+GPT-6 performed a retrospective semantic audit of all numeric `expected.target` values across the 128-row training corpus and 24-row generation holdout. The review found 21 training values and one generation-holdout value that copied actuator intensity limits or arbitrary recovery health scores into the expected metric target. These 22 values were changed to `null`; the two training and one holdout compare-forecast targets were retained because the corresponding metric facts are explicit in their prompts. The audit and rationale are recorded in `research/2026-12-22-gpt-expert-review-numeric-target-audit-v1.md`. This was a targeted retrospective GPT review, not a blind review and not a complete semantic audit of all corpus rows.
