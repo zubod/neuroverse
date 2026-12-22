@@ -20,6 +20,20 @@ def run(**overrides):
         "evaluation_reviewed": False,
         "quality_claim_eligible": False,
         "model_id": "model",
+        "generation_config": {
+            "config_version": "generation.decode.v1",
+            "max_input_length": 1024,
+            "max_new_tokens": 180,
+            "model_context_limit": 1024,
+            "do_sample": False,
+            "num_beams": 1,
+            "repetition_penalty": 1.0,
+            "length_penalty": 1.0,
+            "pad_token_id": 0,
+            "eos_token_ids": [2],
+            "tokenizer_vocab_size": 32007,
+            "tokenizer_vocab_sha256": "c" * 64,
+        },
     }
     value.update(overrides)
     return value
@@ -52,6 +66,20 @@ class CompareGenerationRunsTests(unittest.TestCase):
             compare_runs(run(), run(cases=23))
         with self.assertRaisesRegex(ValueError, "field accuracy keys mismatch"):
             compare_runs(run(), run(field_accuracy={"task": 0.5}))
+
+    def test_rejects_mismatched_generation_config(self):
+        changed = dict(run()["generation_config"])
+        changed["max_new_tokens"] = 160
+        with self.assertRaisesRegex(ValueError, "generation config mismatch"):
+            compare_runs(run(), run(generation_config=changed))
+
+    def test_rejects_missing_or_invalid_generation_config(self):
+        with self.assertRaisesRegex(ValueError, "generation_config fields"):
+            compare_runs(run(), run(generation_config=None))
+        changed = dict(run()["generation_config"])
+        changed["tokenizer_vocab_sha256"] = "bad"
+        with self.assertRaisesRegex(ValueError, "tokenizer vocabulary SHA-256"):
+            compare_runs(run(), run(generation_config=changed))
 
     def test_rejects_quality_or_provenance_claim_drift(self):
         with self.assertRaisesRegex(ValueError, "quality_claim_eligible"):
