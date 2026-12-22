@@ -191,15 +191,34 @@ def encode_example(tokenizer, messages, max_length, end_token_id):
         raise ValueError("assistant target must be non-empty text")
 
     prompt_ids = render_prompt_ids(tokenizer, prompt_messages)
-    answer_ids = tokenizer(answer, add_special_tokens=False)["input_ids"]
-    if not isinstance(answer_ids, list) or not answer_ids:
+    # Render the complete conversation with the same chat template used by
+    # generation. Tokenizing the assistant text separately can omit template
+    # separators (for example the newline after <|end|>) and shift supervision.
+    full_text = tokenizer.apply_chat_template(
+        messages, tokenize=False, add_generation_prompt=False
+    )
+    if not isinstance(full_text, str) or not full_text:
+        raise ValueError("chat template must render a non-empty complete conversation")
+    full_ids = tokenizer(
+        full_text, add_special_tokens=False, truncation=False
+    )["input_ids"]
+    if not isinstance(full_ids, list) or not full_ids:
+        raise ValueError("complete conversation tokenization must return a non-empty list")
+    if full_ids[:len(prompt_ids)] != prompt_ids:
+        raise ValueError(
+            "complete chat-template tokenization does not preserve the generation prompt prefix"
+        )
+    answer_ids = full_ids[len(prompt_ids):]
+    if not answer_ids:
         raise ValueError("assistant target tokenized to an empty sequence")
-    # Match the base model's chat termination convention: supervise the
-    # assistant-turn marker and, when distinct, the tokenizer EOS as well.
-    target_stop_ids = assistant_target_stop_token_ids(tokenizer)
-    if end_token_id not in target_stop_ids:
-        raise ValueError("end_token_id must be one of the tokenizer's configured stop IDs")
-    answer_ids = answer_ids + target_stop_ids
+    if end_token_id not in answer_ids:
+        raise ValueError("complete chat template does not include the configured assistant end token")
+    # The template already supplies the assistant-end marker and its trailing
+    # separator. Preserve distinct final EOS supervision without duplicating
+    # it when EOS and assistant-end share one token ID.
+    eos_id = getattr(tokenizer, "eos_token_id", None)
+    if eos_id is not None and eos_id != end_token_id and answer_ids[-1] != eos_id:
+        answer_ids.append(eos_id)
     if len(prompt_ids) + len(answer_ids) > max_length:
         raise ValueError(
             "complete prompt and assistant target exceed max_length; "
