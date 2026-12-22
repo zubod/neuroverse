@@ -24,18 +24,20 @@ def inventory_package(directory):
                 "bytes": path.stat().st_size,
             })
 
-    names = {Path(row["path"]).name for row in rows}
-    missing = sorted(REQUIRED_PACKAGE_FILES - names)
+    # Transformers loads the model configuration and tokenizer from the package root.
+    # Nested lookalikes must not satisfy the deployment contract.
+    root_names = {row["path"] for row in rows if "/" not in row["path"]}
+    missing = sorted(REQUIRED_PACKAGE_FILES - root_names)
     if missing:
         raise ValueError(f"Package is missing required config/tokenizer files: {missing}")
-    if not (RECOGNIZED_WEIGHT_FILES & names):
+    if not (RECOGNIZED_WEIGHT_FILES & root_names):
         raise ValueError("Package is missing recognized model weights (model.safetensors or pytorch_model.bin)")
     if any(row["bytes"] <= 0 for row in rows):
         empty = [row["path"] for row in rows if row["bytes"] <= 0]
         raise ValueError(f"Package contains empty files: {empty}")
 
     total = sum(row["bytes"] for row in rows)
-    weight_bytes = sum(row["bytes"] for row in rows if Path(row["path"]).name in RECOGNIZED_WEIGHT_FILES)
+    weight_bytes = sum(row["bytes"] for row in rows if row["path"] in RECOGNIZED_WEIGHT_FILES)
     return {
         "directory": str(root),
         "file_count": len(rows),
