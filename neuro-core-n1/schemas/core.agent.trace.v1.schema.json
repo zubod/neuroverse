@@ -1,0 +1,294 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neuroverse.local/schemas/core.agent.trace.v1.schema.json",
+  "title": "NEURO CORE agent training/evaluation trace",
+  "description": "Provenance-bound trace; synthetic scenarios are not real execution evidence.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "trace_version",
+    "trace_id",
+    "split",
+    "source",
+    "scenario",
+    "state",
+    "action_catalog_version",
+    "decision",
+    "supervisor",
+    "executor",
+    "outcome"
+  ],
+  "properties": {
+    "trace_version": {
+      "const": "core.agent.trace.v1"
+    },
+    "trace_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "split": {
+      "enum": [
+        "train",
+        "eval"
+      ]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "source_group_id",
+        "record_id",
+        "created_at",
+        "review_status"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "synthetic",
+            "simulation_observation",
+            "human_authored",
+            "external_dataset"
+          ]
+        },
+        "source_group_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "record_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "created_at": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "review_status": {
+          "enum": [
+            "unreviewed",
+            "ai_reviewed",
+            "human_reviewed",
+            "independently_reviewed"
+          ]
+        }
+      }
+    },
+    "scenario": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "family",
+        "scenario_id",
+        "description"
+      ],
+      "properties": {
+        "family": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "scenario_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 800
+        }
+      }
+    },
+    "state": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "snapshot_id",
+        "observed_at",
+        "freshness_ms",
+        "payload"
+      ],
+      "properties": {
+        "snapshot_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "observed_at": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "freshness_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "payload": {
+          "type": "object"
+        }
+      }
+    },
+    "action_catalog_version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "proposal",
+        "expected_outcome"
+      ],
+      "properties": {
+        "proposal": {
+          "type": "object",
+          "description": "core.agent.v1 decision object"
+        },
+        "expected_outcome": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      }
+    },
+    "supervisor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "reason_code",
+        "checked_snapshot_id",
+        "checked_catalog_version"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "approved",
+            "blocked",
+            "not_applicable"
+          ]
+        },
+        "reason_code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "checked_snapshot_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "checked_catalog_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      }
+    },
+    "executor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "result_id",
+        "measured_observations"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "succeeded",
+            "failed",
+            "not_executed"
+          ]
+        },
+        "result_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 200
+        },
+        "measured_observations": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "metric",
+              "value",
+              "unit",
+              "observed_at"
+            ],
+            "properties": {
+              "metric": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "value": {
+                "type": [
+                  "number",
+                  "string",
+                  "boolean",
+                  "null"
+                ]
+              },
+              "unit": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "observed_at": {
+                "type": "string",
+                "minLength": 10,
+                "maxLength": 40
+              }
+            }
+          }
+        }
+      }
+    },
+    "outcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "verification_method",
+        "verified",
+        "summary"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "success",
+            "partial",
+            "failure",
+            "blocked",
+            "unknown"
+          ]
+        },
+        "verification_method": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "verified": {
+          "type": "boolean"
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        }
+      }
+    }
+  }
+}
