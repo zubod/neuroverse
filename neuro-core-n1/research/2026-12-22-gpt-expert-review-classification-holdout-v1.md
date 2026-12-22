@@ -31,7 +31,7 @@ The 200 prompts were inspected by task group. The expected task labels are coher
 
 The original 25 `test_safe_signal` holdout prompts included explicit permission/safe-target language but did not explicitly state that a fresh baseline existed. This made the positive label incomplete against the signal-test preconditions.
 
-Correction: all 25 prompts now explicitly state that a fresh `activity_mean` baseline was recorded before the intervention. Their task labels and forbidden-task sets were preserved. A regression test now requires both an explicit permission indicator and a baseline indicator for every positive signal holdout case.
+Correction: all 25 prompts now explicitly state that a fresh `activity_mean` baseline was recorded before the intervention. One additional case that only stated a confirmed intensity limit and safe targets was amended to state explicit operator permission. The supervisor ALLOW and approval wording variants are recognized as valid permission evidence. Task labels and forbidden-task sets were preserved. A regression test now requires both an explicit permission indicator and a baseline indicator for every positive signal holdout case.
 
 The deterministic supervisor must still independently validate current permission, baseline freshness, allowed targets, intensity, and all other preconditions at runtime. Dataset labels do not grant authorization.
 
@@ -43,7 +43,8 @@ A programmatic audit confirmed:
 - five source groups per task;
 - zero duplicate normalized prompts;
 - zero `must_not` complement mismatches;
-- zero positive signal cases without a baseline indicator.
+- zero positive signal cases without a baseline indicator;
+- zero positive signal cases without explicit permission/approval wording.
 
 ## Disposition and limitations
 
