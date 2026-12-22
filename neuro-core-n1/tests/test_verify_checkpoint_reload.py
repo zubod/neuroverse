@@ -32,6 +32,11 @@ class CheckpointReloadMetadataTests(unittest.TestCase):
             "training_dataset_sha256": "a" * 64,
             "saved_tokenizer_sha256": tokenizer_hash,
         }
+        self.metadata["exported_package_files"] = [
+            {"path": name, "size_bytes": (self.root / name).stat().st_size,
+             "sha256": sha256_file(self.root / name)}
+            for name in ("config.json", "tokenizer.json", "model.safetensors")
+        ]
 
     def tearDown(self):
         self.temp.cleanup()
@@ -40,6 +45,27 @@ class CheckpointReloadMetadataTests(unittest.TestCase):
         candidate, tokenizer_hash = validate_checkpoint_metadata(self.root, self.metadata)
         self.assertEqual(candidate, self.best.resolve())
         self.assertEqual(tokenizer_hash, self.metadata["saved_tokenizer_sha256"])
+
+
+    def test_config_tampering_is_rejected_by_package_manifest(self):
+        (self.root / "config.json").write_text('{"model_type":"tampered"}', encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "package file size mismatch|package file SHA-256 mismatch"):
+            validate_checkpoint_metadata(self.root, self.metadata)
+
+    def test_unmanifested_root_file_is_rejected(self):
+        (self.root / "unexpected.json").write_text("{}", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "package file inventory mismatch"):
+            validate_checkpoint_metadata(self.root, self.metadata)
+
+    def test_missing_manifested_file_is_rejected(self):
+        (self.root / "config.json").unlink()
+        with self.assertRaisesRegex(ValueError, "package file inventory mismatch"):
+            validate_checkpoint_metadata(self.root, self.metadata)
+
+    def test_duplicate_package_manifest_path_is_rejected(self):
+        self.metadata["exported_package_files"].append(dict(self.metadata["exported_package_files"][0]))
+        with self.assertRaisesRegex(ValueError, "duplicate paths"):
+            validate_checkpoint_metadata(self.root, self.metadata)
 
     def test_exported_weight_tampering_is_rejected(self):
         (self.root / "model.safetensors").write_bytes(b"tampered")
