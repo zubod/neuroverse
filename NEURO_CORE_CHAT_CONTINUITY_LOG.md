@@ -639,3 +639,11 @@ Commits on feature/core-evolution:
 - Corrected the notebook serialization in commit 77794be3... CI for this corrected commit and the documentation changes was pending at the time of this log update; do not report those runs as passing until their conclusions and test counts are checked.
 - No Colab runtime was opened. No model weights were downloaded, no baseline inference was run, and no SFT training/checkpoint was produced. The new checkpoint size inventory will only produce a real measurement during the later authorized Colab run.
 - Continue static audits and CI on feature/core-evolution. Colab remains deferred until the user explicitly asks to run it.
+
+### 18.5 Final notebook correction and CI result
+
+- The first newline-preservation attempt did not repair the already-flattened source strings; CI run #654 still failed the notebook syntax-compilation test. The notebook was therefore restored from the clean pre-edit version at commit e2186d74... and the checkpoint/reload additions were reapplied while preserving the original code-cell source text and line breaks.
+- Corrected notebook commit: 6d90c0b0b32d248d2fa542931b333a53527697f25475266f8d29e95c922342cf.
+- CI run #655, ID 50970515730, completed successfully: 340 Python tests passed. Link: https://github.com/zubod/neuroverse/actions/runs/50970515730.
+- The successful CI run verifies repository tests and notebook code-cell compilation. It does not execute Colab, download model weights, measure a real checkpoint, or train the model.
+- Latest comparison still shows feature/core-evolution 7 commits ahead of main and 0 behind. Main remains at e2186d74ddba72ba5622df8ea7d23df7b0678329da08e99e0265515b66f3665; no direct main write or merge was performed.
