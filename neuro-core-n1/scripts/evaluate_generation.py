@@ -6,6 +6,7 @@ This is a development evaluator only. It never grants quality/release eligibilit
 import argparse
 import json
 import math
+from datetime import datetime
 from pathlib import Path
 
 from sft_data import load_rows
@@ -43,6 +44,23 @@ def load_generation_eval(path, train_path=None):
         review = row.get("review")
         if not isinstance(review, dict) or review.get("reviewer_type") != "ai":
             raise ValueError(f"{path}:{line_no}: explicit AI review record required")
+        if not isinstance(review.get("reviewer"), str) or not review["reviewer"].strip():
+            raise ValueError(f"{path}:{line_no}: AI reviewer identity label required")
+        if not isinstance(review.get("rationale"), str) or len(review["rationale"].strip()) < 20:
+            raise ValueError(f"{path}:{line_no}: substantive AI review rationale required")
+        if review.get("source_type") != "ai_authored":
+            raise ValueError(f"{path}:{line_no}: review source_type must be ai_authored")
+        reviewed_at = review.get("reviewed_at")
+        if not isinstance(reviewed_at, str) or not reviewed_at.strip():
+            raise ValueError(f"{path}:{line_no}: review timestamp required")
+        try:
+            parsed_reviewed_at = datetime.fromisoformat(reviewed_at.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError(f"{path}:{line_no}: invalid AI review timestamp") from exc
+        if parsed_reviewed_at.tzinfo is None or parsed_reviewed_at.utcoffset() is None:
+            raise ValueError(f"{path}:{line_no}: AI review timestamp must include a timezone")
+        if not isinstance(row.get("source_reference"), str) or not row["source_reference"].strip():
+            raise ValueError(f"{path}:{line_no}: source_reference required")
         if review.get("source_reference") != row.get("source_reference"):
             raise ValueError(f"{path}:{line_no}: review/source reference mismatch")
         if not isinstance(row.get("case_id"), str) or not row["case_id"].strip():
