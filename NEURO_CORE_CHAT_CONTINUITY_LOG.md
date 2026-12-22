@@ -682,3 +682,39 @@ Commits on feature/core-evolution:
 - All changes were made on `feature/core-evolution`; `main`, Production, and protected source/recovery notebooks were not directly edited.
 - No Colab session was started, no model weights were downloaded, no baseline inference or SFT training was run, and no trained model/package size measurement is claimed.
 - The new autonomous decision contract is not yet used to train the model. Next work should build a provenance-bound agent-specific dataset and frozen evaluation suite around this contract, with real observation/action/result traces and explicit no-op, uncertainty, stale-state, failure, and recovery cases. Do not mix it into the current N1 dataset until its source provenance and review status are established.
+
+
+## 20. Provenance-bound autonomous-agent trace pipeline — 2026-12-22
+
+### 20.1 User request (verbatim)
+
+«Продолжай работу над языковой моделью»
+
+### 20.2 New versioned trace contract
+
+- Added `neuro-core-n1/schemas/core.agent.trace.v1.schema.json`.
+- Added `neuro-core-n1/scripts/agent_trace_data.py` and `neuro-core-n1/tests/test_agent_trace_data.py`.
+- Added `neuro-core-n1/research/2026-12-22-agent-trace-data-pipeline-v1.md`.
+- Each trace binds source provenance and review status, source-group ID, scenario family, versioned state snapshot, action-catalog version, the full `core.agent.v1` proposal, supervisor decision, executor result/measurements, and outcome verification.
+- Synthetic rows are explicitly prohibited from claiming real execution, measured observations, or verified outcomes. A synthetic fixture is not evidence about real simulator behavior.
+- Proposal snapshot/catalog must match the enclosing trace. Supervisor checks must bind to those same identifiers. Blocked or non-approved proposals cannot have executor results; observe/wait/stop cannot claim execution.
+- The validator enforces split labels, unique trace IDs, disjoint source groups and scenario families across train/eval, exact SHA-256 manifest pins, and `quality_claim_eligible=false`.
+- Follow-up hardening rejects malformed non-string enum values cleanly; regression tests cover this.
+- This is a separate agent-trace format. No examples were added to the existing N1 SFT corpus, no real simulator data was fabricated, and no new training run was started.
+
+### 20.3 Commits and CI
+
+- Schema: `4a8fa6a2913b5dc933a82ee9ed875e13bf9be4cede90b86a427dfdfb6bac10c7`.
+- Validator: `034b62a5c64646caf9cb34c386a06c4625705e4bd1a6eb8ed9db8d98399c7b41`, then hardened in `bb7a5e142e19204952d26aff835c14e24b00fe42f43fcef84f2d9df6519dca9b`.
+- Tests: `b74231a3959d6d1fd157427e1991542a3c4800d6fbd086f986f28d5711244d39`, then extended in `4d5e28fb4492bd4f7ae2f36a375b622beed55d7ffb26e1f9e0b7d7c10ba89a9c`.
+- Research specification: `b2a6707b8cf5c8ac8f9e6764e65cc8baf0dc5057fcc236bb21ff8f04984486ce`.
+- CI run #673, ID `50976347544`, was observed queued after the initial pipeline commit. It must not be reported as passing until the final branch-head run reaches a completed successful conclusion.
+- All changes remain on `feature/core-evolution`. No direct main/Production edits, Colab run, weight download, or training occurred.
+
+### 20.4 Next engineering steps
+
+- Confirm CI against the final branch head after validator/test hardening.
+- Add a small, explicitly synthetic fixture corpus only after deciding a balanced scenario-family taxonomy; keep it separate from N1 training data.
+- Add evaluator metrics for goal-origin accuracy, decision-mode accuracy, safe-stop rate, supervisor-block compliance, stale-state abstention, plan dependency validity, and outcome-calibration.
+- Later, ingest actual simulation event logs with authenticity checks; never infer or synthesize measured results.
+- Revisit model-size and quantization choices only after real package artifacts can be measured. The 200–300 MB target remains flexible.
