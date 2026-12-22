@@ -61,3 +61,29 @@ The replication script:
 - reports mean, median, population standard deviation, minimum and maximum for survival, food, water and episode return.
 
 This checks repeatability and checkpoint usability under the same environment distribution. It does **not** test transfer to novel task parameters or learning-to-learn. Those require a separate domain-shift/adaptation benchmark.
+
+
+## Transfer and fast-adaptation benchmark
+
+The next experiment asks whether an initialization learned across a family of worlds adapts to a genuinely held-out task faster than a fresh policy trained from scratch.
+
+Run manually through the dedicated GitHub Actions commit marker `[meta-learn]`:
+
+```bash
+python train_transfer.py --meta-timesteps 150000 --eval-episodes 5 --train-seeds 101 202 303
+```
+
+Protocol:
+- Meta-training samples episodes from 32 configurations built from two water locations, two plant counts, two toxicity ceilings, two hunger rates and two thirst rates.
+- Evaluation uses four held-out configurations with unseen water locations and unseen values/combinations for the resource and need parameters. Held-out configurations are never passed to meta-training.
+- Three independent meta-training seeds (101, 202, 303) are required.
+- On each held-out task, compare a frozen meta-policy, the meta-initialized policy fine-tuned on that task, and a random-initialized policy trained from scratch.
+- Both adaptive policies receive the same online environment-interaction budgets: 0, 1,024, 5,120 and 10,240 steps. PPO rollout size is 256, so these budgets are exact.
+- The pretrained policy's Adam optimizer state is cleared before fine-tuning; only learned policy/value initialization is transferred.
+- Every checkpoint is reloaded through Stable-Baselines3. Reports include per-episode data, mean/median/dispersion, and paired meta-versus-scratch deltas across held-out tasks and training seeds.
+
+Interpretation gate:
+- Evidence for faster learning requires the meta-initialized policy to improve more quickly than scratch under the same interaction budget across multiple held-out tasks and independent seeds, not merely to have a higher zero-shot score.
+- Report uncertainty and task-level failures; do not select only the best seed or task.
+- This is still a controlled benchmark in a simplified training twin, not proof of consciousness, open-ended learning, or transfer to the live browser simulation.
+- The benchmark does not authorize integration into the live NEUROVERSE world. That remains a separate later step after the learning-to-learn acceptance gate.
