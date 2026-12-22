@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 
 from sft_encoding import (
@@ -12,8 +13,22 @@ from sft_encoding import (
 )
 
 
+def sha256_file(path):
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def valid_sha256(value):
+    return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) is not None
+
+
 def validate_checkpoint_metadata(root, metadata):
-    root = Path(root)
+    root = Path(root).resolve()
+    if not root.is_dir():
+        raise ValueError("checkpoint root directory is missing")
     if not isinstance(metadata, dict):
         raise ValueError("training metadata must be a JSON object")
     if metadata.get("status") != "research_checkpoint_not_mobile_release":
@@ -28,15 +43,15 @@ def validate_checkpoint_metadata(root, metadata):
         candidate.relative_to(root.resolve())
     except ValueError as exc:
         raise ValueError("best_model_checkpoint escapes checkpoint root") from exc
-    if not candidate.is_dir():
-        raise ValueError("recorded best checkpoint directory is missing")
+    if not candidate.is_dir() or candidate.is_symlink():
+        raise ValueError("recorded best checkpoint directory is missing or symlinked")
     recognized_weights = ("model.safetensors", "pytorch_model.bin")
-    best_weight_files = [candidate / name for name in recognized_weights if (candidate / name).is_file()]
-    exported_weight_files = [root / name for name in recognized_weights if (root / name).is_file()]
+    best_weight_files = [candidate / name for name in recognized_weights if (candidate / name).is_file() and not (candidate / name).is_symlink()]
+    exported_weight_files = [root / name for name in recognized_weights if (root / name).is_file() and not (root / name).is_symlink()]
     if len(best_weight_files) != 1 or len(exported_weight_files) != 1:
         raise ValueError("best checkpoint and exported package must each contain exactly one recognized root weight file")
-    best_hash = hashlib.sha256(best_weight_files[0].read_bytes()).hexdigest()
-    exported_hash = hashlib.sha256(exported_weight_files[0].read_bytes()).hexdigest()
+    best_hash = sha256_file(best_weight_files[0])
+    exported_hash = sha256_file(exported_weight_files[0])
     if best_weight_files[0].name != exported_weight_files[0].name or best_hash != exported_hash:
         raise ValueError("exported weights do not match the selected best checkpoint")
     if metadata.get("best_checkpoint_weights_sha256") != best_hash:
@@ -45,19 +60,23 @@ def validate_checkpoint_metadata(root, metadata):
         raise ValueError("exported weights SHA-256 differs from training metadata")
     if metadata.get("best_model_checkpoint_policy") != "validation_loss_minimum; path relative to output_dir":
         raise ValueError("unexpected best checkpoint selection policy")
-    if metadata.get("training_dataset_sha256") is None:
-        raise ValueError("training dataset hash is missing")
+    if not valid_sha256(metadata.get("training_dataset_sha256")):
+        raise ValueError("training dataset SHA-256 is missing or malformed")
+    if not valid_sha256(metadata.get("best_checkpoint_weights_sha256")) or not valid_sha256(metadata.get("exported_weights_sha256")):
+        raise ValueError("checkpoint weight SHA-256 metadata is missing or malformed")
     expected_tokenizer_hash = metadata.get("saved_tokenizer_sha256")
     tokenizer_file = root / "tokenizer.json"
-    if not isinstance(expected_tokenizer_hash, str) or len(expected_tokenizer_hash) != 64:
+    if not valid_sha256(expected_tokenizer_hash):
         raise ValueError("saved tokenizer SHA-256 is missing or malformed")
     if not tokenizer_file.is_file():
         raise ValueError("root tokenizer.json is missing")
-    actual_hash = hashlib.sha256(tokenizer_file.read_bytes()).hexdigest()
+    if tokenizer_file.is_symlink():
+        raise ValueError("root tokenizer.json must not be a symlink")
+    actual_hash = sha256_file(tokenizer_file)
     if actual_hash != expected_tokenizer_hash:
         raise ValueError("saved tokenizer SHA-256 mismatch")
     for filename in ("config.json", "tokenizer.json"):
-        if not (root / filename).is_file():
+        if not (root / filename).is_file() or (root / filename).is_symlink():
             raise ValueError(f"checkpoint package is missing {filename}")
     if not any((root / filename).is_file() for filename in ("model.safetensors", "pytorch_model.bin")):
         raise ValueError("checkpoint package has no recognized root-level model weights")
