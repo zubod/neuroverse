@@ -3264,3 +3264,40 @@ Trained PPO policy:
 
 ### Последний запрос пользователя
 Пользователь спросил о ходе работы. Ассистент проверил run, jobs, логи и artifact metadata и сообщил о завершении первого обучения и сравнении PPO с baseline. Следующий разговор должен сохранять разграничение между подтверждённым базовым освоением и ещё не доказанным обучением учиться.
+
+
+## Section 83 — 2026-12-22: проверка первого checkpoint и запуск независимых PPO-повторов
+
+### Проверка первого артефакта
+- Скачан Actions artifact ID `17573662995` из Run #9; ZIP-архив успешно распакован.
+- В архиве ровно два файла: `evaluation.json` (9 954 bytes) и `ppo_embodied_agent.zip` (163 800 bytes).
+- Внутренний ZIP checkpoint прошёл проверку CRC/структуры; SHA-256 checkpoint: `639b64d623201af590009a416ee3d84c8e64dbddf8b0aa94edf9f53a1f2f7aa5`.
+- Отчёт подтверждает 300 000 запрошенных timesteps, training seed 42 и 30 evaluation episodes.
+- Попытка локально импортировать Stable-Baselines3 невозможна: в рабочем runtime пакет не установлен. Поэтому checkpoint ещё не был реально загружен через `PPO.load`; такую проверку добавили в повторный training script.
+- Распределение результатов первого пилота показывает заметную неоднородность: PPO survival min/median/mean/max = 151 / 673 / 868.8 / 2213; population SD = 636.157. У baseline соответствующие значения = 147 / 159.5 / 160.167 / 172. Средний выигрыш есть, но разброс требует повторов и осторожной интерпретации.
+
+### Новая повторная проверка
+Добавлено в `feature/core-evolution`:
+- `experiments/embodied-agent/train_replicates.py`: два независимых PPO обучения с нуля (training seeds 43 и 44), по 300 000 timesteps каждое; оценка на 100 episode seeds 20000–20099; сравнение с rule baseline на тех же seed; метрики mean/median/population SD/min/max; обязательная загрузка сохранённого checkpoint через `PPO.load` перед оценкой.
+- `experiments/embodied-agent/REPLICATION_RUN.md`: маркер отдельного запуска.
+- `.github/workflows/embodied-agent.yml`: новый job `PPO independent-seed replications`, который выполняется только при маркере `[train-ppo-repeat]`, после успешных environment tests; результаты и checkpoint сохраняются как Actions artifact.
+- README дополнен точной границей: повтор на новых episode seeds проверяет повторяемость в той же среде, но не transfer и не learning-to-learn.
+
+Коммиты:
+- script: `d3f1fd3343b41cbbd6c37232ab6ed589e59a3be970fea976f26616a9a47af9dc`
+- workflow: `ecc6b149754cfff41418eaee632934b0c363df51e3c7ba6adc6b19710db1f5b1`
+- README: `10abb0548d175cf07dee9b9e5dd8c086cb6e2f8d0c40793e711d2b202643cc68`
+- trigger marker: `7b447b0d957e0814c90dfaae87a052d2f74f002a6538236edd06e5835baff1ca`
+
+### Actions status at time of writing
+- Run #11 ID `51122826161`, head SHA `d3f1fd3...`: `in_progress`, пока выполняет environment tests на версии workflow до добавления replication job; Python setup ещё in progress. PPO replication job из этой версии не предусмотрен.
+- Run #12 ID `51122832743` и Run #13 ID `51122843355` завершились `cancelled` при серии быстрых push-событий.
+- Run #14 ID `51122858325`, head SHA `7b447b0...`, с маркером `[train-ppo-repeat]`: `pending`; он содержит актуальный workflow и должен запустить оба независимых обучения после освобождения Actions concurrency slot.
+- На момент записи ни один из новых повторов (seed 43/44) ещё не подтверждён как начавшийся или завершившийся.
+- Все изменения только в `feature/core-evolution`; main, Production и сайт не затронуты.
+
+### Следующий этап
+1. Дождаться Run #14, проверить environment tests и оба обучения.
+2. Скачать replication artifact, проверить каждый checkpoint через факт успешного `PPO.load`, изучить индивидуальные результаты и разброс.
+3. Только после этого перейти к отдельному benchmark meta-learning: разнообразие задач на meta-train, отложенные комбинации параметров, сравнение frozen / fine-tuned learned initialization / scratch при одинаковом online data budget, learning curves 0/1k/5k/10k и минимум три независимых meta-training seed.
+4. Не считать повторяемость на новых seed доказательством learning-to-learn и не менять live simulation до прохождения пользовательского acceptance gate.
