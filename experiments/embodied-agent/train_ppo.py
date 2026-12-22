@@ -51,6 +51,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--timesteps", type=int, default=300_000)
     parser.add_argument("--eval-episodes", type=int, default=30)
+    parser.add_argument("--train-seed", type=int, default=42)
     parser.add_argument("--output", type=Path, default=Path("artifacts/embodied_agent"))
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
@@ -62,7 +63,7 @@ def main():
         policy_kwargs={"net_arch":{"pi":[64,64],"vf":[64,64]}},
         learning_rate=3e-4, n_steps=2048, batch_size=64, n_epochs=10,
         gamma=.99, gae_lambda=.95, clip_range=.2, ent_coef=.015,
-        verbose=1, seed=42, device="auto")
+        verbose=1, seed=args.train_seed, device="auto")
     model.learn(total_timesteps=args.timesteps)
     model.save(args.output / "ppo_embodied_agent")
     learned = evaluate_policy(model, seeds)
@@ -72,6 +73,7 @@ def main():
         "language_model_required":False,
         "training_algorithm":"PPO",
         "timesteps":args.timesteps,
+        "training_seed":args.train_seed,
         "evaluation_seeds":seeds,
         "baseline":baseline,
         "trained_policy":learned,
