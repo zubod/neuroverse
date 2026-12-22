@@ -538,3 +538,24 @@ A second static-audit pass tightened the run bundle:
 - Verified that rollback branch `backup/main-before-core-sync-2026-12-22` is still present.
 - The SFT notebook, regression tests, and continuity log additions are now preserved in `main`. No force-push was used.
 - This merge does not imply a Vercel deployment succeeded, and it does not imply that Colab training was run.
+
+
+## 17. Continued model pipeline audit — 2026-12-22
+
+### 17.1 User instruction
+
+«Продолжай работу над языковой моделью нейро Кор . И не забывай вести запись сообщений из этого чата в [NEURO_CORE_CHAT_CONTINUITY_LOG.md]»
+
+### 17.2 Audit finding and changes
+
+- Re-read the current continuity log and inspected the complete Colab notebook flow, evaluation output contract, SFT training metadata, tokenizer compatibility helpers, and notebook regression tests.
+- Found that the notebook validated post-SFT provenance but did not fail closed on all corresponding baseline evaluation fields before training.
+- Updated the baseline stage to assert: requested and resolved model revision equal the pinned immutable commit; evaluation SHA-256 equals the exact run-context eval corpus; exactly 200 cases were evaluated; provenance is explicitly AI-reviewed and not human-reviewed; quality claims remain ineligible; model context limit and generation stop IDs match the pinned preflight.
+- Baseline result metadata is now printed as a compact audit summary only after all assertions pass. A mismatch stops the notebook before SFT starts.
+- Fixed the notebook test's source aggregation separator to use actual newlines.
+- Added a regression test that checks all baseline gates and confirms they occur before the SFT training cell.
+
+### 17.3 Execution boundary
+
+- Static repository edits only. No Colab runtime, model download, baseline inference, or SFT training was started.
+- Next: verify the new notebook/test code through GitHub Actions, then continue auditing checkpoint reload, evaluation result semantics, artifact manifests, and exact dependency reproducibility.
