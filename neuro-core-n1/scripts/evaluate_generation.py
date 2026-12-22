@@ -12,7 +12,7 @@ from pathlib import Path
 from sft_data import load_rows
 from validate_data import strict_json_loads, validate_output
 from classifier_prompt import SYSTEM_PROMPT
-from sft_encoding import model_context_limit, validate_model_tokenizer_compatibility
+from sft_encoding import model_context_limit, model_revision_required, validate_model_tokenizer_compatibility
 
 FIELDS = (
     "task", "expected.metric", "expected.direction", "expected.target", "verification.method",
@@ -233,10 +233,6 @@ def generate_predictions(rows, model_id, revision, max_input_length=1024, max_ne
         predictions.append({"case_id": row["case_id"], "raw": raw})
     return predictions
 
-
-def model_revision_required(model_id):
-    """Remote model IDs require immutable revisions; local checkpoint dirs are self-contained."""
-    return not Path(model_id).is_dir()
 
 
 def main():
