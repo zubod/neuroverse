@@ -147,7 +147,11 @@ class AICuratedCorpusV3Tests(unittest.TestCase):
 
 
     def test_positive_signal_classification_holdout_requires_fresh_baseline(self):
-        for row in self.evaluation:
+        raw_eval = [
+            json.loads(line) for line in self.eval_path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        for row in raw_eval:
             if row["must_task"] == "test_safe_signal":
                 prompt = row["input"].casefold()
                 self.assertTrue(
