@@ -583,3 +583,13 @@ A second static-audit pass tightened the run bundle:
 - The latest notebook code/test commit validated by #648 is `12d86153bf8efe9b728419370b5f8b9247006c6ce61199fd5d3d6caaa6226731`; the current subsequent commit changes only this continuity log.
 - Before preservation, `feature/core-evolution` is 9 commits ahead of `main`, 0 behind. The code diff is limited to the SFT notebook and its regression tests; the remaining difference is this dialogue/engineering log.
 - Next preservation action: merge these reviewed changes to `main` through a normal PR, without force-push. Colab training remains deferred and unexecuted.
+
+
+### 17.7 Preservation in main
+
+- Opened PR #13: https://github.com/zubod/neuroverse/pull/13.
+- PR #13 merged successfully with merge commit `03030a87208167627968306c7d3d8f7610e57434ade931d6860dfa4eec248f37`.
+- Fast-forwarded `feature/core-evolution` to the merge commit using an expected-SHA update; no force-push was used.
+- Verified GitHub comparison reports `main` and `feature/core-evolution` identical (0 ahead, 0 behind, no changed files).
+- The baseline provenance gates, corrected SFT split accounting, per-run corpus provenance archive, regression tests, and this conversation's audit history are now preserved in `main`.
+- Colab remains unexecuted; no claim of model training or measured model quality is made.
