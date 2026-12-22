@@ -881,3 +881,30 @@ PPO training seed 44:
 ### Следующий шаг
 - Дождаться Run #47 и изучить stochastic-vs-deterministic результаты и controlled thirst probes.
 - После этого решить, нужен ли Reptile-specific training ablation: entropy coefficient / task sampling / outer-step size. Не менять обучение до проверки inference mode и controlled probes; не менять reward/environment transitions и не интегрировать checkpoint.
+
+
+## Section 103 — 2026-12-23: результаты deterministic/stochastic inference ablation Run #47
+
+### Выполнение — подтверждено
+- GitHub Actions Run #47 ID `51160113005`, commit `0c758667a5bb6909314406158b3a9413749c34f687c541071e394735e40ccff4`, ветка `feature/core-evolution`: `completed / success`.
+- Environment tests job `158003550611`: success; unit tests и Gymnasium checker прошли.
+- Compare deterministic and stochastic Reptile inference job `158004640046`: success; исходный Run #39 artifact скачан, сравнение выполнено, отчёт загружен.
+- Результирующий artifact ID `17590496585`, размер 58,267 bytes, GitHub digest SHA-256 `c04f0465e8b3446486b529cdb6578fb151853d1864f3c83b2f7040090b3bedf1`. JSON: `run39_deterministic_vs_stochastic.json`. Источник checkpoint-ов — неизменяемый Run #39 artifact ID `17585797518`.
+- Диагностика охватывает 6 task configurations × 3 seeds × 5 episode seeds = 90 эпизодов на каждую модель и inference mode для frozen Reptile и frozen multi-task PPO. Дополнительно выполнены controlled probes на thirst 15/40/70/95, near-water и far-corner позициях.
+
+### Главные результаты — агрегат по 90 эпизодам на модель/режим
+- Reptile deterministic: survival 159.53 steps; water attempts 0; water drunk 0; mean water distance 27.68; blocked moves 139.06 на эпизод.
+- Reptile stochastic: survival 163.13; water attempts 9.70; water drunk 0.078 на эпизод (всего 7 успешных питьёв на 90 эпизодов); mean water distance 19.19; blocked moves 2.77. Случайная выборка снимает искусственное повторение одного argmax-действия и заметно уменьшает упор в границы, но почти не приводит к успешному питью и не обеспечивает выживание.
+- Multi-task PPO deterministic: survival 170.26; water attempts 23.08; water drunk 3.12 на эпизод (281 всего); mean water distance 12.56.
+- Multi-task PPO stochastic: survival 272.06; water attempts 13.40; water drunk 3.56 на эпизод (320 всего); mean water distance 15.91. Сравнение подтверждает, что stochastic sampling само по себе не является универсальным улучшением: результат зависит от выученного распределения действий.
+
+### Controlled thirst / proximity probes
+- Reptile P(drink): near water 0.0699 / 0.0701 / 0.0708 / 0.0719 при thirst 15 / 40 / 70 / 95; far corner 0.0712 / 0.0715 / 0.0723 / 0.0735. Вероятность почти не реагирует ни на рост жажды, ни на близость воды.
+- Multi-task PPO P(drink): near water 0.1847 / 0.2214 / 0.2683 / 0.2948; far corner 0.0985 / 0.1146 / 0.1559 / 0.2171. На этих controlled probes PPO демонстрирует выраженную реакцию на состояние и положение, хотя величина реакции меняется между task/seed.
+- Следовательно, проблема Reptile не сводится к deterministic argmax. Argmax усиливал однообразие траекторий, но stochastic sampling выявил более глубокий недостаток: frozen Reptile policy почти не кодирует зависимость питья от thirst и water proximity.
+
+### Решение / следующий этап
+- Не менять reward, переходы среды и benchmark dynamics ради улучшения показателей; не интегрировать Reptile checkpoint.
+- Следующий эксперимент — контролируемые training ablations, изолирующие происхождение слабой state sensitivity: сначала проверить корректность/масштабирование входных признаков и градиентный сигнал для thirst/water, затем сравнить task-adapted policies с Reptile outer initialization и измерить изменения logits/entropy. Отдельно проверять несколько seeds и те же frozen evaluation tasks.
+- Успешный CI и inference diagnostic не являются доказательством learning-to-learn. Reptile acceptance gate по-прежнему не пройден.
+- Все изменения и диагностика относятся только к `feature/core-evolution`; `main`, Production, сайт и браузерная симуляция не менялись. Checkpoint-ы не изменялись и не интегрировались.
