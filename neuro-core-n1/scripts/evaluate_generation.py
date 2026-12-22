@@ -170,10 +170,15 @@ def score_predictions(rows, predictions, numeric_tolerance=1e-6):
     }
 
 
+def validate_generation_model_tokenizer(tokenizer, model):
+    """Apply the same fail-closed vocabulary gate used by SFT and task evaluation."""
+    return validate_model_tokenizer_compatibility(tokenizer, model)
+
+
 def generate_predictions(rows, model_id, revision, max_input_length=1024, max_new_tokens=180):
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
-    from sft_encoding import generation_stop_token_ids, tokenize_prompt, model_context_limit
+    from sft_encoding import generation_stop_token_ids, tokenize_prompt, model_context_limit, validate_model_tokenizer_compatibility
     tokenizer = AutoTokenizer.from_pretrained(model_id, revision=revision, use_fast=True)
     if tokenizer.pad_token is None:
         if tokenizer.eos_token is not None:
@@ -194,6 +199,7 @@ def generate_predictions(rows, model_id, revision, max_input_length=1024, max_ne
             raise ValueError(f"{row['case_id']} input length {length} exceeds {max_input_length}")
         prepared.append(encoded)
     model = AutoModelForCausalLM.from_pretrained(model_id, revision=revision)
+    validate_generation_model_tokenizer(tokenizer, model)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model.to(device)
     model.eval()
