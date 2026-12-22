@@ -463,3 +463,66 @@ Commits:
 - If the branch needs to include the merge commit before new development, fast-forward it to `main` after confirming the tree is identical; do not force-push.
 - Continue the static notebook audit, then use Colab for pinned-model preflight → 200-case development baseline → 96-example experimental SFT → checkpoint reload/post-evaluation → verified artifact and Drive backup.
 - Maintain AI-authored/AI-reviewed provenance and research-only status. Do not claim model training or quality until runtime evidence is available.
+
+
+## 16. Dialogue and engineering checkpoint — 2026-12-22 (continued model preparation)
+
+### 16.1 User messages (verbatim)
+
+«Продолжай работу над языковой моделью нейро Кор . И не забывай вести запись сообщений из этого чата в [NEURO_CORE_CHAT_CONTINUITY_LOG.md]»
+
+«Обучение  в колабн проделаем позже»
+
+### 16.2 Assistant response and execution constraint
+
+- Confirmed that Colab training will not be started in this session. Continue repository-side engineering, static review, tests, and preparation only.
+- Re-read this continuity log and inspected the current pinned-model SFT notebook, evaluation script, training script, tokenizer compatibility helpers, notebook tests, and the corpus audit.
+- No Colab GPU runtime, Hugging Face model download, baseline evaluation, or SFT training was executed in this session.
+
+### 16.3 Notebook audit finding and correction
+
+Found a concrete artifact-safety gap in the previous notebook:
+- Baseline and checkpoint paths were fixed (`artifacts/ai_curated_v2/...`), so rerunning could reuse or overwrite earlier artifacts.
+- The Drive backup was attempted inside a broad exception handler and reported a skip rather than failing visibly.
+- Backup contents were not independently checked against recorded file hashes.
+
+Updated `neuro-core-n1/notebooks/N1_AI_CURATED_SFT_TRAINING.ipynb` on `feature/core-evolution`:
+- Every run now gets a UTC microsecond-unique directory under `artifacts/ai_curated_runs/<RUN_ID>`, created with `exist_ok=False`.
+- Copies both exact corpus files and the notebook into the run directory and writes a run context with repository commit, pinned model revision, corpus hashes, counts, and provenance.
+- Baseline, SFT checkpoint, and post-SFT evaluation are isolated inside that run directory; existing output paths are checked before use.
+- Writes a run manifest containing SHA-256 and byte size for every input/artifact file, plus baseline and post-SFT metrics.
+- Google Drive backup is now a separate explicit cell; it refuses to overwrite an existing run folder and verifies every copied file's size and SHA-256 plus the manifest hash.
+- Removed the silent broad-exception backup behavior: Drive errors now remain visible, while the local run directory is preserved for retry.
+
+Added regression assertions to `neuro-core-n1/tests/test_ai_curated_notebook.py` for unique run paths, no-overwrite behavior, manifest creation, hash verification, and visible Drive failures.
+
+### 16.4 Evidence boundary and next steps
+
+- This was a static code/notebook edit only. The Colab cells have not been executed.
+- Existing evidence before this edit: CI run #638 passed with 336 tests. A new CI run must verify the latest notebook/test commits before reporting the new test result.
+- Continue static audit for notebook variable flow, output paths, checkpoint reload, training metadata, evaluation stop-token behavior, and backup coverage.
+- Keep all changes on `feature/core-evolution`; do not directly modify `main`, Production, or original/recovery notebooks.
+- The user explicitly deferred Colab training until later. Do not ask them to start it now or imply that a model has been trained.
+
+
+### 16.5 Reproducibility bundle strengthened
+
+A second static-audit pass tightened the run bundle:
+- Copies the exact `scripts/`, `schemas/`, and `requirements.txt` used for the run into the per-run source archive before evaluation/training.
+- Adds explicit checks that SFT metadata reports the pinned base-model revision, the same assistant-end/EOS stop-token IDs as preflight, the exact training-corpus SHA-256, and 96 training rows.
+- Adds post-evaluation checks that the fixed evaluation corpus hash matches the run context and that the evaluation remains explicitly AI-reviewed/research-only.
+- Added matching notebook regression assertions.
+- These edits are still static preparation only; no Colab cells have been executed.
+
+
+### 16.6 CI and branch state after the changes
+
+- CI run #640 for notebook commit `327ef75b...`: success.
+- CI run #641 for initial notebook-test commit `e6f5b959...`: success.
+- CI run #642 for source-bundle notebook commit `d4374d3a...`: success.
+- CI run #643 for the latest regression-test commit `b64da526...`: success; the complete Python unit suite reported **338 tests passed**.
+- Latest CI URL: https://github.com/zubod/neuroverse/actions/runs/50964400986
+- The latest log-only commit follows the tested code/test commit; no code changed after the commit validated by run #643.
+- Compared branches before synchronization: `feature/core-evolution` is 7 commits ahead and 2 behind `main`. The tree differences are the continuity-log additions and the SFT notebook/test updates; the two main-only commits are log-history changes. Do not force-push or rewrite either branch.
+- The rollback branch created before the earlier main sync remains part of the preservation plan and must not be deleted.
+- Next preservation step: open a normal PR from `feature/core-evolution` to `main`, verify GitHub reports it mergeable, and merge without force-push so the tested SFT preparation and dialogue record are retained in main as well.

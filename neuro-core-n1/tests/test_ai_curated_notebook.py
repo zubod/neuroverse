@@ -49,5 +49,26 @@ class AICuratedNotebookTests(unittest.TestCase):
         self.assertNotIn("git', '-C', str(REPO), 'reset', '--hard", source)
 
 
+
+    def test_notebook_uses_unique_immutable_run_artifacts_and_verified_drive_backup(self):
+        path = Path(__file__).resolve().parents[1] / "notebooks" / "N1_AI_CURATED_SFT_TRAINING.ipynb"
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+        source = "\\n".join(
+            "".join(cell.get("source", []))
+            for cell in notebook["cells"] if cell.get("cell_type") == "code"
+        )
+        self.assertIn("RUN_ROOT = Path('artifacts/ai_curated_runs') / RUN_ID", source)
+        self.assertIn("shutil.copytree(ROOT / 'scripts', RUN_ROOT / 'source' / 'scripts')", source)
+        self.assertIn("shutil.copytree(ROOT / 'schemas', RUN_ROOT / 'source' / 'schemas')", source)
+        self.assertIn("metadata.get('resolved_model_revision') == MODEL_REVISION", source)
+        self.assertIn("post.get('evaluation_dataset_sha256') == RUN_CONTEXT['eval_dataset_sha256']", source)
+        self.assertIn("exist_ok=False", source)
+        self.assertIn("run_manifest.json", source)
+        self.assertIn("hashlib.sha256(copied.read_bytes()).hexdigest()", source)
+        self.assertIn("Refusing to overwrite an existing Drive backup", source)
+        self.assertNotIn("except Exception as exc", source)
+        self.assertNotIn("artifacts/ai_curated_v2/baseline_eval.json", source)
+        self.assertNotIn("artifacts/ai_curated_v2/mossez_sft", source)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
