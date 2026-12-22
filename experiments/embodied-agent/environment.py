@@ -19,9 +19,27 @@ class EmbodiedSurvivalEnv(gym.Env):
     """Grid world with hunger, thirst, energy, plants, water and episodic memory."""
     metadata = {"render_modes": []}
 
-    def __init__(self, max_steps: int = MAX_STEPS):
+    DEFAULT_TASK = {
+        "water_center": (16, 16),
+        "plant_count": 75,
+        "toxicity_max": 0.7,
+        "hunger_rate": 0.43,
+        "thirst_rate": 0.52,
+        "energy_decay": 0.11,
+        "plant_regrowth": 0.00095,
+    }
+
+    def __init__(self, max_steps: int = MAX_STEPS, task_config=None, task_configs=None):
         super().__init__()
         self.max_steps = int(max_steps)
+        self.task_config = dict(self.DEFAULT_TASK)
+        if task_config:
+            self.task_config.update(task_config)
+        self.task_configs = [dict(x) for x in task_configs] if task_configs else None
+        self._validate_task(self.task_config)
+        if self.task_configs:
+            for task in self.task_configs:
+                self._validate_task({**self.DEFAULT_TASK, **task})
         self.action_space = spaces.Discrete(10)  # 0..7 move, 8 eat, 9 drink
         self.observation_space = spaces.Box(low=-1.0, high=1.0, shape=(17,), dtype=np.float32)
         self.plants = []
@@ -37,9 +55,25 @@ class EmbodiedSurvivalEnv(gym.Env):
     def _clip(value, low, high):
         return float(np.clip(value, low, high))
 
+    @staticmethod
+    def _validate_task(task):
+        cx, cy = task["water_center"]
+        if not (2 <= int(cx) < WORLD_SIZE - 2 and 2 <= int(cy) < WORLD_SIZE - 2):
+            raise ValueError("water_center must be at least two cells from world edges")
+        if not (10 <= int(task["plant_count"]) <= 200):
+            raise ValueError("plant_count must be between 10 and 200")
+        for key in ("toxicity_max", "hunger_rate", "thirst_rate", "energy_decay", "plant_regrowth"):
+            if float(task[key]) < 0:
+                raise ValueError(f"{key} must be non-negative")
+        if float(task["toxicity_max"]) > 1:
+            raise ValueError("toxicity_max must be <= 1")
+
+    def _water_cells(self):
+        cx, cy = self.task_config["water_center"]
+        return [(x, y) for x in (cx - 1, cx) for y in (cy - 1, cy, cy + 1)]
+
     def _water_target(self):
-        cells = [(x, y) for x in (15, 16) for y in (15, 16, 17)]
-        return min(cells, key=lambda p: abs(p[0]-self.x) + abs(p[1]-self.y))
+        return min(self._water_cells(), key=lambda p: abs(p[0]-self.x) + abs(p[1]-self.y))
 
     def _nearest_plant(self):
         candidates = [p for p in self.plants if p["biomass"] > 0.08]
@@ -71,10 +105,16 @@ class EmbodiedSurvivalEnv(gym.Env):
 
     def reset(self, *, seed=None, options=None):
         super().reset(seed=seed)
+        if options and "task_config" in options:
+            self.task_config = {**self.DEFAULT_TASK, **options["task_config"]}
+        elif self.task_configs:
+            selected = int(self.np_random.integers(0, len(self.task_configs)))
+            self.task_config = {**self.DEFAULT_TASK, **self.task_configs[selected]}
+        self._validate_task(self.task_config)
         self.steps = self.age = 0
         self.x = int(self.np_random.integers(0, WORLD_SIZE))
         self.y = int(self.np_random.integers(0, WORLD_SIZE))
-        if 14 <= self.x <= 17 and 14 <= self.y <= 18:
+        if any((self.x, self.y) == cell for cell in self._water_cells()):
             self.x, self.y = 4, 4
         self.hunger = float(self.np_random.uniform(8, 24))
         self.thirst = float(self.np_random.uniform(8, 24))
@@ -85,9 +125,9 @@ class EmbodiedSurvivalEnv(gym.Env):
         self.episode_return = 0.0
         self.visited.fill(False)
         self.visited[self.x, self.y] = True
-        occupied = {(x, y) for x in (15, 16) for y in (15, 16, 17)}
+        occupied = set(self._water_cells())
         self.plants = []
-        while len(self.plants) < 75:
+        while len(self.plants) < int(self.task_config["plant_count"]):
             px = int(self.np_random.integers(0, WORLD_SIZE))
             py = int(self.np_random.integers(0, WORLD_SIZE))
             if (px, py) in occupied or (px, py) == (self.x, self.y):
@@ -98,7 +138,7 @@ class EmbodiedSurvivalEnv(gym.Env):
             self.plants.append({"x":px, "y":py,
                 "biomass":float(self.np_random.uniform(.45, 1.0)),
                 "nutrition":float(self.np_random.uniform(.6, 1.2)),
-                "toxicity":float(self.np_random.uniform(0.0, 0.7))})
+                "toxicity":float(self.np_random.uniform(0.0, self.task_config["toxicity_max"]))})
         return self._observation(), {"food_eaten":0, "water_drunk":0, "survival_steps":0}
 
     def step(self, action):
@@ -108,9 +148,9 @@ class EmbodiedSurvivalEnv(gym.Env):
         old_hunger, old_thirst, old_energy = self.hunger, self.thirst, self.energy
         self.steps += 1
         self.age += 1
-        self.hunger = self._clip(self.hunger + .43, 0, 100)
-        self.thirst = self._clip(self.thirst + .52, 0, 100)
-        self.energy = self._clip(self.energy - .11, 0, 100)
+        self.hunger = self._clip(self.hunger + self.task_config["hunger_rate"], 0, 100)
+        self.thirst = self._clip(self.thirst + self.task_config["thirst_rate"], 0, 100)
+        self.energy = self._clip(self.energy - self.task_config["energy_decay"], 0, 100)
         self.last_action_success = 0.0
         new_cell = False
 
@@ -135,7 +175,7 @@ class EmbodiedSurvivalEnv(gym.Env):
                 self.food_eaten += 1
                 self.last_action_success = 1.0
         else:
-            if min(abs(wx-self.x) + abs(wy-self.y) for wx, wy in [(x,y) for x in (15,16) for y in (15,16,17)]) <= 1:
+            if min(abs(wx-self.x) + abs(wy-self.y) for wx, wy in self._water_cells()) <= 1:
                 self.thirst = self._clip(self.thirst - 24, 0, 100)
                 self.energy = self._clip(self.energy + 1.4, 0, 100)
                 self.water_drunk += 1
@@ -143,7 +183,7 @@ class EmbodiedSurvivalEnv(gym.Env):
 
         self.visited[self.x, self.y] = True
         for plant in self.plants:
-            plant["biomass"] = min(1.0, plant["biomass"] + .00095)
+            plant["biomass"] = min(1.0, plant["biomass"] + self.task_config["plant_regrowth"])
         need_relief = ((old_hunger-self.hunger) + (old_thirst-self.thirst)
                        + .25*(self.energy-old_energy)) / 100.0
         exploration = .015 if new_cell else 0.0
