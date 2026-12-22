@@ -9,6 +9,7 @@ on:
       - ".github/workflows/embodied-agent.yml"
 
 permissions:
+  actions: read
   contents: read
 
 concurrency:
