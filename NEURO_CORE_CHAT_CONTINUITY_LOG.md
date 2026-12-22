@@ -1569,3 +1569,11 @@ Added `neuro-core-n1/scripts/evaluate_generation.py`:
 - CI #765 (run `51039081819`) — in progress; #766–#768 — queued на момент записи. Успешное прохождение новых проверок пока не подтверждено.
 - Сравнение после изменений: feature/core-evolution ahead 169, behind 0; main SHA остаётся `e2186d74ddba72ba5622df8ea7d23df7b0678329da08e99e0265515b66f3665`.
 - Colab/GPU/обучение не запускались; готовность к Colab остаётся НЕ ГОТОВА до успешного CI и runtime preflight.
+
+### Итог CI для hash binding
+- CI #765 (run `51039081819`, commit `fd85219`) — SUCCESS.
+- CI #766 (run `51039089275`, commit `0c24436`) — SUCCESS.
+- CI #767 (run `51039094700`, commit `6c49e4e`) — FAILURE только из-за regression assertion, который ожидал старую формулировку ошибки и не совпадал с новым точным сообщением. Ошибка не была в логике hash binding; полный job log просмотрен.
+- Assertion исправлен отдельным commit `6a5c9036bbc3fbef3959a51b8301f5e36d98600effbc9688f60eb0770c1b6bfd`.
+- CI #768 (run `51039111584`, commit `6a5c903`) — SUCCESS. Hash-binding implementation, reload audit и обновлённый тест прошли validation workflow.
+- Это подтверждает тестируемый контракт в CI, но не реальное обучение или экспорт checkpoint в Colab. Runtime verification всё ещё впереди.
