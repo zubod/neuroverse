@@ -2563,3 +2563,30 @@ GPT-6 провёл ретроспективный семантический п�
 
 ### Следующий шаг
 Открыть notebook по Colab-ссылке, включить GPU и выполнить первые две ячейки. До успешного подтверждения GPU, source commit, dependency installation, test suite, pinned model/tokenizer и baseline evaluations SFT не запускается.
+
+
+## Раздел 62 — Подтверждение Colab GPU и source revision — 2026-12-22
+
+### Точное сообщение пользователя
+> branch: feature/core-evolution commit: b6a9ce3980283784f61f797e79dc8a5ca0d7d6e214cac88518a07c1cd89d407d tree: b1b519e72a838b504f3d03ae4589ab06514057a506644f7801737c2161b3af79 origin: https://github.com/zubod/neuroverse.git working tree: clean working directory: /content/neuroverse-ai-sft-v1/neuro-core-n1
+>
+> Python: 3.13.18 (main, Oct 26 2026, 15:28:15) [GCC 13.3.0]
+> PyTorch: 2.14.1+cu130
+> CUDA available: True
+> GPU: Tesla T4
+
+### Проверка источника
+GitHub branch HEAD для `feature/core-evolution` совпадает с присланным commit `b6a9ce3980283784f61f797e79dc8a5ca0d7d6e214cac88518a07c1cd89d407d`. Tree SHA и clean working tree выведены самим Colab. Следовательно, runtime использует актуальный commit ветки на момент проверки.
+
+### Результат
+- Colab GPU runtime: подтверждён.
+- Устройство: NVIDIA Tesla T4.
+- CUDA: доступна.
+- Python: 3.13.18.
+- PyTorch: 2.14.1+cu130.
+- Ветка и commit: совпадают с текущим HEAD `feature/core-evolution`.
+- Рабочее дерево: clean.
+- Зависимости, тесты, скачивание модели, baseline evaluation и SFT: ещё не выполнялись/не подтверждены этим выводом.
+
+### Следующий gate
+Следующая ячейка ноутбука — установка закреплённых зависимостей, compileall и полный unittest suite. Файл `requirements.txt` задаёт `torch>=2.2`, `transformers==4.48.3`, `datasets==3.2.0`, `accelerate==1.2.1`, `safetensors>=0.4.5,<1.0`; установленный PyTorch удовлетворяет нижней границе версии. Ячейка должна завершиться успешно целиком. При ошибке установки/совместимости или любом упавшем тесте остановиться и передать полный traceback, не переходить к загрузке модели и обучению.
