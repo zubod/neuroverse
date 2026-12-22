@@ -30,6 +30,19 @@ def validate_checkpoint_metadata(root, metadata):
         raise ValueError("best_model_checkpoint escapes checkpoint root") from exc
     if not candidate.is_dir():
         raise ValueError("recorded best checkpoint directory is missing")
+    recognized_weights = ("model.safetensors", "pytorch_model.bin")
+    best_weight_files = [candidate / name for name in recognized_weights if (candidate / name).is_file()]
+    exported_weight_files = [root / name for name in recognized_weights if (root / name).is_file()]
+    if len(best_weight_files) != 1 or len(exported_weight_files) != 1:
+        raise ValueError("best checkpoint and exported package must each contain exactly one recognized root weight file")
+    best_hash = hashlib.sha256(best_weight_files[0].read_bytes()).hexdigest()
+    exported_hash = hashlib.sha256(exported_weight_files[0].read_bytes()).hexdigest()
+    if best_weight_files[0].name != exported_weight_files[0].name or best_hash != exported_hash:
+        raise ValueError("exported weights do not match the selected best checkpoint")
+    if metadata.get("best_checkpoint_weights_sha256") != best_hash:
+        raise ValueError("best checkpoint weights SHA-256 differs from training metadata")
+    if metadata.get("exported_weights_sha256") != exported_hash:
+        raise ValueError("exported weights SHA-256 differs from training metadata")
     if metadata.get("best_model_checkpoint_policy") != "validation_loss_minimum; path relative to output_dir":
         raise ValueError("unexpected best checkpoint selection policy")
     if metadata.get("training_dataset_sha256") is None:
