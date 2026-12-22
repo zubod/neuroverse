@@ -3448,3 +3448,16 @@ PPO training seed 44:
 - Следующий шаг: запустить полный обновлённый benchmark с commit-триггером `[meta-learn]`, чтобы тесты проверили именно текущий HEAD, а обучение измерило навигацию/питьё вместе с прежними кривыми адаптации.
 - До получения и анализа нового артефакта benchmark не считается повторённым и выводы о fast adaptation / learning-to-learn не меняются.
 - Main, Production и основная браузерная симуляция не изменялись.
+
+
+## 90. Run #28 — проверки прошли, benchmark ожидает runner — 2026-12-23
+
+- Trigger commit: `fecdf000f7fbb75421db81bd5ac6a50293b4d92219a81e0fd5674247c1674369`, message `[meta-learn] rerun corrected water-aware transfer and adaptation benchmark`.
+- Run #28: ID `51131691240`, URL https://github.com/zubod/neuroverse/actions/runs/51131691240.
+- Run uses current `feature/core-evolution` HEAD; Main/Production untouched.
+- Environment tests job ID `157903798075`: completed successfully. Confirmed steps: checkout SHA-256 branch, Python setup, dependency install, unit tests `test_environment.py test_transfer.py`, Gymnasium checker for default, meta-training and all held-out task configurations.
+- Transfer and fast-adaptation benchmark job ID `157904696701`: queued after dependency success at last check; training not yet started/confirmed. No artifact yet.
+- PPO single-run and replication jobs correctly skipped because this commit only carries `[meta-learn]`.
+- No benchmark outcome is claimed until the three meta-training runs finish and the complete artifact is downloaded and inspected.
+- Next: monitor Run #28, inspect full episode-level metrics (especially water attempts/distance/drinking, survival, return, and adaptation curves), then decide whether fixes or additional independent replication are needed.
+- User reaffirmed gate: do not expand detailed main simulation until evidence shows repeatable learning-to-learn / faster adaptation. Current small synthetic environment remains a benchmark only, not the live simulation.
