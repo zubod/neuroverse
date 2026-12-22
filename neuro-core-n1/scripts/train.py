@@ -67,6 +67,12 @@ def main():
     if not args.allow_legacy_seed_smoke and args.min_examples < 40:
         parser.error("normal reviewed-data runs require --min-examples >= 40")
 
+    # Validate the destination before Trainer can create files or write checkpoints.
+    output_root_input = Path(args.output_dir).absolute()
+    reject_symlink_components(output_root_input, "output directory")
+    if output_root_input.exists() and not output_root_input.is_dir():
+        raise ValueError(f"output directory exists but is not a directory: {output_root_input}")
+
     rows = load_rows(args.train, allow_legacy=args.allow_legacy_seed_smoke, allow_ai_reviewed=args.allow_ai_reviewed)
     if len(rows) < args.min_examples:
         raise SystemExit(f"Only {len(rows)} training examples; minimum is {args.min_examples}.")
