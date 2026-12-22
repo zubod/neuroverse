@@ -69,7 +69,7 @@ class CheckpointReloadMetadataTests(unittest.TestCase):
 
     def test_exported_weight_tampering_is_rejected(self):
         (self.root / "model.safetensors").write_bytes(b"tampered")
-        with self.assertRaisesRegex(ValueError, "do not match"):
+        with self.assertRaisesRegex(ValueError, "size mismatch|SHA-256 mismatch|do not match"):
             validate_checkpoint_metadata(self.root, self.metadata)
 
     def test_metadata_weight_hash_tampering_is_rejected(self):
@@ -118,7 +118,7 @@ class CheckpointReloadMetadataTests(unittest.TestCase):
 
     def test_tokenizer_tampering_is_rejected(self):
         (self.root / "tokenizer.json").write_text('{"version":"2"}', encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "tokenizer SHA-256 mismatch"):
+        with self.assertRaisesRegex(ValueError, "package file SHA-256 mismatch|tokenizer SHA-256 mismatch"):
             validate_checkpoint_metadata(self.root, self.metadata)
 
 
