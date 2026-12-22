@@ -95,6 +95,20 @@ class AgentDecisionContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "priority"):
             self.validate(value)
 
+    def test_rejects_unhashable_enum_and_selection_values_cleanly(self):
+        value = valid_decision()
+        value["goal"]["origin"] = ["self_generated"]
+        with self.assertRaisesRegex(ValueError, "goal"):
+            self.validate(value)
+        value = valid_decision()
+        value["decision"]["mode"] = ["observe"]
+        with self.assertRaisesRegex(ValueError, "mode"):
+            self.validate(value)
+        value = valid_decision()
+        value["plan"]["selected_step_id"] = {"step": "observe"}
+        with self.assertRaisesRegex(ValueError, "selected_step_id"):
+            self.validate(value)
+
     def test_rejects_unknown_root_fields(self):
         value = valid_decision()
         value["execute_now"] = True
