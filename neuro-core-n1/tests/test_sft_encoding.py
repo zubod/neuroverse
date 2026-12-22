@@ -24,11 +24,11 @@ class TinyTokenizer:
 
     def apply_chat_template(self, messages, tokenize, add_generation_prompt):
         rendered = "".join(
-            f"<|{message['role']}|>\\n{message['content']}\\n<|end|>\\n"
+            f"<|{message['role']}|>\n{message['content']}\n<|end|>\n"
             for message in messages
         )
         if add_generation_prompt:
-            rendered += "<|assistant|>\\n"
+            rendered += "<|assistant|>\n"
         return rendered
 
     def __call__(self, text, add_special_tokens=False, truncation=False, return_tensors=None):
@@ -67,11 +67,11 @@ class ChatTemplateTokenizer(TinyTokenizer):
             # Reproduce the problematic backend shape seen in the Kaggle audit.
             return {"input_ids": [101], "attention_mask": [1]}
         rendered = "".join(
-            f"<|{message['role']}|>\\n{message['content']}\\n<|end|>\\n"
+            f"<|{message['role']}|>\n{message['content']}\n<|end|>\n"
             for message in messages
         )
         if add_generation_prompt:
-            rendered += "<|assistant|>\\n"
+            rendered += "<|assistant|>\n"
         return rendered
 
     def __call__(self, text, add_special_tokens=False, truncation=False, return_tensors=None):
@@ -153,14 +153,14 @@ class SFTEncodingTests(unittest.TestCase):
         tokenizer = ChatTemplateTokenizer()
         result = encode_example(tokenizer, self.messages, 120, 3)
         rendered_prompt = (
-            "<|system|>\\nSYSTEM RULES\\n<|end|>\\n"
-            "<|user|>\\nUSER REQUEST\\n<|end|>\\n"
-            "<|assistant|>\\n"
+            "<|system|>\nSYSTEM RULES\n<|end|>\n"
+            "<|user|>\nUSER REQUEST\n<|end|>\n"
+            "<|assistant|>\n"
         )
         rendered_full = (
-            "<|system|>\\nSYSTEM RULES\\n<|end|>\\n"
-            "<|user|>\\nUSER REQUEST\\n<|end|>\\n"
-            '<|assistant|>\\n{"task":"record_baseline"}\\n<|end|>\\n'
+            "<|system|>\nSYSTEM RULES\n<|end|>\n"
+            "<|user|>\nUSER REQUEST\n<|end|>\n"
+            '<|assistant|>\n{"task":"record_baseline"}\n<|end|>\n'
         )
         expected_prompt_ids = tokenizer(rendered_prompt, add_special_tokens=False)["input_ids"]
         expected_full_ids = tokenizer(rendered_full, add_special_tokens=False)["input_ids"] + [2]
