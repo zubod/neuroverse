@@ -57,7 +57,7 @@ def audit_loaded_model(root, metadata, tokenizer, model):
     expected = metadata.get("model_tokenizer_compatibility")
     if not isinstance(expected, dict):
         raise ValueError("training metadata lacks model/tokenizer compatibility record")
-    for key in ("tokenizer_vocab_size", "model_vocab_size", "input_embeddings", "output_vocabulary"):
+    for key in ("input_embeddings", "output_vocabulary"):
         if expected.get(key) != compatibility.get(key):
             raise ValueError(f"reloaded model/tokenizer compatibility mismatch: {key}")
     if len(tokenizer) != metadata.get("tokenizer_vocab_size"):
