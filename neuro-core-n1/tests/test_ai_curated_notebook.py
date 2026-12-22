@@ -60,6 +60,8 @@ class AICuratedNotebookTests(unittest.TestCase):
         self.assertIn("RUN_ROOT = Path('artifacts/ai_curated_runs') / RUN_ID", source)
         self.assertIn("shutil.copytree(ROOT / 'scripts', RUN_ROOT / 'source' / 'scripts')", source)
         self.assertIn("shutil.copytree(ROOT / 'schemas', RUN_ROOT / 'source' / 'schemas')", source)
+        self.assertIn("manifest_v2.json", source)
+        self.assertIn("2026-12-22-ai-curated-corpus-review.md", source)
         self.assertIn("metadata.get('resolved_model_revision') == MODEL_REVISION", source)
         self.assertIn("post.get('evaluation_dataset_sha256') == RUN_CONTEXT['eval_dataset_sha256']", source)
         self.assertIn("exist_ok=False", source)
