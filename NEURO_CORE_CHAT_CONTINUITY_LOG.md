@@ -988,3 +988,15 @@ PPO training seed 44:
 - Ожидается CI run на commit `5efb815936f948c1ec9e04c4f7d64fab26d5251dd5b292eec5ed9e1e0e889690`; до получения job logs не объявлять тесты выполненными.
 - Production environment/reward не менялись; обучение не запускалось; checkpoint-ы не изменялись.
 - Следующий шаг после зелёного CI: изучить тестовый результат и представить минимальный patch для исправления boundary no-op. Само исправление среды/reward и новый benchmark/training запуск — только после отдельного согласования.
+
+
+## Section 107 — 2026-12-23: Run 55 boundary feedback regression CI result
+
+- Run #55 ID `51165106815`, URL https://github.com/zubod/neuroverse/actions/runs/51165106815, branch `feature/core-evolution`, tested commit `5efb815936f948c1ec9e04c4f7d64fab26d5251dd5b292eec5ed9e1e0e889690`; completed with conclusion `success`.
+- Environment tests job ID `158021009806`, completed success.
+- Unit tests: 21 run, 20 passed, 1 expected failure. Boundary no-op probe `test_boundary_noop_is_reported_as_failed_action` produced `expected failure` on current unchanged environment, confirming the suspected bug. Boundary-parallel movement test passed. Existing environment, transfer and Reptile tests passed.
+- Gymnasium checker passed for default, meta-train, and held-out task configurations; log marker: `GYMNASIUM_ENVIRONMENT_CHECK_PASSED_FOR_DEFAULT_META_AND_HELD_OUT_TASKS`.
+- All other optional training/diagnostic jobs were skipped by their explicit commit-message conditions; no training was started and no checkpoint/artifact was produced.
+- Interpretation: CI is green because the known no-op defect is deliberately annotated as `expectedFailure`; this is not a fix. Evidence now includes a reproducible regression probe and a passing control case.
+- No environment/reward code, production, main branch, or checkpoints changed in this run.
+- Next: prepare a minimal fix making movement success conditional on an actual position change (while preserving successful boundary-parallel movement); then remove `expectedFailure` and rerun CI. Do not start benchmark/training on changed reward dynamics until the fix and tests are verified.
