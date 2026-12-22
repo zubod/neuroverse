@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from evaluate_generation import load_generation_eval, score_predictions, model_revision_required, validate_generation_model_tokenizer
+from evaluate_generation import load_generation_eval, score_predictions, model_revision_required, validate_generation_model_tokenizer, validate_generation_context
 
 DATA = ROOT / "data" / "ai_curated" / "generation_eval_ai_reviewed_v1.jsonl"
 TRAIN = ROOT / "data" / "ai_curated" / "train_ai_reviewed_v3.jsonl"
@@ -64,6 +64,23 @@ class GenerationEvaluatorTests(unittest.TestCase):
             validate_generation_model_tokenizer(Tokenizer(), Model(32003, 32007))
         with self.assertRaisesRegex(ValueError, "output vocabulary range"):
             validate_generation_model_tokenizer(Tokenizer(), Model(32007, 32003))
+
+    def test_generation_context_gate_rejects_unknown_and_exceeded_context(self):
+        class TensorShape:
+            shape = (1, 900)
+        class BatchEncoding:
+            def get(self, key):
+                return TensorShape() if key == "input_ids" else None
+        class Model:
+            config = type("Config", (), {"max_position_embeddings": 1024})()
+
+        self.assertEqual(validate_generation_context(Model(), [BatchEncoding()], 100), 1024)
+        with self.assertRaisesRegex(ValueError, "exceeds verified model context"):
+            validate_generation_context(Model(), [BatchEncoding()], 125)
+        class UnknownContextModel:
+            config = type("Config", (), {})()
+        with self.assertRaisesRegex(ValueError, "context limit is unavailable"):
+            validate_generation_context(UnknownContextModel(), [BatchEncoding()], 10)
 
     def test_holdout_has_24_balanced_cases_and_is_separate_from_training(self):
         self.assertEqual(len(self.rows), 24)
