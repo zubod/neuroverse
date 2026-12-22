@@ -25,6 +25,15 @@ from transformers import (
 )
 
 
+def reject_symlink_components(path, label):
+    candidate = Path(path).absolute()
+    cursor = Path(candidate.anchor)
+    for part in candidate.parts[1:]:
+        cursor = cursor / part
+        if cursor.is_symlink():
+            raise RuntimeError(f"{label} path contains a symlink: {cursor}")
+
+
 def sha256_file(path):
     digest = hashlib.sha256()
     with Path(path).open("rb") as handle:
@@ -195,12 +204,10 @@ def main():
     if not trainer.state.best_model_checkpoint or trainer.state.best_metric is None:
         raise RuntimeError("Trainer did not record a best checkpoint and validation loss")
     output_root_input = Path(args.output_dir).absolute()
-    if output_root_input.is_symlink():
-        raise RuntimeError("output directory must not be a symlink")
+    reject_symlink_components(output_root_input, "output directory")
     output_root = output_root_input.resolve()
     best_checkpoint_input = Path(trainer.state.best_model_checkpoint).absolute()
-    if best_checkpoint_input.is_symlink():
-        raise RuntimeError("best checkpoint path must not be a symlink")
+    reject_symlink_components(best_checkpoint_input, "best checkpoint")
     best_checkpoint_path = best_checkpoint_input.resolve()
     try:
         best_checkpoint_relative = best_checkpoint_path.relative_to(output_root)
