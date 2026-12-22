@@ -3461,3 +3461,17 @@ PPO training seed 44:
 - No benchmark outcome is claimed until the three meta-training runs finish and the complete artifact is downloaded and inspected.
 - Next: monitor Run #28, inspect full episode-level metrics (especially water attempts/distance/drinking, survival, return, and adaptation curves), then decide whether fixes or additional independent replication are needed.
 - User reaffirmed gate: do not expand detailed main simulation until evidence shows repeatable learning-to-learn / faster adaptation. Current small synthetic environment remains a benchmark only, not the live simulation.
+
+
+## 91. Run #28 завершён: water-aware transfer/adaptation результаты — 2026-12-23
+
+- Run #28, ID `51131691240`, завершён с conclusion `success`; workflow status `completed`. URL: https://github.com/zubod/neuroverse/actions/runs/51131691240.
+- Ветка запуска: `feature/core-evolution`; tested SHA `fecdf000f7fbb75421db81bd5ac6a50293b4d92219a81e0fd5674247c1674369`.
+- Job `Environment tests`: success. Job `Transfer and fast-adaptation benchmark`: success. PPO single-run и independent-seed replication jobs: skipped ожидаемо по commit trigger.
+- GitHub Actions artifact: ID `17578936372`, ZIP размером 2,115,690 bytes, SHA-256 `4741baed9399e3a2c9bcfa4396c17ec7023eb96d543cc57823d4cf4433dbeb80`; срок хранения до 2027-01-21T18:13:30Z. Архив скачан, SHA-256 локально совпал с GitHub digest, ZIP успешно распакован.
+- Три независимых meta-checkpoint (seeds 101, 202, 303) обучены по 150,016 фактических timesteps каждый; для всех `checkpoint_reload_verified=true`. 4 held-out задачи; 5 evaluation episodes на задачу/состояние; бюджеты адаптации 0, 1,024, 5,120, 10,240 шагов.
+- Средние по 12 seed-task группам (return / survival steps / water drunk): frozen meta-policy при 0 шагах: -1.108 / 145.2 / 1.22; meta-init после 1,024: -1.080 / 144.4 / 2.22; после 5,120: -0.928 / 153.0 / 6.70; после 10,240: -1.296 / 233.6 / 19.42. Scratch PPO: при 1,024: -2.176 / 138.0 / 0; при 5,120: -2.298 / 138.0 / 0; при 10,240: -1.888 / 138.0 / 0.
+- Meta initialization превосходит scratch по mean return на всех измеренных бюджетах; однако уже frozen policy заметно лучше scratch при нулевом online-бюджете, что подтверждает перенос выученной политики, но само по себе не доказывает ускоренное обучение. Адаптация нестабильна по seed-task: например, при 10,240 шагов средний return meta-init ухудшается относительно frozen (из-за высокой неоднородности), а SD paired return delta составляет 1.04; SD paired survival delta — 285.3. Значительный рост среднего survival и питья на 10,240 шагах сопровождается большой дисперсией.
+- Вывод: исправленная среда теперь фиксирует питьё и попытки питья; модель действительно выучила полезное поведение поиска/использования воды в ряде held-out условий, в отличие от scratch. Но acceptance gate для надёжного fast adaptation / learning-to-learn НЕ пройден: кривые неоднородны, перенос уже присутствует до адаптации, а прирост от дальнейшего fine-tuning нестабилен. Нельзя заявлять, что система научилась учиться.
+- Следующий этап: разобрать per-task/per-seed разброс и нестабильность fine-tuning, затем скорректировать протокол/алгоритм и повторить с независимыми запусками; не интегрировать checkpoint в сайт и не расширять основную браузерную симуляцию до прохождения критерия.
+- Main, Production и основная браузерная симуляция не изменялись.
