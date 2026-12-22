@@ -50,6 +50,136 @@ def reject_symlink_components(path, label):
             raise ValueError(f"{label} path contains a symlink: {cursor}")
 
 
+
+REQUIRED_RUN_ARTIFACTS = {
+    "baseline_eval.json",
+    "baseline_generation_eval.json",
+    "post_sft_eval.json",
+    "post_sft_generation_eval.json",
+    "generation_comparison.json",
+    "checkpoint_package_size.json",
+    "checkpoint_package_audit.json",
+    "checkpoint_reload_audit.json",
+    "mossez_sft/n1_training_metadata.json",
+}
+
+
+def _require_sha(value, label):
+    if not isinstance(value, str) or not SHA256_RE.fullmatch(value):
+        raise ValueError(f"{label} must be a lowercase SHA-256")
+    return value
+
+
+def _load_artifact(root, relative):
+    path = root / relative
+    if path.is_symlink() or not path.is_file():
+        raise ValueError(f"required run artifact is missing or symlinked: {relative}")
+    value = strict_json_loads(path.read_text(encoding="utf-8"))
+    if not isinstance(value, dict):
+        raise ValueError(f"run artifact must be a JSON object: {relative}")
+    return value
+
+
+def _validate_eval_provenance(report, label, dataset_hash, cases):
+    if report.get("cases") != cases or isinstance(report.get("cases"), bool):
+        raise ValueError(f"{label}: unexpected evaluation case count")
+    if report.get("evaluation_dataset_sha256") != dataset_hash:
+        raise ValueError(f"{label}: evaluation dataset SHA-256 mismatch")
+    if report.get("evaluation_ai_reviewed") is not True or report.get("evaluation_reviewed") is not False:
+        raise ValueError(f"{label}: expected AI-reviewed, not human-reviewed provenance")
+    if report.get("quality_claim_eligible") is not False:
+        raise ValueError(f"{label}: quality_claim_eligible must be false")
+
+
+def validate_run_artifacts(root, context):
+    """Validate the semantic provenance of required reports, not only their file hashes."""
+    missing = sorted(REQUIRED_RUN_ARTIFACTS - {
+        path.relative_to(root).as_posix()
+        for path in root.rglob("*") if path.is_file() and not path.is_symlink()
+    })
+    if missing:
+        raise ValueError(f"run bundle lacks required evaluation/checkpoint artifacts: {missing}")
+
+    baseline = _load_artifact(root, "baseline_eval.json")
+    post = _load_artifact(root, "post_sft_eval.json")
+    _validate_eval_provenance(baseline, "baseline_eval.json", context["eval_dataset_sha256"], 200)
+    _validate_eval_provenance(post, "post_sft_eval.json", context["eval_dataset_sha256"], 200)
+    pinned_revision = context["model_revision"]
+    if baseline.get("model_id") != context["model_id"]:
+        raise ValueError("baseline_eval.json: model ID differs from pinned run context")
+    if baseline.get("requested_model_revision") != pinned_revision or baseline.get("resolved_model_revision") != pinned_revision:
+        raise ValueError("baseline_eval.json: requested/resolved model revision differs from pinned run context")
+    if post.get("model_id") != "mossez_sft":
+        # The notebook stores the local checkpoint path relative to the run directory.
+        if not isinstance(post.get("model_id"), str) or not post["model_id"].replace("\\", "/").endswith("/mossez_sft"):
+            raise ValueError("post_sft_eval.json: model ID does not identify the run checkpoint")
+
+    gen_baseline = _load_artifact(root, "baseline_generation_eval.json")
+    gen_post = _load_artifact(root, "post_sft_generation_eval.json")
+    _validate_eval_provenance(gen_baseline, "baseline_generation_eval.json", context["generation_eval_dataset_sha256"], 24)
+    _validate_eval_provenance(gen_post, "post_sft_generation_eval.json", context["generation_eval_dataset_sha256"], 24)
+    for label, report in (("baseline_generation_eval.json", gen_baseline), ("post_sft_generation_eval.json", gen_post)):
+        if report.get("training_dataset_sha256") != context["train_dataset_sha256"]:
+            raise ValueError(f"{label}: training dataset SHA-256 mismatch")
+        if not isinstance(report.get("generation_config"), dict):
+            raise ValueError(f"{label}: generation_config is missing")
+    if gen_baseline["generation_config"] != gen_post["generation_config"]:
+        raise ValueError("baseline/post-SFT generation configurations differ")
+    if gen_baseline.get("model_id") != context["model_id"] or gen_baseline.get("requested_model_revision") != pinned_revision:
+        raise ValueError("baseline_generation_eval.json: model provenance differs from pinned run context")
+
+    comparison = _load_artifact(root, "generation_comparison.json")
+    if comparison.get("quality_claim_eligible") is not False:
+        raise ValueError("generation_comparison.json: quality_claim_eligible must be false")
+    if comparison.get("cases") != 24 or isinstance(comparison.get("cases"), bool):
+        raise ValueError("generation_comparison.json: unexpected case count")
+    if comparison.get("evaluation_dataset_sha256") != context["generation_eval_dataset_sha256"]:
+        raise ValueError("generation_comparison.json: evaluation dataset SHA-256 mismatch")
+    if comparison.get("training_dataset_sha256") != context["train_dataset_sha256"]:
+        raise ValueError("generation_comparison.json: training dataset SHA-256 mismatch")
+    if comparison.get("generation_config") != gen_baseline["generation_config"]:
+        raise ValueError("generation_comparison.json: decoding configuration differs from evaluations")
+
+    metadata = _load_artifact(root, "mossez_sft/n1_training_metadata.json")
+    if metadata.get("training_reviewed") is not False or metadata.get("training_ai_reviewed") is not True:
+        raise ValueError("checkpoint metadata: expected AI-reviewed training provenance")
+    if metadata.get("resolved_model_revision") != pinned_revision:
+        raise ValueError("checkpoint metadata: base model revision differs from run context")
+    if metadata.get("training_dataset_sha256") != context["train_dataset_sha256"]:
+        raise ValueError("checkpoint metadata: training dataset SHA-256 mismatch")
+    if metadata.get("total_reviewed_examples") != 128:
+        raise ValueError("checkpoint metadata: expected 128 reviewed training examples")
+    if metadata.get("best_model_checkpoint_exists") is not True:
+        raise ValueError("checkpoint metadata: selected best checkpoint was not verified")
+    _require_sha(metadata.get("saved_tokenizer_sha256"), "checkpoint saved_tokenizer_sha256")
+
+    package_size = _load_artifact(root, "checkpoint_package_size.json")
+    for key in ("file_count", "total_bytes", "weight_bytes"):
+        value = package_size.get(key)
+        if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+            raise ValueError(f"checkpoint_package_size.json: invalid {key}")
+    if package_size.get("status") != "unquantized research checkpoint; not final mobile package":
+        raise ValueError("checkpoint_package_size.json: unexpected package status")
+
+    package_audit = _load_artifact(root, "checkpoint_package_audit.json")
+    if package_audit.get("required_files_present") is not True or package_audit.get("recognized_weights_present") is not True:
+        raise ValueError("checkpoint_package_audit.json: required package files/weights not verified")
+    if package_audit.get("total_bytes") != package_size["total_bytes"] or package_audit.get("weight_bytes") != package_size["weight_bytes"]:
+        raise ValueError("checkpoint package size and package audit disagree")
+    reload_audit = _load_artifact(root, "checkpoint_reload_audit.json")
+    if reload_audit.get("reload_verified") is not True or reload_audit.get("quality_claim_eligible") is not False:
+        raise ValueError("checkpoint_reload_audit.json: offline reload was not verified")
+    if reload_audit.get("tokenizer_sha256") != metadata.get("saved_tokenizer_sha256"):
+        raise ValueError("checkpoint_reload_audit.json: tokenizer hash differs from checkpoint metadata")
+    return {
+        "classification_cases": 200,
+        "generation_cases": 24,
+        "checkpoint_reload_verified": True,
+        "required_artifacts_verified": len(REQUIRED_RUN_ARTIFACTS),
+    }
+
+
+
 def verify_run_bundle(directory, expected_git_commit=None):
     root_input = Path(directory).absolute()
     reject_symlink_components(root_input, "run bundle root")
@@ -171,7 +301,9 @@ def verify_run_bundle(directory, expected_git_commit=None):
     for name, expected_hash in dataset_bindings.items():
         if name not in expected or expected[name][1] != expected_hash:
             raise ValueError(f"run bundle dataset file is missing or not bound to run context: {name}")
+    artifact_audit = validate_run_artifacts(root, context)
     return {
+        "artifact_audit": artifact_audit,
         "verified": True,
         "run_id": context["run_id"],
         "repository": context["repository"],
