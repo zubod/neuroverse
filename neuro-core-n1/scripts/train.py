@@ -10,7 +10,7 @@ import random
 from pathlib import Path
 
 from sft_data import load_rows
-from sft_encoding import assistant_end_token_id, encode_example, generation_stop_token_ids, model_context_limit, model_revision_required, validate_model_tokenizer_compatibility
+from sft_encoding import assistant_end_token_id, encode_example, generation_stop_token_ids, model_context_limit, model_revision_required, validate_model_tokenizer_compatibility, validate_resolved_model_revision
 from classifier_data import group_aware_split
 from validate_data import TASKS
 
@@ -168,6 +168,7 @@ def main():
     )
     # Validate and tokenize every row before allocating the base model weights.
     model = AutoModelForCausalLM.from_pretrained(args.model_id, revision=args.revision)
+    resolved_model_revision = validate_resolved_model_revision(model, args.revision)
     tokenizer_model_compatibility = validate_model_tokenizer_compatibility(tokenizer, model)
     resolved_context_limit = model_context_limit(model)
     if resolved_context_limit is None:
@@ -270,7 +271,7 @@ def main():
     metadata = {
         "base_model": args.model_id,
         "requested_model_revision": args.revision,
-        "resolved_model_revision": getattr(model.config, "_commit_hash", None),
+        "resolved_model_revision": resolved_model_revision,
         "training_dataset_path": str(Path(args.train)),
         "training_dataset_sha256": sha256_file(Path(args.train)),
         "legacy_seed_smoke_opt_in": args.allow_legacy_seed_smoke,
