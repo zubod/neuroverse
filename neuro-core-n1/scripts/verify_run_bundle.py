@@ -205,6 +205,7 @@ def validate_run_artifacts(root, context):
         raise ValueError("gpt_review_unblind_map.json: invalid provenance or case count")
     mapped_ids = set()
     mapped_pairs = {}
+    mapped_prompts = {}
     phase_counts = {
         ("classification", "baseline"): 0,
         ("classification", "post_sft"): 0,
@@ -237,6 +238,7 @@ def validate_run_artifacts(root, context):
         phase_counts[(pair[0], phase)] += 1
         mapped_ids.add(blind_id)
         mapped_pairs.setdefault(pair, set()).add(phase)
+        mapped_prompts.setdefault(pair, {})[phase] = packet_by_id[blind_id]["prompt"]
     if mapped_ids != set(packet_by_id):
         raise ValueError("gpt_review_unblind_map.json: mapping does not cover every blind packet")
     if phase_counts != {
@@ -248,6 +250,8 @@ def validate_run_artifacts(root, context):
         raise ValueError("gpt_review_unblind_map.json: unexpected phase coverage")
     if len(mapped_pairs) != 224 or any(phases != {"baseline", "post_sft"} for phases in mapped_pairs.values()):
         raise ValueError("gpt_review_unblind_map.json: each source case must have baseline and post-SFT pair")
+    if any(values.get("baseline") != values.get("post_sft") for values in mapped_prompts.values()):
+        raise ValueError("gpt_blind_review_packet.jsonl: paired baseline/post-SFT prompts differ")
 
     metadata = _load_artifact(root, "mossez_sft/n1_training_metadata.json")
     if metadata.get("training_reviewed") is not False or metadata.get("training_ai_reviewed") is not True:
