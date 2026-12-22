@@ -56,6 +56,28 @@ class PackageAuditTests(unittest.TestCase):
             finally:
                 outside.unlink(missing_ok=True)
 
+    def test_nested_config_tokenizer_and_weights_do_not_satisfy_root_contract(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            nested = root / "nested"
+            nested.mkdir()
+            (nested / "config.json").write_text("{}", encoding="utf-8")
+            (nested / "tokenizer.json").write_text("{}", encoding="utf-8")
+            (nested / "model.safetensors").write_bytes(b"weights")
+            with self.assertRaisesRegex(ValueError, "missing required"):
+                inventory_package(root)
+
+    def test_root_config_and_tokenizer_with_nested_weights_are_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "config.json").write_text("{}", encoding="utf-8")
+            (root / "tokenizer.json").write_text("{}", encoding="utf-8")
+            nested = root / "weights"
+            nested.mkdir()
+            (nested / "model.safetensors").write_bytes(b"weights")
+            with self.assertRaisesRegex(ValueError, "missing recognized model weights"):
+                inventory_package(root)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
