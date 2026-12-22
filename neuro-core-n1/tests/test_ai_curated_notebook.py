@@ -159,6 +159,18 @@ class AICuratedNotebookTests(unittest.TestCase):
 
 
 
+
+    def test_run_archive_includes_tests_and_project_readme(self):
+        path = Path(__file__).resolve().parents[1] / "notebooks" / "N1_AI_CURATED_SFT_TRAINING.ipynb"
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+        source = "\\n".join(
+            "".join(cell.get("source", []))
+            for cell in notebook["cells"] if cell.get("cell_type") == "code"
+        )
+        self.assertIn("shutil.copytree(ROOT / 'tests', RUN_ROOT / 'source' / 'tests')", source)
+        self.assertIn("shutil.copy2(ROOT / 'README.md', RUN_ROOT / 'source' / 'README.md')", source)
+        self.assertIn("manifest_files", source)
+
     def test_notebook_requires_complete_checkpoint_package_hash_audit(self):
         path = Path(__file__).resolve().parents[1] / "notebooks" / "N1_AI_CURATED_SFT_TRAINING.ipynb"
         notebook = json.loads(path.read_text(encoding="utf-8"))
