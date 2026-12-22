@@ -41,6 +41,30 @@ class GenerationEvaluatorTests(unittest.TestCase):
         result = validate_generation_model_tokenizer(Tokenizer(), Model())
         self.assertEqual(result, {"input_embeddings": 32007, "output_vocabulary": 32007})
 
+    def test_generation_compatibility_gate_rejects_input_or_output_vocab_mismatch(self):
+        class Embedding:
+            def __init__(self, count):
+                self.num_embeddings = count
+        class Model:
+            config = type("Config", (), {})()
+            def __init__(self, input_count, output_count):
+                self.input_count = input_count
+                self.output_count = output_count
+            def get_input_embeddings(self):
+                return Embedding(self.input_count)
+            def get_output_embeddings(self):
+                return Embedding(self.output_count)
+        class Tokenizer:
+            pad_token_id = 0
+            eos_token_id = 2
+            def get_vocab(self):
+                return {"<pad>": 0, "<|end|>": 32003, "<eos>": 2}
+
+        with self.assertRaisesRegex(ValueError, "input embedding range"):
+            validate_generation_model_tokenizer(Tokenizer(), Model(32003, 32007))
+        with self.assertRaisesRegex(ValueError, "output vocabulary range"):
+            validate_generation_model_tokenizer(Tokenizer(), Model(32007, 32003))
+
     def test_holdout_has_24_balanced_cases_and_is_separate_from_training(self):
         self.assertEqual(len(self.rows), 24)
         counts = {}
