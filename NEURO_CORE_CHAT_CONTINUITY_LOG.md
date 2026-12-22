@@ -1240,3 +1240,31 @@ Added `neuro-core-n1/scripts/evaluate_generation.py`:
 - Подтверждение: GitHub Actions run #735 (ID 50997682689) завершился успешно. Все validation steps прошли, включая полный unittest discover; новая политика закрепления ревизии для train.py/evaluate.py и shared helper прошли CI.
 
 - Сравнение refs после этих изменений: feature/core-evolution ahead of main на 119 коммитов, behind на 0; base main SHA e2186d74ddba72ba5622df8ea7d23df7b0678329da08e99e0265515b66f3665b. Это сравнение подтверждает, что ветка не отстаёт от main; слияние не выполнялось.
+
+## 33. Аудит комплектности и размера пакета модели — 2026-12-22
+
+### Точное сообщение пользователя
+«Хорошо, продолжай работу над языковой моделью, не забывай вести записи в журнал нейро Кор чат конТинуйт лог»
+
+### Что проверено
+- Изучены train.py, requirements.txt, audit_bundle.py и notebook N1_AI_CURATED_SFT_TRAINING.ipynb на feature/core-evolution.
+- Подтверждено, что train.py сохраняет выбранный по validation loss checkpoint и tokenizer, пишет n1_training_metadata.json с pinned/resolved revision, контекстом, provenance, hash датасета и параметрами обучения.
+- Notebook предусматривает подсчёт полного размера checkpoint и размера весов в MiB, но этот размер пока не измерен на реальном checkpoint: notebook не запускался.
+- Цель 200–300 MB остаётся ориентиром для итогового пакета, а не измеренным результатом. FP16/INT8/4-bit пока не были применены и не оценивались.
+
+### Улучшение package audit
+- audit_bundle.py теперь формирует детальный inventory с количеством файлов, общим размером и размером файлов весов в bytes/MiB.
+- Аудит fail-closed проверяет наличие config.json, tokenizer.json и распознаваемого файла весов (model.safetensors или pytorch_model.bin).
+- Отвергает пустые файлы и symlinks, чтобы пакет не мог незаметно ссылаться на содержимое вне каталога.
+- Добавлен tests/test_audit_bundle.py: проверка корректного подсчёта, отсутствующих tokenizer/weights, пустых файлов и symlink.
+- Коммиты:
+  - audit_bundle.py: 2a840ed47aa1586c247d8de95e29909d29a2c4ba7036b4c190400e309fbcad94
+  - tests: 7d5cfbfe0d6041eaae8384387503e7e57306e121e7c0976e137a5f9b9504efba
+- CI #736 (ID 51002838425) — success.
+- CI #737 (ID 51002857363) — success; полный validation workflow и шаг Verify package audit tool прошли.
+
+### Ограничения и следующие шаги
+- Package audit теперь проверяет статическую комплектность и считает размеры, но ещё не выполнялся на реальном обученном checkpoint.
+- Следом требуется подключить этот inventory непосредственно к notebook run artifacts, проверить, что в манифесте отдельно фиксируются полный размер и весовая часть, и подготовить сравнимые варианты FP32/FP16/INT8/4-bit только после реального baseline и обучения. Не менять точность/квантование вслепую.
+- Colab/GPU обучение, загрузка весов и реальный baseline inference не выполнялись. Подготовка к обучению остаётся незавершённой.
+- Все изменения сделаны в feature/core-evolution; main/Production не изменялись.
