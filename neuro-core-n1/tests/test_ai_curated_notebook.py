@@ -201,6 +201,7 @@ class AICuratedNotebookTests(unittest.TestCase):
         self.assertIn("2026-12-22-gpt-expert-review-protocol-v1.md", source)
         self.assertIn("2026-12-22-gpt-expert-review-numeric-target-audit-v1.md", source)
         self.assertIn("2026-12-22-gpt-expert-review-semantic-consistency-v1.md", source)
+        self.assertIn("2026-12-22-gpt-expert-review-classification-holdout-v1.md", source)
 
     def test_notebook_requires_complete_checkpoint_package_hash_audit(self):
         path = Path(__file__).resolve().parents[1] / "notebooks" / "N1_AI_CURATED_SFT_TRAINING.ipynb"
