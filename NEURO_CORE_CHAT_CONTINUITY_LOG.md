@@ -1377,3 +1377,33 @@ Added `neuro-core-n1/scripts/evaluate_generation.py`:
 - Обучение, baseline inference, скачивание весов и GPU runtime не запускались.
 - Данные остаются AI-authored/AI-reviewed; никакие независимые human-reviewed quality claims не допускаются.
 - Подготовка к Colab остаётся НЕ ГОТОВА до подтверждения CI и выполнения необходимых runtime preflight checks. Следующие шаги: продолжить аудит metadata/weights/export contract, затем зафиксировать проверяемый список готовности к Colab и сообщить пользователю, когда он будет закрыт.
+
+
+## 38. Восстановление контекста и исправление сериализации Colab notebook — 2026-12-22
+
+### Точное сообщение пользователя
+«- хорошо, восстанови логику нашего диалога из документа нейро Кор чат континуе лог, и затем продолжай работу по языковой моделе»
+
+### Ответ ассистента — краткое содержание
+- Прочитан актуальный `NEURO_CORE_CHAT_CONTINUITY_LOG.md` из `feature/core-evolution`, включая разделы 35–37.
+- Восстановлены ключевые договорённости: N1 causal-LM SFT является генеративным путём, восьмиклассовый классификатор не является готовой языковой моделью; AI-authored/AI-reviewed корпус допустим для экспериментальной подготовки с честной provenance; агентная архитектура отделяет model proposal от детерминированного supervisor/executor; Colab execution отложен до завершения подготовки и отдельного запроса пользователя.
+- Пользователю сообщено, что CI failure связан не с качеством/весами модели, а с некорректными границами строк в Colab notebook cell 10.
+
+### Проверка CI и исправление
+- Просмотрены GitHub Actions run #748 (ID `51013184122`) и job logs. Все шаги до полного unittest discover прошли; тест `test_colab_notebook_is_valid_and_code_cells_compile` упал на notebook cell-7 (индекс code-cell, соответствующий notebook cell index 10) с SyntaxError.
+- Причина: элементы `cell.source` в JSON notebook хранили отдельные логические строки без завершающих newline, а проверка склеивала их через `"".join(...)`, превращая разные операторы в одну строку. Та же проблема затронула предшествующие CI #745–#748; это ошибка сериализации notebook, не runtime-ошибка модели.
+- Исправлен `neuro-core-n1/notebooks/N1_AI_CURATED_SFT_TRAINING.ipynb`: source cell 10 нормализован в корректную строку с явными переводами строк. Содержимое команд и проверок обучения не менялось.
+- Commit: `35aaa08ccf4c3097d129a8fa3414ba2f83915cf702c70292206fc0681611c1f1` — `Repair Colab notebook cell line boundaries`.
+- Notebook повторно прочитан с GitHub на новом commit; cell 10 теперь хранится как строка с ожидаемыми newline. GitHub Actions run #749 (ID `51014229901`) автоматически создан для этого commit и на момент записи находится в статусе queued; результат ещё не подтверждён.
+
+### Состояние ветки и ограничения
+- Ветка: `feature/core-evolution`; сравнение с `main`: ahead 140, behind 0; base/main SHA `e2186d74ddba72ba5622df8ea7d23df7b0678329da08e99e0265515b66f3665b`.
+- Изменения `main`/Production не выполнялись; merge не выполнялся.
+- Дополнительно проверены `audit_bundle.py`, `train.py`, `requirements.txt` и roadmap. Package audit пока поддерживает одиночные корневые `model.safetensors` / `pytorch_model.bin`; shard index support не заявляется. Текущий train path сохраняет лучший checkpoint в output dir и tokenizer; фактическое поведение пока требует runtime проверки.
+- Не запускались Colab, GPU, обучение, скачивание model weights или baseline inference. Подготовка к Colab остаётся НЕ ГОТОВА.
+
+### Следующие действия
+1. Дождаться CI #749 и проверить результат полного validation workflow.
+2. Если CI пройдёт, зафиксировать этот факт; если нет — изучить точные logs и исправить причину.
+3. Продолжить статический аудит метаданных/checkpoint и экспортного контракта, затем подготовить явный Colab preflight checklist.
+4. Продолжать записывать последующие сообщения и существенные действия в новые разделы этого журнала.
