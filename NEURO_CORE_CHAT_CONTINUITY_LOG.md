@@ -769,3 +769,34 @@ PPO training seed 44:
 ### Ограничения
 - Изменения в этой записи относятся только к журналу на `feature/core-evolution`.
 - `main`, Production, сайт и браузерная симуляция не изменялись; ни один checkpoint не интегрирован.
+
+
+## Section 99 — 2026-12-23: Run #39 Reptile + PPO завершён; acceptance gate не пройден
+
+### CI и артефакт — подтверждённое завершение
+- GitHub Actions Run #39 ID `51147096283`, URL https://github.com/zubod/neuroverse/actions/runs/51147096283, branch `feature/core-evolution`, tested commit `19f1a23fcce4bdd94aef41504dd8f118677a76ee0ecefd43e1f58a063a4ee930`.
+- Run завершился `completed / success`.
+- Environment tests job `157962125409`: success; зависимости установлены, unit tests (включая `test_reptile.py`) и Gymnasium checker завершились успешно.
+- Reptile outer-loop job `157962858083`: success; обучение Reptile + PPO и upload артефакта завершились успешно.
+- Artifact ID `17585797518`, размер 4,532,422 bytes; локально скачанный ZIP проверен, SHA-256 совпадает с GitHub digest: `3ec143a8aa035dc3c60b60885e20895d039aff7cc3e9e3951d75a426c152e315`. ZIP распакован, содержит 34 файла: summary, три seed reports, три Reptile checkpoints, три multi-task PPO checkpoints и 24 task-adapted checkpoints.
+- Эксперимент: 16 outer iterations × 4 task learners × 2,048 inner steps = 131,072 pretraining interactions на каждый seed; seeds 101/202/303; 20 eval episodes; 4 held-out задачи; online budgets 0/1,024/5,120/10,240. Равный pretraining budget у Reptile и multi-task PPO baseline.
+
+### Результаты — aggregate по 12 seed-task группам
+- Frozen Reptile: mean episode return `-2.068`, survival `140.11`, food `0`, water `0`, water attempts `0`.
+- Reptile adapted:
+  - 1,024 steps: return `-2.088`; paired delta к собственной frozen Reptile `-0.021` (6 групп улучшились, 4 ухудшились, 2 без изменения).
+  - 5,120: return `-2.015`; paired delta к frozen `+0.052` (7/12 групп улучшились).
+  - 10,240: return `-1.864`; paired delta к frozen `+0.204` (11/12 групп улучшились).
+  - Однако на всех бюджетах Reptile не выполнил ни одного drink/water attempt; среднее выживание осталось `140.11`. Улучшение reward на длинном бюджете не преобразовалось в более жизнеспособное поведение.
+- Frozen multi-task PPO: return `-1.150`, survival `146.85`, food `4.31`, water `0.263`, water attempts `18.31`.
+- Adapted multi-task PPO: return `-1.295` / `-1.303` / `-1.218` при бюджетах 1,024 / 5,120 / 10,240; на 10,240 survival `198.88`, water drunk `19.18`.
+- Reptile adapted против frozen multi-task PPO: paired return delta `-0.938` / `-0.865` / `-0.714` при 1,024 / 5,120 / 10,240; Reptile проиграл во всех 12 группах на каждом бюджете.
+- Reptile adapted против adapted multi-task PPO при 10,240: paired return delta `-0.646`, положительных групп 2/12, отрицательных 10/12.
+- Reptile против scratch PPO: почти одинаково при 1,024 (`-0.025`) и 5,120 (`+0.002`); при 10,240 Reptile выше на `+0.221` (8/12 положительных групп). Это не компенсирует сильное отставание от multi-task PPO.
+
+### Вывод и решение
+- Run #39 подтверждает, что Reptile outer-loop код проходит CI и полностью выполняется, но **экспериментальный acceptance gate НЕ ПРОЙДЕН**.
+- Наблюдается некоторое улучшение episode return Reptile после 10,240 online steps относительно собственной frozen инициализации, однако оно не сопровождается ростом survival или освоением воды; multi-task PPO существенно лучше и по return, и по полезным действиям.
+- Следовательно, Run #39 не доказывает надёжное learning-to-learn и не даёт основания интегрировать Reptile checkpoint в NEURO CORE или менять браузерную симуляцию.
+- Следующий этап — аудит Reptile inner/outer-loop, распределения train tasks и held-out геометрии, и диагностик действий. Проверить, почему Reptile инициализация схлопывается к преимущественно движению и не осваивает воду, тогда как multi-task PPO учится этому. Затем исправить протокол/обучение на feature branch и провести новую независимую проверку с заранее зафиксированным acceptance gate.
+- `main`, Production, сайт и браузерная симуляция не изменялись; ни один checkpoint не интегрирован.
