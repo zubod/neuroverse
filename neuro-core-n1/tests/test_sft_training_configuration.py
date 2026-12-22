@@ -50,6 +50,15 @@ class SFTTrainingConfigurationTests(unittest.TestCase):
         self.assertIn("train_dataset", keywords)
         self.assertIn("eval_dataset", keywords)
 
+
+    def test_output_path_symlinks_are_rejected_before_model_loading_and_training(self):
+        source = TRAIN_SCRIPT.read_text(encoding="utf-8")
+        preflight = source.index('reject_symlink_components(output_root_input, "output directory")')
+        self.assertLess(preflight, source.index("AutoTokenizer.from_pretrained"))
+        self.assertLess(preflight, source.index("Trainer("))
+        self.assertLess(preflight, source.index("trainer.train()"))
+        self.assertIn("output directory exists but is not a directory", source)
+
     def test_best_checkpoint_is_selected_by_validation_loss(self):
         call = self._call("TrainingArguments")
         keywords = {item.arg: item.value for item in call.keywords}
