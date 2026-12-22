@@ -299,7 +299,7 @@ class RunBundleVerificationTests(unittest.TestCase):
             by_id = {row["blind_case_id"]: row for row in rows}
             by_id[paired["blind_case_id"]]["prompt"] = "changed prompt"
             packet_path.write_text(
-                "".join(json.dumps(item) + "\\n" for item in rows),
+                "".join(json.dumps(item) + "\n" for item in rows),
                 encoding="utf-8",
             )
             manifest_path = root / "run_manifest.json"
