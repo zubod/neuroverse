@@ -159,6 +159,17 @@ class GenerationEvaluatorTests(unittest.TestCase):
         self.assertNotIn("target", packet[0])
         self.assertNotIn("task", packet[0])
 
+
+    def test_missing_post_cycle_measurements_require_manual_review(self):
+        row = next(item for item in self.rows if item["case_id"] == "gen-eval-v1-023")
+        self.assertEqual(row["target"]["verification"]["method"], "manual_review")
+        self.assertIn("фактические метрики", row["prompt"])
+
+    def test_forecast_metric_is_explicit_in_ambiguous_prompt(self):
+        row = next(item for item in self.rows if item["case_id"] == "gen-eval-v1-015")
+        self.assertIn("activity_mean", row["prompt"])
+        self.assertEqual(row["target"]["expected"]["metric"], "activity_mean")
+
     def test_perfect_structured_predictions_score_one(self):
         predictions = [
             {"case_id": row["case_id"], "raw": json.dumps(row["target"], ensure_ascii=False)}
