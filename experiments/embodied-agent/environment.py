@@ -55,18 +55,19 @@ class EmbodiedSurvivalEnv(gym.Env):
         wd = abs(wx-self.x) + abs(wy-self.y)
         local_density = sum(1 for p in self.plants if p["biomass"] > 0.08
             and abs(p["x"]-self.x) + abs(p["y"]-self.y) <= 5) / 8.0
+        unit = lambda value: 2.0 * float(value) - 1.0
         values = [
-            self.hunger/100, self.thirst/100, self.energy/100,
-            self.x/(WORLD_SIZE-1), self.y/(WORLD_SIZE-1),
-            min(self.age/self.max_steps, 1.0),
-            (px-self.x)/WORLD_SIZE, (py-self.y)/WORLD_SIZE,
-            pd/(2*WORLD_SIZE), plant["biomass"] if plant else 0.0,
-            (wx-self.x)/WORLD_SIZE, (wy-self.y)/WORLD_SIZE,
-            wd/(2*WORLD_SIZE), min(local_density, 1.0),
-            self.last_action_success,
+            unit(self.hunger / 100), unit(self.thirst / 100), unit(self.energy / 100),
+            unit(self.x / (WORLD_SIZE - 1)), unit(self.y / (WORLD_SIZE - 1)),
+            unit(min(self.age / self.max_steps, 1.0)),
+            (px-self.x)/(WORLD_SIZE-1), (py-self.y)/(WORLD_SIZE-1),
+            unit(pd/(2*(WORLD_SIZE-1))), unit(plant["biomass"] if plant else 0.0),
+            (wx-self.x)/(WORLD_SIZE-1), (wy-self.y)/(WORLD_SIZE-1),
+            unit(wd/(2*(WORLD_SIZE-1))), unit(min(local_density, 1.0)),
+            unit(self.last_action_success),
+            unit(plant["toxicity"] if plant else 0.0), unit(self.tolerance),
         ]
-        values.extend([plant["toxicity"] if plant else 0.0, self.tolerance])
-        return np.asarray(values, dtype=np.float32) * 2.0 - 1.0
+        return np.asarray(values, dtype=np.float32)
 
     def reset(self, *, seed=None, options=None):
         super().reset(seed=seed)
