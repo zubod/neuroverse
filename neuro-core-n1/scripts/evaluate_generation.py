@@ -12,7 +12,7 @@ from pathlib import Path
 from sft_data import load_rows
 from validate_data import strict_json_loads, validate_output
 from classifier_prompt import SYSTEM_PROMPT
-from sft_encoding import validate_model_tokenizer_compatibility
+from sft_encoding import model_context_limit, validate_model_tokenizer_compatibility
 
 FIELDS = (
     "task", "expected.metric", "expected.direction", "expected.target", "verification.method",
@@ -176,6 +176,23 @@ def validate_generation_model_tokenizer(tokenizer, model):
     return validate_model_tokenizer_compatibility(tokenizer, model)
 
 
+def validate_generation_context(model, prepared, max_new_tokens):
+    """Reject unknown or exceeded context limits before allocating a device copy."""
+    if not isinstance(max_new_tokens, int) or isinstance(max_new_tokens, bool) or max_new_tokens < 1:
+        raise ValueError("max_new_tokens must be a positive integer")
+    context = model_context_limit(model)
+    if context is None:
+        raise ValueError("model context limit is unavailable; refusing unverified generation")
+    for index, encoded in enumerate(prepared):
+        input_ids = encoded.get("input_ids") if isinstance(encoded, dict) else None
+        shape = getattr(input_ids, "shape", None)
+        if shape is None or len(shape) < 2:
+            raise ValueError(f"prepared input {index} has no verifiable token sequence length")
+        if int(shape[1]) + max_new_tokens > context:
+            raise ValueError(f"prepared input {index} plus generation exceeds verified model context")
+    return context
+
+
 def generate_predictions(rows, model_id, revision, max_input_length=1024, max_new_tokens=180):
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -201,12 +218,10 @@ def generate_predictions(rows, model_id, revision, max_input_length=1024, max_ne
         prepared.append(encoded)
     model = AutoModelForCausalLM.from_pretrained(model_id, revision=revision)
     validate_generation_model_tokenizer(tokenizer, model)
+    validate_generation_context(model, prepared, max_new_tokens)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model.to(device)
     model.eval()
-    context = model_context_limit(model)
-    if context is None or any(x["input_ids"].shape[1] + max_new_tokens > context for x in prepared):
-        raise ValueError("input plus generation exceeds verified model context")
     predictions = []
     for row, encoded in zip(rows, prepared):
         inputs = {key: value.to(device) for key, value in encoded.items()}
