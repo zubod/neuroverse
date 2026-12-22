@@ -76,6 +76,13 @@ class CheckpointReloadMetadataTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "root directory must not be a symlink"):
             validate_checkpoint_metadata(alias, self.metadata)
 
+    def test_symlinked_parent_of_checkpoint_root_is_rejected(self):
+        alias_parent = self.root.parent / "parent-alias"
+        alias_parent.symlink_to(self.root.parent, target_is_directory=True)
+        aliased_root = alias_parent / self.root.name
+        with self.assertRaisesRegex(ValueError, "checkpoint root path contains a symlink"):
+            validate_checkpoint_metadata(aliased_root, self.metadata)
+
     def test_symlinked_checkpoint_path_component_is_rejected(self):
         alias = self.root / "checkpoint-alias"
         alias.symlink_to(self.best, target_is_directory=True)
