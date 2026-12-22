@@ -146,6 +146,19 @@ class GenerationEvaluatorTests(unittest.TestCase):
         self.assertEqual(row["prompt"], expected)
         self.assertNotEqual(row["prompt"], row["prompt"].casefold())
 
+
+    def test_scored_report_exports_blind_packet_without_reference_targets(self):
+        predictions = [
+            {"case_id": row["case_id"], "raw": json.dumps(row["target"], ensure_ascii=False)}
+            for row in self.rows
+        ]
+        result = score_predictions(self.rows, predictions)
+        packet = result["blind_review_packet"]
+        self.assertEqual(len(packet), 24)
+        self.assertEqual(set(packet[0]), {"case_id", "prompt", "raw_output"})
+        self.assertNotIn("target", packet[0])
+        self.assertNotIn("task", packet[0])
+
     def test_perfect_structured_predictions_score_one(self):
         predictions = [
             {"case_id": row["case_id"], "raw": json.dumps(row["target"], ensure_ascii=False)}
