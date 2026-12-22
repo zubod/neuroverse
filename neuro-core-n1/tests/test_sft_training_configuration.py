@@ -58,6 +58,7 @@ class SFTTrainingConfigurationTests(unittest.TestCase):
         self.assertLess(preflight, source.index("Trainer("))
         self.assertLess(preflight, source.index("trainer.train()"))
         self.assertIn("output directory exists but is not a directory", source)
+        self.assertIn("output directory must be empty for a fresh reproducible SFT run", source)
 
     def test_metadata_captures_reproducible_runtime_and_training_configuration(self):
         source = TRAIN_SCRIPT.read_text(encoding="utf-8")
@@ -95,6 +96,7 @@ class SFTTrainingConfigurationTests(unittest.TestCase):
         self.assertIn('"best_model_checkpoint_exists": True', source)
         self.assertIn('"best_checkpoint_weights_sha256": best_checkpoint_weights_sha256', source)
         self.assertIn('"exported_weights_sha256": exported_weights_sha256', source)
+        self.assertIn('"exported_package_files": exported_package_files', source)
         self.assertIn('best_checkpoint_weights_sha256', source)
         self.assertIn('exported model weights do not exactly match', source)
 
