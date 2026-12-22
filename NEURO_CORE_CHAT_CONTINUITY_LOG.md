@@ -1991,3 +1991,79 @@ CI №806–№807 выявили два устаревших ожидания �
 Следующий этап — проверить согласованность итогового run manifest, package inventory и резервной копии: каждый входной файл и артефакт должен присутствовать в манифесте, а копия в Google Drive должна совпадать по размеру и SHA-256. После этого останется проверить реальные runtime-условия и checkpoint на фактическом запуске.
 
 Colab и обучение не запускались. **К Colab пока не готово.**
+
+
+## Раздел 52 — Закрепление разрешённой версии модели и полный fingerprint токенизатора — 2026-12-22
+
+### Точное сообщение пользователя
+«Хорошо продолжай работать»
+
+### Ответ ассистента — промежуточный текст
+Продолжил аудит после разделов 50–51. Проверил, как training/evaluation подтверждают, что Hugging Face действительно разрешил запрошенную неизменяемую ревизию модели. Нашёл два оставшихся пробела: ревизия передавалась в загрузчик, но несовпадение фактически разрешённого commit SHA не блокировало обучение на раннем этапе; а сравнение baseline/post-SFT fingerprint токенизатора охватывало словарь, но не гарантировало совпадение backend tokenization rules и chat template.
+
+### Выполненная работа
+- `neuro-core-n1/scripts/sft_encoding.py`, commit `7893a68ad3c513b8871ff0464623a0b0dc0e1a9d0ddcea8f431dfefeb3c3b7c4`:
+  - Добавлена общая функция `validate_resolved_model_revision`.
+  - Если для удалённой модели запрошена pinned revision, фактический `model.config._commit_hash` обязан точно совпасть с ней. Отсутствующий или другой hash вызывает отказ.
+  - Для локального checkpoint без requested revision фактическая ревизия возвращается без ложного требования remote commit.
+- `neuro-core-n1/scripts/train.py`, commit `09470ed9fe885e72e6f822d6d70fad63caed4d8004683af0c32453e960fb7820`:
+  - Проверка разрешённой ревизии выполняется сразу после загрузки модели и до создания Trainer/начала обучения.
+  - В training metadata записывается уже проверенное значение resolved revision.
+- `neuro-core-n1/scripts/evaluate.py`, commit `91e596f8abe4334aab41780576e1e64afdd8355e5567570888081b5c004987f6`, и `neuro-core-n1/scripts/evaluate_generation.py`, commit `e087651b6346377670f80c2e1b7606cfdd1245a76b400be3b8dcadb5e238eadb`:
+  - Оба evaluator-а также fail closed при несовпадении фактически разрешённой ревизии с запрошенной.
+- `neuro-core-n1/scripts/verify_checkpoint_reload.py`, commit `7f942049cd0dd31bf247844ef3d1a1abfa1a1e7a20e7d6f999aaf1e43af18f57`:
+  - Добавлена защита от символической ссылки на `n1_training_metadata.json`; проверка выполняется до чтения файла.
+- `neuro-core-n1/tests/test_verify_checkpoint_reload.py`, commit `72251b8ee256770104be60d08c1655c03f326ed1623f82f0bac8c2e72f0b1cc5`:
+  - Добавлен regression-тест на symlink метаданных checkpoint.
+- `neuro-core-n1/scripts/evaluate_generation.py`, commit `dd378ffdf2a916bdbe2c5ea3994b78c759f134a717b7fd38ea702fba5db72798`:
+  - Расширен tokenizer fingerprint. Теперь фиксируются SHA-256 не только словаря, но и сериализованного fast-tokenizer backend, chat template и special tokens map.
+  - Если backend serialization, chat template или special-token map отсутствуют, evaluator отказывается формировать неполный fingerprint.
+- `neuro-core-n1/scripts/compare_generation_runs.py`, commit `2da82c6c7dae77d895d5e20e0ce08bb5de49dd1d7b23a4ae7d3d35db25865303`:
+  - Сравнитель требует все четыре fingerprint: vocabulary, backend, chat template и special tokens map. Отсутствующие или некорректные SHA-256 приводят к отказу.
+- `neuro-core-n1/tests/test_evaluate_generation.py`, commit `0149a5cacab8cfdfa61cb8ae7549d093e55e9896aed2a98cb79d551c4ebd1c36`:
+  - Проверяет генерацию всех fingerprint полей на тестовом tokenizer backend.
+- `neuro-core-n1/tests/test_compare_generation_runs.py`, commit `d8295bcc88c0aa7a8e1834169a7b33378d352cad827101761195e21b32100871`:
+  - Тестирует обязательность новых полей и отказ при повреждённом backend hash.
+- `neuro-core-n1/notebooks/N1_AI_CURATED_SFT_TRAINING.ipynb`, commit `896210e9170694715567936165f66fb7be01cb19a97d82c950d1035cc5c96a06`:
+  - Baseline preflight требует наличие всех четырёх tokenizer fingerprint и их корректный SHA-256 формат до SFT-сравнения.
+- `neuro-core-n1/tests/test_ai_curated_notebook.py`, commit `bf87b33fb9d7f3be605b721b47ec349b46a5a083adce548e3007c4935415e6d4`:
+  - Проверяет, что notebook действительно содержит проверки всех fingerprint компонентов.
+
+### CI и устранение промежуточных ошибок
+- CI №817 SUCCESS — исправлена тестовая проверка семантики helper-а: для локальной модели без requested revision функция должна возвращать обнаруженный model commit, а не искусственно `None`.
+- CI №821 SUCCESS — тесты расширенного tokenizer fingerprint.
+- CI №822 SUCCESS — Colab notebook с новыми fingerprint assertions.
+- CI №823 SUCCESS — полный validation job на финальном commit `bf87b33fb9d7f3be605b721b47ec349b46a5a083adce548e3007c4935415e6d4`.
+- CI №811–№816 и №818–№820 завершились FAILURE на промежуточных версиях, пока согласовывались тестовые ожидания, новые обязательные поля и fixtures. Эти промежуточные состояния заменены последующими исправлениями; последние полные проверки №821–№823 SUCCESS.
+
+### Состояние веток
+- `feature/core-evolution` ahead 240, behind 0.
+- SHA `main` остаётся `e2186d74ddba72ba5622df8ea7d23df7b0678329da08e99e0265515b66f3665`.
+- Main и Production не изменялись.
+- Разделы 50 и 51 уже были добавлены в журнал до этой записи; данный этап продолжает их, не переписывая предыдущую историю.
+
+### Ограничения и следующий этап
+- CI подтверждает контракт и тесты, но не заменяет фактическую загрузку pinned модели, реальный SFT checkpoint и повторную offline загрузку после обучения.
+- Полный fingerprint повышает строгость сопоставимости токенизаторов, но не является доказательством качества модели.
+- Следующий этап — аудит происхождения и целостности всего run bundle: привязать notebook run manifest к фактическому Git commit и копии исходников, проверить, что список файлов манифеста сам по себе не допускает пропусков или неоднозначных путей, а затем проверить сохранённую резервную копию.
+- Colab/GPU обучение, загрузка весов, квантование и запуск симулятора не выполнялись. К Colab пока не готово.
+
+### Ответ ассистента — полный текст заключительного сообщения
+Продолжил работу над NEURO CORE и усилил две части воспроизводимости.
+
+**1. Проверка закреплённой версии модели.** Теперь обучение и оба evaluator-а не просто передают запрошенный commit SHA загрузчику, а проверяют, что модель действительно разрешилась в эту точную ревизию. При несовпадении или отсутствии фактического commit SHA процесс прекращается до начала обучения или генерации.
+
+**2. Полный fingerprint токенизатора.** Раньше сравнение учитывало словарь и stop token IDs. Теперь дополнительно фиксируются:
+- сериализованный tokenizer backend;
+- chat template;
+- special tokens map.
+
+Сравнитель baseline/post-SFT требует совпадения всех этих fingerprint. Это снижает риск принять результаты за сопоставимые, если словарь одинаков, но правила токенизации или форматирования prompt отличаются.
+
+Также reload-аудит теперь отклоняет символическую ссылку на файл training metadata до его чтения.
+
+**CI №817 и №821–№823 завершились SUCCESS.** Несколько промежуточных прогонов завершились ошибками на временных состояниях тестов и fixtures; последние полные проверки прошли. Ветка `feature/core-evolution` опережает `main` на **240 коммитов**, отставания нет. SHA `main` не изменился, Production не затронут.
+
+Следующий этап — проверить происхождение и целостность всего будущего run bundle: связать манифест с точным Git commit и архивом исходников, проверить полноту и однозначность списка файлов, затем проверить резервную копию.
+
+Colab, обучение, загрузка весов и квантование не запускались. **К Colab пока не готово.**
