@@ -33,6 +33,9 @@ def run(**overrides):
             "eos_token_ids": [2],
             "tokenizer_vocab_size": 32007,
             "tokenizer_vocab_sha256": "c" * 64,
+            "tokenizer_backend_sha256": "d" * 64,
+            "chat_template_sha256": "e" * 64,
+            "special_tokens_map_sha256": "f" * 64,
         },
     }
     value.update(overrides)
@@ -77,8 +80,8 @@ class CompareGenerationRunsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "generation_config fields"):
             compare_runs(run(), run(generation_config=None))
         changed = dict(run()["generation_config"])
-        changed["tokenizer_vocab_sha256"] = "bad"
-        with self.assertRaisesRegex(ValueError, "tokenizer vocabulary SHA-256"):
+        changed["tokenizer_backend_sha256"] = "bad"
+        with self.assertRaisesRegex(ValueError, "tokenizer_backend_sha256 SHA-256"):
             compare_runs(run(), run(generation_config=changed))
 
     def test_rejects_quality_or_provenance_claim_drift(self):
