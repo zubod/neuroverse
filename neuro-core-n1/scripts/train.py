@@ -244,6 +244,19 @@ def main():
     exported_weights_sha256 = sha256_file(exported_weight_path)
     if best_weight_path.name != exported_weight_path.name or best_checkpoint_weights_sha256 != exported_weights_sha256:
         raise RuntimeError("exported model weights do not exactly match the validation-loss-selected best checkpoint")
+    exported_package_files = []
+    for package_file in sorted(Path(args.output_dir).iterdir(), key=lambda item: item.name):
+        if package_file.is_symlink():
+            raise RuntimeError(f"final SFT package contains a symlink: {package_file.name}")
+        if package_file.is_file():
+            exported_package_files.append({
+                "path": package_file.name,
+                "size_bytes": package_file.stat().st_size,
+                "sha256": sha256_file(package_file),
+            })
+    if not exported_package_files:
+        raise RuntimeError("final SFT package file inventory is empty")
+
     try:
         transformers_version = importlib.metadata.version("transformers")
     except importlib.metadata.PackageNotFoundError:
@@ -280,6 +293,7 @@ def main():
         "best_model_checkpoint_exists": True,
         "best_checkpoint_weights_sha256": best_checkpoint_weights_sha256,
         "exported_weights_sha256": exported_weights_sha256,
+        "exported_package_files": exported_package_files,
         "best_model_checkpoint_policy": "validation_loss_minimum; path relative to output_dir",
         "max_length": args.max_length,
         "model_context_limit": resolved_context_limit,
