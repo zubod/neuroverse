@@ -124,7 +124,7 @@ class AgentDecisionContractTests(unittest.TestCase):
     def test_stop_mode_cannot_select_a_step_or_propose_an_action(self):
         value = valid_decision()
         value["decision"]["mode"] = "stop"
-        value["plan"]["selected_step_id"] = None
+        value["plan"]["selected_step_id"] = "observe"
         with self.assertRaisesRegex(ValueError, "stop mode"):
             self.validate(value)
 
