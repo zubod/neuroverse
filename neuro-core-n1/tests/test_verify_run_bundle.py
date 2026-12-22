@@ -114,11 +114,6 @@ class RunBundleVerificationTests(unittest.TestCase):
             context["git_worktree_clean"] = False
             (root / "run_context.json").write_text(json.dumps(context), encoding="utf-8")
             self.rewrite_manifest(root, lambda m: m.update({"git_worktree_clean": False}))
-            # Refresh the context file's manifest digest so the provenance guard is exercised first.
-            self.rewrite_manifest(root, lambda m: m["files"][1].update({
-                "size_bytes": (root / "run_context.json").stat().st_size,
-                "sha256": hashlib.sha256((root / "run_context.json").read_bytes()).hexdigest(),
-            }))
             with self.assertRaisesRegex(ValueError, "dirty Git worktree"):
                 verify_run_bundle(root)
 
