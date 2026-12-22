@@ -59,6 +59,23 @@ class SFTTrainingConfigurationTests(unittest.TestCase):
         self.assertLess(preflight, source.index("trainer.train()"))
         self.assertIn("output directory exists but is not a directory", source)
 
+    def test_metadata_captures_reproducible_runtime_and_training_configuration(self):
+        source = TRAIN_SCRIPT.read_text(encoding="utf-8")
+        required = (
+            '"installed_distributions"',
+            '"torch_git_version"',
+            '"cuda_devices"',
+            '"cudnn_version"',
+            '"deterministic_algorithms_enabled"',
+            '"training_arguments": training_args.to_dict()',
+            '"trainer_state"',
+            '"training_case_ids"',
+            '"validation_case_ids"',
+        )
+        for marker in required:
+            self.assertIn(marker, source)
+        self.assertIn("importlib.metadata.distributions()", source)
+        self.assertIn("torch.are_deterministic_algorithms_enabled()", source)
     def test_best_checkpoint_is_selected_by_validation_loss(self):
         call = self._call("TrainingArguments")
         keywords = {item.arg: item.value for item in call.keywords}
