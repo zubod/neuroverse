@@ -559,3 +559,12 @@ A second static-audit pass tightened the run bundle:
 
 - Static repository edits only. No Colab runtime, model download, baseline inference, or SFT training was started.
 - Next: verify the new notebook/test code through GitHub Actions, then continue auditing checkpoint reload, evaluation result semantics, artifact manifests, and exact dependency reproducibility.
+
+
+### 17.4 Critical SFT split-accounting defect corrected
+
+- During the deeper train/evaluation audit, compared the notebook's post-training assertions with the actual metadata semantics in `scripts/train.py`.
+- `training_examples` is the number of examples remaining in the training partition after the group-aware train/validation split; it is not the full corpus size. The notebook incorrectly asserted that this field must equal 96, which would stop a valid SFT run after training.
+- Corrected the gate to require `total_reviewed_examples == 96`, positive training and validation partition sizes, and `training_examples + validation_examples == 96`.
+- Added a regression test that explicitly rejects the old incorrect assertion.
+- This was caught by static cross-file inspection before any Colab execution; no GPU time or model run was wasted.
