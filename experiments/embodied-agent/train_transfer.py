@@ -229,7 +229,7 @@ def main():
                 "evaluation_seeds": eval_seeds,
                 "curves": curves,
             })
-            results["seed_results"].append(seed_record)
+        results["seed_results"].append(seed_record)
         report = args.output / f"transfer_seed_{seed}.json"
         report.write_text(json.dumps(seed_record, ensure_ascii=False, indent=2), encoding="utf-8")
 
