@@ -79,12 +79,32 @@ class AICuratedNotebookTests(unittest.TestCase):
         self.assertIn("post.get('evaluation_dataset_sha256') == RUN_CONTEXT['eval_dataset_sha256']", source)
         self.assertIn("exist_ok=False", source)
         self.assertIn("run_manifest.json", source)
-        self.assertIn("hashlib.sha256(copied.read_bytes()).hexdigest()", source)
+        self.assertIn("scripts/verify_run_bundle.py", source)
+        self.assertIn("backup_audit_result.get('verified') is True", source)
+        self.assertIn("source_manifest_hash == backup_manifest_hash", source)
+        self.assertIn("sha256_file(copied)", source)
         self.assertIn("Refusing to overwrite an existing Drive backup", source)
         self.assertNotIn("except Exception as exc", source)
         self.assertNotIn("artifacts/ai_curated_v2/baseline_eval.json", source)
         self.assertNotIn("artifacts/ai_curated_v2/mossez_sft", source)
 
+
+
+    def test_run_bundle_is_bound_to_clean_feature_branch_commit_and_tree(self):
+        path = Path(__file__).resolve().parents[1] / "notebooks" / "N1_AI_CURATED_SFT_TRAINING.ipynb"
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+        source = "\\n".join(
+            "".join(cell.get("source", []))
+            for cell in notebook["cells"] if cell.get("cell_type") == "code"
+        )
+        self.assertIn("GIT_BRANCH == EXPECTED_SOURCE_BRANCH", source)
+        self.assertIn("GIT_COMMIT == GIT_REMOTE_HEAD", source)
+        self.assertIn("GIT_WORKTREE_STATUS", source)
+        self.assertIn("'git_tree_sha': GIT_TREE_SHA", source)
+        self.assertIn("'git_remote_url': GIT_REMOTE_URL", source)
+        self.assertIn("'git_worktree_clean': not bool(GIT_WORKTREE_STATUS)", source)
+        self.assertIn("'--expected-git-commit', RUN_CONTEXT['git_commit']", source)
+        self.assertIn("run bundle manifest + source provenance: VERIFIED", source)
 
     def test_notebook_validates_baseline_provenance_before_sft(self):
         path = Path(__file__).resolve().parents[1] / "notebooks" / "N1_AI_CURATED_SFT_TRAINING.ipynb"
