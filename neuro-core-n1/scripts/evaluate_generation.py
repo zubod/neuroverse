@@ -211,6 +211,11 @@ def generate_predictions(rows, model_id, revision, max_input_length=1024, max_ne
     return predictions
 
 
+def model_revision_required(model_id):
+    """Remote model IDs require immutable revisions; local checkpoint dirs are self-contained."""
+    return not Path(model_id).is_dir()
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dataset", required=True)
@@ -224,8 +229,10 @@ def main():
     args = parser.parse_args()
     if bool(args.predictions) == bool(args.model_id):
         parser.error("provide exactly one of --predictions or --model-id")
-    if args.model_id and not args.revision:
-        parser.error("--revision is required with --model-id; use an immutable model revision")
+    if args.model_id and model_revision_required(args.model_id) and not args.revision:
+        parser.error("--revision is required for remote --model-id; local checkpoint directories use their saved files")
+    if args.max_input_length < 1 or args.max_new_tokens < 1:
+        parser.error("--max-input-length and --max-new-tokens must both be positive")
     rows = load_generation_eval(args.dataset, args.train)
     if args.model_id:
         predictions = generate_predictions(rows, args.model_id, args.revision,
