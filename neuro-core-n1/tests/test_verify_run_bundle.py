@@ -124,7 +124,7 @@ class RunBundleVerificationTests(unittest.TestCase):
                         "raw_output_sha256": hashlib.sha256(raw_output.encode()).hexdigest(),
                     })
         (root / "gpt_blind_review_packet.jsonl").write_text(
-            "".join(json.dumps(item) + "\\n" for item in packet_rows), encoding="utf-8"
+            "".join(json.dumps(item) + "\n" for item in packet_rows), encoding="utf-8"
         )
         report("gpt_review_unblind_map.json", {
             "protocol_version": "gpt.expert.review.unblind-map.v1",
