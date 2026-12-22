@@ -1,0 +1,105 @@
+import json
+import sys
+import unittest
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from classifier_data import group_aware_split
+from sft_data import load_rows
+from sft_eval_data import load_eval_rows
+from validate_data import TASKS
+
+
+class AICuratedCorpusV3Tests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.train_path = ROOT / "data" / "ai_curated" / "train_ai_reviewed_v3.jsonl"
+        cls.eval_path = ROOT / "data" / "ai_curated" / "eval_ai_reviewed_v1.jsonl"
+        cls.train = load_rows(cls.train_path, allow_ai_reviewed=True)
+        cls.evaluation, cls.evaluation_human_reviewed = load_eval_rows(
+            cls.eval_path, allow_ai_reviewed=True
+        )
+        cls.raw = [
+            json.loads(line) for line in cls.train_path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+
+    def test_v3_is_balanced_and_adds_four_new_scenarios_per_task(self):
+        self.assertEqual(len(self.train), 128)
+        self.assertEqual(Counter(row["task"] for row in self.train), {task: 16 for task in TASKS})
+        for task in TASKS:
+            rows = [row for row in self.raw if json.loads(row["messages"][2]["content"])["task"] == task]
+            new_rows = [row for row in rows if row["candidate_id"].startswith("ai-train-v3-")]
+            self.assertEqual(len(rows), 16)
+            self.assertEqual(len(new_rows), 4)
+            self.assertEqual(len({row["source_group_id"] for row in rows}), 12)
+
+    def test_v3_has_expanded_reason_hypothesis_and_verification_diversity(self):
+        for task in TASKS:
+            targets = [
+                json.loads(row["messages"][2]["content"]) for row in self.raw
+                if json.loads(row["messages"][2]["content"])["task"] == task
+            ]
+            self.assertGreaterEqual(len({x["reason"] for x in targets}), 12)
+            self.assertGreaterEqual(len({x["hypothesis"] for x in targets}), 12)
+            self.assertGreaterEqual(len({x["verification"]["method"] for x in targets}), 2)
+
+    def test_positive_signal_example_has_explicit_permission_baseline_and_bounds(self):
+        rows = [
+            row for row in self.raw
+            if row["candidate_id"] == "ai-train-v3-test_safe_signal-01"
+        ]
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        prompt = row["messages"][1]["content"].casefold()
+        target = json.loads(row["messages"][2]["content"])
+        self.assertIn("разреш", prompt)
+        self.assertIn("baseline", prompt)
+        self.assertIn("узлы 5, 6 и 7", prompt)
+        self.assertIn("0.10", prompt)
+        self.assertEqual(target["expected"]["direction"], "increase")
+        self.assertEqual(target["expected"]["target"], 0.1)
+
+    def test_train_and_fixed_evaluation_prompts_and_groups_are_disjoint(self):
+        raw_eval = [
+            json.loads(line) for line in self.eval_path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        normalize = lambda value: " ".join(value.split()).casefold()
+        train_prompts = {normalize(row["messages"][1]["content"]) for row in self.raw}
+        eval_prompts = {normalize(row["input"]) for row in raw_eval}
+        self.assertFalse(train_prompts & eval_prompts)
+        self.assertFalse(
+            {row["source_group_id"] for row in self.raw}
+            & {row["source_group_id"] for row in raw_eval}
+        )
+
+    def test_group_aware_validation_split_is_disjoint_and_covers_all_tasks(self):
+        train_indices, validation_indices = group_aware_split(
+            self.train, sorted(TASKS), validation_fraction=0.2, seed=17,
+            min_train_per_class=2, min_validation_per_class=1
+        )
+        train = [self.train[i] for i in train_indices]
+        validation = [self.train[i] for i in validation_indices]
+        self.assertEqual({row["task"] for row in train}, TASKS)
+        self.assertEqual({row["task"] for row in validation}, TASKS)
+        self.assertFalse(
+            {row["source_group_id"] for row in train}
+            & {row["source_group_id"] for row in validation}
+        )
+
+    def test_every_row_retains_explicit_ai_provenance(self):
+        for row in self.raw:
+            self.assertIs(row["synthetic"], True)
+            self.assertEqual(row["review_status"], "ai_reviewed")
+            self.assertEqual(row["source_type"], "ai_authored")
+            self.assertEqual(row["review"]["reviewer_type"], "ai")
+            self.assertEqual(row["provenance"], "neuro_core_n1_ai_authored_curation_v3")
+        self.assertFalse(self.evaluation_human_reviewed)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
