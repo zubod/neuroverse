@@ -212,13 +212,13 @@ def paired_delta(reptile_probs, ppo_probs, reptile_entropy, ppo_entropy, metadat
         drink_delta = delta[idx, 9]
         result[key] = {
             "count": int(len(idx)),
-            "mean_probability_delta_reptile_minus_ppo": delta[idx].mean(axis=0).tolist(),
+            "mean_probability_delta_policy_a_minus_policy_b": delta[idx].mean(axis=0).tolist(),
             "drink_probability_delta_mean": float(drink_delta.mean()),
             "drink_probability_delta_median": float(np.median(drink_delta)),
             "drink_probability_delta_p10": float(np.quantile(drink_delta, 0.10)),
             "drink_probability_delta_p90": float(np.quantile(drink_delta, 0.90)),
-            "fraction_states_reptile_higher_drink_probability": float(np.mean(drink_delta > 0)),
-            "mean_entropy_delta_reptile_minus_ppo": float(
+            "fraction_states_policy_a_higher_drink_probability": float(np.mean(drink_delta > 0)),
+            "mean_entropy_delta_policy_a_minus_policy_b": float(
                 (reptile_entropy[idx] - ppo_entropy[idx]).mean()
             ),
             "fraction_identical_argmax_actions": float(
