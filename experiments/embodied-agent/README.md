@@ -115,3 +115,6 @@ The translation audit also reports a boundary-safe subset: both the original and
 The v2 candidate is a separate environment class in `environment_v2.py`; it inherits the original v1 transition and reward dynamics without modifying them. Its 25-value observation removes absolute x/y coordinates, selects the nearest edible plant when one exists, and explicitly reports whether eating/drinking is currently possible and which of the eight movement actions are legal. The v2 unit tests include translation invariance and v1 transition/reward parity.
 
 Run the paired held-out comparison with `[ppo-v2-candidate]` (one environment) or `[ppo-v2-parallel]` (eight parallel environments). Both use the Run65 PPO hyperparameters and interaction budget, compare against the immutable Run65 v1 multi-task PPO checkpoint for the same seed, and evaluate deterministic and stochastic v2 behavior on identical held-out episode seeds. These are isolated research candidates; no checkpoint is promoted and no browser/Production environment is changed.
+
+
+The boundary-safe translation-control rerun uses the same immutable Run65 checkpoints and Run142 probe bank; it is inference-only and reports full ten-action TV/KL/argmax metrics on the subset where world-edge clipping cannot change action availability.
