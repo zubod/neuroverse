@@ -29,13 +29,40 @@ class EmbodiedSurvivalEnv(gym.Env):
         "plant_regrowth": 0.00095,
     }
 
-    def __init__(self, max_steps: int = MAX_STEPS, task_config=None, task_configs=None):
+    DEFAULT_REWARD_CONFIG = {
+        "survival_bonus": 0.002,
+        "exploration_bonus": 0.015,
+        "invalid_action_penalty": 0.006,
+        "reward_clip_min": -0.1,
+        "reward_clip_max": 0.1,
+        "terminal_penalty": -1.0,
+    }
+
+    def __init__(self, max_steps: int = MAX_STEPS, task_config=None, task_configs=None,
+                 reward_config=None):
         super().__init__()
         self.max_steps = int(max_steps)
         self.task_config = dict(self.DEFAULT_TASK)
         if task_config:
             self.task_config.update(task_config)
         self.task_configs = [dict(x) for x in task_configs] if task_configs else None
+        self.reward_config = dict(self.DEFAULT_REWARD_CONFIG)
+        if reward_config:
+            unknown = set(reward_config) - set(self.DEFAULT_REWARD_CONFIG)
+            if unknown:
+                raise ValueError(f"unknown reward_config keys: {sorted(unknown)}")
+            self.reward_config.update(reward_config)
+        for key in ("survival_bonus", "exploration_bonus", "invalid_action_penalty"):
+            value = float(self.reward_config[key])
+            if not np.isfinite(value) or value < 0:
+                raise ValueError(f"{key} must be finite and non-negative")
+        for key in ("reward_clip_min", "reward_clip_max", "terminal_penalty"):
+            if not np.isfinite(float(self.reward_config[key])):
+                raise ValueError(f"{key} must be finite")
+        if float(self.reward_config["reward_clip_min"]) >= float(self.reward_config["reward_clip_max"]):
+            raise ValueError("reward_clip_min must be smaller than reward_clip_max")
+        if float(self.reward_config["terminal_penalty"]) > 0:
+            raise ValueError("terminal_penalty must be non-positive")
         self._validate_task(self.task_config)
         if self.task_configs:
             for task in self.task_configs:
@@ -219,14 +246,21 @@ class EmbodiedSurvivalEnv(gym.Env):
             plant["biomass"] = min(1.0, plant["biomass"] + self.task_config["plant_regrowth"])
         need_relief = ((old_hunger-self.hunger) + (old_thirst-self.thirst)
                        + .25*(self.energy-old_energy)) / 100.0
-        exploration = .015 if new_cell else 0.0
-        invalid = -.006 if self.last_action_success == 0.0 else 0.0
-        survival_bonus = .002
+        exploration = float(self.reward_config["exploration_bonus"]) if new_cell else 0.0
+        invalid = (
+            -float(self.reward_config["invalid_action_penalty"])
+            if self.last_action_success == 0.0 else 0.0
+        )
+        survival_bonus = float(self.reward_config["survival_bonus"])
         unclipped_reward = need_relief + survival_bonus + exploration + invalid
-        clipped_reward = float(np.clip(unclipped_reward, -.1, .1))
+        clipped_reward = float(np.clip(
+            unclipped_reward,
+            float(self.reward_config["reward_clip_min"]),
+            float(self.reward_config["reward_clip_max"]),
+        ))
         terminated = self.hunger >= 100 or self.thirst >= 100 or self.energy <= 0
         truncated = self.steps >= self.max_steps
-        terminal_penalty = -1.0 if terminated else 0.0
+        terminal_penalty = float(self.reward_config["terminal_penalty"]) if terminated else 0.0
         reward = clipped_reward + terminal_penalty
         self.reward_totals["need_relief"] += need_relief
         self.reward_totals["survival_bonus"] += survival_bonus
@@ -270,5 +304,6 @@ class EmbodiedSurvivalEnv(gym.Env):
             "energy": self.energy,
             "termination_reason": termination_reason,
             "reward_components": reward_components,
+            "reward_config": dict(self.reward_config),
         }
         return self._observation(), reward, terminated, truncated, info
