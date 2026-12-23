@@ -118,3 +118,6 @@ Run the paired held-out comparison with `[ppo-v2-candidate]` (one environment) o
 
 
 The boundary-safe translation-control rerun uses the same immutable Run65 checkpoints and Run142 probe bank; it is inference-only and reports full ten-action TV/KL/argmax metrics on the subset where world-edge clipping cannot change action availability.
+
+
+The PPO mechanics replay is repeated after the float32 Manhattan-distance binning regression fix. The replay validates that decoded distance=1 remains in the adjacent bucket before attributing successful drink transitions to state cells; it is a diagnostic training replay, not a checkpoint promotion.
