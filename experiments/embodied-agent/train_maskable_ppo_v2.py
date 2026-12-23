@@ -55,6 +55,17 @@ STANDARD_V2_CHECKPOINT_SHA256 = {
 }
 
 
+def policy_state_sha256(model):
+    digest = hashlib.sha256()
+    for name, tensor in sorted(model.policy.state_dict().items()):
+        value = tensor.detach().cpu().contiguous()
+        digest.update(name.encode("utf-8"))
+        digest.update(str(value.dtype).encode("ascii"))
+        digest.update(np.asarray(value.shape, dtype=np.int64).tobytes())
+        digest.update(value.numpy().tobytes())
+    return digest.hexdigest()
+
+
 def configure_determinism():
     torch.set_num_threads(1)
     torch.set_num_interop_threads(1)
@@ -210,6 +221,10 @@ def main():
         },
         "runtime": {
             "python": platform.python_version(),
+            "platform": platform.platform(),
+            "machine": platform.machine(),
+            "processor": platform.processor(),
+            "cpu_count": os.cpu_count(),
             "numpy": np.__version__,
             "gymnasium": gymnasium.__version__,
             "stable_baselines3": stable_baselines3.__version__,
@@ -235,6 +250,7 @@ def main():
         train_env.seed(seed)
         model = make_maskable_ppo(train_env, seed + 50_000, args.ent_coef, args.target_kl)
         model.learn(total_timesteps=args.timesteps)
+        policy_sha256 = policy_state_sha256(model)
         checkpoint = args.output / f"maskable_ppo_v2_seed_{seed}"
         model.save(checkpoint)
         actual_steps = int(model.num_timesteps)
@@ -262,6 +278,7 @@ def main():
             "actual_timesteps": actual_steps,
             "checkpoint": checkpoint.name + ".zip",
             "checkpoint_sha256": hashlib.sha256(checkpoint.with_suffix(".zip").read_bytes()).hexdigest(),
+            "policy_state_sha256": policy_sha256,
             "checkpoint_reload_verified": True,
             "run65_v1_checkpoint_sha256": hashlib.sha256(old_checkpoint.read_bytes()).hexdigest(),
             "standard_v2_checkpoint_sha256": v2_sha256,
