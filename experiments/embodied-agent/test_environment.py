@@ -141,5 +141,31 @@ class EmbodiedSurvivalEnvTests(unittest.TestCase):
                     env.close()
 
 
+    def test_float32_water_distance_round_trip_preserves_integer_bins(self):
+        from diagnose_reptile_ppo_mechanics import distance_bin
+
+        max_distance = 2 * (WORLD_SIZE - 1)
+        for true_distance in range(max_distance + 1):
+            with self.subTest(true_distance=true_distance):
+                # Match environment._observation(): unit(wd / (2 * (WORLD_SIZE - 1)))
+                encoded = np.float32(
+                    2.0 * (true_distance / max_distance) - 1.0
+                )
+                decoded = (float(encoded) + 1.0) * (WORLD_SIZE - 1)
+                expected = (
+                    "adjacent_le1" if true_distance <= 1 else
+                    "near_2_4" if true_distance <= 4 else
+                    "mid_5_10" if true_distance <= 10 else
+                    "far_gt10"
+                )
+                self.assertEqual(distance_bin(decoded), expected)
+
+        # Explicit regression for the original failure: distance 1 decodes just
+        # above 1.0 in float32 and must still remain in the adjacent category.
+        encoded_one = np.float32(2.0 * (1.0 / max_distance) - 1.0)
+        decoded_one = (float(encoded_one) + 1.0) * (WORLD_SIZE - 1)
+        self.assertGreater(decoded_one, 1.0)
+        self.assertEqual(distance_bin(decoded_one), "adjacent_le1")
+
 if __name__ == "__main__":
     unittest.main()
