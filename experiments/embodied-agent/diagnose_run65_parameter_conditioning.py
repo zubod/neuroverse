@@ -163,14 +163,21 @@ def main():
                 "median": statistics.median(vals),
                 "min": min(vals), "max": max(vals),
             }
-        for group_name in ("actor", "critic", "shared_or_other"):
+        available_groups = sorted({
+            group_name
+            for row in rows
+            for group_name in row["parameter_delta"]["groups"]
+        })
+        summary[method]["layer_group_relative_delta_l2"] = {}
+        for group_name in available_groups:
             vals = [
                 r["parameter_delta"]["groups"][group_name]["relative_delta_l2"]
-                for r in rows
+                for r in rows if group_name in r["parameter_delta"]["groups"]
             ]
-            summary[method].setdefault("layer_group_relative_delta_l2", {})[group_name] = {
+            summary[method]["layer_group_relative_delta_l2"][group_name] = {
                 "mean": statistics.fmean(vals),
                 "median": statistics.median(vals),
+                "group_count": len(vals),
             }
         for checkpoint_state in ("frozen_probe", "adapted_probe"):
             for distance in ("near", "far"):
