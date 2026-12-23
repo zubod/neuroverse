@@ -138,7 +138,19 @@ def replay(model, task, seed, steps=ROLLOUT_STEPS):
 
     for step_index in range(steps):
         thirst_before = float((obs[1] + 1.0) * 50.0)
-        water_distance_before = float((obs[12] + 1.0) * (WORLD_SIZE - 1))
+        # Reconstruct the observation channel and independently measure the
+        # true pre-action Manhattan distance from the environment coordinates.
+        observed_water_distance = float((obs[12] + 1.0) * (WORLD_SIZE - 1))
+        water_distance_before = float(min(
+            abs(wx - env.x) + abs(wy - env.y) for wx, wy in env._water_cells()
+        ))
+        distance_error = abs(observed_water_distance - water_distance_before)
+        if distance_error > 1e-5:
+            raise AssertionError(
+                f"Water-distance observation mismatch at step {step_index}: "
+                f"obs={observed_water_distance}, env={water_distance_before}, "
+                f"position={(env.x, env.y)}"
+            )
         obs_tensor, _ = model.policy.obs_to_tensor(obs)
         with torch.no_grad():
             actions, values, _ = model.policy(obs_tensor)
@@ -159,6 +171,17 @@ def replay(model, task, seed, steps=ROLLOUT_STEPS):
         # water_drunk is cumulative within an episode: take its one-step delta.
         water_drunk_now = int(info["water_drunk"])
         drink_success = max(0, water_drunk_now - previous_water_drunk)
+        if drink_success:
+            if action != 9:
+                raise AssertionError(
+                    f"Water counter increased without drink action at step {step_index}: "
+                    f"action={action}, delta={drink_success}"
+                )
+            if water_distance_before > 1:
+                raise AssertionError(
+                    f"Successful drink outside legal range at step {step_index}: "
+                    f"distance={water_distance_before}, position={(env.x, env.y)}"
+                )
         previous_water_drunk = water_drunk_now
 
         next_tensor, _ = model.policy.obs_to_tensor(next_obs)
@@ -175,6 +198,8 @@ def replay(model, task, seed, steps=ROLLOUT_STEPS):
             "thirst_before": thirst_before,
             "water_distance_before": water_distance_before,
             "drink_probability": float(probabilities[9]),
+            "observed_water_distance": observed_water_distance,
+            "water_distance_observation_error": distance_error,
             "reward": float(reward),
             "reward_components": component_delta,
             "drink_success": int(drink_success),
@@ -237,7 +262,8 @@ def main():
         ),
         "gae": {"gamma": GAMMA, "lambda": GAE_LAMBDA},
         "truncation_bootstrap": "bootstrap V(next_obs) in delta; stop recursive GAE at reset",
-        "water_drunk_counter": "one-step success derived from per-episode counter delta",
+        "water_drunk_counter": "one-step success derived from per-episode counter delta; asserted action=9 and true pre-action distance<=1",
+        "distance_validation": "observation channel independently checked against environment coordinates on every replay step; max error tolerance 1e-5",
         "state_bins": {
             "thirst": ["low_lt35", "mid_35_70", "high_ge70"],
             "water_distance": ["adjacent_le1", "near_2_4", "mid_5_10", "far_gt10"],
