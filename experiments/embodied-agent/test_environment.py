@@ -1,7 +1,7 @@
 import unittest
 import numpy as np
 
-from environment import EmbodiedSurvivalEnv
+from environment import EmbodiedSurvivalEnv, WORLD_SIZE
 
 
 class EmbodiedSurvivalEnvTests(unittest.TestCase):
@@ -88,6 +88,31 @@ class EmbodiedSurvivalEnvTests(unittest.TestCase):
         self.assertEqual(info["failed_drink_attempts"], 0)
         self.assertEqual(info["action_counts"][9], 1)
         self.assertEqual(info["water_distance_mean"], info["water_distance_final"])
+
+
+    def test_water_distance_observation_matches_nearest_water_rule(self):
+        env = EmbodiedSurvivalEnv(task_config={"water_center": (20, 20)})
+        env.reset(seed=91)
+        water_cells = env._water_cells()
+        for x in range(WORLD_SIZE):
+            for y in range(WORLD_SIZE):
+                env.x, env.y = x, y
+                obs = env._observation()
+                observed_distance = (float(obs[12]) + 1.0) * (WORLD_SIZE - 1)
+                nearest_distance = min(
+                    abs(wx - x) + abs(wy - y) for wx, wy in water_cells
+                )
+                self.assertAlmostEqual(
+                    observed_distance, nearest_distance, places=4,
+                    msg=f"water-distance observation mismatch at {(x, y)}",
+                )
+                vector_distance = (
+                    abs(float(obs[10])) + abs(float(obs[11]))
+                ) * (WORLD_SIZE - 1)
+                self.assertAlmostEqual(
+                    vector_distance, nearest_distance, places=4,
+                    msg=f"water direction vector mismatch at {(x, y)}",
+                )
 
 
 if __name__ == "__main__":
