@@ -1915,6 +1915,7 @@ PPO training seed 44:
 - В no-BC training manifest добавлены сведения о CPU модели через `/proc/cpuinfo`, `lscpu -J` и thread environment. Это позволит сопоставить расхождения checkpoint tensor hashes с реальной конфигурацией runner, а не только с общим числом CPU.
 - Добавлен `verify_ppo_v2_no_bc_cross_process_reproducibility.py`: два полных запуска strong no-BC PPO v2 (3 seeds ×131,072 steps) выполняются в двух свежих Python processes на одном runner; сравниваются policy tensor hashes, фиксируются hardware metadata и логи обоих запусков.
 - В `train_maskable_ppo_v2.py` добавлен необязательный teacher warm-start. По умолчанию BC выключен, поэтому существующий MaskablePPO baseline не меняется. При включении teacher actions предварительно проверяются через `env.action_masks()`; BC обновляет только actor, после чего выполняется обычное MaskablePPO обучение.
+- Тот же явный per-seed RNG reset и полный CPU/thread fingerprint распространены на общий `train_ppo_v2.py` и `train_maskable_ppo_v2.py`; новые отчёты фиксируют `lscpu`, CPU model, thread environment и MKLDNN deterministic flag. Это унифицирует protocol для PPO, BC+PPO и MaskablePPO будущих запусков.
 - Добавлен unit test, проверяющий, что teacher dataset содержит только разрешённые действия и actor действительно изменяется после BC.
 
 ### Запущенные проверки
