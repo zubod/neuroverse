@@ -190,3 +190,6 @@ The current best BC+PPO sum-need checkpoint set also receives a read-only infere
 
 
 A same-process reproducibility audit now runs the full BC+PPO sum-need pipeline twice sequentially with identical seeds on one runner. It compares teacher dataset hashes, BC actor state hashes, final PPO state hashes and held-out task survival. This separates exact same-runner determinism from the cross-runner sensitivity observed in independent GitHub Actions jobs.
+
+
+An independent no-BC replication of the strongest unclipped PPO v2 candidate is queued with identical seeds, initialization offset, task distribution, PPO hyperparameters and held-out episode seeds. It records per-policy tensor hashes and runner hardware metadata to measure cross-run variation separately from same-process determinism.
