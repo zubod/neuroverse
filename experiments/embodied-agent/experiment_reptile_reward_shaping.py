@@ -220,3 +220,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+# [reptile-reward-shaping] controlled experiment trigger; no runtime behavior change.
