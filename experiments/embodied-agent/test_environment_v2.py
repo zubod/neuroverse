@@ -100,6 +100,38 @@ class EmbodiedSurvivalV2Tests(unittest.TestCase):
         self.assertFalse(hasattr(env, "absolute_coordinate_observation"))
         env.close()
 
+    def test_unclipped_reward_components_reconcile_exactly(self):
+        env = EmbodiedSurvivalEnvV2(
+            reward_config={"reward_clip_min": -10.0, "reward_clip_max": 10.0}
+        )
+        env.reset(seed=991)
+        for action in [0, 7, 9, 3, 8, 6, 2, 9, 4, 1] * 8:
+            _, _, terminated, truncated, info = env.step(action)
+            components = info["reward_components"]
+            expected = (
+                components["need_relief"] + components["survival_bonus"]
+                + components["exploration"] + components["invalid_action"]
+            )
+            self.assertAlmostEqual(components["clipped_reward"], expected, places=8)
+            self.assertAlmostEqual(info["episode_return"], components["clipped_reward"], places=8)
+            if terminated or truncated:
+                break
+        env.close()
+
+    def test_reward_clip_caps_large_positive_need_relief(self):
+        env = EmbodiedSurvivalEnvV2(task_config={"water_center": (16, 16)})
+        env.reset(seed=992)
+        env.x, env.y = 14, 15
+        env.thirst = 90.0
+        _, reward, terminated, truncated, info = env.step(9)
+        self.assertFalse(terminated)
+        self.assertFalse(truncated)
+        self.assertEqual(info["water_drunk"], 1)
+        self.assertEqual(reward, 0.1)
+        self.assertGreater(info["reward_components"]["need_relief"] +
+                           info["reward_components"]["survival_bonus"], reward)
+        env.close()
+
     def test_v2_preserves_v1_transition_reward_and_episode_dynamics(self):
         task = {
             "water_center": (8, 23), "plant_count": 25,
