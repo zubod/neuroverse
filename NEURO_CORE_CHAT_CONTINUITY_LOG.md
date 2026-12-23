@@ -1066,3 +1066,24 @@ PPO training seed 44:
 - Источник изменений среды — boundary no-op fix 87a7c5de273be0184a8296322f9be390426989d9a1337a45913da315ded49bc7; CI Run #57 и paired replay Run #64 прошли.
 - Все выходы сохраняются в новом workflow artifact neuro-core-reptile-ppo-<commit-sha>; старые Run #39 checkpoint/artifact остаются неизменными. Ветви main, Production, сайт и browser simulation не затрагиваются.
 - На момент записи training job ещё не запускался; результат фиксировать только после завершения workflow и проверки artifact/checkpoint/report.
+
+
+## Section 112 — 2026-12-23: Run 65 corrected-environment retraining completed and audited
+
+### Run and artifact integrity
+- Run #65 ID 51217256226, URL https://github.com/zubod/neuroverse/actions/runs/51217256226; branch feature/core-evolution; tested commit 860072f5d9eea1ba5473e5f1700466e8805b3467c56b029a199ba7c877555fdd; completed success.
+- Environment tests job ID 158198208725 — success (unit tests and Gymnasium checker passed). Reptile outer-loop with PPO inner updates job ID 158198838507 — success; training and artifact upload steps both completed.
+- Artifact ID 17614452869, name neuro-core-reptile-ppo-860072f5d9eea1ba5473e5f1700466e8805b3467c56b029a199ba7c877555fdd, 4,530,284 bytes, SHA-256 6d2e0b17fcb41bd7844dbfc6f47006184c4bba9ead4873f9cd893f68d5f349be. Downloaded archive hash independently matches GitHub artifact digest.
+- Archive contains 34 files: three Reptile checkpoints, three multi-task PPO baseline checkpoints, 24 task-adapted checkpoints, three per-seed JSON reports, and aggregate summary. All three seeds (101/202/303) show 16 outer iterations and exactly 131,072 actual pretraining environment steps for both Reptile and PPO control.
+
+### Evaluation results (12 seed × held-out-task groups; 20 episodes per task/checkpoint)
+- Frozen Reptile: mean episode return −2.643; survival 140.113; food 0; water drunk 0; water attempts 0; final water distance 27.171.
+- Reptile after online adaptation: at budget 1,024 return −2.592, food 1.521, water drunk 0, water attempts 0; at 5,120 return −2.474, food 0.037, water drunk 0, water attempts 0; at 10,240 return −2.381, food 1.400, water drunk 0, water attempts 2.625. Survival remains 140.113 at all budgets.
+- Multi-task PPO control: frozen return −0.857, survival 140.346, food 5.712, water drunk 0.008. At 10,240 adaptation budget: return −1.040, survival 158.917, food 4.446, water drunk 1.188, water attempts 14.025.
+- At 10,240, paired Reptile-minus-adapted-multi-task-PPO episode-return delta is −1.341 across all 12 groups (0 positive / 12 negative). Reptile-minus-scratch-PPO delta is −0.431 (2 positive / 10 negative). Thus Reptile does not approach the control PPO baseline.
+
+### Interpretation and gate
+- Corrected-environment training completed and artifacts are intact, but the learning-to-learn acceptance gate is NOT passed. Reptile shows a modest return increase over its own frozen policy as online budget grows, but no survival gain and no water consumption; its held-out performance remains substantially below multi-task PPO and scratch PPO at the largest budget.
+- Do not integrate any checkpoint into the website, main simulation, or production. Keep all six primary checkpoints and the 24 adapted checkpoints as experimental artifacts only.
+- Next useful investigation: diagnose why Reptile adaptation increases return slightly without improving survival/needs behavior, and whether task-specific adaptation is receiving usable reward/advantage signals under corrected feedback. Any further substantial training requires its own controlled protocol; no new training was started by this run.
+- main, Production, website, browser simulation, and immutable Run #39 checkpoints were not changed.
