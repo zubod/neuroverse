@@ -1301,3 +1301,17 @@ PPO training seed 44:
 - Corrected both directional tests to use action 7, whose verified movement vector is `(+1,+1)`: from (4,4) it reduces distance to water; from (10,10) it increases distance. The coefficient-zero reward-preservation test is unchanged. No production/environment behavior or training algorithm was changed.
 - Correction commit: `effeec49ac2178b54d5d0dba887178f1a7c47ded1678f2ee9c74a06d90780193` on `feature/core-evolution`; commit message includes the dedicated experiment trigger marker. A new workflow run is expected from this commit; its status and test results must be checked before claiming the experiment has started.
 - Run #117 performed no PPO training/optimizer steps, saved no artifact, and changed no checkpoint. Run #65 checkpoints, `main`, Production, website, and browser simulation remain untouched.
+
+
+## Section 132 — Run #118 potential-based water reward-shaping experiment results
+
+- Run #118 ID `51349452444`, branch `feature/core-evolution`, head `effeec49ac2178b54d5d0dba887178f1a7c47ded1678f2ee9c74a06d90780193`; conclusion `success`. Environment tests, compile, all reward-shaping unit tests, three-variant training, and artifact upload passed.
+- Artifact ID `17672100470`, name `neuro-core-reptile-reward-shaping-effeec49ac2178b54d5d0dba887178f1a7c47ded1678f2ee9c74a06d90780193`, 118,690 bytes; SHA-256 `f03287976db9fd1bc698b4e30c32f8cebcfb6d8549f3ea9ff8868beb6e9d453e`. Downloaded ZIP integrity verified against GitHub digest. Contains aggregate summary and 9 per-seed JSON reports.
+- Controlled fresh replay: Run65 meta-training schedule, same task schedule and seeds101/202/303 across baseline and coefficients0.20/0.40; 16 outer iterations ×4 learners ×2048 inner steps per seed; 393,216 meta-training interactions per variant; adaptation10,240 steps/task; 20 eval episodes per each of four held-out tasks. All frozen/adapted held-out evaluations used the original unshaped environment.
+- Aggregate adapted held-out metrics (seed-averaged over 4 held-out tasks):
+  - Baseline: survival140.954, water drunk0.358, failed drink attempts0.725, mean water distance23.237, return−2.019.
+  - Potential coefficient0.20: survival140.737, water drunk0, failed attempts1.425, mean water distance20.327, return−1.866.
+  - Potential coefficient0.40: survival140.737, water drunk0, failed attempts0, mean water distance21.304, return−2.116.
+- Frozen held-out metrics: baseline return−2.627, water0, distance27.614; coefficient0.20 return−2.628, water0, distance27.637; coefficient0.40 return−2.321, water0, distance25.756.
+- Interpretation: shaping improves approach/navigation distance modestly (especially coefficient0.20 after adaptation) and coefficient0.20 improves aggregate return versus baseline, but neither shaped variant achieves any successful water consumption after adaptation. Baseline has a small amount of water consumption, driven by seed202. Coefficient0.40 does not improve adapted return. Thus this potential shaping is not a solution to Reptile's water-use/adaptation failure; it is a partial navigation signal only. No causal claim that reward shaping alone explains the broader failure.
+- Run reports confirm `training_performed=true`, `optimizer_steps_performed=true`, `checkpoints_saved=false`, `checkpoints_modified=false`, `models_promoted=false`, and `production_or_browser_simulation_changed=false`. No Run65 checkpoint, main, Production, website, or browser simulation changed.
