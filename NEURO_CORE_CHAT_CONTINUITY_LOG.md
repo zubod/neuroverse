@@ -1710,3 +1710,10 @@ PPO training seed 44:
 - Best tested temperature was T=0.75: mean survival1,508.72, food148.0, water437.30, episode return+0.188; 69/240 episodes reached max_steps, 167/240 ended from thirst, 4/240 from hunger. Per-seed survival1,898/1,321/1,308, more consistent than T=1 (1,279/909/1,060).
 - T=0.5 produced survival1,131.5 but excessive drinking (617.8/episode) and 147 hunger deaths; T=1 produced1,083.0 survival and 204 thirst deaths. Greedy argmax remained 215 survival and 133 hunger deaths.
 - T=0.75 is currently the strongest tested inference temperature for the KL candidate and substantially improves survival over greedy/T=1. It is not accepted as deployment-ready: 167/240 episodes still died of thirst, and the survival-reward model's own temperature sweep is pending.
+
+
+## Section 172 — 2026-12-23: deterministic CPU settings do not guarantee cross-runner bitwise identity
+
+- Compared deterministic matched-seed runs51405517407 and51406153033. Both used identical `train_ppo_v2.py` blob SHA `386aa2c0fcb49d56423eb7e1718b441f1d073026dfff7b8bb8312338e3b7d86a`, identical environment/train-transfer/requirements blobs, identical Python/NumPy/Gymnasium/SB3/PyTorch versions, one CPU thread, one interop thread, deterministic PyTorch algorithms and identical seeds/configuration.
+- Despite this, all three checkpoint hashes differed; seed101 policy tensor relative L2 difference was 13.47%. Stochastic held-out mean survival was 1,117.28 vs1,055.03, with per-seed differences. Therefore cross-runner bitwise reproducibility has not been achieved, even though aggregate performance was similar.
+- Added a same-runner, same-process experiment (workflow pending) that resets SB3/Python/NumPy/PyTorch seeds and trains the same seed twice sequentially on one runner, then compares in-memory policy tensors. This will distinguish an internal RNG/reset issue from cross-host numerical initialization/training variation. Do not claim deterministic reproducibility until this test passes.
