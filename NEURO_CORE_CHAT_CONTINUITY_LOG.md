@@ -1906,3 +1906,29 @@ PPO training seed 44:
 - Принцип Section 96 сохраняется: нужен единый embodied NEURO CORE; PPO — inner-loop policy learning/adaptation, настоящий Reptile — outer-loop meta-update, а не отдельный runtime-агент и не переименование multi-task PPO. Текущие результаты Reptile не прошли acceptance gate.
 - Все 267 Embodied runs выполнены на `feature/core-evolution`; Main/Production не использовались для этих экспериментов. Исторический branch incident из Section 157 остаётся отмеченным: один diagnostic file кратковременно добавлялся в `main`, затем удалён; сейчас этот путь на `main` отсутствует (404), Production не менялся.
 - Текущий `feature/core-evolution` HEAD на момент аудита: `6c4219b5c3889069f4409f3016d42cbd6e93d6ea6cbf6f264f02e904ffd20608`. Этот раздел — сверка истории и результатов; он не меняет код, checkpoints или deployment.
+
+
+## Section 194 — 2026-12-24: следующий этап PPO/MaskablePPO проверок запущен
+
+### Подтверждённые изменения кода
+- В `train_ppo_v2_no_bc.py` добавлен явный сброс Python/NumPy/PyTorch/SB3 global RNG к `seed + 50_000` до создания векторной среды для каждого training seed. Seed среды остаётся исходным `seed`; seed инициализации PPO остаётся `seed + 50_000`.
+- В no-BC training manifest добавлены сведения о CPU модели через `/proc/cpuinfo`, `lscpu -J` и thread environment. Это позволит сопоставить расхождения checkpoint tensor hashes с реальной конфигурацией runner, а не только с общим числом CPU.
+- Добавлен `verify_ppo_v2_no_bc_cross_process_reproducibility.py`: два полных запуска strong no-BC PPO v2 (3 seeds ×131,072 steps) выполняются в двух свежих Python processes на одном runner; сравниваются policy tensor hashes, фиксируются hardware metadata и логи обоих запусков.
+- В `train_maskable_ppo_v2.py` добавлен необязательный teacher warm-start. По умолчанию BC выключен, поэтому существующий MaskablePPO baseline не меняется. При включении teacher actions предварительно проверяются через `env.action_masks()`; BC обновляет только actor, после чего выполняется обычное MaskablePPO обучение.
+- Добавлен unit test, проверяющий, что teacher dataset содержит только разрешённые действия и actor действительно изменяется после BC.
+
+### Запущенные проверки
+- Run #270, ID `51431732984`: Environment tests прошли. Параллельно выполняются:
+  - fresh-process reproducibility audit (job `158926933244`);
+  - paired temperature sweep двух no-BC PPO v2 checkpoint families на одинаковых evaluation seeds (job `158926933315`);
+  - paired temperature sweep двух strong MaskablePPO checkpoint families на одинаковых evaluation seeds (job `158926933373`).
+- Run #273, ID `51431910593`: успешно прошёл environment/unit/compile checks, включая compile check нового fresh-process diagnostic script.
+- Run #274, ID `51432223593`: environment tests успешно завершились после добавления optional MaskablePPO BC path.
+- Run #275, ID `51432262818`: environment tests прошли; job `158928655092` запущен для обучения MaskablePPO + verified teacher warm-start на seeds 101/202/303, 131,072 steps/seed.
+- Run #276, ID `51432413540`: выполняет unit tests с новым тестом teacher warm-start; результат ещё не подтверждён.
+
+### Защитные границы
+- Все изменения и workflow runs остаются на `feature/core-evolution`.
+- Main, Production, исходный Run65 и reference checkpoints не изменялись.
+- Новые обученные модели не продвигаются автоматически; результаты сначала будут сверены по seed, action distribution, invalid actions, termination reasons и checkpoint tensor hashes.
+- Ни один pending run не записывается как успешный до получения его итогового статуса и артефактов.
