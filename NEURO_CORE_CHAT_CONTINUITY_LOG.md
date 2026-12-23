@@ -1680,3 +1680,10 @@ PPO training seed 44:
 - Re-analyzed all 240 held-out episode records from Run51404627730. With default survival bonus0.002, Pearson correlation between episode return and survival duration was weak: r=0.131 for greedy v2 and r=0.317 for stochastic v2.
 - With survival bonus0.012, return-survival correlation rose to r=0.953 for greedy v2 and r=0.994 for stochastic v2. The same run's mean stochastic return was +14.30 at mean survival1,542 steps, versus -0.033 at 733 steps for the previous default-reward eight-env candidate.
 - This strongly supports that the increased survival bonus makes the reward objective track survival duration far more closely. It does not by itself prove the policy will survive consistently; the deterministic matched rerun remains pending.
+
+
+## Section 168 — 2026-12-23: non-deterministic but seed-matched PPO v2 default comparator completed
+
+- Run 51405155928, conclusion SUCCESS, commit `5596081e7d3ec6029843d8e6637e3878e35fcc1e3120e6e354210e172f0847af`. Artifact ID17693954075, ZIP SHA-256 `c5ff97b94999a6e811e546da6a12dc55d9118a8926dac7966fbfdf2e19cf46f4`.
+- Trained 3 seeds ×131,072 steps, 8 environments, default reward0.002, model seed+50,000, PPO ent_coef0.015/target_kl=None; same seed convention as Run65 and survival-bonus run51404627730, but without deterministic CPU flags.
+- Stochastic held-out survival averaged1,044.63 (per-seed731/1,792/611); deterministic survival240.12. This is the properly seed-matched default-reward comparator for the survival-bonus ablation. The deterministic-controls baseline run51405517407 separately produced stochastic survival1,117.28.
