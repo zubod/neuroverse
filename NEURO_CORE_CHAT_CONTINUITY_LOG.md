@@ -1056,3 +1056,13 @@ PPO training seed 44:
 - Это не единственная и не достаточная причина слабого поведения Reptile около воды: после исправления frozen Reptile всё ещё практически не использует питьё.
 - Для оценки влияния именно на обучение нужен отдельный контролируемый retraining: повторить Reptile на исправленной среде с прежними training seeds и теми же бюджетами, затем сравнить с immutable Run #39 checkpoints на общей фиксированной evaluation матрице. Такой длительный training пока не запускался и требует отдельного разрешения.
 - Все изменения и диагностика остаются в feature/core-evolution; main, Production, сайт, основная браузерная симуляция и исходные checkpoint-ы не изменялись.
+## Section 111 — 2026-12-23: authorized retraining on corrected boundary feedback
+
+- Пользователь явно разрешил повторное обучение Reptile после Run #64.
+- Запуск выполняется только в feature/core-evolution через существующий GitHub Actions job reptile-ppo; commit message содержит trigger [reptile].
+- Training implementation experiments/embodied-agent/train_reptile.py проверена: её SHA-256 Git blob 462fa6adc356a4560c628b7ce706abbab0190e3d95dfea06b8dd68836119afd4 идентичен версии из Run #39 commit 19f1a23fcce4bdd94aef41504dd8f118677a76ee0ecefd43e1f58a063a4ee930. Алгоритм и evaluation protocol не меняются.
+- Фиксированная конфигурация: outer_iterations=16, tasks_per_iteration=4, inner_steps=2048, meta_step_size=0.1; seeds 101/202/303; 131,072 planned Reptile pretraining interactions per seed; 20 eval episodes per held-out task; четыре held-out task; online adaptation budgets 0/1,024/5,120/10,240.
+- Workflow также переобучает multi-task PPO baseline на той же исправленной среде и с равным числом pretraining interactions для корректного контроля.
+- Источник изменений среды — boundary no-op fix 87a7c5de273be0184a8296322f9be390426989d9a1337a45913da315ded49bc7; CI Run #57 и paired replay Run #64 прошли.
+- Все выходы сохраняются в новом workflow artifact neuro-core-reptile-ppo-<commit-sha>; старые Run #39 checkpoint/artifact остаются неизменными. Ветви main, Production, сайт и browser simulation не затрагиваются.
+- На момент записи training job ещё не запускался; результат фиксировать только после завершения workflow и проверки artifact/checkpoint/report.
