@@ -13,7 +13,7 @@ import torch
 from stable_baselines3 import PPO
 from stable_baselines3.common.utils import obs_as_tensor
 
-from environment import EmbodiedSurvivalEnv
+from environment import EmbodiedSurvivalEnv, WORLD_SIZE
 from train_transfer import make_env, METRICS
 
 SEEDS = (101, 202, 303)
@@ -40,10 +40,14 @@ def evaluate_policy_dynamics(model, task, seeds):
     probability_sums = {
         "all": np.zeros(10, dtype=np.float64),
         "high_thirst": np.zeros(10, dtype=np.float64),
-        "near_water": np.zeros(10, dtype=np.float64),
-        "high_thirst_near_water": np.zeros(10, dtype=np.float64),
+        "adjacent_water": np.zeros(10, dtype=np.float64),
+        "high_thirst_adjacent_water": np.zeros(10, dtype=np.float64),
+        "within_15_water": np.zeros(10, dtype=np.float64),
+        "high_thirst_within_15_water": np.zeros(10, dtype=np.float64),
     }
     probability_counts = {key: 0 for key in probability_sums}
+    distance_probability_sums = {}
+    distance_probability_counts = {}
     rows = []
     model.policy.set_training_mode(False)
 
@@ -54,15 +58,28 @@ def evaluate_policy_dynamics(model, task, seeds):
             obs_tensor = obs_as_tensor(np.asarray(obs, dtype=np.float32).reshape(1, -1), model.device)
             with torch.no_grad():
                 probs = model.policy.get_distribution(obs_tensor).distribution.probs[0].cpu().numpy()
-            thirst_high = bool(obs[1] >= 0.30)
-            near_water = bool(obs[12] <= -0.50)
+            thirst_high = bool(obs[1] >= 0.30)  # normalized thirst >= 65/100
+            water_distance = (float(obs[12]) + 1.0) * (WORLD_SIZE - 1)
+            rounded_distance = int(round(water_distance))
+            if abs(water_distance - rounded_distance) > 1e-4:
+                raise RuntimeError(f"non-integer decoded Manhattan water distance: {water_distance}")
+            adjacent_water = rounded_distance <= 1
+            within_15_water = rounded_distance <= 15
             buckets = ["all"]
             if thirst_high:
                 buckets.append("high_thirst")
-            if near_water:
-                buckets.append("near_water")
-            if thirst_high and near_water:
-                buckets.append("high_thirst_near_water")
+            if adjacent_water:
+                buckets.append("adjacent_water")
+            if thirst_high and adjacent_water:
+                buckets.append("high_thirst_adjacent_water")
+            if within_15_water:
+                buckets.append("within_15_water")
+            if thirst_high and within_15_water:
+                buckets.append("high_thirst_within_15_water")
+            distance_key = str(rounded_distance)
+            distance_probability_sums.setdefault(distance_key, np.zeros(10, dtype=np.float64))
+            distance_probability_counts[distance_key] = distance_probability_counts.get(distance_key, 0) + 1
+            distance_probability_sums[distance_key] += probs
             for bucket in buckets:
                 probability_sums[bucket] += probs
                 probability_counts[bucket] += 1
@@ -94,6 +111,11 @@ def evaluate_policy_dynamics(model, task, seeds):
         "deterministic_action_counts": action_counts.tolist(),
         "mean_action_probabilities": means,
         "probability_sample_counts": probability_counts,
+        "visited_water_distance_histogram": distance_probability_counts,
+        "visited_distance_action_probabilities": {
+            key: (distance_probability_sums[key] / distance_probability_counts[key]).tolist()
+            for key in sorted(distance_probability_counts, key=int)
+        },
     }
 
 
