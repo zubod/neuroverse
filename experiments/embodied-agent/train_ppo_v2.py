@@ -328,6 +328,9 @@ def main():
             episodes_per_task=args.bc_episodes_per_task,
             seed_offset=seed * 100_000 + 31,
         )
+        teacher_dataset_sha256 = hashlib.sha256(
+            teacher_obs.tobytes() + teacher_actions.tobytes()
+        ).hexdigest()
         bc_metrics = behavior_clone_policy(
             model, teacher_obs, teacher_actions,
             epochs=args.bc_epochs,
@@ -357,7 +360,12 @@ def main():
             "training_seed": seed,
             "model_initialization_seed": seed + 50_000,
             "actual_timesteps": actual_steps,
-            "behavior_cloning": bc_metrics,
+            "behavior_cloning": {
+                **bc_metrics,
+                "dataset_sha256": teacher_dataset_sha256,
+                "meta_training_task_count": len(META_TRAIN_TASKS),
+                "episodes_per_task": args.bc_episodes_per_task,
+            },
             "bc_checkpoint": bc_checkpoint.name + ".zip",
             "bc_checkpoint_sha256": hashlib.sha256(bc_checkpoint.with_suffix(".zip").read_bytes()).hexdigest(),
             "checkpoint": checkpoint.name + ".zip",
