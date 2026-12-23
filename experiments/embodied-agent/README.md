@@ -181,3 +181,6 @@ A read-only inference sweep is queued for the stronger unclipped PPO candidate (
 
 
 A stricter MaskablePPO comparison is added against the exact strong unclipped standard PPO v2 checkpoints (survival bonus0.01, sum-need, entropy0.005, target-KL0.03, reward bounds[-10,10]). Both standard and masked policies share the same initialization seeds, PPO budget, task set, held-out episode seeds and reward configuration; the standard checkpoint SHA-256 values are verified before comparison. This isolates invalid-action masking from reward/hyperparameter changes.
+
+
+A paired BC+PPO sum-need experiment now combines the successful teacher actor warm start with the strong unclipped reward configuration (survival bonus0.01, entropy0.005, target-KL0.03). This tests whether the strongest reward/KL settings improve on the current BC+PPO sum candidate while keeping the teacher dataset, architecture, seeds, PPO budget and held-out evaluation fixed.
