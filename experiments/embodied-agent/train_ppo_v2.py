@@ -7,6 +7,7 @@ x/y features with exact action-affordance features and an edible-plant target.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import platform
 import statistics
@@ -160,6 +161,7 @@ def main():
 
     results = {
         "experiment": "NEURO CORE PPO v2 relational observation candidate",
+        "source_run65_checkpoint_artifact_id": 17614452869,
         "protocol": "same world transitions/reward and PPO hyperparameters as Run65; 25 relational/affordance observations instead of 17 features including absolute x/y",
         "timesteps_per_seed": args.timesteps,
         "n_envs": args.n_envs,
@@ -218,8 +220,10 @@ def main():
             "training_seed": seed,
             "actual_timesteps": actual_steps,
             "checkpoint": checkpoint.name + ".zip",
+            "checkpoint_sha256": hashlib.sha256(checkpoint.with_suffix(".zip").read_bytes()).hexdigest(),
             "checkpoint_reload_verified": True,
             "run65_v1_checkpoint": old_checkpoint.name,
+            "run65_v1_checkpoint_sha256": hashlib.sha256(old_checkpoint.read_bytes()).hexdigest(),
             "held_out_task_results": [],
         }
         for task_index, task in enumerate(HELD_OUT_TASKS):
