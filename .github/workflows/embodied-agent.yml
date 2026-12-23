@@ -46,7 +46,7 @@ jobs:
           python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4"
           python -m pip install -r requirements.txt
       - name: Run unit tests
-        run: python -m unittest -v test_environment.py test_environment_v2.py test_transfer.py test_reptile.py test_boundary_feedback.py test_fixed_state_probe.py
+        run: python -m unittest -v test_environment.py test_environment_v2.py test_transfer.py test_reptile.py test_boundary_feedback.py test_fixed_state_probe.py test_ppo_imitation.py
       - name: Compile PPO v2 candidate scripts
         run: python -m py_compile environment_v2.py train_ppo_v2.py diagnose_ppo_v2_inference_temperature.py diagnose_ppo_v2_action_preferences.py diagnose_ppo_v2_same_runner_reproducibility.py
       - name: Run Gymnasium environment checker
