@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 import torch
 from stable_baselines3 import PPO
+from sb3_contrib import MaskablePPO
 
 from environment_v2 import EmbodiedSurvivalEnvV2
 from train_transfer import HELD_OUT_TASKS
@@ -33,15 +34,25 @@ def locate_checkpoint(root: Path, filename: str) -> Path:
     return matches[0]
 
 
-def choose_action(model, obs, temperature, sample_seed):
+def choose_action(model, obs, temperature, sample_seed, action_masks=None):
     obs_tensor, _ = model.policy.obs_to_tensor(obs)
     with torch.no_grad():
-        distribution = model.policy.get_distribution(obs_tensor).distribution
+        if action_masks is None:
+            distribution = model.policy.get_distribution(obs_tensor).distribution
+        else:
+            mask_tensor = torch.as_tensor(action_masks, dtype=torch.bool, device=obs_tensor.device).reshape(1, -1)
+            distribution = model.policy.get_distribution(
+                obs_tensor, action_masks=mask_tensor
+            ).distribution
         probabilities = distribution.probs
         if temperature == 0:
             action = int(probabilities.argmax(dim=1).item())
         else:
-            logits = torch.log(probabilities.clamp_min(1e-8)) / float(temperature)
+            logits = torch.where(
+                probabilities > 0,
+                torch.log(probabilities),
+                torch.full_like(probabilities, -torch.inf),
+            ) / float(temperature)
             tempered = torch.softmax(logits, dim=1)
             generator = torch.Generator(device=tempered.device)
             generator.manual_seed(int(sample_seed))
@@ -49,7 +60,7 @@ def choose_action(model, obs, temperature, sample_seed):
     return action
 
 
-def evaluate(model, task, seeds, temperature, reward_config=None):
+def evaluate(model, task, seeds, temperature, reward_config=None, use_masks=False):
     env = EmbodiedSurvivalEnvV2(task_config=task, reward_config=reward_config)
     rows = []
     for episode_index, seed in enumerate(seeds):
@@ -58,7 +69,8 @@ def evaluate(model, task, seeds, temperature, reward_config=None):
         step_index = 0
         while not done:
             sample_seed = int(seed) * 100_003 + step_index * 97 + episode_index
-            action = choose_action(model, obs, temperature, sample_seed)
+            action_masks = env.action_masks() if use_masks else None
+            action = choose_action(model, obs, temperature, sample_seed, action_masks)
             obs, _, terminated, truncated, info = env.step(action)
             done = bool(terminated or truncated)
             step_index += 1
@@ -97,6 +109,8 @@ def main():
     parser.add_argument("--eval-episodes", type=int, default=20)
     parser.add_argument("--train-seeds", type=int, nargs="+", default=[101, 202, 303])
     parser.add_argument("--temperatures", type=float, nargs="+", default=[0.0, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0])
+    parser.add_argument("--mask-actions", action="store_true")
+    parser.add_argument("--eval-seed-offset", type=int, default=900000)
     parser.add_argument("--output", type=Path, default=Path("artifacts/ppo_v2_temperature"))
     args = parser.parse_args()
     if args.eval_episodes <= 0 or len(args.train_seeds) < 3:
@@ -105,10 +119,11 @@ def main():
         raise SystemExit("temperatures must be unique non-negative values")
     args.output.mkdir(parents=True, exist_ok=True)
 
-    summary_matches = list(args.checkpoint_root.rglob("ppo_v2_candidate_summary.json"))
+    summary_filename = "maskable_ppo_v2_summary.json" if args.mask_actions else "ppo_v2_candidate_summary.json"
+    summary_matches = list(args.checkpoint_root.rglob(summary_filename))
     if len(summary_matches) != 1:
         raise RuntimeError(
-            f"expected exactly one ppo_v2_candidate_summary.json under {args.checkpoint_root}; "
+            f"expected exactly one {summary_filename} under {args.checkpoint_root}; "
             f"found {len(summary_matches)}"
         )
     training_summary = json.loads(summary_matches[0].read_text(encoding="utf-8"))
@@ -118,6 +133,9 @@ def main():
 
     report = {
         "experiment": "PPO v2 inference temperature sweep",
+        "policy_type": "MaskablePPO" if args.mask_actions else "PPO",
+        "action_masks_enabled": bool(args.mask_actions),
+        "evaluation_seed_offset": args.eval_seed_offset,
         "reward_config_from_training_artifact": reward_config,
         "source_training_artifact_id": args.source_training_artifact_id,
         "training_performed": False,
@@ -136,13 +154,17 @@ def main():
     }
 
     for seed in args.train_seeds:
-        checkpoint = locate_checkpoint(args.checkpoint_root, f"ppo_v2_seed_{seed}.zip")
+        checkpoint_name = f"maskable_ppo_v2_seed_{seed}.zip" if args.mask_actions else f"ppo_v2_seed_{seed}.zip"
+        checkpoint = locate_checkpoint(args.checkpoint_root, checkpoint_name)
         report["checkpoint_hashes"][checkpoint.name] = hashlib.sha256(checkpoint.read_bytes()).hexdigest()
-        model = PPO.load(str(checkpoint), device="cpu")
+        model = (
+            MaskablePPO.load(str(checkpoint), device="cpu")
+            if args.mask_actions else PPO.load(str(checkpoint), device="cpu")
+        )
         seed_record = {"training_seed": seed, "checkpoint": checkpoint.name, "task_results": []}
         for task_index, task in enumerate(HELD_OUT_TASKS):
             eval_seeds = [
-                900000 + seed * 1000 + task_index * args.eval_episodes + j
+                args.eval_seed_offset + seed * 1000 + task_index * args.eval_episodes + j
                 for j in range(args.eval_episodes)
             ]
             row = {
@@ -153,7 +175,7 @@ def main():
             }
             for temperature in args.temperatures:
                 row["temperatures"][str(temperature)] = evaluate(
-                    model, task, eval_seeds, temperature, reward_config
+                    model, task, eval_seeds, temperature, reward_config, args.mask_actions
                 )
             seed_record["task_results"].append(row)
         report["seed_results"].append(seed_record)
