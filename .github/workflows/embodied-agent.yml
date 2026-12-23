@@ -482,8 +482,16 @@ jobs:
           repository: ${{ github.repository }}
           run-id: 51402891845
           path: experiments/embodied-agent/artifacts/ppo_v2_kl
+      - name: Download immutable survival-reward v2 checkpoints
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 17694541559
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 51404627730
+          path: experiments/embodied-agent/artifacts/ppo_v2_survival_reward
       - name: Compare fixed-state action probabilities by thirst/hunger and resource distance
-        run: python diagnose_ppo_v2_action_preferences.py --v2-root artifacts/ppo_v2 --kl-root artifacts/ppo_v2_kl
+        run: python diagnose_ppo_v2_action_preferences.py --v2-root artifacts/ppo_v2 --kl-root artifacts/ppo_v2_kl --survival-root artifacts/ppo_v2_survival_reward
       - name: Upload fixed-state preference report
         if: always()
         uses: actions/upload-artifact@v4
