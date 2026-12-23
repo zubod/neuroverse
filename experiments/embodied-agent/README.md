@@ -184,3 +184,6 @@ A stricter MaskablePPO comparison is added against the exact strong unclipped st
 
 
 A paired BC+PPO sum-need experiment now combines the successful teacher actor warm start with the strong unclipped reward configuration (survival bonus0.01, entropy0.005, target-KL0.03). This tests whether the strongest reward/KL settings improve on the current BC+PPO sum candidate while keeping the teacher dataset, architecture, seeds, PPO budget and held-out evaluation fixed.
+
+
+The current best BC+PPO sum-need checkpoint set also receives a read-only inference-temperature sweep (greedy,0.5,0.75,1,1.25,1.5,2). The diagnostic reads the exact reward configuration from the source training artifact so episode-return reporting uses the same reward definition; it does not modify weights or run optimizer steps.
