@@ -44,7 +44,7 @@ jobs:
           python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4"
           python -m pip install -r requirements.txt
       - name: Run unit tests
-        run: python -m unittest -v test_environment.py test_transfer.py test_reptile.py test_boundary_feedback.py test_fixed_state_probe.py
+        run: python -m unittest -v test_environment.py test_environment_v2.py test_transfer.py test_reptile.py test_boundary_feedback.py test_fixed_state_probe.py
       - name: Run Gymnasium environment checker
         run: |
           python - <<'PY'
@@ -57,6 +57,53 @@ jobs:
               check_env(EmbodiedSurvivalEnv(task_config=task), warn=True)
           print("GYMNASIUM_ENVIRONMENT_CHECK_PASSED_FOR_DEFAULT_META_AND_HELD_OUT_TASKS")
           PY
+
+  ppo-v2-candidate:
+    name: Train isolated relational-observation PPO v2 candidate
+    if: contains(github.event.head_commit.message, '[ppo-v2-candidate]')
+    needs: environment-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    defaults:
+      run:
+        working-directory: experiments/embodied-agent
+    steps:
+      - name: Checkout feature branch commit
+        working-directory: .
+        run: |
+          git init --object-format=sha256 "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$GITHUB_SHA"
+          git -C "$GITHUB_WORKSPACE" checkout --detach FETCH_HEAD
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: experiments/embodied-agent/requirements.txt
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4"
+          python -m pip install -r requirements.txt
+      - name: Download immutable Run 65 PPO comparison checkpoints
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 17614452869
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 51217256226
+          path: experiments/embodied-agent/artifacts/run65
+      - name: Train three v2 policies and evaluate on identical held-out seeds
+        run: python train_ppo_v2.py --timesteps 131072 --eval-episodes 20 --train-seeds 101 202 303
+      - name: Upload v2 checkpoints and evaluation reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neuro-core-ppo-v2-candidate-${{ github.sha }}
+          path: experiments/embodied-agent/artifacts/ppo_v2_candidate/
+          if-no-files-found: warn
+          retention-days: 30
 
   ppo-training:
     name: PPO training (explicit commit trigger)
