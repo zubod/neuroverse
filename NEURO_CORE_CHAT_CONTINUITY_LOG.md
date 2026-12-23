@@ -1695,3 +1695,10 @@ PPO training seed 44:
 - Mean P(DRINK) for low vs high thirst: default0.126/0.173; KL0.148/0.199; survival-reward0.148/0.199. Mean P(DRINK) when drinking is geometrically available vs unavailable: default0.594/0.001; KL0.683/0.004; survival-reward0.670/0.008.
 - Mean P(EAT) for low vs high hunger: default0.220/0.279; KL0.161/0.247; survival-reward0.204/0.271. Thus policies learn the affordance flags strongly (almost zero DRINK probability when unavailable) but have only modest sensitivity to need urgency; when DRINK is available, its probability is high even at low thirst.
 - This fixed-state result explains the observed water-camping/greedy argmax behavior: PPO has learned where an interaction is possible more strongly than when that interaction is necessary. Survival bonus improved episode survival but did not materially strengthen urgency conditioning. A next reward/observation hypothesis is urgency-weighted need relief (e.g. potential of the maximum hunger/thirst need), tested as a separate reversible ablation rather than hard-coded action rules.
+
+
+## Section 170 — 2026-12-23: maximum-need reward mode implemented and validated; PPO ablation pending
+
+- Added `need_relief_mode` to reward config, with backward-compatible default `sum` and experimental `max`. The max mode computes relief from the change in `max(hunger, thirst)` plus the existing weighted energy term, so a resource action receives need-relief credit when it reduces the currently dominant survival need rather than merely acting on an available resource.
+- Added unit tests showing that, when hunger is dominant, drinking does not earn need-relief credit while eating does; invalid modes are rejected. Default sum mode preserves the original formula. Environment tests, compile checks and Gymnasium checker passed in run51408135956.
+- Deterministic PPO v2 training with survival bonus0.012 and `need_relief_mode="max"` is queued/running in workflow51408156423: 8 environments, 131,072 steps/seed, seeds101/202/303, model init seed+50,000, default PPO hyperparameters. Result pending.
