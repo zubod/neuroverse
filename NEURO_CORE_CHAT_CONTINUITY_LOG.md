@@ -1862,3 +1862,11 @@ PPO training seed 44:
 - Read-only run51419204634, SUCCESS, artifact17701090641, ZIP SHA-256 `c266b4a900a9b24a81935a33b6dd736c37592d60637e62d2a09a482c2d9c5be5`. It evaluated the first BC+PPO sum-need checkpoint set from run51415230129 on identical held-out seeds at temperatures0/0.5/0.75/1/1.25/1.5/2, loading the exact reward configuration from the source training artifact.
 - Temperature0.75 was best: mean survival2,137.14 steps,139/240 max-step episodes,100 thirst deaths and1 hunger death. Temperature0.5:2,027.35/136 max-step; temperature1.0:1,910.60/115; greedy:1,529.24/92; temperature2.0:644.61/5. Thus the BC+PPO sum candidate prefers T0.75, while the no-BC strong candidate preferred T0.5; inference temperature is checkpoint-family dependent.
 - At T0.75 the BC+PPO policy still averages12.78 blocked moves and2.8 failed drinks/3.4 failed eats per episode. It is not as action-valid as MaskablePPO, and the second BC+PPO training replication was weaker at T1. A duplicate sweep and the masked-policy temperature sweep remain in progress.
+
+
+## Section 192 — 2026-12-24: masked temperature sampling validated; final replications pending
+
+- Run51422053385, SUCCESS: added a regression test that exercises the custom inference-temperature sampler for MaskablePPO at temperatures0/0.5/1/2 and asserts it never selects an action masked by the live environment. The full unit suite and compile checks passed.
+- Read-only MaskablePPO temperature sweeps are running in51421785554 and51421811614 on the matched strong checkpoints, using the same 950,000-seed evaluation block and action mask at every decision. The second BC+PPO sum-need temperature sweep51419227070 is also running.
+- Independent no-BC strong PPO v2 replications are running in51421275042 and51421297702 with the same strong configuration as Run51414445977; both first passed environment/unit tests and downloaded immutable Run65 comparison checkpoints. These will measure cross-run stability with tensor-state hashes and hardware metadata.
+- All active work remains isolated to feature/core-evolution; no Main/Production/browser simulation or Run65 checkpoint changes.
