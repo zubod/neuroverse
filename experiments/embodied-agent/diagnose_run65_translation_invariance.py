@@ -78,13 +78,23 @@ def metrics(base, shifted, valid):
     }
 
 
+def locate_artifact_file(filename: str) -> Path:
+    """Find a downloaded artifact member regardless of action path nesting."""
+    matches = [p for p in Path.cwd().rglob(filename) if ".git" not in p.parts]
+    if len(matches) != 1:
+        raise FileNotFoundError(
+            f"expected exactly one downloaded {filename}; found {len(matches)}: "
+            + ", ".join(str(p) for p in matches[:10])
+        )
+    return matches[0]
+
+
 def main():
     root = Path("artifacts")
-    run65, run142 = root / "run65", root / "run142"
     output = root / "run65_translation_audit"
     output.mkdir(parents=True, exist_ok=True)
 
-    arrays_path = run142 / "fixed_state_policy_arrays.npz"
+    arrays_path = locate_artifact_file("fixed_state_policy_arrays.npz")
     arrays_hash = hashlib.sha256(arrays_path.read_bytes()).hexdigest()
     arrays = np.load(arrays_path)
     observations_np = arrays["observations"]
@@ -109,7 +119,7 @@ def main():
             models.extend(("adapted", task, f"{adapted_prefix}_seed_{seed}_task_{task}.zip")
                           for task in range(4))
             for phase, task, filename in models:
-                path = run65 / filename
+                path = locate_artifact_file(filename)
                 checkpoint_hashes[filename] = hashlib.sha256(path.read_bytes()).hexdigest()
                 state = load_state(path)
                 base = drink_probability(state, observations)
