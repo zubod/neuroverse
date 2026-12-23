@@ -160,3 +160,6 @@ The higher-survival reward ablation changes only the survival bonus to 0.01 and 
 
 
 PPO v2 can optionally warm-start its actor by behavior cloning an observation-only survival-rule teacher on the 32 meta-training tasks. The critic remains uninitialized and PPO then performs the full environment-interaction training budget. The teacher data never includes held-out tasks; both BC-only and PPO-fine-tuned checkpoints are evaluated on the same held-out episodes. This is a research bootstrap baseline, not a hard-coded runtime policy or a claim of autonomous self-learning.
+
+
+A paired BC warm-start run with the sum-of-needs reward mode is kept separate from the max-need candidate, because the max-need PPO ablation did not improve held-out survival. Both use the same teacher-only training-task demonstrations, unclipped reward bounds, survival bonus, PPO budget, seeds, and evaluation episodes.
