@@ -1925,7 +1925,7 @@ PPO training seed 44:
 - Run #273, ID `51431910593`: успешно прошёл environment/unit/compile checks, включая compile check нового fresh-process diagnostic script.
 - Run #274, ID `51432223593`: environment tests успешно завершились после добавления optional MaskablePPO BC path.
 - Run #275, ID `51432262818`: environment tests прошли; job `158928655092` запущен для обучения MaskablePPO + verified teacher warm-start на seeds 101/202/303, 131,072 steps/seed.
-- Run #276, ID `51432413540`: выполняет unit tests с новым тестом teacher warm-start; результат ещё не подтверждён.
+- Run #276, ID `51432413540`: успешно прошёл environment/unit/compile checks; 49 tests passed, включая `test_teacher_warm_start_uses_only_legal_actions_and_updates_actor`.
 
 ### Защитные границы
 - Все изменения и workflow runs остаются на `feature/core-evolution`.
