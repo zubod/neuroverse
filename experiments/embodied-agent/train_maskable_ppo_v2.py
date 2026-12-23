@@ -41,9 +41,16 @@ METRICS = (
 )
 
 STANDARD_V2_CHECKPOINT_SHA256 = {
-    101: "4711d7d8428dbe5d89526a75cf9add43f209b2e47d3de7059961f6ca97fd01b8",
-    202: "f2b8203f3798890f9aae2d7cad342c9e07ed14fc3d1717992c7917ca44d63611",
-    303: "26f8bbf5b62031dddd552bb27d14c6a7b0a572f466739a917674eec624275683",
+    17694813771: {
+        101: "4711d7d8428dbe5d89526a75cf9add43f209b2e47d3de7059961f6ca97fd01b8",
+        202: "f2b8203f3798890f9aae2d7cad342c9e07ed14fc3d1717992c7917ca44d63611",
+        303: "26f8bbf5b62031dddd552bb27d14c6a7b0a572f466739a917674eec624275683",
+    },
+    17697993838: {
+        101: "d90a4b92278011703b68b1899460d6b0ffbea1b8c154b1948e9eabdd10c69217",
+        202: "749b33ec9962c74f08987919b38018f8372f0fd7ea13c215ffc5a337e97696c3",
+        303: "7c6a0cb8de149c32113f9aa7eafe3303291bec410b9db75211ac266218dd57a2",
+    },
 }
 
 
@@ -54,7 +61,7 @@ def configure_determinism():
     torch.backends.mkldnn.deterministic = True
 
 
-def make_maskable_ppo(env, seed):
+def make_maskable_ppo(env, seed, ent_coef=0.015, target_kl=None):
     return MaskablePPO(
         "MlpPolicy", env,
         policy_kwargs={"net_arch": {"pi": [64, 64], "vf": [64, 64]}},
@@ -65,8 +72,8 @@ def make_maskable_ppo(env, seed):
         gamma=0.99,
         gae_lambda=0.95,
         clip_range=0.2,
-        ent_coef=0.015,
-        target_kl=None,
+        ent_coef=float(ent_coef),
+        target_kl=None if target_kl is None else float(target_kl),
         verbose=0,
         seed=seed,
         device="cpu",
@@ -139,6 +146,12 @@ def main():
     parser.add_argument("--eval-episodes", type=int, default=20)
     parser.add_argument("--train-seeds", type=int, nargs="+", default=[101, 202, 303])
     parser.add_argument("--n-envs", type=int, default=8)
+    parser.add_argument("--survival-bonus", type=float, default=0.012)
+    parser.add_argument("--ent-coef", type=float, default=0.015)
+    parser.add_argument("--target-kl", type=float, default=None)
+    parser.add_argument("--reward-clip-min", type=float, default=-0.1)
+    parser.add_argument("--reward-clip-max", type=float, default=0.1)
+    parser.add_argument("--source-v2-artifact-id", type=int, default=17694813771)
     parser.add_argument("--run65-root", type=Path, default=Path("artifacts/run65"))
     parser.add_argument("--v2-root", type=Path, default=Path("artifacts/ppo_v2_survival"))
     parser.add_argument("--output", type=Path, default=Path("artifacts/ppo_v2_maskable"))
@@ -150,7 +163,20 @@ def main():
     if args.timesteps % rollout_size:
         raise SystemExit(f"timesteps must be divisible by n_steps*n_envs={rollout_size}")
 
-    reward_config = {"survival_bonus": 0.012, "need_relief_mode": "sum"}
+    if not np.isfinite(args.survival_bonus) or args.survival_bonus < 0:
+        raise SystemExit("survival bonus must be finite and non-negative")
+    if not np.isfinite(args.reward_clip_min) or not np.isfinite(args.reward_clip_max) or args.reward_clip_min >= args.reward_clip_max:
+        raise SystemExit("reward clip bounds must be finite and min < max")
+    if args.target_kl is not None and (not np.isfinite(args.target_kl) or args.target_kl <= 0):
+        raise SystemExit("target KL must be positive when supplied")
+    if args.source_v2_artifact_id not in STANDARD_V2_CHECKPOINT_SHA256:
+        raise SystemExit("unknown standard v2 source artifact ID")
+    reward_config = {
+        "survival_bonus": float(args.survival_bonus),
+        "need_relief_mode": "sum",
+        "reward_clip_min": float(args.reward_clip_min),
+        "reward_clip_max": float(args.reward_clip_max),
+    }
     args.output.mkdir(parents=True, exist_ok=True)
     check_env(EmbodiedSurvivalEnvV2(reward_config=reward_config), warn=True)
     for task in META_TRAIN_TASKS + HELD_OUT_TASKS:
@@ -164,7 +190,7 @@ def main():
         "experiment": "NEURO CORE PPO v2 invalid-action-masked candidate",
         "protocol": "same v2 observation, transition/reward dynamics, Run65 PPO hyperparameters and training budget; invalid movement/eat/drink actions masked",
         "source_run65_artifact_id": 17614452869,
-        "source_standard_v2_survival_artifact_id": 17694813771,
+        "source_standard_v2_survival_artifact_id": args.source_v2_artifact_id,
         "reward_config": reward_config,
         "timesteps_per_seed": args.timesteps,
         "n_envs": args.n_envs,
@@ -175,7 +201,7 @@ def main():
         "ppo": {
             "learning_rate": 3e-4, "n_steps": 256, "batch_size": 64,
             "n_epochs": 5, "gamma": 0.99, "gae_lambda": 0.95,
-            "clip_range": 0.2, "ent_coef": 0.015, "target_kl": None,
+            "clip_range": 0.2, "ent_coef": args.ent_coef, "target_kl": args.target_kl,
             "network": {"pi": [64, 64], "vf": [64, 64]},
         },
         "runtime": {
@@ -203,7 +229,7 @@ def main():
             for _ in range(args.n_envs)
         ])
         train_env.seed(seed)
-        model = make_maskable_ppo(train_env, seed + 50_000)
+        model = make_maskable_ppo(train_env, seed + 50_000, args.ent_coef, args.target_kl)
         model.learn(total_timesteps=args.timesteps)
         checkpoint = args.output / f"maskable_ppo_v2_seed_{seed}"
         model.save(checkpoint)
@@ -221,7 +247,7 @@ def main():
             args.v2_root, f"ppo_v2_seed_{seed}.zip"
         )
         v2_sha256 = hashlib.sha256(v2_checkpoint.read_bytes()).hexdigest()
-        if v2_sha256 != STANDARD_V2_CHECKPOINT_SHA256[seed]:
+        if v2_sha256 != STANDARD_V2_CHECKPOINT_SHA256[args.source_v2_artifact_id][seed]:
             raise RuntimeError(f"standard v2 source checkpoint hash mismatch for seed {seed}")
         old_v1 = PPO.load(str(old_checkpoint), device="cpu")
         standard_v2 = PPO.load(str(v2_checkpoint), device="cpu")
