@@ -865,6 +865,8 @@ jobs:
           python -m pip install -r requirements.txt
       - name: Compile isolated experiment
         run: python -m py_compile experiment_reptile_reward_shaping.py
+      - name: Run reward-shaping unit tests
+        run: python -m unittest -v test_reward_shaping.py
       - name: Run baseline and two potential-shaping variants
         run: |
           python experiment_reptile_reward_shaping.py --outer-iterations 16 --tasks-per-iteration 4 --inner-steps 2048 --meta-step-size 0.1 --adaptation-steps 10240 --eval-episodes 20 --train-seeds 101 202 303
