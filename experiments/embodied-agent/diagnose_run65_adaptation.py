@@ -68,15 +68,26 @@ def policy_probe(model, task):
     env.reset(seed=12345)
     water = env._water_cells()[0]
     probes = []
+    water_cells = set(env._water_cells())
+    land_cells = [
+        (x, y)
+        for x in range(32)
+        for y in range(32)
+        if (x, y) not in water_cells
+    ]
+    near_position = min(
+        land_cells,
+        key=lambda p: min(abs(p[0]-wx) + abs(p[1]-wy) for wx, wy in water_cells),
+    )
+    far_position = max(
+        land_cells,
+        key=lambda p: min(abs(p[0]-wx) + abs(p[1]-wy) for wx, wy in water_cells),
+    )
     for distance_name, position in (
-        ("near", (water[0] + 1, water[1])),
-        ("far", (0, 0)),
+        ("near", near_position),
+        ("far", far_position),
     ):
         x, y = position
-        x = int(np.clip(x, 0, 31))
-        y = int(np.clip(y, 0, 31))
-        if (x, y) in env._water_cells():
-            x, y = 0, 0
         env.x, env.y = x, y
         for thirst in (15.0, 70.0, 95.0):
             env.thirst = thirst
