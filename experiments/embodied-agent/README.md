@@ -139,3 +139,6 @@ The fixed-state action-preference audit now compares default-reward, lower-entro
 
 
 The survival-bonus PPO v2 checkpoint receives the same read-only action-temperature sweep to test whether its improved stochastic survival can be improved further without retraining.
+
+
+The next reward ablation uses a maximum-need potential: only reduction of the currently larger of hunger/thirst receives need-relief credit, while energy relief remains weighted. Combined with the survival bonus, this tests whether PPO will stop choosing water solely because it is available and instead prioritize the more urgent survival need.
