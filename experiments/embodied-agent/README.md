@@ -87,3 +87,12 @@ Interpretation gate:
 - Report uncertainty and task-level failures; do not select only the best seed or task.
 - This is still a controlled benchmark in a simplified training twin, not proof of consciousness, open-ended learning, or transfer to the live browser simulation.
 - The benchmark does not authorize integration into the live NEUROVERSE world. That remains a separate later step after the learning-to-learn acceptance gate.
+
+
+### Read-only Run 65 actor diagnostics
+
+The workflow supports two independent, inference-only audits of the immutable Run 65 checkpoints:
+- `[reptile-run65-layer-logit-audit]`: compares frozen/adapted actor policy layers, action-head rows, logits, and action probabilities on controlled near/far-water and thirst probes.
+- `[reptile-run65-param-audit]`: measures actor/critic parameter movement and state-conditioned policy outputs across the same 12 seed/task groups.
+
+Neither job performs training or optimizer updates, nor writes or promotes checkpoints. Both are intended to explain the already-observed frozen-to-adapted policy changes; neither is an acceptance test for learning-to-learn.
