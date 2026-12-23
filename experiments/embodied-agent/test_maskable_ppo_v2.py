@@ -19,15 +19,15 @@ class MaskablePPOV2Tests(unittest.TestCase):
             seed=901, device="cpu", verbose=0,
         )
         obs, _ = env.reset(seed=902)
-        for _ in range(250):
+        for step_index in range(250):
             mask = env.action_masks()
             self.assertTrue(mask.any())
             action, _ = model.predict(obs, action_masks=mask, deterministic=False)
             action = int(np.asarray(action).item())
             self.assertTrue(mask[action], f"masked action {action} selected for mask {mask}")
-            obs, _, terminated, truncated, _ = env.step(action)
+            obs, _, terminated, truncated, info = env.step(action)
             if terminated or truncated:
-                obs, _ = env.reset(seed=903 + _)
+                obs, _ = env.reset(seed=903 + step_index)
         env.close()
         model_env.close()
 
