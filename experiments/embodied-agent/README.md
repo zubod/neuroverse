@@ -175,3 +175,6 @@ Reward-shaping v2 includes `potential_sum` and `potential_max` modes. These comp
 
 
 The default reward-config regression now explicitly includes the potential_discount metadata field (0.99); the original survival, exploration, invalid-action, clipping and terminal coefficients remain unchanged. The potential-shaped candidate is gated on the full environment/unit suite passing before any training job starts.
+
+
+A read-only inference sweep is queued for the stronger unclipped PPO candidate (survival bonus0.01, entropy0.005, target-KL0.03). It will compare greedy argmax and categorical sampling temperatures0.5/0.75/1/1.25/1.5/2 on the same held-out episode seeds, without training or checkpoint modification.
