@@ -117,9 +117,10 @@ class MechanicsCallback(BaseCallback):
     def _on_step(self):
         infos = self.locals["infos"]
         actions = np.asarray(self.locals["actions"]).reshape(-1)
-        # SB3's obs_tensor is the policy input; use raw VecEnv _last_obs,
-        # exactly the observation inserted into RolloutBuffer for this action.
-        raw_obs = np.asarray(self.locals["_last_obs"], dtype=np.float32).reshape(len(actions), -1)
+        # BaseCallback locals do not expose the algorithm's _last_obs.
+        # During collect_rollouts, model._last_obs is the raw pre-action
+        # VecEnv observation and is inserted into RolloutBuffer for this action.
+        raw_obs = np.asarray(self.model._last_obs, dtype=np.float32).reshape(len(actions), -1)
         rewards = np.asarray(self.locals["rewards"]).reshape(-1)
         dones = np.asarray(self.locals["dones"]).reshape(-1)
         for i, info in enumerate(infos):
