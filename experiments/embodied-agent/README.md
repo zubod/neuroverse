@@ -136,3 +136,6 @@ The fixed-state v2 preference audit probes thirst/hunger combinations and resour
 
 
 The fixed-state action-preference audit now compares default-reward, lower-entropy/target-KL, and survival-bonus PPO v2 checkpoints on the same valid observation bank.
+
+
+The survival-bonus PPO v2 checkpoint receives the same read-only action-temperature sweep to test whether its improved stochastic survival can be improved further without retraining.
