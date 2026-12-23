@@ -157,3 +157,6 @@ Reward-signal diagnostic: compare the original clipped reward interval [-0.1, 0.
 
 
 The higher-survival reward ablation changes only the survival bonus to 0.01 and PPO entropy/KL settings (entropy 0.005, target KL 0.03), while keeping the same wide reward bounds, observations, world dynamics, tasks, seeds, and interaction budget.
+
+
+PPO v2 can optionally warm-start its actor by behavior cloning an observation-only survival-rule teacher on the 32 meta-training tasks. The critic remains uninitialized and PPO then performs the full environment-interaction training budget. The teacher data never includes held-out tasks; both BC-only and PPO-fine-tuned checkpoints are evaluated on the same held-out episodes. This is a research bootstrap baseline, not a hard-coded runtime policy or a claim of autonomous self-learning.
