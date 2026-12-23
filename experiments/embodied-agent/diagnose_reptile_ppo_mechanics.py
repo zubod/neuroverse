@@ -109,7 +109,8 @@ class MechanicsCallback(BaseCallback):
         self._step_components = []
         self._step_success = []
         self._step_rewards = []
-        # Per-environment cumulative reward counters, reset at each rollout.
+        # Per-environment cumulative episode counters. Preserve these across
+        # rollout boundaries; reset only when the environment ends an episode.
         self._component_previous = {}
 
     def _on_step(self):
@@ -129,8 +130,20 @@ class MechanicsCallback(BaseCallback):
                 delta["need_relief"] + delta["survival_bonus"] + delta["exploration"]
             )
             cf_reward = float(np.clip(raw_without_invalid, -0.1, 0.1)) + delta["terminal_penalty"]
+            current_water = float(info.get("water_drunk", 0))
+            previous_water = float(previous.get("_water_drunk", 0))
+            water_delta = current_water - previous_water
+            if water_delta < -1e-8:
+                raise RuntimeError("cumulative water counter decreased without an episode reset")
+            success = int(water_delta > 1e-8)
+            pre_action_distance = (float(obs[i, 12]) + 1.0) * 31.0
+            if success and (int(actions[i]) != DRINK or pre_action_distance > 1.0001):
+                raise RuntimeError(
+                    "water-counter increment did not match a valid adjacent drink action: "
+                    f"action={int(actions[i])}, distance={pre_action_distance:.5f}"
+                )
             self._step_components.append(delta)
-            self._step_success.append(int(float(info.get("water_drunk", 0)) > float(previous.get("_water_drunk", 0))))
+            self._step_success.append(success)
             self._step_rewards.append({
                 "reward": float(rewards[i]),
                 "counterfactual_reward_without_invalid": cf_reward,
@@ -243,7 +256,9 @@ class MechanicsCallback(BaseCallback):
             "minibatches": minibatch_rows,
             "state_cells": summarize(acc),
         })
-        self._component_previous = {}
+        # Do not clear _component_previous here: episodes routinely span
+        # multiple rollouts. _on_step resets each environment's counters only
+        # after dones[i] is true, so the next auto-reset episode starts at zero.
         self._step_components = []
         self._step_success = []
         self._step_rewards = []
