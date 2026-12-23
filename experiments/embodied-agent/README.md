@@ -154,3 +154,6 @@ Cross-run deterministic checkpoints differed despite identical source/runtime se
 
 
 Reward-signal diagnostic: compare the original clipped reward interval [-0.1, 0.1] with a wide [-10, 10] interval (effectively unclipped for this environment). The v2 test suite asserts reward-component accounting under wide bounds and explicitly tests the default positive-relief clipping cap. Run tags: `[ppo-v2-unclipped]` for the default survival/entropy settings; `[ppo-v2-unclipped-survival]` for stronger survival bonus plus lower entropy and target-KL early stopping.
+
+
+The higher-survival reward ablation changes only the survival bonus to 0.01 and PPO entropy/KL settings (entropy 0.005, target KL 0.03), while keeping the same wide reward bounds, observations, world dynamics, tasks, seeds, and interaction budget.
