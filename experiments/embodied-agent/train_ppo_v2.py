@@ -191,7 +191,8 @@ def main():
             for _ in range(args.n_envs)
         ])
         train_env.seed(seed)
-        model = make_ppo(train_env, seed)
+        # Match the Run65 multi-task PPO baseline's model seed convention.
+        model = make_ppo(train_env, seed + 50_000)
         model.learn(total_timesteps=args.timesteps)
         checkpoint = args.output / f"ppo_v2_seed_{seed}"
         model.save(checkpoint)
