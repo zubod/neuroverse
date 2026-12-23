@@ -2273,3 +2273,164 @@ jobs:
           path: experiments/embodied-agent/artifacts/run65_translation_audit/
           if-no-files-found: warn
           retention-days: 30
+
+  ppo-v2-no-bc-cross-process-reproducibility:
+    name: Strong no-BC PPO v2 fresh-process reproducibility audit
+    if: contains(github.event.head_commit.message, '[ppo-v2-no-bc-repro-audit]')
+    needs: environment-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    defaults:
+      run:
+        working-directory: experiments/embodied-agent
+    steps:
+      - name: Checkout feature branch commit
+        working-directory: .
+        run: |
+          git init --object-format=sha256 "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$GITHUB_SHA"
+          git -C "$GITHUB_WORKSPACE" checkout --detach FETCH_HEAD
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: experiments/embodied-agent/requirements.txt
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4"
+          python -m pip install -r requirements.txt
+      - name: Download immutable Run 65 comparison checkpoints
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 17614452869
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 51217256226
+          path: experiments/embodied-agent/artifacts/run65
+      - name: Repeat strong no-BC training in two fresh processes on one runner
+        run: python verify_ppo_v2_no_bc_cross_process_reproducibility.py --timesteps 131072 --eval-episodes 20 --train-seeds 101 202 303 --n-envs 8 --survival-bonus 0.01 --ent-coef 0.005 --target-kl 0.03 --reward-clip-min -10 --reward-clip-max 10
+      - name: Upload fresh-process reproducibility report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neuro-core-ppo-v2-no-bc-cross-process-repro-${{ github.sha }}
+          path: experiments/embodied-agent/artifacts/ppo_v2_no_bc_cross_process/
+          if-no-files-found: warn
+          retention-days: 30
+
+  ppo-v2-no-bc-paired-checkpoint-sweep:
+    name: Paired inference sweep of both strong no-BC PPO v2 replicas
+    if: contains(github.event.head_commit.message, '[ppo-v2-no-bc-paired-sweep]')
+    needs: environment-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    defaults:
+      run:
+        working-directory: experiments/embodied-agent
+    steps:
+      - name: Checkout feature branch commit
+        working-directory: .
+        run: |
+          git init --object-format=sha256 "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$GITHUB_SHA"
+          git -C "$GITHUB_WORKSPACE" checkout --detach FETCH_HEAD
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: experiments/embodied-agent/requirements.txt
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4"
+          python -m pip install -r requirements.txt
+      - name: Download strong PPO replica 1
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 17699469104
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 51421275042
+          path: experiments/embodied-agent/artifacts/ppo_replica_1
+      - name: Download strong PPO replica 2
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 17701831353
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 51421297702
+          path: experiments/embodied-agent/artifacts/ppo_replica_2
+      - name: Evaluate both PPO replicas on identical held-out seeds
+        run: |
+          python diagnose_ppo_v2_inference_temperature.py --checkpoint-root artifacts/ppo_replica_1 --source-training-artifact-id 17699469104 --eval-episodes 20 --train-seeds 101 202 303 --temperatures 0.5 0.75 1.0 --eval-seed-offset 970000 --output artifacts/ppo_v2_paired_replica_sweep/replica_1
+          python diagnose_ppo_v2_inference_temperature.py --checkpoint-root artifacts/ppo_replica_2 --source-training-artifact-id 17701831353 --eval-episodes 20 --train-seeds 101 202 303 --temperatures 0.5 0.75 1.0 --eval-seed-offset 970000 --output artifacts/ppo_v2_paired_replica_sweep/replica_2
+      - name: Upload paired PPO replica evaluation
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neuro-core-ppo-v2-no-bc-paired-sweep-${{ github.sha }}
+          path: experiments/embodied-agent/artifacts/ppo_v2_paired_replica_sweep/
+          if-no-files-found: warn
+          retention-days: 30
+
+  ppo-v2-maskable-paired-checkpoint-sweep:
+    name: Paired inference sweep of both strong MaskablePPO v2 replicas
+    if: contains(github.event.head_commit.message, '[ppo-v2-maskable-paired-sweep]')
+    needs: environment-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    defaults:
+      run:
+        working-directory: experiments/embodied-agent
+    steps:
+      - name: Checkout feature branch commit
+        working-directory: .
+        run: |
+          git init --object-format=sha256 "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$GITHUB_SHA"
+          git -C "$GITHUB_WORKSPACE" checkout --detach FETCH_HEAD
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: experiments/embodied-agent/requirements.txt
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4"
+          python -m pip install -r requirements.txt
+      - name: Download strong MaskablePPO replica 1
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 17698298933
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 51418232299
+          path: experiments/embodied-agent/artifacts/maskable_replica_1
+      - name: Download strong MaskablePPO replica 2
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 17698738853
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 51418255372
+          path: experiments/embodied-agent/artifacts/maskable_replica_2
+      - name: Evaluate both MaskablePPO replicas on identical held-out seeds
+        run: |
+          python diagnose_ppo_v2_inference_temperature.py --checkpoint-root artifacts/maskable_replica_1 --source-training-artifact-id 17698298933 --eval-episodes 20 --train-seeds 101 202 303 --temperatures 0.5 0.75 1.0 --mask-actions --eval-seed-offset 980000 --output artifacts/ppo_v2_maskable_paired_replica_sweep/replica_1
+          python diagnose_ppo_v2_inference_temperature.py --checkpoint-root artifacts/maskable_replica_2 --source-training-artifact-id 17698738853 --eval-episodes 20 --train-seeds 101 202 303 --temperatures 0.5 0.75 1.0 --mask-actions --eval-seed-offset 980000 --output artifacts/ppo_v2_maskable_paired_replica_sweep/replica_2
+      - name: Upload paired MaskablePPO replica evaluation
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neuro-core-ppo-v2-maskable-paired-sweep-${{ github.sha }}
+          path: experiments/embodied-agent/artifacts/ppo_v2_maskable_paired_replica_sweep/
+          if-no-files-found: warn
+          retention-days: 30
