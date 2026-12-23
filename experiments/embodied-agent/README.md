@@ -148,3 +148,6 @@ Stochastic held-out PPO evaluation now resets the Torch sampling stream from eac
 
 
 Repeat the max-need reward ablation with per-episode paired stochastic sampling after the evaluation-seed fix, so the final comparison does not depend on unrelated global Torch RNG advancement.
+
+
+Cross-run deterministic checkpoints differed despite identical source/runtime settings. A same-runner, same-process reproducibility check now repeats the same seed twice with all RNGs reset and compares policy tensors, distinguishing host-level numerical variation from an internal seeding defect.
