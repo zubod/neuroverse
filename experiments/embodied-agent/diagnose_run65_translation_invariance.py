@@ -26,7 +26,7 @@ def load_state(path: Path):
                           map_location="cpu", weights_only=True)
 
 
-def drink_probability(state, observations: torch.Tensor) -> np.ndarray:
+def policy_distribution(state, observations: torch.Tensor) -> np.ndarray:
     with torch.no_grad():
         hidden = torch.tanh(torch.nn.functional.linear(
             observations, state["mlp_extractor.policy_net.0.weight"],
@@ -36,7 +36,26 @@ def drink_probability(state, observations: torch.Tensor) -> np.ndarray:
             state["mlp_extractor.policy_net.2.bias"]))
         logits = torch.nn.functional.linear(
             hidden, state["action_net.weight"], state["action_net.bias"])
-        return torch.softmax(logits, dim=1)[:, 9].cpu().numpy()
+        return torch.softmax(logits, dim=1).cpu().numpy()
+
+
+def drink_probability(state, observations: torch.Tensor) -> np.ndarray:
+    return policy_distribution(state, observations)[:, 9]
+
+
+def distribution_metrics(base, shifted, valid):
+    p, q = base[valid], shifted[valid]
+    eps = 1e-8
+    difference = np.abs(q - p)
+    return {
+        "valid_probes": int(valid.sum()),
+        "mean_total_variation": float((0.5 * difference.sum(axis=1)).mean()),
+        "mean_kl_base_to_translated": float(
+            (p * (np.log(p + eps) - np.log(q + eps))).sum(axis=1).mean()),
+        "mean_max_action_probability_delta": float(difference.max(axis=1).mean()),
+        "argmax_agreement": float((p.argmax(axis=1) == q.argmax(axis=1)).mean()),
+        "mean_absolute_delta_by_action": difference.mean(axis=0).tolist(),
+    }
 
 
 def translated_bank(observations, metadata, dx, dy):
@@ -122,11 +141,16 @@ def main():
                 path = locate_artifact_file(filename)
                 checkpoint_hashes[filename] = hashlib.sha256(path.read_bytes()).hexdigest()
                 state = load_state(path)
-                base = drink_probability(state, observations)
+                base_distribution = policy_distribution(state, observations)
+                base = base_distribution[:, 9]
                 for (dx, dy), (shifted_bank, valid) in translated.items():
-                    shifted = drink_probability(state, shifted_bank)
+                    shifted_distribution = policy_distribution(state, shifted_bank)
+                    shifted = shifted_distribution[:, 9]
                     row = {"method": method, "seed": seed, "phase": phase,
-                           "task": task, "offset": [dx, dy], **metrics(base, shifted, valid)}
+                           "task": task, "offset": [dx, dy],
+                           **metrics(base, shifted, valid),
+                           "full_policy_distribution": distribution_metrics(
+                               base_distribution, shifted_distribution, valid)}
                     for label, mask in (
                         ("high_thirst", np.array([m["thirst"] >= 65 for m in metadata])),
                         ("near_water", np.array([m["distance"] == 1 for m in metadata])),
@@ -156,7 +180,7 @@ def main():
             }
 
     report = {
-        "experiment": "Run65 valid global-translation invariance audit",
+        "experiment": "Run65 valid global-translation invariance audit with full action-vector decomposition",
         "source_probe_bank_sha256": canonical,
         "source_arrays_file_sha256": arrays_hash,
         "probe_count": len(metadata),
