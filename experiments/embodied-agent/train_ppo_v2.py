@@ -152,8 +152,22 @@ def behavior_clone_policy(model, observations, actions, epochs, batch_size, seed
     model.policy.set_training_mode(False)
     with torch.no_grad():
         final_logits = model.policy.get_distribution(obs_tensor).distribution.logits
+        final_predictions = final_logits.argmax(dim=1)
         final_loss = float(torch.nn.functional.cross_entropy(final_logits, action_tensor).item())
-        final_accuracy = float((final_logits.argmax(dim=1) == action_tensor).float().mean().item())
+        final_accuracy = float((final_predictions == action_tensor).float().mean().item())
+        action_counts = torch.bincount(action_tensor, minlength=10)
+        confusion = torch.zeros((10, 10), dtype=torch.int64, device=model.device)
+        for label in range(10):
+            selected = action_tensor == label
+            if bool(selected.any()):
+                confusion[label] = torch.bincount(final_predictions[selected], minlength=10)
+        per_action_accuracy = {}
+        for label in range(10):
+            count = int(action_counts[label].item())
+            per_action_accuracy[str(label)] = (
+                float((final_predictions[action_tensor == label] == label).float().mean().item())
+                if count else None
+            )
     return {
         "samples": int(len(actions)),
         "epochs": int(epochs),
@@ -161,6 +175,9 @@ def behavior_clone_policy(model, observations, actions, epochs, batch_size, seed
         "initial_cross_entropy": initial_loss,
         "final_cross_entropy": float(final_loss),
         "final_teacher_action_accuracy": float(final_accuracy),
+        "teacher_action_counts": action_counts.cpu().tolist(),
+        "per_action_teacher_accuracy": per_action_accuracy,
+        "teacher_confusion_matrix": confusion.cpu().tolist(),
     }
 
 
