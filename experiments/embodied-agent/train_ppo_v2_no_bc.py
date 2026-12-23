@@ -107,7 +107,7 @@ def main():
             "machine": platform.machine(),
             "processor": platform.processor(),
             "cpu_count": os.cpu_count(),
-            "cpu_model_names": sorted(set(__import__("re").findall(r"^model name\\s*:\\s*(.+)$", Path("/proc/cpuinfo").read_text(encoding="utf-8", errors="ignore"), __import__("re").MULTILINE))),
+            "cpu_model_names": sorted(set(__import__("re").findall(r"^model name\s*:\s*(.+)$", Path("/proc/cpuinfo").read_text(encoding="utf-8", errors="ignore"), __import__("re").MULTILINE))),
             "lscpu_json": (lambda p: json.loads(p.stdout) if p.returncode == 0 else {"error": p.stderr.strip()})(__import__("subprocess").run(["lscpu", "-J"], capture_output=True, text=True, check=False)),
             "thread_environment": {key: os.environ.get(key) for key in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUMEXPR_NUM_THREADS", "VECLIB_MAXIMUM_THREADS")},
             "numpy": np.__version__,
