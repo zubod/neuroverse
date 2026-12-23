@@ -49,6 +49,18 @@ def configure_determinism():
     torch.backends.mkldnn.deterministic = True
 
 
+def policy_state_sha256(model):
+    """Hash policy tensors independent of archive metadata and ZIP timestamps."""
+    digest = hashlib.sha256()
+    for name, tensor in sorted(model.policy.state_dict().items()):
+        value = tensor.detach().cpu().contiguous()
+        digest.update(name.encode("utf-8"))
+        digest.update(str(value.dtype).encode("ascii"))
+        digest.update(np.asarray(value.shape, dtype=np.int64).tobytes())
+        digest.update(value.numpy().tobytes())
+    return digest.hexdigest()
+
+
 def make_ppo(env, seed, ent_coef=0.015, target_kl=None):
     return PPO(
         "MlpPolicy", env,
@@ -321,6 +333,10 @@ def main():
         },
         "runtime": {
             "python": platform.python_version(),
+            "platform": platform.platform(),
+            "machine": platform.machine(),
+            "processor": platform.processor(),
+            "cpu_count": os.cpu_count(),
             "numpy": np.__version__,
             "gymnasium": gymnasium.__version__,
             "stable_baselines3": stable_baselines3.__version__,
@@ -362,9 +378,11 @@ def main():
             batch_size=args.bc_batch_size,
             seed=seed + 700_000,
         )
+        bc_state_sha256 = policy_state_sha256(model)
         bc_checkpoint = args.output / f"ppo_v2_bc_seed_{seed}"
         model.save(bc_checkpoint)
         model.learn(total_timesteps=args.timesteps)
+        ppo_state_sha256 = policy_state_sha256(model)
         checkpoint = args.output / f"ppo_v2_seed_{seed}"
         model.save(checkpoint)
         actual_steps = int(model.num_timesteps)
@@ -393,8 +411,10 @@ def main():
             },
             "bc_checkpoint": bc_checkpoint.name + ".zip",
             "bc_checkpoint_sha256": hashlib.sha256(bc_checkpoint.with_suffix(".zip").read_bytes()).hexdigest(),
+            "bc_policy_state_sha256": bc_state_sha256,
             "checkpoint": checkpoint.name + ".zip",
             "checkpoint_sha256": hashlib.sha256(checkpoint.with_suffix(".zip").read_bytes()).hexdigest(),
+            "policy_state_sha256": ppo_state_sha256,
             "checkpoint_reload_verified": True,
             "run65_v1_checkpoint": old_checkpoint.name,
             "run65_v1_checkpoint_sha256": hashlib.sha256(old_checkpoint.read_bytes()).hexdigest(),
