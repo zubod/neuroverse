@@ -76,6 +76,37 @@ class EmbodiedSurvivalEnvTests(unittest.TestCase):
             places=7,
         )
 
+    def test_default_reward_config_preserves_original_coefficients(self):
+        env = EmbodiedSurvivalEnv()
+        self.assertEqual(env.reward_config, {
+            "survival_bonus": 0.002,
+            "exploration_bonus": 0.015,
+            "invalid_action_penalty": 0.006,
+            "reward_clip_min": -0.1,
+            "reward_clip_max": 0.1,
+            "terminal_penalty": -1.0,
+        })
+        env.close()
+
+    def test_custom_survival_bonus_is_used_and_reported(self):
+        env = EmbodiedSurvivalEnv(reward_config={"survival_bonus": 0.012})
+        env.reset(seed=1234)
+        _, reward, terminated, truncated, info = env.step(6)
+        self.assertFalse(terminated)
+        self.assertFalse(truncated)
+        self.assertAlmostEqual(info["reward_components"]["survival_bonus"], 0.012)
+        self.assertEqual(info["reward_config"]["survival_bonus"], 0.012)
+        self.assertTrue(np.isfinite(reward))
+        env.close()
+
+    def test_invalid_reward_config_is_rejected(self):
+        with self.assertRaises(ValueError):
+            EmbodiedSurvivalEnv(reward_config={"survival_bonus": -0.1})
+        with self.assertRaises(ValueError):
+            EmbodiedSurvivalEnv(reward_config={"unknown_bonus": 0.1})
+        with self.assertRaises(ValueError):
+            EmbodiedSurvivalEnv(reward_config={"reward_clip_min": 0.2, "reward_clip_max": 0.1})
+
     def test_water_diagnostics_include_mean_distance_and_action_counts(self):
         env = EmbodiedSurvivalEnv()
         env.reset(seed=14)
