@@ -26,6 +26,7 @@ from train_reptile import (
     make_ppo,
     reptile_outer_update,
 )
+from environment import WORLD_SIZE
 
 DRINK = 9
 COMPONENTS = (
@@ -116,8 +117,9 @@ class MechanicsCallback(BaseCallback):
     def _on_step(self):
         infos = self.locals["infos"]
         actions = np.asarray(self.locals["actions"]).reshape(-1)
-        obs_tensor = self.locals["obs_tensor"]
-        obs = obs_tensor.detach().cpu().numpy().reshape(len(actions), -1)
+        # SB3's obs_tensor is the policy input; use raw VecEnv _last_obs,
+        # exactly the observation inserted into RolloutBuffer for this action.
+        raw_obs = np.asarray(self.locals["_last_obs"], dtype=np.float32).reshape(len(actions), -1)
         rewards = np.asarray(self.locals["rewards"]).reshape(-1)
         dones = np.asarray(self.locals["dones"]).reshape(-1)
         for i, info in enumerate(infos):
@@ -136,18 +138,28 @@ class MechanicsCallback(BaseCallback):
             if water_delta < -1e-8:
                 raise RuntimeError("cumulative water counter decreased without an episode reset")
             success = int(water_delta > 1e-8)
-            pre_action_distance = (float(obs[i, 12]) + 1.0) * 31.0
-            if success and (int(actions[i]) != DRINK or pre_action_distance > 1.0001):
+            # The observation's water-distance channel points to _water_target(),
+            # while the environment accepts drinking at ANY water cell. These
+            # are different quantities. Validate success against true nearest
+            # water-cell distance reconstructed from the same raw pre-action obs.
+            x = int(round((float(raw_obs[i, 3]) + 1.0) * 0.5 * (WORLD_SIZE - 1)))
+            y = int(round((float(raw_obs[i, 4]) + 1.0) * 0.5 * (WORLD_SIZE - 1)))
+            env = self.training_env.envs[i].unwrapped
+            true_water_distance = min(
+                abs(wx - x) + abs(wy - y) for wx, wy in env._water_cells()
+            )
+            if success and (int(actions[i]) != DRINK or true_water_distance > 1):
                 raise RuntimeError(
                     "water-counter increment did not match a valid adjacent drink action: "
-                    f"action={int(actions[i])}, distance={pre_action_distance:.5f}"
+                    f"action={int(actions[i])}, true_distance={true_water_distance}"
                 )
             self._step_components.append(delta)
             self._step_success.append(success)
             self._step_rewards.append({
                 "reward": float(rewards[i]),
                 "counterfactual_reward_without_invalid": cf_reward,
-                "obs": obs[i].astype(np.float32).tolist(),
+                "obs": raw_obs[i].astype(np.float32).tolist(),
+                "true_water_distance": int(true_water_distance),
                 "action": int(actions[i]),
             })
             if dones[i]:
@@ -162,7 +174,14 @@ class MechanicsCallback(BaseCallback):
     def _on_rollout_end(self):
         rb = self.model.rollout_buffer
         n = int(rb.buffer_size * rb.n_envs)
-        obs = np.asarray(rb.observations).reshape((n,) + rb.observations.shape[2:]).astype(np.float32)
+        buffer_obs = np.asarray(rb.observations).reshape((n,) + rb.observations.shape[2:]).astype(np.float32)
+        obs = np.asarray([step["obs"] for step in self._step_rewards], dtype=np.float32)
+        if obs.shape != buffer_obs.shape or not np.allclose(obs, buffer_obs, rtol=0.0, atol=1e-7):
+            max_error = float(np.max(np.abs(obs - buffer_obs))) if obs.shape == buffer_obs.shape else None
+            raise RuntimeError(
+                f"raw callback observations do not align with RolloutBuffer: "
+                f"callback_shape={obs.shape}, buffer_shape={buffer_obs.shape}, max_abs_error={max_error}"
+            )
         actions = np.asarray(rb.actions).reshape(n, -1)[:, 0].astype(np.int64)
         advantages = np.asarray(rb.advantages).reshape(-1).astype(np.float64)
         old_logp = np.asarray(rb.log_probs).reshape(-1).astype(np.float64)
@@ -433,6 +452,12 @@ def main():
             "restoring RNG state before PPO train(). Advantage normalization is calculated per "
             "minibatch with sample standard deviation. Gradient direction is analytical on the "
             "pre-update rollout policy snapshot, not an exact post-update minibatch optimizer trace."
+        ),
+        "distance_semantics": (
+            "State-cell distance is the policy-observed distance to _water_target(). "
+            "Drink-success validation independently uses true Manhattan distance to the nearest "
+            "water cell reconstructed from the raw pre-action observation and environment water cells. "
+            "Raw callback observations are asserted equal to RolloutBuffer observations."
         ),
         "reward_method": (
             "Per-step cumulative reward-component deltas are attributed to the pre-action state/action. "
