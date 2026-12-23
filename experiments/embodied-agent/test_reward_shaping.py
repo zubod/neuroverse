@@ -15,7 +15,8 @@ class WaterPotentialRewardTests(unittest.TestCase):
         base = env.unwrapped
         base.x, base.y = 4, 4
         before = env._potential()
-        _, _, terminated, truncated, info = env.step(2)  # (+1,+1), toward water
+        # Action 7 is (+1,+1), which moves from (4,4) closer to the water.
+        _, _, terminated, truncated, info = env.step(7)
         self.assertFalse(terminated)
         self.assertFalse(truncated)
         self.assertGreater(info["water_potential_shaping"], 0.0)
@@ -35,8 +36,8 @@ class WaterPotentialRewardTests(unittest.TestCase):
         env.reset(seed=123)
         base = env.unwrapped
         base.x, base.y = 10, 10
-        # The nearest water cell is (7,7); move one cell farther.
-        _, _, terminated, truncated, info = env.step(2)
+        # The nearest water cell is (8,9); action 7 moves to (11,11), farther away.
+        _, _, terminated, truncated, info = env.step(7)
         self.assertFalse(terminated)
         self.assertFalse(truncated)
         self.assertLess(info["water_potential_shaping"], 0.0)
