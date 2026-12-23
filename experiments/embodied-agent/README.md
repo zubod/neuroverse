@@ -105,3 +105,6 @@ The `diagnose_run65_translation_invariance.py` audit translates the agent, neare
 Trigger the dedicated workflow with commit message tag `[reptile-run65-translation-audit]`. It downloads the immutable Run 65 checkpoint artifact and the Run 142 fixed-state probe artifact.
 
 The audit resolves downloaded checkpoint and probe-bank files by exact filename, so artifact extraction paths may be nested without breaking the read-only run.
+
+
+The translation audit also reports a boundary-safe subset: both the original and translated agent positions retain at least one free cell to every world edge, ensuring all eight movement actions remain unblocked by world clipping. This separates genuine dependence on absolute coordinates from legitimate edge-action availability.
