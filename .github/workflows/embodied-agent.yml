@@ -1035,7 +1035,7 @@ jobs:
         working-directory: .
         run: |
           git init --object-format=sha256 "$GITHUB_WORKSPACE"
-          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/\${{ github.repository }}.git"
+          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/${{ github.repository }}.git"
           git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$GITHUB_SHA"
           git -C "$GITHUB_WORKSPACE" checkout --detach FETCH_HEAD
       - name: Set up Python
@@ -1053,8 +1053,8 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           artifact-ids: 17614452869
-          github-token: \${{ secrets.GITHUB_TOKEN }}
-          repository: \${{ github.repository }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
           run-id: 51217256226
           path: experiments/embodied-agent/artifacts/run65
       - name: Compile fixed-state inference audit
@@ -1065,7 +1065,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: neuro-core-fixed-state-policy-probe-\${{ github.sha }}
+          name: neuro-core-fixed-state-policy-probe-${{ github.sha }}
           path: experiments/embodied-agent/artifacts/fixed_state_probe/
           if-no-files-found: warn
           retention-days: 30
