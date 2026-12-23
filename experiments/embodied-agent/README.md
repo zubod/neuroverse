@@ -127,3 +127,6 @@ PPO v2 training now pins CPU math-library and PyTorch thread pools to one thread
 
 
 The matched-seed deterministic PPO v2 baseline is intentionally repeated in a second workflow run to verify checkpoint-level reproducibility across independent GitHub runners.
+
+
+A deterministic CPU rerun of the survival-bonus ablation is used to compare reward changes against the deterministic matched-seed v2 baseline without confounding from the previously observed same-seed training variance.
