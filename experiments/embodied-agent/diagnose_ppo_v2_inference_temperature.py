@@ -49,8 +49,8 @@ def choose_action(model, obs, temperature, sample_seed):
     return action
 
 
-def evaluate(model, task, seeds, temperature):
-    env = EmbodiedSurvivalEnvV2(task_config=task)
+def evaluate(model, task, seeds, temperature, reward_config=None):
+    env = EmbodiedSurvivalEnvV2(task_config=task, reward_config=reward_config)
     rows = []
     for episode_index, seed in enumerate(seeds):
         obs, _ = env.reset(seed=int(seed))
@@ -105,8 +105,20 @@ def main():
         raise SystemExit("temperatures must be unique non-negative values")
     args.output.mkdir(parents=True, exist_ok=True)
 
+    summary_matches = list(args.checkpoint_root.rglob("ppo_v2_candidate_summary.json"))
+    if len(summary_matches) != 1:
+        raise RuntimeError(
+            f"expected exactly one ppo_v2_candidate_summary.json under {args.checkpoint_root}; "
+            f"found {len(summary_matches)}"
+        )
+    training_summary = json.loads(summary_matches[0].read_text(encoding="utf-8"))
+    reward_config = training_summary.get("reward_config", {})
+    if not isinstance(reward_config, dict):
+        raise RuntimeError("training artifact reward_config must be a JSON object")
+
     report = {
         "experiment": "PPO v2 inference temperature sweep",
+        "reward_config_from_training_artifact": reward_config,
         "source_training_artifact_id": args.source_training_artifact_id,
         "training_performed": False,
         "optimizer_steps_performed": False,
@@ -141,7 +153,7 @@ def main():
             }
             for temperature in args.temperatures:
                 row["temperatures"][str(temperature)] = evaluate(
-                    model, task, eval_seeds, temperature
+                    model, task, eval_seeds, temperature, reward_config
                 )
             seed_record["task_results"].append(row)
         report["seed_results"].append(seed_record)
