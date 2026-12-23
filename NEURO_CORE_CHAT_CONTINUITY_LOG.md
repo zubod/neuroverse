@@ -1702,3 +1702,11 @@ PPO training seed 44:
 - Added `need_relief_mode` to reward config, with backward-compatible default `sum` and experimental `max`. The max mode computes relief from the change in `max(hunger, thirst)` plus the existing weighted energy term, so a resource action receives need-relief credit when it reduces the currently dominant survival need rather than merely acting on an available resource.
 - Added unit tests showing that, when hunger is dominant, drinking does not earn need-relief credit while eating does; invalid modes are rejected. Default sum mode preserves the original formula. Environment tests, compile checks and Gymnasium checker passed in run51408135956.
 - Deterministic PPO v2 training with survival bonus0.012 and `need_relief_mode="max"` is queued/running in workflow51408156423: 8 environments, 131,072 steps/seed, seeds101/202/303, model init seed+50,000, default PPO hyperparameters. Result pending.
+
+
+## Section 171 — 2026-12-23: PPO v2 KL-ablation temperature sweep completed
+
+- Run51406051904, conclusion SUCCESS, artifact ID17695570040, ZIP SHA-256 `4c84429fa3e616bbecfc5250194afe2f0c603525b99f90ed71b46c75e10ee8ab`. Read-only inference over immutable KL-ablation checkpoints; no training or checkpoint modifications.
+- Best tested temperature was T=0.75: mean survival1,508.72, food148.0, water437.30, episode return+0.188; 69/240 episodes reached max_steps, 167/240 ended from thirst, 4/240 from hunger. Per-seed survival1,898/1,321/1,308, more consistent than T=1 (1,279/909/1,060).
+- T=0.5 produced survival1,131.5 but excessive drinking (617.8/episode) and 147 hunger deaths; T=1 produced1,083.0 survival and 204 thirst deaths. Greedy argmax remained 215 survival and 133 hunger deaths.
+- T=0.75 is currently the strongest tested inference temperature for the KL candidate and substantially improves survival over greedy/T=1. It is not accepted as deployment-ready: 167/240 episodes still died of thirst, and the survival-reward model's own temperature sweep is pending.
