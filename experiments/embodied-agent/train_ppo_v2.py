@@ -158,6 +158,7 @@ def main():
     parser.add_argument("--ent-coef", type=float, default=0.015)
     parser.add_argument("--target-kl", type=float, default=None)
     parser.add_argument("--survival-bonus", type=float, default=0.002)
+    parser.add_argument("--need-relief-mode", choices=("sum", "max"), default="sum")
     parser.add_argument("--run65-root", type=Path, default=Path("artifacts/run65"))
     parser.add_argument("--output", type=Path, default=Path("artifacts/ppo_v2_candidate"))
     args = parser.parse_args()
@@ -169,7 +170,10 @@ def main():
         raise SystemExit(f"timesteps must be divisible by n_steps*n_envs={rollout_size}")
     if args.survival_bonus < 0:
         raise SystemExit("survival-bonus must be non-negative")
-    reward_config = {"survival_bonus": float(args.survival_bonus)}
+    reward_config = {
+        "survival_bonus": float(args.survival_bonus),
+        "need_relief_mode": args.need_relief_mode,
+    }
     args.output.mkdir(parents=True, exist_ok=True)
 
     check_env(EmbodiedSurvivalEnvV2(reward_config=reward_config), warn=True)
