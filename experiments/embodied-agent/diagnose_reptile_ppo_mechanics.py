@@ -149,6 +149,15 @@ class MechanicsCallback(BaseCallback):
             true_water_distance = min(
                 abs(wx - x) + abs(wy - y) for wx, wy in env._water_cells()
             )
+            # The observation channel is encoded from the same nearest-cell
+            # metric. Assert the invariant before assigning a state bin later.
+            observed_water_distance = (float(raw_obs[i, 12]) + 1.0) * (WORLD_SIZE - 1)
+            if abs(observed_water_distance - true_water_distance) > 1e-4:
+                raise RuntimeError(
+                    "water-distance observation disagrees with nearest-cell geometry: "
+                    f"observed={observed_water_distance:.6f}, true={true_water_distance}, "
+                    f"position={(x, y)}"
+                )
             if success and (int(actions[i]) != DRINK or true_water_distance > 1):
                 raise RuntimeError(
                     "water-counter increment did not match a valid adjacent drink action: "
