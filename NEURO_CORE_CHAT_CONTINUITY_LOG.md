@@ -1123,3 +1123,11 @@ PPO training seed 44:
 - Multi-task PPO adapted deterministic survival 158.92, water 1.188, return −1.040; stochastic survival 165.38, water 1.025, return −0.247. This is a material gap versus Reptile. Multi-task PPO frozen stochastic water 0.046, return −0.339.
 - Interpretation: the corrected probe confirms Reptile does not learn the required water-seeking policy. Its drink probability is weakly related to thirst and inversely related to proximity in the controlled probe, unlike multi-task PPO. This points to a policy-conditioning / meta-learning adaptation problem, not merely deterministic argmax behavior. Do not claim a definitive root cause from this one probe.
 - No training was performed; no checkpoint was promoted. No main, Production, website, or browser simulation changes.
+
+## Section 116 — 2026-12-23: Read-only parameter and state-conditioning audit prepared
+
+- После Run #70 добавлен отдельный диагностический скрипт `experiments/embodied-agent/diagnose_run65_parameter_conditioning.py`.
+- Скрипт повторно загружает только неизменяемые checkpoint-ы Run #65 (artifact ID 17614452869); сравнивает frozen/adapted Reptile и multi-task PPO на всех 12 seed-task группах.
+- Измеряются относительное изменение параметров по actor/critic группам, а также вероятности всех 10 действий, энтропия и вероятность питья при трёх уровнях жажды и двух расстояниях до воды.
+- Добавлен отдельный GitHub Actions job `run65-parameter-conditioning-audit`, запускаемый только по trigger `[reptile-run65-param-audit]`. Обучение и запись checkpoint-ов не выполняются.
+- Код и workflow находятся только в `feature/core-evolution`; main, Production, сайт и browser simulation не затрагиваются. Результат аудита ещё не получен.
