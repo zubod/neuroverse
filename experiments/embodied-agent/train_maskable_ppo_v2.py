@@ -27,10 +27,11 @@ from sb3_contrib import MaskablePPO
 from stable_baselines3 import PPO
 from stable_baselines3.common.env_checker import check_env
 from stable_baselines3.common.vec_env import DummyVecEnv
+from stable_baselines3.common.utils import set_random_seed
 
 from environment import EmbodiedSurvivalEnv
 from environment_v2 import EmbodiedSurvivalEnvV2
-from train_ppo_v2 import baseline_action_v2
+from train_ppo_v2 import baseline_action_v2, behavior_clone_policy
 from train_transfer import HELD_OUT_TASKS, META_TRAIN_TASKS
 
 
@@ -155,6 +156,31 @@ def locate_checkpoint(root: Path, filename: str) -> Path:
     return matches[0]
 
 
+def collect_maskable_teacher_dataset(tasks, episodes_per_task, seed_offset, reward_config):
+    """Collect observation-only teacher demonstrations and verify every label is legal."""
+    observations, actions = [], []
+    for task_index, task in enumerate(tasks):
+        env = EmbodiedSurvivalEnvV2(task_config=task, reward_config=reward_config)
+        for episode_index in range(episodes_per_task):
+            obs, _ = env.reset(seed=int(seed_offset + task_index * episodes_per_task + episode_index))
+            done = False
+            while not done:
+                mask = env.action_masks()
+                action = int(baseline_action_v2(obs))
+                if action < 0 or action >= len(mask) or not bool(mask[action]):
+                    raise RuntimeError(
+                        f"teacher produced masked action {action} for task {task_index}, episode {episode_index}"
+                    )
+                observations.append(np.asarray(obs, dtype=np.float32).copy())
+                actions.append(action)
+                obs, _, terminated, truncated, _ = env.step(action)
+                done = bool(terminated or truncated)
+        env.close()
+    if not observations:
+        raise RuntimeError("maskable teacher dataset is empty")
+    return np.stack(observations), np.asarray(actions, dtype=np.int64)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--timesteps", type=int, default=131072)
@@ -164,6 +190,9 @@ def main():
     parser.add_argument("--survival-bonus", type=float, default=0.012)
     parser.add_argument("--ent-coef", type=float, default=0.015)
     parser.add_argument("--target-kl", type=float, default=None)
+    parser.add_argument("--bc-episodes-per-task", type=int, default=0)
+    parser.add_argument("--bc-epochs", type=int, default=8)
+    parser.add_argument("--bc-batch-size", type=int, default=512)
     parser.add_argument("--reward-clip-min", type=float, default=-0.1)
     parser.add_argument("--reward-clip-max", type=float, default=0.1)
     parser.add_argument("--source-v2-artifact-id", type=int, default=17694813771)
@@ -184,6 +213,8 @@ def main():
         raise SystemExit("reward clip bounds must be finite and min < max")
     if args.target_kl is not None and (not np.isfinite(args.target_kl) or args.target_kl <= 0):
         raise SystemExit("target KL must be positive when supplied")
+    if args.bc_episodes_per_task < 0 or args.bc_epochs <= 0 or args.bc_batch_size <= 1:
+        raise SystemExit("BC episodes must be non-negative, epochs positive and batch size > 1")
     if args.source_v2_artifact_id not in STANDARD_V2_CHECKPOINT_SHA256:
         raise SystemExit("unknown standard v2 source artifact ID")
     reward_config = {
@@ -213,6 +244,14 @@ def main():
         "training_seeds": args.train_seeds,
         "model_initialization_seed_offset": 50_000,
         "evaluation_episodes_per_task": args.eval_episodes,
+        "behavior_cloning": {
+            "enabled": args.bc_episodes_per_task > 0,
+            "teacher": "observation-only baseline_action_v2 with action-mask legality verification",
+            "episodes_per_meta_task": args.bc_episodes_per_task,
+            "epochs": args.bc_epochs,
+            "batch_size": args.bc_batch_size,
+            "actor_only": True,
+        },
         "ppo": {
             "learning_rate": 3e-4, "n_steps": 256, "batch_size": 64,
             "n_epochs": 5, "gamma": 0.99, "gae_lambda": 0.95,
@@ -243,12 +282,33 @@ def main():
     }
 
     for seed in args.train_seeds:
+        set_random_seed(int(seed) + 50_000, using_cuda=False)
         train_env = DummyVecEnv([
             (lambda: EmbodiedSurvivalEnvV2(task_configs=META_TRAIN_TASKS, reward_config=reward_config))
             for _ in range(args.n_envs)
         ])
         train_env.seed(seed)
         model = make_maskable_ppo(train_env, seed + 50_000, args.ent_coef, args.target_kl)
+        bc_record = None
+        if args.bc_episodes_per_task > 0:
+            teacher_observations, teacher_actions = collect_maskable_teacher_dataset(
+                META_TRAIN_TASKS, args.bc_episodes_per_task,
+                seed * 100_000 + 31, reward_config
+            )
+            dataset_sha256 = hashlib.sha256(
+                teacher_observations.tobytes() + teacher_actions.tobytes()
+            ).hexdigest()
+            initial_bc_policy_sha256 = policy_state_sha256(model)
+            bc_record = behavior_clone_policy(
+                model, teacher_observations, teacher_actions,
+                args.bc_epochs, args.bc_batch_size, seed + 700_000
+            )
+            bc_record.update({
+                "dataset_sha256": dataset_sha256,
+                "policy_state_sha256_before_bc": initial_bc_policy_sha256,
+                "policy_state_sha256_after_bc": policy_state_sha256(model),
+            })
+            del teacher_observations, teacher_actions
         model.learn(total_timesteps=args.timesteps)
         policy_sha256 = policy_state_sha256(model)
         checkpoint = args.output / f"maskable_ppo_v2_seed_{seed}"
@@ -280,6 +340,7 @@ def main():
             "checkpoint_sha256": hashlib.sha256(checkpoint.with_suffix(".zip").read_bytes()).hexdigest(),
             "policy_state_sha256": policy_sha256,
             "checkpoint_reload_verified": True,
+            "behavior_cloning": bc_record,
             "run65_v1_checkpoint_sha256": hashlib.sha256(old_checkpoint.read_bytes()).hexdigest(),
             "standard_v2_checkpoint_sha256": v2_sha256,
             "held_out_task_results": [],
