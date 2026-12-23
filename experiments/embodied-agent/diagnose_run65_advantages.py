@@ -59,6 +59,7 @@ def rollout_gae(model, task, seed, steps=ROLLOUT_STEPS):
     env = EmbodiedSurvivalEnv(task_config=task)
     obs, _ = env.reset(seed=int(seed))
     records = []
+    previous_reward_totals = {key: 0.0 for key in ("need_relief", "survival_bonus", "exploration", "invalid_action", "clipped_reward", "terminal_penalty")}
     for _ in range(steps):
         obs_tensor, _ = model.policy.obs_to_tensor(obs)
         with torch.no_grad():
@@ -69,6 +70,9 @@ def rollout_gae(model, task, seed, steps=ROLLOUT_STEPS):
         value = float(values.detach().cpu().numpy().reshape(-1)[0])
         next_obs, reward, terminated, truncated, info = env.step(action)
         done = bool(terminated or truncated)
+        cumulative = dict(info["reward_components"])
+        step_components = {key: float(cumulative[key] - previous_reward_totals[key]) for key in cumulative}
+        previous_reward_totals = {key: float(cumulative[key]) for key in cumulative}
         records.append({
             "action": action,
             "value": value,
@@ -77,7 +81,7 @@ def rollout_gae(model, task, seed, steps=ROLLOUT_STEPS):
             "thirst_before": float(obs[1] + 1.0) * 50.0,
             "water_distance_after": float(info["water_distance"]),
             "drink_probability": float(probs[9]),
-            "reward_components": dict(info["reward_components"]),
+            "reward_components": step_components,
             "water_drunk": int(info["water_drunk"]),
             "termination_reason": info["termination_reason"],
         })
