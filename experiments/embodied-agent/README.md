@@ -169,3 +169,6 @@ Invalid-action masking candidate: the v2 environment exposes a Boolean validity 
 
 
 The maskable variant also has a unit test that repeatedly samples from MaskablePPO with the environment's live validity mask and asserts that no masked action is selected. CI runs this alongside the v2 observation, reward-accounting, imitation and Gymnasium checker tests.
+
+
+Reward-shaping v2 includes `potential_sum` and `potential_max` modes. These compute the gamma-matched shaping term `gamma * Phi(next_state) - Phi(state)` with a zero next potential only on true termination (not time-limit truncation). The PPO v2 experiment uses gamma0.99 and potential_discount0.99. This is evaluated as a separate BC+PPO candidate against the sum-delta BC+PPO run; existing sum/max modes and the default environment remain unchanged.
