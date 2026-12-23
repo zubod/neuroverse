@@ -58,7 +58,8 @@ def evaluate_policy_dynamics(model, task, seeds):
             obs_tensor = obs_as_tensor(np.asarray(obs, dtype=np.float32).reshape(1, -1), model.device)
             with torch.no_grad():
                 probs = model.policy.get_distribution(obs_tensor).distribution.probs[0].cpu().numpy()
-            thirst_high = bool(obs[1] >= 0.30)  # normalized thirst >= 65/100
+            thirst_value = (float(obs[1]) + 1.0) * 50.0
+            thirst_high = bool(thirst_value >= 65.0 - 1e-4)  # tolerance for float32 boundary decode
             water_distance = (float(obs[12]) + 1.0) * (WORLD_SIZE - 1)
             rounded_distance = int(round(water_distance))
             if abs(water_distance - rounded_distance) > 1e-4:
