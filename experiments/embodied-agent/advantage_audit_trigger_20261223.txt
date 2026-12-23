@@ -1,0 +1,2 @@
+Run 65 read-only PPO GAE advantage and Reptile outer-update audit trigger.
+No training, optimizer steps, or checkpoint writes.
