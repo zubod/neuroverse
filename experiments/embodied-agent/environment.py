@@ -37,6 +37,7 @@ class EmbodiedSurvivalEnv(gym.Env):
         "reward_clip_max": 0.1,
         "terminal_penalty": -1.0,
         "need_relief_mode": "sum",
+        "potential_discount": 0.99,
     }
 
     def __init__(self, max_steps: int = MAX_STEPS, task_config=None, task_configs=None,
@@ -64,8 +65,11 @@ class EmbodiedSurvivalEnv(gym.Env):
             raise ValueError("reward_clip_min must be smaller than reward_clip_max")
         if float(self.reward_config["terminal_penalty"]) > 0:
             raise ValueError("terminal_penalty must be non-positive")
-        if self.reward_config["need_relief_mode"] not in ("sum", "max"):
-            raise ValueError("need_relief_mode must be 'sum' or 'max'")
+        if self.reward_config["need_relief_mode"] not in ("sum", "max", "potential_sum", "potential_max"):
+            raise ValueError("need_relief_mode must be sum, max, potential_sum or potential_max")
+        potential_discount = float(self.reward_config["potential_discount"])
+        if not np.isfinite(potential_discount) or not 0.0 < potential_discount <= 1.0:
+            raise ValueError("potential_discount must be finite and in (0, 1]")
         self._validate_task(self.task_config)
         if self.task_configs:
             for task in self.task_configs:
@@ -104,13 +108,24 @@ class EmbodiedSurvivalEnv(gym.Env):
         return float(np.clip(value, low, high))
 
     def _calculate_need_relief(self, old_hunger, old_thirst, old_energy,
-                               new_hunger, new_thirst, new_energy):
-        energy_relief = 0.25 * (new_energy - old_energy)
-        if self.reward_config["need_relief_mode"] == "max":
-            need_relief = max(old_hunger, old_thirst) - max(new_hunger, new_thirst)
+                               new_hunger, new_thirst, new_energy, terminated=False):
+        mode = self.reward_config["need_relief_mode"]
+        use_max = mode in ("max", "potential_max")
+        if use_max:
+            old_need = max(old_hunger, old_thirst)
+            new_need = max(new_hunger, new_thirst)
         else:
-            need_relief = (old_hunger - new_hunger) + (old_thirst - new_thirst)
-        return float((need_relief + energy_relief) / 100.0)
+            old_need = old_hunger + old_thirst
+            new_need = new_hunger + new_thirst
+        old_potential = -old_need + 0.25 * old_energy
+        new_potential = -new_need + 0.25 * new_energy
+
+        if mode in ("potential_sum", "potential_max"):
+            if terminated:
+                new_potential = 0.0
+            discount = float(self.reward_config["potential_discount"])
+            return float((discount * new_potential - old_potential) / 100.0)
+        return float((new_potential - old_potential) / 100.0)
 
     @staticmethod
     def _validate_task(task):
@@ -256,9 +271,11 @@ class EmbodiedSurvivalEnv(gym.Env):
         self.visited[self.x, self.y] = True
         for plant in self.plants:
             plant["biomass"] = min(1.0, plant["biomass"] + self.task_config["plant_regrowth"])
+        terminated = self.hunger >= 100 or self.thirst >= 100 or self.energy <= 0
         need_relief = self._calculate_need_relief(
             old_hunger, old_thirst, old_energy,
             self.hunger, self.thirst, self.energy,
+            terminated=terminated,
         )
         exploration = float(self.reward_config["exploration_bonus"]) if new_cell else 0.0
         invalid = (
@@ -272,7 +289,6 @@ class EmbodiedSurvivalEnv(gym.Env):
             float(self.reward_config["reward_clip_min"]),
             float(self.reward_config["reward_clip_max"]),
         ))
-        terminated = self.hunger >= 100 or self.thirst >= 100 or self.energy <= 0
         truncated = self.steps >= self.max_steps
         terminal_penalty = float(self.reward_config["terminal_penalty"]) if terminated else 0.0
         reward = clipped_reward + terminal_penalty
