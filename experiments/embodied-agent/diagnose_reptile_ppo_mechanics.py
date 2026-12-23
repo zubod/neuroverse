@@ -109,6 +109,8 @@ class MechanicsCallback(BaseCallback):
         self._step_components = []
         self._step_success = []
         self._step_rewards = []
+        # Per-environment cumulative reward counters, reset at each rollout.
+        self._component_previous = {}
 
     def _on_step(self):
         infos = self.locals["infos"]
