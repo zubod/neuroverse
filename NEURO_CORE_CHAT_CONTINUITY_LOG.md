@@ -1087,3 +1087,13 @@ PPO training seed 44:
 - Do not integrate any checkpoint into the website, main simulation, or production. Keep all six primary checkpoints and the 24 adapted checkpoints as experimental artifacts only.
 - Next useful investigation: diagnose why Reptile adaptation increases return slightly without improving survival/needs behavior, and whether task-specific adaptation is receiving usable reward/advantage signals under corrected feedback. Any further substantial training requires its own controlled protocol; no new training was started by this run.
 - main, Production, website, browser simulation, and immutable Run #39 checkpoints were not changed.
+
+ 
+## Section 113 — 2026-12-23: Preliminary Run 65 reward decomposition and inference audit
+
+- Re-opened immutable Run 65 artifact ID 17614452869 (34 files; artifact SHA-256 6d2e0b17fcb41bd7844dbfc6f47006184c4bba9ead4873f9cd893f68d5f349be). No checkpoint was modified.
+- Recomputed metrics directly from all per-episode JSON details: all 240 Reptile adapted episodes at 10,240 online steps terminated from thirst (240/240); mean survival remained 140.113 steps, mean water drunk 0, mean food eaten 1.4, mean water attempts 2.625.
+- Reward decomposition across the 240 held-out episodes: frozen Reptile need_relief −1.5909, exploration +0.2953, invalid_action −0.6274, clipped_reward −1.6428; adapted at 10,240: need_relief −1.5269, exploration +0.3296, invalid_action −0.4397, clipped_reward −1.3809. Most of the aggregate return improvement is consistent with fewer invalid-action penalties and slightly more exploration, not a demonstrated improvement in water/needs management. These were deterministic-inference reports.
+- Source review confirms evaluate() in train_transfer.py always uses model.predict(..., deterministic=True). Therefore Run 65 does not yet establish how the adapted policies behave under stochastic sampling; prior Run #47 also showed inference-mode sensitivity. This is a measurement gap, not proof that stochastic behavior will be better.
+- Added experiments/embodied-agent/diagnose_run65_adaptation.py and a dedicated workflow job to evaluate frozen and 10,240-step adapted Reptile/PPO checkpoints under both deterministic and stochastic inference on identical held-out seeds, with reward components, termination causes, action counts, and controlled thirst/water-distance action-probability probes.
+- Diagnostic workflow Run #66 ID 51220818054 was still running environment setup at the time of this note; follow-up corrected workflow Run #68 ID 51220881344 was pending behind the active run. No new training was triggered. All work remains on feature/core-evolution; main, Production, site, browser simulation, and immutable checkpoints are untouched.
