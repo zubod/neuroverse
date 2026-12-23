@@ -193,3 +193,6 @@ A same-process reproducibility audit now runs the full BC+PPO sum-need pipeline 
 
 
 An independent no-BC replication of the strongest unclipped PPO v2 candidate is queued with identical seeds, initialization offset, task distribution, PPO hyperparameters and held-out episode seeds. It records per-policy tensor hashes and runner hardware metadata to measure cross-run variation separately from same-process determinism.
+
+
+The inference-temperature diagnostic now supports both standard PPO and SB3-Contrib MaskablePPO. A read-only sweep is queued for the matched strong MaskablePPO checkpoints at temperatures0/0.5/0.75/1/1.25/1.5/2, using the exact same held-out episode seed block as its training report and applying the environment's action mask at every decision.
