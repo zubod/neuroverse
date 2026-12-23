@@ -280,13 +280,64 @@ def main():
                 "groups": summarize_policy(probs, logits, entropy, metadata),
             }
 
+    # Run 65 also preserved the final 10,240-step task-adapted checkpoints.
+    # Evaluate these without further training on the same frozen probe bank.
+    adapted_task_configs = [
+        {"water_center": (8, 23), "plant_count": 65, "toxicity_max": 0.55,
+         "hunger_rate": 0.45, "thirst_rate": 0.53},
+        {"water_center": (23, 8), "plant_count": 65, "toxicity_max": 0.55,
+         "hunger_rate": 0.45, "thirst_rate": 0.53},
+        {"water_center": (8, 23), "plant_count": 110, "toxicity_max": 0.90,
+         "hunger_rate": 0.58, "thirst_rate": 0.70},
+        {"water_center": (23, 8), "plant_count": 110, "toxicity_max": 0.90,
+         "hunger_rate": 0.58, "thirst_rate": 0.70},
+    ]
+    for seed in TRAINING_SEEDS:
+        for task_index, task_config in enumerate(adapted_task_configs):
+            for label, filename in (
+                ("reptile", f"adapted_reptile_seed_{seed}_task_{task_index}.zip"),
+                ("ppo", f"adapted_multitask_seed_{seed}_task_{task_index}.zip"),
+            ):
+                policy_label = f"{label}_adapted_task_{task_index}"
+                checkpoint = locate_checkpoint(root, filename)
+                checkpoint_hashes[filename] = hashlib.sha256(checkpoint.read_bytes()).hexdigest()
+                probs, logits, entropy = evaluate_checkpoint(checkpoint, observations)
+                policy_arrays[(seed, policy_label)] = (probs, logits, entropy)
+                checkpoint_results[f"seed_{seed}_{policy_label}"] = {
+                    "checkpoint": filename,
+                    "checkpoint_sha256": checkpoint_hashes[filename],
+                    "adaptation_task_config": task_config,
+                    "adaptation_budget_environment_steps": 10240,
+                    "groups": summarize_policy(probs, logits, entropy, metadata),
+                }
+
     paired = {}
+    paired_adapted = {}
+    adaptation_vs_frozen = {}
     for seed in TRAINING_SEEDS:
         reptile = policy_arrays[(seed, "reptile")]
         ppo = policy_arrays[(seed, "ppo")]
         paired[f"seed_{seed}"] = paired_delta(
             reptile[0], ppo[0], reptile[2], ppo[2], metadata
         )
+        for task_index in range(4):
+            reptile_adapted = policy_arrays[(seed, f"reptile_adapted_task_{task_index}")]
+            ppo_adapted = policy_arrays[(seed, f"ppo_adapted_task_{task_index}")]
+            key = f"seed_{seed}_task_{task_index}"
+            paired_adapted[key] = paired_delta(
+                reptile_adapted[0], ppo_adapted[0],
+                reptile_adapted[2], ppo_adapted[2], metadata
+            )
+            adaptation_vs_frozen[key] = {
+                "reptile_adapted_minus_frozen": paired_delta(
+                    reptile_adapted[0], reptile[0],
+                    reptile_adapted[2], reptile[2], metadata
+                ),
+                "ppo_adapted_minus_frozen": paired_delta(
+                    ppo_adapted[0], ppo[0],
+                    ppo_adapted[2], ppo[2], metadata
+                ),
+            }
 
     arrays_path = out / "fixed_state_policy_arrays.npz"
     np.savez_compressed(
@@ -310,6 +361,8 @@ def main():
         "observation_shape": list(observations.shape),
         "tasks": TASKS,
         "water_distance_values": list(DISTANCES),
+        "adapted_checkpoint_budget_environment_steps": 10240,
+        "adapted_checkpoint_task_configs": adapted_task_configs,
         "thirst_values": list(THIRST_VALUES),
         "hunger_values": list(HUNGER_VALUES),
         "energy_values": list(ENERGY_VALUES),
@@ -325,6 +378,8 @@ def main():
         "production_or_browser_simulation_changed": False,
         "policies": checkpoint_results,
         "paired_reptile_minus_ppo": paired,
+        "paired_adapted_reptile_minus_ppo": paired_adapted,
+        "adapted_minus_frozen_policy_deltas": adaptation_vs_frozen,
         "interpretation_guard": (
             "This is a fixed-state action-preference comparison on valid constructed observations. "
             "It isolates policy outputs from policy-induced state-occupancy changes, but does not "
@@ -344,6 +399,13 @@ def main():
         "optimizer_steps_performed": False,
         "paired_reptile_minus_ppo": {
             key: value["overall"] for key, value in paired.items()
+        },
+        "adapted_minus_frozen_overall": {
+            key: {
+                "reptile": value["reptile_adapted_minus_frozen"]["overall"],
+                "ppo": value["ppo_adapted_minus_frozen"]["overall"],
+            }
+            for key, value in adaptation_vs_frozen.items()
         },
         "arrays_file": arrays_path.name,
     }, ensure_ascii=False, indent=2))
