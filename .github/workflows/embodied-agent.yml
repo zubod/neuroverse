@@ -13,7 +13,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: embodied-agent-${{ github.ref }}
+  # Each run checks out an immutable commit SHA and writes to run-specific artifacts.
+  # Include run_id so independent read-only audits and isolated experiments can execute concurrently.
+  group: embodied-agent-${{ github.ref }}-${{ github.run_id }}
   cancel-in-progress: false
 
 jobs:
