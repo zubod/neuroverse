@@ -5,6 +5,7 @@ from sb3_contrib import MaskablePPO
 from stable_baselines3.common.vec_env import DummyVecEnv
 
 from environment_v2 import EmbodiedSurvivalEnvV2
+from diagnose_ppo_v2_inference_temperature import choose_action
 
 
 class MaskablePPOV2Tests(unittest.TestCase):
@@ -25,6 +26,14 @@ class MaskablePPOV2Tests(unittest.TestCase):
             action, _ = model.predict(obs, action_masks=mask, deterministic=False)
             action = int(np.asarray(action).item())
             self.assertTrue(mask[action], f"masked action {action} selected for mask {mask}")
+            for temperature in (0.0, 0.5, 1.0, 2.0):
+                sampled = choose_action(
+                    model, obs, temperature, 100000 + step_index, action_masks=mask
+                )
+                self.assertTrue(
+                    mask[sampled],
+                    f"temperature {temperature} selected masked action {sampled} for mask {mask}",
+                )
             obs, _, terminated, truncated, info = env.step(action)
             if terminated or truncated:
                 obs, _ = env.reset(seed=903 + step_index)
