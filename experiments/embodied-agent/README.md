@@ -142,3 +142,6 @@ The survival-bonus PPO v2 checkpoint receives the same read-only action-temperat
 
 
 The next reward ablation uses a maximum-need potential: only reduction of the currently larger of hunger/thirst receives need-relief credit, while energy relief remains weighted. Combined with the survival bonus, this tests whether PPO will stop choosing water solely because it is available and instead prioritize the more urgent survival need.
+
+
+Stochastic held-out PPO evaluation now resets the Torch sampling stream from each episode seed, pairing action-sampling randomness across policies evaluated on the same initial conditions.
