@@ -221,6 +221,14 @@ class MechanicsCallback(BaseCallback):
         thirst = (obs[:, 1].astype(np.float64) + 1.0) * 50.0
         distance = (obs[:, 12].astype(np.float64) + 1.0) * 31.0
         keys = [cell_key(t, d) for t, d in zip(thirst, distance)]
+        successful_indices = np.flatnonzero(np.asarray(self._step_success, dtype=np.int64))
+        for index in successful_indices:
+            if not keys[int(index)].endswith("__adjacent_le1"):
+                raise RuntimeError(
+                    "a validated successful drink was assigned to a non-adjacent state bin: "
+                    f"key={keys[int(index)]}, decoded_distance={distance[int(index)]}, "
+                    f"true_distance={self._step_rewards[int(index)]['true_water_distance']}"
+                )
         obs_t = torch.as_tensor(obs, dtype=torch.float32, device=self.model.device)
         actions_t = torch.as_tensor(actions, dtype=torch.long, device=self.model.device)
         with torch.no_grad():
