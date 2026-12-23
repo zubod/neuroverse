@@ -187,3 +187,6 @@ A paired BC+PPO sum-need experiment now combines the successful teacher actor wa
 
 
 The current best BC+PPO sum-need checkpoint set also receives a read-only inference-temperature sweep (greedy,0.5,0.75,1,1.25,1.5,2). The diagnostic reads the exact reward configuration from the source training artifact so episode-return reporting uses the same reward definition; it does not modify weights or run optimizer steps.
+
+
+A same-process reproducibility audit now runs the full BC+PPO sum-need pipeline twice sequentially with identical seeds on one runner. It compares teacher dataset hashes, BC actor state hashes, final PPO state hashes and held-out task survival. This separates exact same-runner determinism from the cross-runner sensitivity observed in independent GitHub Actions jobs.
