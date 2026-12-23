@@ -1026,6 +1026,53 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+  ppo-v2-bc-sum-temperature:
+    name: BC+PPO sum-need candidate inference temperature sweep (read-only)
+    if: contains(github.event.head_commit.message, '[ppo-v2-bc-sum-temperature]')
+    needs: environment-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    defaults:
+      run:
+        working-directory: experiments/embodied-agent
+    steps:
+      - name: Checkout feature branch commit
+        working-directory: .
+        run: |
+          git init --object-format=sha256 "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$GITHUB_SHA"
+          git -C "$GITHUB_WORKSPACE" checkout --detach FETCH_HEAD
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: experiments/embodied-agent/requirements.txt
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4"
+          python -m pip install -r requirements.txt
+      - name: Download immutable BC+PPO sum-need checkpoints and manifest
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 17698282236
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 51415230129
+          path: experiments/embodied-agent/artifacts/ppo_v2_bc_sum
+      - name: Evaluate greedy and categorical temperatures on identical held-out seeds
+        run: python diagnose_ppo_v2_inference_temperature.py --checkpoint-root artifacts/ppo_v2_bc_sum --source-training-artifact-id 17698282236 --eval-episodes 20 --train-seeds 101 202 303 --temperatures 0 0.5 0.75 1 1.25 1.5 2 --output artifacts/ppo_v2_bc_sum_temperature
+      - name: Upload BC+PPO temperature sweep report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neuro-core-ppo-v2-bc-sum-temperature-${{ github.sha }}
+          path: experiments/embodied-agent/artifacts/ppo_v2_bc_sum_temperature/
+          if-no-files-found: warn
+          retention-days: 30
+
   ppo-training:
     name: PPO training (explicit commit trigger)
     if: contains(github.event.head_commit.message, '[train-ppo]')
