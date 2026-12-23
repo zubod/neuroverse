@@ -60,6 +60,17 @@ class EmbodiedSurvivalEnvV2(EmbodiedSurvivalEnv):
         ny = int(np.clip(self.y + int(dy), 0, WORLD_SIZE - 1))
         return (nx, ny) != (self.x, self.y) and (nx, ny) not in self._water_cells()
 
+    def action_masks(self):
+        """Return SB3-Contrib validity mask (True means the action is legal now)."""
+        observation = self._observation()
+        mask = np.ones(10, dtype=np.bool_)
+        mask[:8] = observation[17:25] > 0.0
+        mask[8] = observation[15] > 0.0
+        mask[9] = observation[16] > 0.0
+        if not bool(mask.any()):
+            raise RuntimeError("environment produced a state with no legal action")
+        return mask
+
     def _observation(self):
         plant = self._observation_plant()
         px, py = (plant["x"], plant["y"]) if plant else (self.x, self.y)
