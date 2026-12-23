@@ -83,8 +83,8 @@ def baseline_action_v2(obs):
     return min(candidates)[1] if candidates else 6
 
 
-def evaluate(model_or_callable, env_class, task, seeds, deterministic=True):
-    env = env_class(task_config=task)
+def evaluate(model_or_callable, env_class, task, seeds, deterministic=True, reward_config=None):
+    env = env_class(task_config=task, reward_config=reward_config)
     rows = []
     for seed in seeds:
         obs, _ = env.reset(seed=int(seed))
@@ -143,6 +143,7 @@ def main():
     parser.add_argument("--n-envs", type=int, default=1)
     parser.add_argument("--ent-coef", type=float, default=0.015)
     parser.add_argument("--target-kl", type=float, default=None)
+    parser.add_argument("--survival-bonus", type=float, default=0.002)
     parser.add_argument("--run65-root", type=Path, default=Path("artifacts/run65"))
     parser.add_argument("--output", type=Path, default=Path("artifacts/ppo_v2_candidate"))
     args = parser.parse_args()
@@ -151,18 +152,22 @@ def main():
     rollout_size = 256 * args.n_envs
     if args.timesteps % rollout_size:
         raise SystemExit(f"timesteps must be divisible by n_steps*n_envs={rollout_size}")
+    if args.survival_bonus < 0:
+        raise SystemExit("survival-bonus must be non-negative")
+    reward_config = {"survival_bonus": float(args.survival_bonus)}
     args.output.mkdir(parents=True, exist_ok=True)
 
-    check_env(EmbodiedSurvivalEnvV2(), warn=True)
+    check_env(EmbodiedSurvivalEnvV2(reward_config=reward_config), warn=True)
     for task in META_TRAIN_TASKS + HELD_OUT_TASKS:
-        probe = EmbodiedSurvivalEnvV2(task_config=task)
+        probe = EmbodiedSurvivalEnvV2(task_config=task, reward_config=reward_config)
         probe.reset(seed=1)
         probe.close()
 
     results = {
         "experiment": "NEURO CORE PPO v2 relational observation candidate",
         "source_run65_checkpoint_artifact_id": 17614452869,
-        "protocol": "same world transitions/reward and PPO hyperparameters as Run65; 25 relational/affordance observations instead of 17 features including absolute x/y",
+        "protocol": "same world transitions and PPO hyperparameters as Run65; 25 relational/affordance observations instead of 17 features including absolute x/y; reward coefficients are explicit and configurable",
+        "reward_config": reward_config,
         "timesteps_per_seed": args.timesteps,
         "n_envs": args.n_envs,
         "rollout_transitions_per_update": 256 * args.n_envs,
@@ -196,7 +201,7 @@ def main():
 
     for seed in args.train_seeds:
         train_env = DummyVecEnv([
-            (lambda: EmbodiedSurvivalEnvV2(task_configs=META_TRAIN_TASKS))
+            (lambda: EmbodiedSurvivalEnvV2(task_configs=META_TRAIN_TASKS, reward_config=reward_config))
             for _ in range(args.n_envs)
         ])
         train_env.seed(seed)
@@ -238,16 +243,17 @@ def main():
                 "task_config": task,
                 "evaluation_seeds": eval_seeds,
                 "baseline_v2": evaluate(
-                    baseline_action_v2, EmbodiedSurvivalEnvV2, task, eval_seeds
+                    baseline_action_v2, EmbodiedSurvivalEnvV2, task, eval_seeds,
+                    reward_config=reward_config
                 ),
                 "ppo_v1_run65_deterministic": evaluate(
-                    old_v1, EmbodiedSurvivalEnv, task, eval_seeds, True
+                    old_v1, EmbodiedSurvivalEnv, task, eval_seeds, True, reward_config
                 ),
                 "ppo_v2_deterministic": evaluate(
-                    candidate, EmbodiedSurvivalEnvV2, task, eval_seeds, True
+                    candidate, EmbodiedSurvivalEnvV2, task, eval_seeds, True, reward_config
                 ),
                 "ppo_v2_stochastic": evaluate(
-                    candidate, EmbodiedSurvivalEnvV2, task, eval_seeds, False
+                    candidate, EmbodiedSurvivalEnvV2, task, eval_seeds, False, reward_config
                 ),
             }
             seed_record["held_out_task_results"].append(row)
