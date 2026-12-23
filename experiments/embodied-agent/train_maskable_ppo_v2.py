@@ -40,6 +40,12 @@ METRICS = (
     "failed_eat_attempts", "blocked_moves", "episode_return",
 )
 
+STANDARD_V2_CHECKPOINT_SHA256 = {
+    101: "4711d7d8428dbe5d89526a75cf9add43f209b2e47d3de7059961f6ca97fd01b8",
+    202: "f2b8203f3798890f9aae2d7cad342c9e07ed14fc3d1717992c7917ca44d63611",
+    303: "26f8bbf5b62031dddd552bb27d14c6a7b0a572f466739a917674eec624275683",
+}
+
 
 def configure_determinism():
     torch.set_num_threads(1)
@@ -214,6 +220,9 @@ def main():
         v2_checkpoint = locate_checkpoint(
             args.v2_root, f"ppo_v2_seed_{seed}.zip"
         )
+        v2_sha256 = hashlib.sha256(v2_checkpoint.read_bytes()).hexdigest()
+        if v2_sha256 != STANDARD_V2_CHECKPOINT_SHA256[seed]:
+            raise RuntimeError(f"standard v2 source checkpoint hash mismatch for seed {seed}")
         old_v1 = PPO.load(str(old_checkpoint), device="cpu")
         standard_v2 = PPO.load(str(v2_checkpoint), device="cpu")
 
@@ -225,7 +234,7 @@ def main():
             "checkpoint_sha256": hashlib.sha256(checkpoint.with_suffix(".zip").read_bytes()).hexdigest(),
             "checkpoint_reload_verified": True,
             "run65_v1_checkpoint_sha256": hashlib.sha256(old_checkpoint.read_bytes()).hexdigest(),
-            "standard_v2_checkpoint_sha256": hashlib.sha256(v2_checkpoint.read_bytes()).hexdigest(),
+            "standard_v2_checkpoint_sha256": v2_sha256,
             "held_out_task_results": [],
         }
         for task_index, task in enumerate(HELD_OUT_TASKS):
