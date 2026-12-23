@@ -115,5 +115,27 @@ class EmbodiedSurvivalEnvTests(unittest.TestCase):
                 )
 
 
+    def test_drink_success_matches_nearest_water_geometry_everywhere(self):
+        water_center = (20, 20)
+        water_cells = [
+            (x, y)
+            for x in (water_center[0] - 1, water_center[0])
+            for y in (water_center[1] - 1, water_center[1], water_center[1] + 1)
+        ]
+        for x in range(WORLD_SIZE):
+            for y in range(WORLD_SIZE):
+                with self.subTest(position=(x, y)):
+                    env = EmbodiedSurvivalEnv(task_config={"water_center": water_center})
+                    env.reset(seed=92)
+                    env.x, env.y = x, y
+                    env.thirst = 50.0
+                    nearest = min(abs(wx - x) + abs(wy - y) for wx, wy in water_cells)
+                    _, _, terminated, _, info = env.step(9)
+                    self.assertFalse(terminated)
+                    self.assertEqual(info["water_drunk"], int(nearest <= 1))
+                    self.assertEqual(info["failed_drink_attempts"], int(nearest > 1))
+                    env.close()
+
+
 if __name__ == "__main__":
     unittest.main()
