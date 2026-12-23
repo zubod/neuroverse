@@ -1,0 +1,1 @@
+Trigger the user-approved state-conditioned Reptile inner PPO audit. This experiment performs fresh optimizer steps for diagnostics only and saves no checkpoints.
