@@ -107,6 +107,9 @@ def build_probe_bank(
                                     env.hunger = float(hunger)
                                     env.energy = float(energy)
                                     env.age = min(900, env.max_steps - 1)
+                                    env.steps = env.age
+                                    env.visited.fill(False)
+                                    env.visited[x, y] = True
                                     env.last_action_success = float(last_success)
                                     obs = env._observation()
 
