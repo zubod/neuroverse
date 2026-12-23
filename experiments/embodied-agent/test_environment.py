@@ -85,6 +85,7 @@ class EmbodiedSurvivalEnvTests(unittest.TestCase):
             "reward_clip_min": -0.1,
             "reward_clip_max": 0.1,
             "terminal_penalty": -1.0,
+            "need_relief_mode": "sum",
         })
         env.close()
 
@@ -98,6 +99,23 @@ class EmbodiedSurvivalEnvTests(unittest.TestCase):
         self.assertEqual(info["reward_config"]["survival_bonus"], 0.012)
         self.assertTrue(np.isfinite(reward))
         env.close()
+
+    def test_max_need_relief_prioritizes_the_larger_survival_need(self):
+        env = EmbodiedSurvivalEnv(reward_config={"need_relief_mode": "max"})
+        drink_relief = env._calculate_need_relief(
+            80.0, 20.0, 50.0, 80.43, 0.0, 50.0
+        )
+        eat_relief = env._calculate_need_relief(
+            80.0, 20.0, 50.0, 50.43, 20.52, 50.0
+        )
+        self.assertLess(drink_relief, 0.0)
+        self.assertGreater(eat_relief, 0.0)
+        self.assertGreater(eat_relief, drink_relief)
+        env.close()
+
+    def test_unknown_need_relief_mode_is_rejected(self):
+        with self.assertRaises(ValueError):
+            EmbodiedSurvivalEnv(reward_config={"need_relief_mode": "arbitrary"})
 
     def test_invalid_reward_config_is_rejected(self):
         with self.assertRaises(ValueError):
