@@ -151,3 +151,6 @@ Repeat the max-need reward ablation with per-episode paired stochastic sampling 
 
 
 Cross-run deterministic checkpoints differed despite identical source/runtime settings. A same-runner, same-process reproducibility check now repeats the same seed twice with all RNGs reset and compares policy tensors, distinguishing host-level numerical variation from an internal seeding defect.
+
+
+Reward-signal diagnostic: compare the original clipped reward interval [-0.1, 0.1] with a wide [-10, 10] interval (effectively unclipped for this environment). The v2 test suite asserts reward-component accounting under wide bounds and explicitly tests the default positive-relief clipping cap. Run tags: `[ppo-v2-unclipped]` for the default survival/entropy settings; `[ppo-v2-unclipped-survival]` for stronger survival bonus plus lower entropy and target-KL early stopping.
