@@ -166,3 +166,6 @@ A paired BC warm-start run with the sum-of-needs reward mode is kept separate fr
 
 
 Invalid-action masking candidate: the v2 environment exposes a Boolean validity mask for the eight movement actions plus eat/drink. A separate SB3-Contrib MaskablePPO run uses this mask during rollout collection, policy updates and inference, and compares against the same standard v2 survival-reward checkpoint, Run65 v1 checkpoint and observation-only rule teacher. This isolates invalid-action masking from reward and observation changes.
+
+
+The maskable variant also has a unit test that repeatedly samples from MaskablePPO with the environment's live validity mask and asserts that no masked action is selected. CI runs this alongside the v2 observation, reward-accounting, imitation and Gymnasium checker tests.
