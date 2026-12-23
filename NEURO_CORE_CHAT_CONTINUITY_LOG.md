@@ -1664,3 +1664,12 @@ PPO training seed 44:
 - Stochastic held-out inference averaged 1,542.26 survival steps, food129.92, water197.14, episode return+14.30. By seed, survival was 2,134/1,544/949. 70/240 episodes reached max_steps; 170/240 still ended from thirst. This is a large improvement over default-reward v2 stochastic candidates (523–1,016 survival) and supports the hypothesis that the original reward underweighted survival relative to per-step need decay.
 - Greedy argmax remained poor: 178.71 mean survival, DRINK48.7% of actions; 102 hunger deaths and 138 thirst deaths. Stochastic action sampling was again substantially better. The rule baseline survived all 240 episodes to 3,000 steps and earned mean return27.16 versus PPO stochastic14.30.
 - Conclusion: increasing survival bonus improves sampled-policy survival and makes cumulative reward better aligned with long life, but it does not yet solve robust thirst survival or deterministic action collapse. Await deterministic matched rerun before treating the magnitude as reproducible.
+
+
+## Section 166 — 2026-12-23: deterministic matched-seed PPO v2 eight-env baseline completed
+
+- Run 51405517407, conclusion SUCCESS, commit `018976110540d6d2fa897c49914fa29d38e25f80a73251ce124b3f79a36a6e43`. Artifact ID 17693397969, ZIP SHA-256 `b6e7b58742dab5760904634f0531c4020b4295e5682a30a532977276b95da21a`.
+- Trained 3 seeds ×131,072 steps, 8 environments, default reward config (survival bonus0.002), model seed+50,000, Run65 PPO hyperparameters. Runtime manifest confirms one CPU thread, one interop thread, deterministic PyTorch algorithms enabled, all BLAS/OpenMP thread variables=1.
+- Held-out stochastic inference averaged 1,117.28 survival steps, food103.19, water130.89, return-0.103. Per-seed survival1741/628/984; 42/240 max-step episodes, 198/240 thirst deaths.
+- Greedy argmax averaged 248.48 survival, but DRINK remained 64.9% of actions; 148 hunger deaths and 92 thirst deaths. Rule baseline again survived all 240 episodes to 3,000 steps.
+- This is the corrected matched-seed default v2 baseline for comparing the deterministic survival-reward rerun and the lower-entropy/KL candidate. A second same-code deterministic run51406153033 is pending to verify checkpoint-level reproducibility. No model promotion or Production changes.
