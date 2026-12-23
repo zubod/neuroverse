@@ -33,7 +33,7 @@ METRICS = (
 )
 
 
-def make_ppo(env, seed):
+def make_ppo(env, seed, ent_coef=0.015, target_kl=None):
     return PPO(
         "MlpPolicy", env,
         policy_kwargs={"net_arch": {"pi": [64, 64], "vf": [64, 64]}},
@@ -44,7 +44,8 @@ def make_ppo(env, seed):
         gamma=0.99,
         gae_lambda=0.95,
         clip_range=0.2,
-        ent_coef=0.015,
+        ent_coef=float(ent_coef),
+        target_kl=None if target_kl is None else float(target_kl),
         verbose=0,
         seed=seed,
         device="cpu",
@@ -139,6 +140,8 @@ def main():
     parser.add_argument("--eval-episodes", type=int, default=20)
     parser.add_argument("--train-seeds", type=int, nargs="+", default=[101, 202, 303])
     parser.add_argument("--n-envs", type=int, default=1)
+    parser.add_argument("--ent-coef", type=float, default=0.015)
+    parser.add_argument("--target-kl", type=float, default=None)
     parser.add_argument("--run65-root", type=Path, default=Path("artifacts/run65"))
     parser.add_argument("--output", type=Path, default=Path("artifacts/ppo_v2_candidate"))
     args = parser.parse_args()
@@ -161,6 +164,8 @@ def main():
         "timesteps_per_seed": args.timesteps,
         "n_envs": args.n_envs,
         "rollout_transitions_per_update": 256 * args.n_envs,
+        "entropy_coefficient": args.ent_coef,
+        "target_kl": args.target_kl,
         "training_seeds": args.train_seeds,
         "evaluation_episodes_per_task": args.eval_episodes,
         "meta_training_tasks": META_TRAIN_TASKS,
@@ -192,7 +197,7 @@ def main():
         ])
         train_env.seed(seed)
         # Match the Run65 multi-task PPO baseline's model seed convention.
-        model = make_ppo(train_env, seed + 50_000)
+        model = make_ppo(train_env, seed + 50_000, args.ent_coef, args.target_kl)
         model.learn(total_timesteps=args.timesteps)
         checkpoint = args.output / f"ppo_v2_seed_{seed}"
         model.save(checkpoint)
