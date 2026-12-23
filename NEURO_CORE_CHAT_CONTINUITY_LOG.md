@@ -1109,3 +1109,17 @@ PPO training seed 44:
 - Audit of the policy-probe code found the intended near-water position was selected from a water cell and then reset to (0,0), making near and far probe observations identical. Therefore Run #69 thirst-only probe values are usable descriptively, but the near-vs-far sensitivity comparison is invalid and must not be interpreted.
 - Corrected the probe to select nearest and farthest non-water land cells; commit b9b1d040716aa46afa37b842b0ea4f15a01e29685a9fe9c47507e48b5cf91347 on feature/core-evolution. A diagnostic-only rerun is queued as Run #70 ID 51224005698. It reuses Run #65 checkpoints and does not train.
 - No checkpoint, training code, main branch, Production, website, or browser simulation was changed. Do not integrate any model checkpoint; learning-to-learn acceptance gate remains not passed pending further evidence.
+
+
+## Section 115 — 2026-12-23: Run 70 corrected near/far water probe
+
+- Run #70 ID 51224005698, URL https://github.com/zubod/neuroverse/actions/runs/51224005698; branch feature/core-evolution; head SHA b9b1d040716aa46afa37b842b0ea4f15a01e29685a9fe9c47507e48b5cf91347; completed success. Environment tests and diagnostic job passed. All training jobs skipped.
+- Diagnostic artifact ID 17616394010, 58,393 bytes, SHA-256 e08f4d6263ebbef77252454b8e4d88ec03435b625b011632f3deeb8cabf164a1. It reuses immutable Run #65 checkpoints; 12 seed-task groups, 20 episodes per group/mode (240 episodes per model/mode).
+- Corrected probe chooses nearest and farthest non-water land cells by Manhattan distance from actual water cells. Probe values are averaged over 12 seed-task checkpoints.
+- Reptile frozen drink probability: near water thirst 15/70/95 = 0.0702/0.0712/0.0724; far = 0.0773/0.0787/0.0798. It barely responds to thirst and assigns higher drink probability far from water.
+- Reptile adapted 10,240: near = 0.0240/0.0277/0.0309; far = 0.0316/0.0372/0.0407. Thirst response is modest, but drink probability remains higher far from water; adaptation lowered drink probability overall relative to frozen.
+- Multi-task PPO frozen: near = 0.0195/0.0539/0.0840; far = 0.0039/0.0072/0.0104. Multi-task PPO adapted 10,240: near = 0.1080/0.1705/0.1957; far = 0.0029/0.0050/0.0066. The control demonstrates clear thirst and proximity-conditioned drinking probabilities.
+- Episode metrics (mean over 12 seed-task groups; 240 episodes per mode): Reptile frozen deterministic survival 140.11, water 0, return −2.643; stochastic survival 144.85, water 0.146, return −1.123. Reptile adapted deterministic survival 140.11, water 0, return −2.381; stochastic survival 140.97, water 0.029, return −1.108. All 240 Reptile episodes in every mode ended from thirst.
+- Multi-task PPO adapted deterministic survival 158.92, water 1.188, return −1.040; stochastic survival 165.38, water 1.025, return −0.247. This is a material gap versus Reptile. Multi-task PPO frozen stochastic water 0.046, return −0.339.
+- Interpretation: the corrected probe confirms Reptile does not learn the required water-seeking policy. Its drink probability is weakly related to thirst and inversely related to proximity in the controlled probe, unlike multi-task PPO. This points to a policy-conditioning / meta-learning adaptation problem, not merely deterministic argmax behavior. Do not claim a definitive root cause from this one probe.
+- No training was performed; no checkpoint was promoted. No main, Production, website, or browser simulation changes.
