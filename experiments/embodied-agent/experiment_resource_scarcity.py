@@ -53,7 +53,8 @@ def main():
         reptile_path = find_checkpoint(root, f"reptile_ppo_seed_{seed}.zip")
         ppo_path = find_checkpoint(root, f"multitask_ppo_baseline_seed_{seed}.zip")
         for task_index, task in enumerate(TASKS):
-            eval_seeds = list(range(81000 + task_index * 100 + seed, 81000 + task_index * 100 + seed + EVAL_EPISODES))
+            pair_index = WATER_CENTERS.index(task["water_center"])
+            eval_seeds = list(range(81000 + pair_index * 100 + seed, 81000 + pair_index * 100 + seed + EVAL_EPISODES))
             row = {
                 "training_seed": seed,
                 "task_index": task_index,
@@ -64,7 +65,7 @@ def main():
             }
             for label, checkpoint in (("reptile", reptile_path), ("ppo", ppo_path)):
                 env = make_env(task_config=task)
-                env.seed(seed * 10000 + task_index * 100 + (1 if label == "reptile" else 2))
+                env.seed(seed * 10000 + pair_index * 100)
                 model = PPO.load(str(checkpoint), env=env, device="cpu")
                 model.policy.optimizer.state.clear()
                 frozen = evaluate(model, task, eval_seeds)
