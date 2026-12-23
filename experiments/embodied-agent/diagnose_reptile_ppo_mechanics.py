@@ -36,7 +36,10 @@ COMPONENTS = (
 
 
 def thirst_bin(x):
-    return "low_lt35" if x < 35 else ("mid_35_70" if x < 70 else "high_ge70")
+    # Thirst is continuous; tolerate only float32 decode noise at exact cut points.
+    value = float(x)
+    epsilon = 1e-4
+    return "low_lt35" if value < 35.0 - epsilon else ("mid_35_70" if value < 70.0 - epsilon else "high_ge70")
 
 
 def distance_bin(x):
