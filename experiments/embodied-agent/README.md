@@ -100,7 +100,7 @@ Neither job performs training or optimizer updates, nor writes or promotes check
 
 ### Run 65 global-translation invariance audit (read-only)
 
-The `diagnose_run65_translation_invariance.py` audit translates the agent, nearest plant, water geometry and water-center task together by four in-bounds offsets. It preserves need levels, relative directions and resource distances while changing only the absolute x/y observation channels. It compares all six frozen and 24 adapted immutable Run 65 checkpoints on the identical Run 142 probe bank. This is inference-only: no environment steps, optimizer updates, training, checkpoint writes or promotions.
+The `diagnose_run65_translation_invariance.py` audit translates the agent, nearest plant, water geometry and water-center task together by four in-bounds offsets. It preserves need levels, relative directions and resource distances while changing only the absolute x/y observation channels. It compares all six frozen and 24 adapted immutable Run 65 checkpoints on the identical Run 142 probe bank. This is inference-only: no environment steps, optimizer updates, training, checkpoint writes or promotions. The report includes both the original P(DRINK) sensitivity and a full 10-action probability-vector decomposition (total variation, KL divergence, per-action probability shifts, and deterministic argmax agreement) for each translation and state subgroup.
 
 Trigger the dedicated workflow with commit message tag `[reptile-run65-translation-audit]`. It downloads the immutable Run 65 checkpoint artifact and the Run 142 fixed-state probe artifact.
 
