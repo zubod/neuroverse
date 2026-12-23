@@ -236,12 +236,17 @@ def main():
     parser.add_argument("--need-relief-mode", choices=("sum", "max"), default="sum")
     parser.add_argument("--reward-clip-min", type=float, default=-0.1)
     parser.add_argument("--reward-clip-max", type=float, default=0.1)
+    parser.add_argument("--bc-episodes-per-task", type=int, default=1)
+    parser.add_argument("--bc-epochs", type=int, default=8)
+    parser.add_argument("--bc-batch-size", type=int, default=512)
     parser.add_argument("--run65-root", type=Path, default=Path("artifacts/run65"))
     parser.add_argument("--output", type=Path, default=Path("artifacts/ppo_v2_candidate"))
     args = parser.parse_args()
     configure_determinism()
     if args.timesteps <= 0 or args.eval_episodes <= 0 or len(args.train_seeds) < 3 or args.n_envs <= 0:
         raise SystemExit("positive budgets, n_envs and at least three training seeds are required")
+    if args.bc_episodes_per_task <= 0 or args.bc_epochs <= 0 or args.bc_batch_size <= 1:
+        raise SystemExit("BC episodes/epochs must be positive and BC batch size must exceed one")
     rollout_size = 256 * args.n_envs
     if args.timesteps % rollout_size:
         raise SystemExit(f"timesteps must be divisible by n_steps*n_envs={rollout_size}")
@@ -276,6 +281,16 @@ def main():
         "training_seeds": args.train_seeds,
         "model_initialization_seed_offset": 50_000,
         "evaluation_episodes_per_task": args.eval_episodes,
+        "behavior_cloning": {
+            "enabled": True,
+            "teacher": "observation-only baseline_action_v2",
+            "training_tasks_only": True,
+            "episodes_per_meta_task": args.bc_episodes_per_task,
+            "epochs": args.bc_epochs,
+            "batch_size": args.bc_batch_size,
+            "actor_only": True,
+            "critic_pretraining": False,
+        },
         "meta_training_tasks": META_TRAIN_TASKS,
         "held_out_tasks": HELD_OUT_TASKS,
         "ppo": {
@@ -314,14 +329,29 @@ def main():
         train_env.seed(seed)
         # Match the Run65 multi-task PPO baseline's model seed convention.
         model = make_ppo(train_env, seed + 50_000, args.ent_coef, args.target_kl)
+        teacher_obs, teacher_actions = collect_teacher_dataset(
+            META_TRAIN_TASKS,
+            episodes_per_task=args.bc_episodes_per_task,
+            seed_offset=seed * 100_000 + 31,
+        )
+        bc_metrics = behavior_clone_policy(
+            model, teacher_obs, teacher_actions,
+            epochs=args.bc_epochs,
+            batch_size=args.bc_batch_size,
+            seed=seed + 700_000,
+        )
+        bc_checkpoint = args.output / f"ppo_v2_bc_seed_{seed}"
+        model.save(bc_checkpoint)
         model.learn(total_timesteps=args.timesteps)
         checkpoint = args.output / f"ppo_v2_seed_{seed}"
         model.save(checkpoint)
         actual_steps = int(model.num_timesteps)
         train_env.close()
         del model
+        del teacher_obs, teacher_actions
 
         candidate = PPO.load(str(checkpoint), device="cpu")
+        bc_candidate = PPO.load(str(bc_checkpoint), device="cpu")
         if int(candidate.num_timesteps) != actual_steps:
             raise RuntimeError(f"v2 checkpoint reload mismatch for seed {seed}")
         old_checkpoint = locate_checkpoint(
@@ -333,6 +363,9 @@ def main():
             "training_seed": seed,
             "model_initialization_seed": seed + 50_000,
             "actual_timesteps": actual_steps,
+            "behavior_cloning": bc_metrics,
+            "bc_checkpoint": bc_checkpoint.name + ".zip",
+            "bc_checkpoint_sha256": hashlib.sha256(bc_checkpoint.with_suffix(".zip").read_bytes()).hexdigest(),
             "checkpoint": checkpoint.name + ".zip",
             "checkpoint_sha256": hashlib.sha256(checkpoint.with_suffix(".zip").read_bytes()).hexdigest(),
             "checkpoint_reload_verified": True,
@@ -356,6 +389,12 @@ def main():
                 "ppo_v1_run65_deterministic": evaluate(
                     old_v1, EmbodiedSurvivalEnv, task, eval_seeds, True, reward_config
                 ),
+                "ppo_v2_bc_deterministic": evaluate(
+                    bc_candidate, EmbodiedSurvivalEnvV2, task, eval_seeds, True, reward_config
+                ),
+                "ppo_v2_bc_stochastic": evaluate(
+                    bc_candidate, EmbodiedSurvivalEnvV2, task, eval_seeds, False, reward_config
+                ),
                 "ppo_v2_deterministic": evaluate(
                     candidate, EmbodiedSurvivalEnvV2, task, eval_seeds, True, reward_config
                 ),
@@ -369,7 +408,7 @@ def main():
         (args.output / f"seed_{seed}_results.json").write_text(
             json.dumps(seed_record, ensure_ascii=False, indent=2), encoding="utf-8"
         )
-        del candidate, old_v1
+        del candidate, bc_candidate, old_v1
 
     (args.output / "ppo_v2_candidate_summary.json").write_text(
         json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8"
