@@ -87,6 +87,7 @@ def rollout_gae(model, task, seed, steps=ROLLOUT_STEPS):
         })
         if done:
             obs, _ = env.reset(seed=int(seed) + 100000 + len(records))
+            previous_reward_totals = {key: 0.0 for key in previous_reward_totals}
         else:
             obs = next_obs
 
