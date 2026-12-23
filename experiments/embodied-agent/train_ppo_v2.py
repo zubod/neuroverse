@@ -173,7 +173,8 @@ def main():
         "ppo": {
             "learning_rate": 3e-4, "n_steps": 256, "batch_size": 64,
             "n_epochs": 5, "gamma": 0.99, "gae_lambda": 0.95,
-            "clip_range": 0.2, "ent_coef": 0.015,
+            "clip_range": 0.2, "ent_coef": args.ent_coef,
+            "target_kl": args.target_kl,
             "network": {"pi": [64, 64], "vf": [64, 64]},
         },
         "runtime": {
