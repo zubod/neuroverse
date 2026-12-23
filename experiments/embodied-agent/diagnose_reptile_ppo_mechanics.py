@@ -106,7 +106,6 @@ class MechanicsCallback(BaseCallback):
     def __init__(self):
         super().__init__(verbose=0)
         self.rollouts = []
-        self._component_previous = {}
         self._step_components = []
         self._step_success = []
         self._step_rewards = []
@@ -352,6 +351,8 @@ def aggregate_seed(seed_result):
                             value = (row["mean_drink_advantage_repeated_in_minibatches"] or 0.0) * row["drink_samples_across_minibatch_epochs"]
                         elif name == "sum_drink_minibatch_norm_advantage":
                             value = (row["mean_drink_minibatch_normalized_advantage"] or 0.0) * row["drink_samples_across_minibatch_epochs"]
+                        elif name == "states":
+                            value = row["state_transitions"]
                         else:
                             value = row[name]
                         a[name] += value
