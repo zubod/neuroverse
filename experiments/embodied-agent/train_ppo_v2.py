@@ -169,6 +169,7 @@ def main():
         "entropy_coefficient": args.ent_coef,
         "target_kl": args.target_kl,
         "training_seeds": args.train_seeds,
+        "model_initialization_seed_offset": 50_000,
         "evaluation_episodes_per_task": args.eval_episodes,
         "meta_training_tasks": META_TRAIN_TASKS,
         "held_out_tasks": HELD_OUT_TASKS,
@@ -218,6 +219,7 @@ def main():
 
         seed_record = {
             "training_seed": seed,
+            "model_initialization_seed": seed + 50_000,
             "actual_timesteps": actual_steps,
             "checkpoint": checkpoint.name + ".zip",
             "checkpoint_sha256": hashlib.sha256(checkpoint.with_suffix(".zip").read_bytes()).hexdigest(),
