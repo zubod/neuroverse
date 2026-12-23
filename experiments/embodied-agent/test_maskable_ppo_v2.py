@@ -6,9 +6,41 @@ from stable_baselines3.common.vec_env import DummyVecEnv
 
 from environment_v2 import EmbodiedSurvivalEnvV2
 from diagnose_ppo_v2_inference_temperature import choose_action
+from train_maskable_ppo_v2 import collect_maskable_teacher_dataset, make_maskable_ppo, policy_state_sha256
+from train_ppo_v2 import behavior_clone_policy
 
 
 class MaskablePPOV2Tests(unittest.TestCase):
+    def test_teacher_warm_start_uses_only_legal_actions_and_updates_actor(self):
+        task = {"water_center": (16, 16), "plant_count": 20}
+        reward_config = {
+            "survival_bonus": 0.01,
+            "need_relief_mode": "sum",
+            "reward_clip_min": -10.0,
+            "reward_clip_max": 10.0,
+        }
+        observations, actions = collect_maskable_teacher_dataset(
+            [task], episodes_per_task=1, seed_offset=1200,
+            reward_config=reward_config,
+        )
+        self.assertEqual(observations.shape[1], EmbodiedSurvivalEnvV2.OBSERVATION_SIZE)
+        self.assertTrue(np.all((actions >= 0) & (actions < 10)))
+
+        env = DummyVecEnv([
+            lambda: EmbodiedSurvivalEnvV2(task_configs=[task], reward_config=reward_config)
+        ])
+        model = make_maskable_ppo(env, seed=1201, ent_coef=0.005, target_kl=0.03)
+        before = policy_state_sha256(model)
+        metrics = behavior_clone_policy(
+            model, observations[:512], actions[:512],
+            epochs=1, batch_size=64, seed=1202,
+        )
+        after = policy_state_sha256(model)
+        self.assertNotEqual(before, after)
+        self.assertEqual(metrics["samples"], 512)
+        self.assertGreater(metrics["final_teacher_action_accuracy"], 0.0)
+        env.close()
+
     def test_maskable_policy_never_samples_a_masked_action(self):
         task = {"water_center": (16, 16), "plant_count": 20}
         env = EmbodiedSurvivalEnvV2(task_config=task)
