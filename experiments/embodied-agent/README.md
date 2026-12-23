@@ -108,3 +108,10 @@ The audit resolves downloaded checkpoint and probe-bank files by exact filename,
 
 
 The translation audit also reports a boundary-safe subset: both the original and translated agent positions retain at least one free cell to every world edge, ensuring all eight movement actions remain unblocked by world clipping. This separates genuine dependence on absolute coordinates from legitimate edge-action availability.
+
+
+## Isolated PPO v2 relational-observation candidate
+
+The v2 candidate is a separate environment class in `environment_v2.py`; it inherits the original v1 transition and reward dynamics without modifying them. Its 25-value observation removes absolute x/y coordinates, selects the nearest edible plant when one exists, and explicitly reports whether eating/drinking is currently possible and which of the eight movement actions are legal. The v2 unit tests include translation invariance and v1 transition/reward parity.
+
+Run the paired held-out comparison with `[ppo-v2-candidate]` (one environment) or `[ppo-v2-parallel]` (eight parallel environments). Both use the Run65 PPO hyperparameters and interaction budget, compare against the immutable Run65 v1 multi-task PPO checkpoint for the same seed, and evaluate deterministic and stochastic v2 behavior on identical held-out episode seeds. These are isolated research candidates; no checkpoint is promoted and no browser/Production environment is changed.
