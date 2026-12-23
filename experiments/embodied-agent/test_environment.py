@@ -98,6 +98,10 @@ class EmbodiedSurvivalEnvTests(unittest.TestCase):
             for y in range(WORLD_SIZE):
                 env.x, env.y = x, y
                 obs = env._observation()
+                decoded_x = (float(obs[3]) + 1.0) * 0.5 * (WORLD_SIZE - 1)
+                decoded_y = (float(obs[4]) + 1.0) * 0.5 * (WORLD_SIZE - 1)
+                self.assertAlmostEqual(decoded_x, x, places=5)
+                self.assertAlmostEqual(decoded_y, y, places=5)
                 observed_distance = (float(obs[12]) + 1.0) * (WORLD_SIZE - 1)
                 nearest_distance = min(
                     abs(wx - x) + abs(wy - y) for wx, wy in water_cells
