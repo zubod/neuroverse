@@ -1632,3 +1632,12 @@ PPO training seed 44:
 - Held-out stochastic inference averaged 1,016.21 survival steps (per-seed 1,043/835/1,171), food105.99, water137.96, episode return +0.0022. 21/240 episodes reached max_steps, 219/240 still terminated from thirst. This is a promising improvement over prior v2 stochastic candidates (523.68 one-env; 733.28 eight-env default), but comparisons to those runs have model-seed/reproducibility caveats and require the corrected matched-seed default run.
 - Greedy deterministic inference remained poor: 215.0 mean survival, 56.7% of actions were DRINK; 133 episodes ended from hunger and 107 from thirst. Stochastic action distribution was more balanced (DRINK13.8%, EAT10.8%) and survived substantially longer. Thus lower entropy + KL stopping improves sampled-policy survival in this candidate but does not solve argmax action collapse or robust thirst survival.
 - Rule baseline survived all 240 episodes to 3,000 steps. No checkpoints were modified/promoted and no Production/browser simulation changes occurred.
+
+
+## Section 162 — 2026-12-23: PPO v2 inference temperature sweep completed (read-only)
+
+- Run 51404290025, conclusion SUCCESS, commit `4ef202d13836321107e7d637782fdf5c5b0aef25fe3c2a6061f9d5aeb67b6718`. Artifact ID 17692228683, ZIP SHA-256 `25b712152f131d9d2d2d302f7e27f695aa76b6981ee1a314ceb548ba747ac429`. Used immutable one-env v2 checkpoints from artifact17693366489; checkpoint hashes were verified and unchanged.
+- Evaluated greedy argmax and categorical sampling temperatures 0.5/0.75/1.0/1.25/1.5/2.0 on identical held-out seeds (3 model seeds ×4 tasks ×20 episodes per temperature). No training, optimizer steps, checkpoint writes, or promotions.
+- Mean survival by temperature: T0=206.5; T0.5=918.7; T0.75=811.0; T1=457.5; T1.25=340.0; T1.5=256.3; T2=198.0. Sampling temperature materially changes behavior; greedy argmax is not a suitable default for this categorical policy.
+- T0.5 gave highest mean survival but over-selected DRINK (42.2% actions; 387 drinks/episode mean) and had 52 hunger deaths/240, 153 thirst deaths, 35 max-step episodes. T0.75 gave a better balance: food97.9, water145.9, only 2 hunger deaths, 23 max-step episodes, mean return +0.125; 215 episodes still died from thirst. Action DRINK share was 18.2%, EAT12.2%.
+- Results are highly seed-sensitive: at T0.75 mean survival by seed was 656/1,489/289. T0.75 is a promising inference setting for further testing, not an accepted deployment policy; robust thirst survival is not yet demonstrated.
