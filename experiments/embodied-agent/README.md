@@ -124,3 +124,6 @@ The PPO mechanics replay is repeated after the float32 Manhattan-distance binnin
 
 
 PPO v2 training now pins CPU math-library and PyTorch thread pools to one thread and enables deterministic PyTorch algorithms; the run manifest records these settings. This is intended to make same-seed CPU replications comparable across workflow runs.
+
+
+The matched-seed deterministic PPO v2 baseline is intentionally repeated in a second workflow run to verify checkpoint-level reproducibility across independent GitHub runners.
