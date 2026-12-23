@@ -100,6 +100,17 @@ def policy_probe(model, task):
     return probes
 
 
+def checkpoint_path(filename):
+    """Find a checkpoint inside the artifact directory, including download-artifact's name subfolder."""
+    matches = sorted(ARTIFACT.rglob(filename))
+    if len(matches) != 1:
+        raise FileNotFoundError(
+            f"Expected exactly one checkpoint named {filename!r} under {ARTIFACT}; "
+            f"found {len(matches)}: {[str(path) for path in matches]}"
+        )
+    return matches[0]
+
+
 def main():
     OUTPUT.mkdir(parents=True, exist_ok=True)
     results = {
@@ -112,15 +123,16 @@ def main():
     }
     for seed in SEEDS:
         paths = {
-            "reptile_frozen": ARTIFACT / f"reptile_ppo_seed_{seed}.zip",
-            "reptile_adapted_10240": ARTIFACT / f"adapted_reptile_seed_{seed}_task_{{task_index}}.zip",
-            "multitask_frozen": ARTIFACT / f"multitask_ppo_baseline_seed_{seed}.zip",
-            "multitask_adapted_10240": ARTIFACT / f"adapted_multitask_seed_{seed}_task_{{task_index}}.zip",
+            "reptile_frozen": f"reptile_ppo_seed_{seed}.zip",
+            "reptile_adapted_10240": f"adapted_reptile_seed_{seed}_task_{{task_index}}.zip",
+            "multitask_frozen": f"multitask_ppo_baseline_seed_{seed}.zip",
+            "multitask_adapted_10240": f"adapted_multitask_seed_{seed}_task_{{task_index}}.zip",
         }
         for task_index, task in enumerate(HELD_OUT_TASKS):
             eval_seeds = list(range(EVAL_START + task_index * 1000, EVAL_START + task_index * 1000 + EPISODES))
             for model_name, path_template in paths.items():
-                path = Path(str(path_template).format(task_index=task_index))
+                filename = path_template.format(task_index=task_index)
+                path = checkpoint_path(filename)
                 model = PPO.load(str(path), device="cpu")
                 model.set_env(make_env(task_config=task))
                 key = f"seed_{seed}_task_{task_index}_{model_name}"
