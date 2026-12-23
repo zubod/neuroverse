@@ -146,6 +146,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--v2-root", type=Path, default=Path("artifacts/ppo_v2"))
     parser.add_argument("--kl-root", type=Path, default=Path("artifacts/ppo_v2_kl"))
+    parser.add_argument("--survival-root", type=Path, default=None)
     parser.add_argument("--output", type=Path, default=Path("artifacts/ppo_v2_action_preferences"))
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
@@ -159,7 +160,10 @@ def main():
         "production_or_browser_simulation_changed": False,
         "models": {},
     }
-    for label, root in (("v2_default", args.v2_root), ("v2_kl", args.kl_root)):
+    model_roots = [("v2_default", args.v2_root), ("v2_kl", args.kl_root)]
+    if args.survival_root is not None:
+        model_roots.append(("v2_survival_reward", args.survival_root))
+    for label, root in model_roots:
         report["models"][label] = {}
         for seed in (101, 202, 303):
             checkpoint = locate_checkpoint(root, f"ppo_v2_seed_{seed}.zip")
