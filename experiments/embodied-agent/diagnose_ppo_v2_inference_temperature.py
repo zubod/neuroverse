@@ -93,6 +93,7 @@ def evaluate(model, task, seeds, temperature):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--checkpoint-root", type=Path, default=Path("artifacts/ppo_v2"))
+    parser.add_argument("--source-training-artifact-id", type=int, default=17693366489)
     parser.add_argument("--eval-episodes", type=int, default=20)
     parser.add_argument("--train-seeds", type=int, nargs="+", default=[101, 202, 303])
     parser.add_argument("--temperatures", type=float, nargs="+", default=[0.0, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0])
@@ -106,7 +107,7 @@ def main():
 
     report = {
         "experiment": "PPO v2 inference temperature sweep",
-        "source_training_artifact_id": 17693366489,
+        "source_training_artifact_id": args.source_training_artifact_id,
         "training_performed": False,
         "optimizer_steps_performed": False,
         "environment_steps_for_learning": False,
