@@ -136,13 +136,9 @@ def behavior_clone_policy(model, observations, actions, epochs, batch_size, seed
         initial_logits = model.policy.get_distribution(obs_tensor).distribution.logits
         initial_loss = float(torch.nn.functional.cross_entropy(initial_logits, action_tensor).item())
 
-    final_loss = initial_loss
-    final_accuracy = 0.0
     model.policy.set_training_mode(True)
     for _ in range(int(epochs)):
         order = generator.permutation(len(actions))
-        correct = total = 0
-        weighted_loss = 0.0
         for start in range(0, len(order), int(batch_size)):
             indices = torch.as_tensor(order[start:start + int(batch_size)], dtype=torch.long, device=model.device)
             logits = model.policy.get_distribution(obs_tensor[indices]).distribution.logits
@@ -152,13 +148,11 @@ def behavior_clone_policy(model, observations, actions, epochs, batch_size, seed
             loss.backward()
             torch.nn.utils.clip_grad_norm_(actor_parameters, 1.0)
             optimizer.step()
-            count = int(labels.numel())
-            weighted_loss += float(loss.item()) * count
-            correct += int((logits.argmax(dim=1) == labels).sum().item())
-            total += count
-        final_loss = weighted_loss / max(1, total)
-        final_accuracy = correct / max(1, total)
     model.policy.set_training_mode(False)
+    with torch.no_grad():
+        final_logits = model.policy.get_distribution(obs_tensor).distribution.logits
+        final_loss = float(torch.nn.functional.cross_entropy(final_logits, action_tensor).item())
+        final_accuracy = float((final_logits.argmax(dim=1) == action_tensor).float().mean().item())
     return {
         "samples": int(len(actions)),
         "epochs": int(epochs),
