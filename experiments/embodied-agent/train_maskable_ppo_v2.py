@@ -1,0 +1,298 @@
+"""Train an isolated PPO v2 candidate with exact invalid-action masking.
+
+This is a research comparison against the same Run65 v1 and standard PPO v2
+checkpoints. It keeps the v2 transition/reward model and PPO hyperparameters,
+while preventing illegal movement/eat/drink choices at sampling and update time.
+"""
+from __future__ import annotations
+
+import os
+for _thread_env in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS",
+                    "NUMEXPR_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
+    os.environ[_thread_env] = "1"
+
+import argparse
+import hashlib
+import json
+import platform
+import statistics
+from pathlib import Path
+
+import gymnasium
+import numpy as np
+import stable_baselines3
+import sb3_contrib
+import torch
+from sb3_contrib import MaskablePPO
+from stable_baselines3 import PPO
+from stable_baselines3.common.env_checker import check_env
+from stable_baselines3.common.vec_env import DummyVecEnv
+
+from environment import EmbodiedSurvivalEnv
+from environment_v2 import EmbodiedSurvivalEnvV2
+from train_ppo_v2 import baseline_action_v2
+from train_transfer import HELD_OUT_TASKS, META_TRAIN_TASKS
+
+
+METRICS = (
+    "survival_steps", "food_eaten", "water_drunk", "water_attempts",
+    "water_distance_mean", "water_distance_final", "failed_drink_attempts",
+    "failed_eat_attempts", "blocked_moves", "episode_return",
+)
+
+
+def configure_determinism():
+    torch.set_num_threads(1)
+    torch.set_num_interop_threads(1)
+    torch.use_deterministic_algorithms(True)
+    torch.backends.mkldnn.deterministic = True
+
+
+def make_maskable_ppo(env, seed):
+    return MaskablePPO(
+        "MlpPolicy", env,
+        policy_kwargs={"net_arch": {"pi": [64, 64], "vf": [64, 64]}},
+        learning_rate=3e-4,
+        n_steps=256,
+        batch_size=64,
+        n_epochs=5,
+        gamma=0.99,
+        gae_lambda=0.95,
+        clip_range=0.2,
+        ent_coef=0.015,
+        target_kl=None,
+        verbose=0,
+        seed=seed,
+        device="cpu",
+    )
+
+
+def evaluate(model_or_callable, env_class, task, seeds, deterministic=True,
+             reward_config=None, use_masks=False):
+    env = env_class(task_config=task, reward_config=reward_config)
+    rows = []
+    for seed in seeds:
+        if not deterministic:
+            torch.manual_seed(int(seed) * 100_003 + 17)
+        obs, _ = env.reset(seed=int(seed))
+        done = False
+        while not done:
+            if callable(model_or_callable):
+                action = int(model_or_callable(obs))
+            elif use_masks:
+                action, _ = model_or_callable.predict(
+                    obs, deterministic=deterministic, action_masks=env.action_masks()
+                )
+                action = int(np.asarray(action).item())
+            else:
+                action, _ = model_or_callable.predict(obs, deterministic=deterministic)
+                action = int(np.asarray(action).item())
+            obs, _, terminated, truncated, info = env.step(action)
+            done = bool(terminated or truncated)
+        row = {key: float(info[key]) for key in METRICS}
+        row["action_counts"] = [int(x) for x in info["action_counts"]]
+        row["termination_reason"] = info["termination_reason"]
+        row["reward_components"] = {
+            key: float(value) for key, value in info["reward_components"].items()
+        }
+        rows.append(row)
+    env.close()
+    return {
+        "episodes": len(rows),
+        "metrics": {
+            metric: {
+                "mean": statistics.fmean(row[metric] for row in rows),
+                "median": statistics.median(row[metric] for row in rows),
+                "population_sd": statistics.pstdev(row[metric] for row in rows),
+                "min": min(row[metric] for row in rows),
+                "max": max(row[metric] for row in rows),
+            }
+            for metric in METRICS
+        },
+        "action_counts_total": [
+            sum(row["action_counts"][i] for row in rows) for i in range(10)
+        ],
+        "termination_reasons": {
+            reason: sum(row["termination_reason"] == reason for row in rows)
+            for reason in sorted({row["termination_reason"] for row in rows})
+        },
+        "episodes_detail": rows,
+    }
+
+
+def locate_checkpoint(root: Path, filename: str) -> Path:
+    matches = list(root.rglob(filename))
+    if len(matches) != 1:
+        raise RuntimeError(f"expected exactly one {filename} under {root}; found {len(matches)}")
+    return matches[0]
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--timesteps", type=int, default=131072)
+    parser.add_argument("--eval-episodes", type=int, default=20)
+    parser.add_argument("--train-seeds", type=int, nargs="+", default=[101, 202, 303])
+    parser.add_argument("--n-envs", type=int, default=8)
+    parser.add_argument("--run65-root", type=Path, default=Path("artifacts/run65"))
+    parser.add_argument("--v2-root", type=Path, default=Path("artifacts/ppo_v2_survival"))
+    parser.add_argument("--output", type=Path, default=Path("artifacts/ppo_v2_maskable"))
+    args = parser.parse_args()
+    configure_determinism()
+    if args.timesteps <= 0 or args.eval_episodes <= 0 or len(args.train_seeds) < 3 or args.n_envs <= 0:
+        raise SystemExit("positive budgets, n_envs and at least three training seeds are required")
+    rollout_size = 256 * args.n_envs
+    if args.timesteps % rollout_size:
+        raise SystemExit(f"timesteps must be divisible by n_steps*n_envs={rollout_size}")
+
+    reward_config = {"survival_bonus": 0.012, "need_relief_mode": "sum"}
+    args.output.mkdir(parents=True, exist_ok=True)
+    check_env(EmbodiedSurvivalEnvV2(reward_config=reward_config), warn=True)
+    for task in META_TRAIN_TASKS + HELD_OUT_TASKS:
+        env = EmbodiedSurvivalEnvV2(task_config=task, reward_config=reward_config)
+        env.reset(seed=1)
+        if not env.action_masks().any():
+            raise RuntimeError("empty action mask during task validation")
+        env.close()
+
+    results = {
+        "experiment": "NEURO CORE PPO v2 invalid-action-masked candidate",
+        "protocol": "same v2 observation, transition/reward dynamics, Run65 PPO hyperparameters and training budget; invalid movement/eat/drink actions masked",
+        "source_run65_artifact_id": 17614452869,
+        "source_standard_v2_survival_artifact_id": 17694813771,
+        "reward_config": reward_config,
+        "timesteps_per_seed": args.timesteps,
+        "n_envs": args.n_envs,
+        "rollout_transitions_per_update": 256 * args.n_envs,
+        "training_seeds": args.train_seeds,
+        "model_initialization_seed_offset": 50_000,
+        "evaluation_episodes_per_task": args.eval_episodes,
+        "ppo": {
+            "learning_rate": 3e-4, "n_steps": 256, "batch_size": 64,
+            "n_epochs": 5, "gamma": 0.99, "gae_lambda": 0.95,
+            "clip_range": 0.2, "ent_coef": 0.015, "target_kl": None,
+            "network": {"pi": [64, 64], "vf": [64, 64]},
+        },
+        "runtime": {
+            "python": platform.python_version(),
+            "numpy": np.__version__,
+            "gymnasium": gymnasium.__version__,
+            "stable_baselines3": stable_baselines3.__version__,
+            "sb3_contrib": sb3_contrib.__version__,
+            "torch": torch.__version__,
+            "torch_num_threads": torch.get_num_threads(),
+            "torch_num_interop_threads": torch.get_num_interop_threads(),
+            "deterministic_algorithms": torch.are_deterministic_algorithms_enabled(),
+        },
+        "training_performed": True,
+        "optimizer_steps_performed": True,
+        "run65_checkpoints_modified": False,
+        "standard_v2_checkpoints_modified": False,
+        "production_or_browser_simulation_changed": False,
+        "seed_results": [],
+    }
+
+    for seed in args.train_seeds:
+        train_env = DummyVecEnv([
+            (lambda: EmbodiedSurvivalEnvV2(task_configs=META_TRAIN_TASKS, reward_config=reward_config))
+            for _ in range(args.n_envs)
+        ])
+        train_env.seed(seed)
+        model = make_maskable_ppo(train_env, seed + 50_000)
+        model.learn(total_timesteps=args.timesteps)
+        checkpoint = args.output / f"maskable_ppo_v2_seed_{seed}"
+        model.save(checkpoint)
+        actual_steps = int(model.num_timesteps)
+        train_env.close()
+        del model
+
+        candidate = MaskablePPO.load(str(checkpoint), device="cpu")
+        if int(candidate.num_timesteps) != actual_steps:
+            raise RuntimeError(f"maskable checkpoint reload mismatch for seed {seed}")
+        old_checkpoint = locate_checkpoint(
+            args.run65_root, f"multitask_ppo_baseline_seed_{seed}.zip"
+        )
+        v2_checkpoint = locate_checkpoint(
+            args.v2_root, f"ppo_v2_seed_{seed}.zip"
+        )
+        old_v1 = PPO.load(str(old_checkpoint), device="cpu")
+        standard_v2 = PPO.load(str(v2_checkpoint), device="cpu")
+
+        seed_record = {
+            "training_seed": seed,
+            "model_initialization_seed": seed + 50_000,
+            "actual_timesteps": actual_steps,
+            "checkpoint": checkpoint.name + ".zip",
+            "checkpoint_sha256": hashlib.sha256(checkpoint.with_suffix(".zip").read_bytes()).hexdigest(),
+            "checkpoint_reload_verified": True,
+            "run65_v1_checkpoint_sha256": hashlib.sha256(old_checkpoint.read_bytes()).hexdigest(),
+            "standard_v2_checkpoint_sha256": hashlib.sha256(v2_checkpoint.read_bytes()).hexdigest(),
+            "held_out_task_results": [],
+        }
+        for task_index, task in enumerate(HELD_OUT_TASKS):
+            eval_seeds = [
+                950000 + seed * 1000 + task_index * args.eval_episodes + j
+                for j in range(args.eval_episodes)
+            ]
+            seed_record["held_out_task_results"].append({
+                "task_index": task_index,
+                "task_config": task,
+                "evaluation_seeds": eval_seeds,
+                "teacher_rule": evaluate(
+                    baseline_action_v2, EmbodiedSurvivalEnvV2, task, eval_seeds,
+                    reward_config=reward_config
+                ),
+                "ppo_v1_run65": evaluate(
+                    old_v1, EmbodiedSurvivalEnv, task, eval_seeds,
+                    reward_config=reward_config
+                ),
+                "ppo_v2_standard": evaluate(
+                    standard_v2, EmbodiedSurvivalEnvV2, task, eval_seeds,
+                    reward_config=reward_config
+                ),
+                "ppo_v2_maskable_deterministic": evaluate(
+                    candidate, EmbodiedSurvivalEnvV2, task, eval_seeds, True,
+                    reward_config, use_masks=True
+                ),
+                "ppo_v2_maskable_stochastic": evaluate(
+                    candidate, EmbodiedSurvivalEnvV2, task, eval_seeds, False,
+                    reward_config, use_masks=True
+                ),
+            })
+        results["seed_results"].append(seed_record)
+        (args.output / f"maskable_seed_{seed}_results.json").write_text(
+            json.dumps(seed_record, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        del candidate, old_v1, standard_v2
+
+    (args.output / "maskable_ppo_v2_summary.json").write_text(
+        json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    print(json.dumps({
+        "experiment": results["experiment"],
+        "runtime": results["runtime"],
+        "seed_results": [
+            {
+                "seed": row["training_seed"],
+                "actual_timesteps": row["actual_timesteps"],
+                "tasks": [
+                    {
+                        "task_index": task["task_index"],
+                        "teacher_survival": task["teacher_rule"]["metrics"]["survival_steps"]["mean"],
+                        "standard_v2_stochastic_survival": task["ppo_v2_standard"]["metrics"]["survival_steps"]["mean"],
+                        "maskable_deterministic_survival": task["ppo_v2_maskable_deterministic"]["metrics"]["survival_steps"]["mean"],
+                        "maskable_stochastic_survival": task["ppo_v2_maskable_stochastic"]["metrics"]["survival_steps"]["mean"],
+                        "maskable_blocked_moves": task["ppo_v2_maskable_stochastic"]["metrics"]["blocked_moves"]["mean"],
+                    }
+                    for task in row["held_out_task_results"]
+                ],
+            }
+            for row in results["seed_results"]
+        ],
+        "run65_checkpoints_modified": False,
+        "standard_v2_checkpoints_modified": False,
+        "production_or_browser_simulation_changed": False,
+    }, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()
