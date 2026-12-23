@@ -178,3 +178,6 @@ The default reward-config regression now explicitly includes the potential_disco
 
 
 A read-only inference sweep is queued for the stronger unclipped PPO candidate (survival bonus0.01, entropy0.005, target-KL0.03). It will compare greedy argmax and categorical sampling temperatures0.5/0.75/1/1.25/1.5/2 on the same held-out episode seeds, without training or checkpoint modification.
+
+
+A stricter MaskablePPO comparison is added against the exact strong unclipped standard PPO v2 checkpoints (survival bonus0.01, sum-need, entropy0.005, target-KL0.03, reward bounds[-10,10]). Both standard and masked policies share the same initialization seeds, PPO budget, task set, held-out episode seeds and reward configuration; the standard checkpoint SHA-256 values are verified before comparison. This isolates invalid-action masking from reward/hyperparameter changes.
