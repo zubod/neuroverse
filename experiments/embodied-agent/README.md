@@ -163,3 +163,6 @@ PPO v2 can optionally warm-start its actor by behavior cloning an observation-on
 
 
 A paired BC warm-start run with the sum-of-needs reward mode is kept separate from the max-need candidate, because the max-need PPO ablation did not improve held-out survival. Both use the same teacher-only training-task demonstrations, unclipped reward bounds, survival bonus, PPO budget, seeds, and evaluation episodes.
+
+
+Invalid-action masking candidate: the v2 environment exposes a Boolean validity mask for the eight movement actions plus eat/drink. A separate SB3-Contrib MaskablePPO run uses this mask during rollout collection, policy updates and inference, and compares against the same standard v2 survival-reward checkpoint, Run65 v1 checkpoint and observation-only rule teacher. This isolates invalid-action masking from reward and observation changes.
