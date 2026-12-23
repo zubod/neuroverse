@@ -86,6 +86,7 @@ class EmbodiedSurvivalEnvTests(unittest.TestCase):
             "reward_clip_max": 0.1,
             "terminal_penalty": -1.0,
             "need_relief_mode": "sum",
+            "potential_discount": 0.99,
         })
         env.close()
 
