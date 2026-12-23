@@ -1131,3 +1131,12 @@ PPO training seed 44:
 - Измеряются относительное изменение параметров по actor/critic группам, а также вероятности всех 10 действий, энтропия и вероятность питья при трёх уровнях жажды и двух расстояниях до воды.
 - Добавлен отдельный GitHub Actions job `run65-parameter-conditioning-audit`, запускаемый только по trigger `[reptile-run65-param-audit]`. Обучение и запись checkpoint-ов не выполняются.
 - Код и workflow находятся только в `feature/core-evolution`; main, Production, сайт и browser simulation не затрагиваются. Результат аудита ещё не получен.
+
+## Section 117 — 2026-12-23: Run #73 parameter audit failure and correction
+
+- Run #73 ID `51245440536`: environment-tests job completed successfully; all unit tests and Gymnasium checker passed.
+- Read-only parameter-conditioning audit job failed at summary aggregation with `KeyError: 'shared_or_other'`. Actual parameter groups are not guaranteed to include every optional group; this was a reporting-code assumption, not a checkpoint/model failure.
+- The script had successfully installed dependencies, downloaded immutable Run #65 artifact ID `17614452869`, and passed checkpoint loading / per-group parameter and policy probe processing before reaching the summary aggregation exception. Because output serialization occurs after summary, Run #73 produced no report artifact.
+- Fixed aggregation in `diagnose_run65_parameter_conditioning.py`: it now enumerates only parameter groups actually present in each model family and records the number of groups contributing to each statistic. Commit `9d9a5c2b4b03a0947d8c73c8da1a4b998e56a49047749e1f148bca0d22ca1af9`.
+- Retry Run #74 ID `51249916052` was observed in progress, using the corrected script commit; environment job was still preparing Python at last check. Additional trigger commits queued later workflow attempts; avoid further commits until a retry completes.
+- No training was run, no checkpoint was modified, and no model was promoted. All code changes remain on `feature/core-evolution`; main, Production, website, and browser simulation are untouched.
