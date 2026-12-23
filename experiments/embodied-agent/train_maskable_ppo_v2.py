@@ -14,6 +14,7 @@ for _thread_env in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"
 import argparse
 import hashlib
 import json
+from importlib.metadata import version as package_version
 import platform
 import statistics
 from pathlib import Path
@@ -21,7 +22,6 @@ from pathlib import Path
 import gymnasium
 import numpy as np
 import stable_baselines3
-import sb3_contrib
 import torch
 from sb3_contrib import MaskablePPO
 from stable_baselines3 import PPO
@@ -183,7 +183,7 @@ def main():
             "numpy": np.__version__,
             "gymnasium": gymnasium.__version__,
             "stable_baselines3": stable_baselines3.__version__,
-            "sb3_contrib": sb3_contrib.__version__,
+            "sb3_contrib": package_version("sb3-contrib"),
             "torch": torch.__version__,
             "torch_num_threads": torch.get_num_threads(),
             "torch_num_interop_threads": torch.get_num_interop_threads(),
