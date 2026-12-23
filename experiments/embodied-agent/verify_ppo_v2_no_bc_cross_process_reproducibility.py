@@ -20,7 +20,7 @@ def runner_hardware():
     if cpuinfo.exists():
         import re
         model_names = sorted(set(re.findall(
-            r"^model name\\s*:\\s*(.+)$",
+            r"^model name\s*:\s*(.+)$",
             cpuinfo.read_text(encoding="utf-8", errors="ignore"),
             re.MULTILINE,
         )))
