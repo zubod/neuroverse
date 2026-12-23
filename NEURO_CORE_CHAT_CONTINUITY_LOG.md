@@ -1687,3 +1687,11 @@ PPO training seed 44:
 - Run 51405155928, conclusion SUCCESS, commit `5596081e7d3ec6029843d8e6637e3878e35fcc1e3120e6e354210e172f0847af`. Artifact ID17693954075, ZIP SHA-256 `c5ff97b94999a6e811e546da6a12dc55d9118a8926dac7966fbfdf2e19cf46f4`.
 - Trained 3 seeds ×131,072 steps, 8 environments, default reward0.002, model seed+50,000, PPO ent_coef0.015/target_kl=None; same seed convention as Run65 and survival-bonus run51404627730, but without deterministic CPU flags.
 - Stochastic held-out survival averaged1,044.63 (per-seed731/1,792/611); deterministic survival240.12. This is the properly seed-matched default-reward comparator for the survival-bonus ablation. The deterministic-controls baseline run51405517407 separately produced stochastic survival1,117.28.
+
+
+## Section 169 — 2026-12-23: fixed-state action-preference audit across default, KL and survival-reward PPO v2
+
+- Run51407119915, conclusion SUCCESS, artifact ID17694024580, ZIP SHA-256 `f4fa7c704ccfd3a26ac738d05f64a8c2b4f277292ec34b59a26ad449be2dab95`. Inference-only, 192 valid constructed observations, all six? Actually nine immutable checkpoints: three seeds for each of default, KL-ablation and survival-reward models. No optimizer/environment learning steps or checkpoint changes.
+- Mean P(DRINK) for low vs high thirst: default0.126/0.173; KL0.148/0.199; survival-reward0.148/0.199. Mean P(DRINK) when drinking is geometrically available vs unavailable: default0.594/0.001; KL0.683/0.004; survival-reward0.670/0.008.
+- Mean P(EAT) for low vs high hunger: default0.220/0.279; KL0.161/0.247; survival-reward0.204/0.271. Thus policies learn the affordance flags strongly (almost zero DRINK probability when unavailable) but have only modest sensitivity to need urgency; when DRINK is available, its probability is high even at low thirst.
+- This fixed-state result explains the observed water-camping/greedy argmax behavior: PPO has learned where an interaction is possible more strongly than when that interaction is necessary. Survival bonus improved episode survival but did not materially strengthen urgency conditioning. A next reward/observation hypothesis is urgency-weighted need relief (e.g. potential of the maximum hunger/thirst need), tested as a separate reversible ablation rather than hard-coded action rules.
