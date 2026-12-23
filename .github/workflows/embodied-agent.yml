@@ -44,7 +44,7 @@ jobs:
           python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4"
           python -m pip install -r requirements.txt
       - name: Run unit tests
-        run: python -m unittest -v test_environment.py test_transfer.py test_reptile.py test_boundary_feedback.py
+        run: python -m unittest -v test_environment.py test_transfer.py test_reptile.py test_boundary_feedback.py test_fixed_state_probe.py
       - name: Run Gymnasium environment checker
         run: |
           python - <<'PY'
@@ -1017,5 +1017,55 @@ jobs:
         with:
           name: neuro-core-resource-scarcity-reptile-ppo-${{ github.sha }}
           path: experiments/embodied-agent/artifacts/resource_scarcity_comparison/
+          if-no-files-found: warn
+          retention-days: 30
+
+
+  fixed-state-policy-probe:
+    name: Compare Run 65 policies on a fixed identical state bank
+    if: contains(github.event.head_commit.message, '[fixed-state-probe]')
+    needs: environment-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: experiments/embodied-agent
+    steps:
+      - name: Checkout feature branch commit
+        working-directory: .
+        run: |
+          git init --object-format=sha256 "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/\${{ github.repository }}.git"
+          git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$GITHUB_SHA"
+          git -C "$GITHUB_WORKSPACE" checkout --detach FETCH_HEAD
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: experiments/embodied-agent/requirements.txt
+      - name: Install CPU inference dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4"
+          python -m pip install -r requirements.txt
+      - name: Download immutable Run 65 checkpoints
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 17614452869
+          github-token: \${{ secrets.GITHUB_TOKEN }}
+          repository: \${{ github.repository }}
+          run-id: 51217256226
+          path: experiments/embodied-agent/artifacts/run65
+      - name: Compile fixed-state inference audit
+        run: python -m py_compile diagnose_fixed_state_policy.py
+      - name: Evaluate all six immutable checkpoints on identical probes
+        run: python diagnose_fixed_state_policy.py
+      - name: Upload fixed-state policy comparison
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neuro-core-fixed-state-policy-probe-\${{ github.sha }}
+          path: experiments/embodied-agent/artifacts/fixed_state_probe/
           if-no-files-found: warn
           retention-days: 30
