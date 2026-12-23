@@ -40,7 +40,14 @@ def thirst_bin(x):
 
 
 def distance_bin(x):
-    return "adjacent_le1" if x <= 1 else ("near_2_4" if x <= 4 else ("mid_5_10" if x <= 10 else "far_gt10"))
+    # Water distance is an integer Manhattan metric encoded in float32 observations.
+    # Decode noise can turn exactly 1 into 1.0000009; round only after verifying
+    # the value is within float32 tolerance of an integer.
+    distance = float(x)
+    nearest = int(round(distance))
+    if not math.isfinite(distance) or abs(distance - nearest) > 1e-4:
+        raise ValueError(f"Expected integer Manhattan water distance, got {distance!r}")
+    return "adjacent_le1" if nearest <= 1 else ("near_2_4" if nearest <= 4 else ("mid_5_10" if nearest <= 10 else "far_gt10"))
 
 
 def cell_key(t, d):
