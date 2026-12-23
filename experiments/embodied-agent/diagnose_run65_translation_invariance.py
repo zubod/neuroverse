@@ -61,6 +61,7 @@ def distribution_metrics(base, shifted, valid):
 def translated_bank(observations, metadata, dx, dy):
     translated = observations.clone()
     valid = np.zeros(len(metadata), dtype=bool)
+    boundary_safe = np.zeros(len(metadata), dtype=bool)
     for index, row in enumerate(metadata):
         cx, cy = WATER_CENTERS[int(row["task_index"])]
         x, y = int(row["x"]), int(row["y"])
@@ -76,14 +77,24 @@ def translated_bank(observations, metadata, dx, dy):
         if not (in_world and center_valid):
             continue
         valid[index] = True
-        translated[index, 3] = 2.0 * (x + dx) / 31.0 - 1.0
-        translated[index, 4] = 2.0 * (y + dy) / 31.0 - 1.0
+        # Boundary-safe subset: neither original nor translated agent can have
+        # a clipped/no-op move in any of the eight directions. This removes
+        # legitimate action-availability changes caused by proximity to edges.
+        x2, y2 = x + dx, y + dy
+        boundary_safe[index] = (
+            1 <= x <= 30 and 1 <= y <= 30 and
+            1 <= x2 <= 30 and 1 <= y2 <= 30
+        )
+        translated[index, 3] = 2.0 * x2 / 31.0 - 1.0
+        translated[index, 4] = 2.0 * y2 / 31.0 - 1.0
 
+    if np.any(boundary_safe & ~valid):
+        raise AssertionError("boundary-safe probes must be valid translated probes")
     invariant_channels = [0, 1, 2, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     if not torch.equal(translated[valid][:, invariant_channels],
                        observations[valid][:, invariant_channels]):
         raise AssertionError("translation changed non-coordinate observation features")
-    return translated, valid
+    return translated, valid, boundary_safe
 
 
 def metrics(base, shifted, valid):
@@ -143,14 +154,17 @@ def main():
                 state = load_state(path)
                 base_distribution = policy_distribution(state, observations)
                 base = base_distribution[:, 9]
-                for (dx, dy), (shifted_bank, valid) in translated.items():
+                for (dx, dy), (shifted_bank, valid, boundary_safe) in translated.items():
                     shifted_distribution = policy_distribution(state, shifted_bank)
                     shifted = shifted_distribution[:, 9]
                     row = {"method": method, "seed": seed, "phase": phase,
                            "task": task, "offset": [dx, dy],
                            **metrics(base, shifted, valid),
                            "full_policy_distribution": distribution_metrics(
-                               base_distribution, shifted_distribution, valid)}
+                               base_distribution, shifted_distribution, valid),
+                           "boundary_safe_probes": int(boundary_safe.sum()),
+                           "boundary_safe_policy_distribution": distribution_metrics(
+                               base_distribution, shifted_distribution, boundary_safe)}
                     for label, mask in (
                         ("high_thirst", np.array([m["thirst"] >= 65 for m in metadata])),
                         ("near_water", np.array([m["distance"] == 1 for m in metadata])),
@@ -169,6 +183,17 @@ def main():
                 "mean_p95_absolute_delta": float(np.mean([r["p95_absolute_delta"] for r in selected])),
                 "mean_valid_probes": float(np.mean([r["valid_probes"] for r in selected])),
                 "minimum_valid_probes": min(r["valid_probes"] for r in selected),
+                "boundary_safe_mean_total_variation": float(np.mean([
+                    r["boundary_safe_policy_distribution"]["mean_total_variation"] for r in selected
+                ])),
+                "boundary_safe_mean_kl": float(np.mean([
+                    r["boundary_safe_policy_distribution"]["mean_kl_base_to_translated"] for r in selected
+                ])),
+                "boundary_safe_argmax_agreement": float(np.mean([
+                    r["boundary_safe_policy_distribution"]["argmax_agreement"] for r in selected
+                ])),
+                "mean_boundary_safe_probes": float(np.mean([r["boundary_safe_probes"] for r in selected])),
+                "minimum_boundary_safe_probes": min(r["boundary_safe_probes"] for r in selected),
             }
         summary[method]["adapted_by_seed"] = {}
         for seed in (101, 202, 303):
@@ -180,11 +205,12 @@ def main():
             }
 
     report = {
-        "experiment": "Run65 valid global-translation invariance audit with full action-vector decomposition",
+        "experiment": "Run65 valid global-translation invariance audit with full action-vector decomposition and boundary-safe subset",
         "source_probe_bank_sha256": canonical,
         "source_arrays_file_sha256": arrays_hash,
         "probe_count": len(metadata),
         "translation_offsets": [list(x) for x in OFFSETS],
+        "boundary_safe_definition": "Subset where both original and translated agent positions have at least one cell of margin to every world edge, so none of the eight movement actions is clipped; resource and water geometry must also remain in-bounds as in the full valid set.",
         "method": ("Translate agent, nearest plant, water geometry and water-center task by "
                    "the same offset. Preserve needs, relative direction, resource distances and "
                    "all non-coordinate observation channels; exclude probes whose translated "
