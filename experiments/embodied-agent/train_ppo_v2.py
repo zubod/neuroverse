@@ -101,6 +101,9 @@ def evaluate(model_or_callable, env_class, task, seeds, deterministic=True, rewa
     env = env_class(task_config=task, reward_config=reward_config)
     rows = []
     for seed in seeds:
+        if not deterministic:
+            # Pair stochastic action sampling across policies on the same eval seed.
+            torch.manual_seed(int(seed) * 100_003 + 17)
         obs, _ = env.reset(seed=int(seed))
         done = False
         while not done:
