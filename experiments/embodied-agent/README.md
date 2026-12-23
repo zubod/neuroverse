@@ -130,3 +130,6 @@ The matched-seed deterministic PPO v2 baseline is intentionally repeated in a se
 
 
 A deterministic CPU rerun of the survival-bonus ablation is used to compare reward changes against the deterministic matched-seed v2 baseline without confounding from the previously observed same-seed training variance.
+
+
+The fixed-state v2 preference audit probes thirst/hunger combinations and resource distances with geometry-valid observations, then compares DRINK/EAT probabilities and deterministic argmax actions in default and KL-ablation checkpoints. It is inference-only.
