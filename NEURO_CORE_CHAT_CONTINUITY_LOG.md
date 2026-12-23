@@ -1292,3 +1292,12 @@ PPO training seed 44:
 - Added regression tests for positive shaping when moving toward water, negative shaping when moving away, and exact reward preservation at coefficient zero. The dedicated workflow job compiles the experiment, runs these tests, executes all three variants, and uploads JSON reports.
 - The experiment performs new PPO optimizer steps and environment interactions, as explicitly approved for this controlled reward-shaping investigation. It does not write or modify immutable Run-65 checkpoints, does not promote any model, and does not change `main`, Production, the website, or the browser simulation.
 - The source and workflow are prepared; no experiment result is claimed until the dedicated workflow run completes and its uploaded artifact is inspected.
+
+
+
+## Section 131 — 2026-12-23: Run #117 reward-shaping test corrected; rerun triggered
+
+- Run #117 ID `51348223883` failed before training: compilation and environment tests passed, but one of three reward-shaping unit tests failed. The failing test used action 2 while assuming it meant movement `(+1,+1)`; in the actual `MOVE_VECTORS` mapping action 2 is `(+1,-1)`. The supposed “move away” therefore did not increase nearest-water distance, and the discount term produced a small positive shaping value (`+9.6774e-05`). The “move toward” test also used the wrong direction and was not a valid directional assertion.
+- Corrected both directional tests to use action 7, whose verified movement vector is `(+1,+1)`: from (4,4) it reduces distance to water; from (10,10) it increases distance. The coefficient-zero reward-preservation test is unchanged. No production/environment behavior or training algorithm was changed.
+- Correction commit: `effeec49ac2178b54d5d0dba887178f1a7c47ded1678f2ee9c74a06d90780193` on `feature/core-evolution`; commit message includes the dedicated experiment trigger marker. A new workflow run is expected from this commit; its status and test results must be checked before claiming the experiment has started.
+- Run #117 performed no PPO training/optimizer steps, saved no artifact, and changed no checkpoint. Run #65 checkpoints, `main`, Production, website, and browser simulation remain untouched.
