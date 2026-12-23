@@ -1,0 +1,1 @@
+Read-only Run 65 actor-layer and action-logit audit trigger. Uses immutable Run 65 checkpoints only; no training or checkpoint modification.
