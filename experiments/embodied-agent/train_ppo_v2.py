@@ -138,11 +138,15 @@ def main():
     parser.add_argument("--timesteps", type=int, default=131072)
     parser.add_argument("--eval-episodes", type=int, default=20)
     parser.add_argument("--train-seeds", type=int, nargs="+", default=[101, 202, 303])
+    parser.add_argument("--n-envs", type=int, default=1)
     parser.add_argument("--run65-root", type=Path, default=Path("artifacts/run65"))
     parser.add_argument("--output", type=Path, default=Path("artifacts/ppo_v2_candidate"))
     args = parser.parse_args()
-    if args.timesteps <= 0 or args.eval_episodes <= 0 or len(args.train_seeds) < 3:
-        raise SystemExit("positive budgets and at least three training seeds are required")
+    if args.timesteps <= 0 or args.eval_episodes <= 0 or len(args.train_seeds) < 3 or args.n_envs <= 0:
+        raise SystemExit("positive budgets, n_envs and at least three training seeds are required")
+    rollout_size = 256 * args.n_envs
+    if args.timesteps % rollout_size:
+        raise SystemExit(f"timesteps must be divisible by n_steps*n_envs={rollout_size}")
     args.output.mkdir(parents=True, exist_ok=True)
 
     check_env(EmbodiedSurvivalEnvV2(), warn=True)
@@ -155,6 +159,8 @@ def main():
         "experiment": "NEURO CORE PPO v2 relational observation candidate",
         "protocol": "same world transitions/reward and PPO hyperparameters as Run65; 25 relational/affordance observations instead of 17 features including absolute x/y",
         "timesteps_per_seed": args.timesteps,
+        "n_envs": args.n_envs,
+        "rollout_transitions_per_update": 256 * args.n_envs,
         "training_seeds": args.train_seeds,
         "evaluation_episodes_per_task": args.eval_episodes,
         "meta_training_tasks": META_TRAIN_TASKS,
@@ -181,7 +187,8 @@ def main():
 
     for seed in args.train_seeds:
         train_env = DummyVecEnv([
-            lambda: EmbodiedSurvivalEnvV2(task_configs=META_TRAIN_TASKS)
+            (lambda: EmbodiedSurvivalEnvV2(task_configs=META_TRAIN_TASKS))
+            for _ in range(args.n_envs)
         ])
         train_env.seed(seed)
         model = make_ppo(train_env, seed)
