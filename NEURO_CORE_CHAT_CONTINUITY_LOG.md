@@ -1927,6 +1927,8 @@ PPO training seed 44:
 - Run #274, ID `51432223593`: environment tests успешно завершились после добавления optional MaskablePPO BC path.
 - Run #275, ID `51432262818`: environment tests прошли; job `158928655092` запущен для обучения MaskablePPO + verified teacher warm-start на seeds 101/202/303, 131,072 steps/seed.
 - Run #276, ID `51432413540`: успешно прошёл environment/unit/compile checks; 49 tests passed, включая `test_teacher_warm_start_uses_only_legal_actions_and_updates_actor`.
+- Runs #277 (`51433288892`) и #278 (`51433298202`) выполняют CI после унификации RNG/hardware metadata в PPO и MaskablePPO trainers; оба пока in progress.
+- На последней проверке Run #270 (`51431732984`) продолжал выполнять три paired/reproducibility jobs, а Run #275 (`51432262818`) — MaskablePPO BC training. Их результаты и артефакты ещё не получены; не считать их завершёнными.
 
 ### Защитные границы
 - Все изменения и workflow runs остаются на `feature/core-evolution`.
