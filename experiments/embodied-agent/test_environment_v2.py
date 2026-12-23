@@ -93,6 +93,32 @@ class EmbodiedSurvivalV2Tests(unittest.TestCase):
         self.assertEqual(obs[17 + 7], -1.0)
         env.close()
 
+    def test_action_masks_match_exact_legal_moves_and_interaction_affordances(self):
+        env = EmbodiedSurvivalEnvV2(task_config={"water_center": (16, 16), "plant_count": 10})
+        env.reset(seed=771)
+        env.x, env.y = 14, 15
+        env.plants = [
+            {"x": 14, "y": 16, "biomass": 0.5, "nutrition": 1.0, "toxicity": 0.2}
+        ]
+        observation = env._observation()
+        mask = env.action_masks()
+        self.assertEqual(mask.dtype, np.bool_)
+        self.assertEqual(mask.shape, (10,))
+        np.testing.assert_array_equal(mask[:8], observation[17:25] > 0.0)
+        self.assertEqual(bool(mask[8]), observation[15] > 0.0)
+        self.assertEqual(bool(mask[9]), observation[16] > 0.0)
+        self.assertTrue(mask.any())
+        env.close()
+
+    def test_action_mask_always_leaves_at_least_one_legal_action(self):
+        env = EmbodiedSurvivalEnvV2()
+        for seed in range(100):
+            env.reset(seed=seed)
+            mask = env.action_masks()
+            self.assertEqual(mask.shape, (10,))
+            self.assertTrue(mask.any(), f"no legal action at seed {seed}")
+        env.close()
+
     def test_observation_contains_no_absolute_coordinate_channels(self):
         env = EmbodiedSurvivalEnvV2()
         env.reset(seed=77)
