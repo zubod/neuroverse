@@ -145,3 +145,6 @@ The next reward ablation uses a maximum-need potential: only reduction of the cu
 
 
 Stochastic held-out PPO evaluation now resets the Torch sampling stream from each episode seed, pairing action-sampling randomness across policies evaluated on the same initial conditions.
+
+
+Repeat the max-need reward ablation with per-episode paired stochastic sampling after the evaluation-seed fix, so the final comparison does not depend on unrelated global Torch RNG advancement.
