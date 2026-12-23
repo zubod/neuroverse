@@ -1,0 +1,1 @@
+Trigger read-only distance-channel validation for Run 65.
