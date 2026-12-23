@@ -109,6 +109,7 @@ class MechanicsCallback(BaseCallback):
         self.rollouts = []
         self._step_components = []
         self._step_success = []
+        self._step_actions = []
         self._step_rewards = []
         # Per-environment cumulative episode counters. Preserve these across
         # rollout boundaries; reset only when the environment ends an episode.
@@ -165,6 +166,7 @@ class MechanicsCallback(BaseCallback):
                 )
             self._step_components.append(delta)
             self._step_success.append(success)
+            self._step_actions.append(int(actions[i]))
             self._step_rewards.append({
                 "reward": float(rewards[i]),
                 "counterfactual_reward_without_invalid": cf_reward,
@@ -193,6 +195,14 @@ class MechanicsCallback(BaseCallback):
                 f"callback_shape={obs.shape}, buffer_shape={buffer_obs.shape}, max_abs_error={max_error}"
             )
         actions = np.asarray(rb.actions).reshape(n, -1)[:, 0].astype(np.int64)
+        callback_actions = np.asarray(self._step_actions, dtype=np.int64)
+        if callback_actions.shape != actions.shape or not np.array_equal(callback_actions, actions):
+            mismatch = np.flatnonzero(callback_actions != actions) if callback_actions.shape == actions.shape else []
+            raise RuntimeError(
+                "callback actions do not align with RolloutBuffer actions: "
+                f"callback_shape={callback_actions.shape}, buffer_shape={actions.shape}, "
+                f"first_mismatches={mismatch[:10].tolist() if len(mismatch) else 'shape mismatch'}"
+            )
         advantages = np.asarray(rb.advantages).reshape(-1).astype(np.float64)
         old_logp = np.asarray(rb.log_probs).reshape(-1).astype(np.float64)
         if len(self._step_components) != n or len(self._step_rewards) != n:
@@ -290,6 +300,7 @@ class MechanicsCallback(BaseCallback):
         # after dones[i] is true, so the next auto-reset episode starts at zero.
         self._step_components = []
         self._step_success = []
+        self._step_actions = []
         self._step_rewards = []
 
 
