@@ -125,6 +125,22 @@ class EmbodiedSurvivalEnvTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             EmbodiedSurvivalEnv(reward_config={"reward_clip_min": 0.2, "reward_clip_max": 0.1})
 
+    def test_cumulative_sum_need_relief_telescopes_to_episode_endpoint(self):
+        env = EmbodiedSurvivalEnv()
+        env.reset(seed=441)
+        initial = (env.hunger, env.thirst, env.energy)
+        for action in [0, 7, 9, 3, 8, 6, 2, 9, 4, 1] * 20:
+            _, _, terminated, truncated, _ = env.step(action)
+            if terminated or truncated:
+                break
+        expected = (
+            (initial[0] - env.hunger)
+            + (initial[1] - env.thirst)
+            + 0.25 * (env.energy - initial[2])
+        ) / 100.0
+        self.assertAlmostEqual(env.reward_totals["need_relief"], expected, places=8)
+        env.close()
+
     def test_water_diagnostics_include_mean_distance_and_action_counts(self):
         env = EmbodiedSurvivalEnv()
         env.reset(seed=14)
