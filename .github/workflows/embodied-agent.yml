@@ -48,7 +48,7 @@ jobs:
       - name: Run unit tests
         run: python -m unittest -v test_environment.py test_environment_v2.py test_transfer.py test_reptile.py test_boundary_feedback.py test_fixed_state_probe.py test_ppo_imitation.py test_maskable_ppo_v2.py
       - name: Compile PPO v2 candidate scripts
-        run: python -m py_compile environment_v2.py train_ppo_v2.py diagnose_ppo_v2_inference_temperature.py diagnose_ppo_v2_action_preferences.py diagnose_ppo_v2_same_runner_reproducibility.py
+        run: python -m py_compile environment.py environment_v2.py train_ppo_v2.py train_maskable_ppo_v2.py diagnose_ppo_v2_inference_temperature.py verify_ppo_v2_bc_same_runner_reproducibility.py diagnose_ppo_v2_inference_temperature.py diagnose_ppo_v2_action_preferences.py diagnose_ppo_v2_same_runner_reproducibility.py
       - name: Run Gymnasium environment checker
         run: |
           python - <<'PY'
