@@ -36,6 +36,7 @@ class EmbodiedSurvivalEnv(gym.Env):
         "reward_clip_min": -0.1,
         "reward_clip_max": 0.1,
         "terminal_penalty": -1.0,
+        "need_relief_mode": "sum",
     }
 
     def __init__(self, max_steps: int = MAX_STEPS, task_config=None, task_configs=None,
@@ -63,6 +64,8 @@ class EmbodiedSurvivalEnv(gym.Env):
             raise ValueError("reward_clip_min must be smaller than reward_clip_max")
         if float(self.reward_config["terminal_penalty"]) > 0:
             raise ValueError("terminal_penalty must be non-positive")
+        if self.reward_config["need_relief_mode"] not in ("sum", "max"):
+            raise ValueError("need_relief_mode must be 'sum' or 'max'")
         self._validate_task(self.task_config)
         if self.task_configs:
             for task in self.task_configs:
@@ -99,6 +102,15 @@ class EmbodiedSurvivalEnv(gym.Env):
     @staticmethod
     def _clip(value, low, high):
         return float(np.clip(value, low, high))
+
+    def _calculate_need_relief(self, old_hunger, old_thirst, old_energy,
+                               new_hunger, new_thirst, new_energy):
+        energy_relief = 0.25 * (new_energy - old_energy)
+        if self.reward_config["need_relief_mode"] == "max":
+            need_relief = max(old_hunger, old_thirst) - max(new_hunger, new_thirst)
+        else:
+            need_relief = (old_hunger - new_hunger) + (old_thirst - new_thirst)
+        return float((need_relief + energy_relief) / 100.0)
 
     @staticmethod
     def _validate_task(task):
@@ -244,8 +256,10 @@ class EmbodiedSurvivalEnv(gym.Env):
         self.visited[self.x, self.y] = True
         for plant in self.plants:
             plant["biomass"] = min(1.0, plant["biomass"] + self.task_config["plant_regrowth"])
-        need_relief = ((old_hunger-self.hunger) + (old_thirst-self.thirst)
-                       + .25*(self.energy-old_energy)) / 100.0
+        need_relief = self._calculate_need_relief(
+            old_hunger, old_thirst, old_energy,
+            self.hunger, self.thirst, self.energy,
+        )
         exploration = float(self.reward_config["exploration_bonus"]) if new_cell else 0.0
         invalid = (
             -float(self.reward_config["invalid_action_penalty"])
