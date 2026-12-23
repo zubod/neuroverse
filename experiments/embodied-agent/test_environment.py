@@ -142,7 +142,7 @@ class EmbodiedSurvivalEnvTests(unittest.TestCase):
 
 
     def test_float32_water_distance_round_trip_preserves_integer_bins(self):
-        from diagnose_reptile_ppo_mechanics import distance_bin
+        from diagnose_reptile_ppo_mechanics import distance_bin, thirst_bin
 
         max_distance = 2 * (WORLD_SIZE - 1)
         for true_distance in range(max_distance + 1):
@@ -166,6 +166,11 @@ class EmbodiedSurvivalEnvTests(unittest.TestCase):
         decoded_one = (float(encoded_one) + 1.0) * (WORLD_SIZE - 1)
         self.assertGreater(decoded_one, 1.0)
         self.assertEqual(distance_bin(decoded_one), "adjacent_le1")
+
+        for thirst, expected in ((35.0, "mid_35_70"), (70.0, "high_ge70")):
+            encoded_thirst = np.float32(2.0 * (thirst / 100.0) - 1.0)
+            decoded_thirst = (float(encoded_thirst) + 1.0) * 50.0
+            self.assertEqual(thirst_bin(decoded_thirst), expected)
 
 if __name__ == "__main__":
     unittest.main()
