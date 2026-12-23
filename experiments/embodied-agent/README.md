@@ -121,3 +121,6 @@ The boundary-safe translation-control rerun uses the same immutable Run65 checkp
 
 
 The PPO mechanics replay is repeated after the float32 Manhattan-distance binning regression fix. The replay validates that decoded distance=1 remains in the adjacent bucket before attributing successful drink transitions to state cells; it is a diagnostic training replay, not a checkpoint promotion.
+
+
+PPO v2 training now pins CPU math-library and PyTorch thread pools to one thread and enables deterministic PyTorch algorithms; the run manifest records these settings. This is intended to make same-seed CPU replications comparable across workflow runs.
