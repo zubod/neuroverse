@@ -97,6 +97,78 @@ def baseline_action_v2(obs):
     return min(candidates)[1] if candidates else 6
 
 
+def collect_teacher_dataset(tasks, episodes_per_task, seed_offset):
+    """Collect state/action demonstrations from the observation-only survival rule."""
+    observations, actions = [], []
+    for task_index, task in enumerate(tasks):
+        env = EmbodiedSurvivalEnvV2(task_config=task)
+        for episode_index in range(episodes_per_task):
+            obs, _ = env.reset(seed=int(seed_offset + task_index * episodes_per_task + episode_index))
+            done = False
+            while not done:
+                action = baseline_action_v2(obs)
+                observations.append(np.asarray(obs, dtype=np.float32).copy())
+                actions.append(int(action))
+                obs, _, terminated, truncated, _ = env.step(action)
+                done = bool(terminated or truncated)
+        env.close()
+    if not observations:
+        raise RuntimeError("teacher dataset is empty")
+    return np.stack(observations), np.asarray(actions, dtype=np.int64)
+
+
+def behavior_clone_policy(model, observations, actions, epochs, batch_size, seed):
+    """Warm-start only the actor from teacher demonstrations; leave critic untrained."""
+    if len(observations) != len(actions) or len(actions) < 2:
+        raise ValueError("teacher observations/actions must be aligned and contain at least two rows")
+    if epochs <= 0 or batch_size <= 1:
+        raise ValueError("BC epochs must be positive and batch size must exceed one")
+    actor_parameters = list(model.policy.mlp_extractor.policy_net.parameters())
+    actor_parameters += list(model.policy.action_net.parameters())
+    if not actor_parameters:
+        raise RuntimeError("could not locate PPO actor parameters")
+    obs_tensor = torch.as_tensor(observations, dtype=torch.float32, device=model.device)
+    action_tensor = torch.as_tensor(actions, dtype=torch.long, device=model.device)
+    optimizer = torch.optim.Adam(actor_parameters, lr=1e-3)
+    generator = np.random.default_rng(int(seed))
+
+    with torch.no_grad():
+        initial_logits = model.policy.get_distribution(obs_tensor).distribution.logits
+        initial_loss = float(torch.nn.functional.cross_entropy(initial_logits, action_tensor).item())
+
+    final_loss = initial_loss
+    final_accuracy = 0.0
+    model.policy.set_training_mode(True)
+    for _ in range(int(epochs)):
+        order = generator.permutation(len(actions))
+        correct = total = 0
+        weighted_loss = 0.0
+        for start in range(0, len(order), int(batch_size)):
+            indices = torch.as_tensor(order[start:start + int(batch_size)], dtype=torch.long, device=model.device)
+            logits = model.policy.get_distribution(obs_tensor[indices]).distribution.logits
+            labels = action_tensor[indices]
+            loss = torch.nn.functional.cross_entropy(logits, labels)
+            optimizer.zero_grad(set_to_none=True)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(actor_parameters, 1.0)
+            optimizer.step()
+            count = int(labels.numel())
+            weighted_loss += float(loss.item()) * count
+            correct += int((logits.argmax(dim=1) == labels).sum().item())
+            total += count
+        final_loss = weighted_loss / max(1, total)
+        final_accuracy = correct / max(1, total)
+    model.policy.set_training_mode(False)
+    return {
+        "samples": int(len(actions)),
+        "epochs": int(epochs),
+        "batch_size": int(batch_size),
+        "initial_cross_entropy": initial_loss,
+        "final_cross_entropy": float(final_loss),
+        "final_teacher_action_accuracy": float(final_accuracy),
+    }
+
+
 def evaluate(model_or_callable, env_class, task, seeds, deterministic=True, reward_config=None):
     env = env_class(task_config=task, reward_config=reward_config)
     rows = []
