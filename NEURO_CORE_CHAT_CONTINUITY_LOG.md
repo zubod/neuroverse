@@ -1379,3 +1379,12 @@ PPO training seed 44:
 - Добавлен workflow job [reptile-adaptation-dynamics], который скачивает immutable Run-65 artifact 17614452869, компилирует аудит, выполняет instrumented adaptation replay и загружает JSON artifact. Изменён только workflow в feature/core-evolution.
 - Commit с маркерами [meta-learn] и [reptile-adaptation-dynamics] запускает оба независимых benchmark jobs после прохождения Environment tests. Ожидать завершения и проверять artifacts; подготовка к запуску не является результатом.
 - Новые PPO optimizer steps будут выполнены в изолированных GitHub Actions jobs. Transfer benchmark сохраняет только собственные экспериментальные checkpoints в Actions artifact; адаптационный аудит сохраняет только диагностические JSON. Run-65 immutable checkpoints используются как read-only source; main, Production, сайт и browser simulation не меняются.
+
+## Section 138 — 2026-12-23: Run #129 checkpoint-path failure and isolated correction
+
+- Run #129 (`51371698139`) started on `feature/core-evolution`. Environment tests passed (unit tests and Gymnasium checker).
+- The Reptile/PPO adaptation-dynamics job downloaded immutable Run-65 artifact `17614452869` and verified its SHA-256 digest `6d2e0b17fcb41bd7844dbfc6f47006184c4bba9ead4873f9cd893f68d5f349be`, but failed before evaluation because `actions/download-artifact@v4` placed the archive contents inside an artifact-name subdirectory while the script expected checkpoints directly under `artifacts/run65`. This is a path-resolution error, not a model result.
+- Corrected only `experiments/embodied-agent/diagnose_adaptation_dynamics.py` on `feature/core-evolution`: if checkpoints are not found at the download root, it now detects the nested artifact directory and resolves the checkpoint root there.
+- Correction commit: `872a4b4edb7f7527111ce4f2b1b45fa70e628951109734685b858cd281657f07`; it triggers Run #130 with marker `[reptile-adaptation-dynamics]` only, avoiding a duplicate PPO transfer-training job.
+- At the time of this note, Run #129 PPO transfer/fast-adaptation job was still in progress; no benchmark result is claimed. Run #130 was pending; its job and final artifact must be checked before interpreting Reptile/PPO dynamics.
+- No Run-65 checkpoints, main, Production, website, or browser simulation were changed.
