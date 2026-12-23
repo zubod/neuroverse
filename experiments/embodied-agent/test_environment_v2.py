@@ -2,6 +2,7 @@ import unittest
 
 import numpy as np
 
+from environment import EmbodiedSurvivalEnv
 from environment_v2 import EmbodiedSurvivalEnvV2
 
 
@@ -98,6 +99,31 @@ class EmbodiedSurvivalV2Tests(unittest.TestCase):
         self.assertEqual(env.observation_space.shape, (25,))
         self.assertFalse(hasattr(env, "absolute_coordinate_observation"))
         env.close()
+
+    def test_v2_preserves_v1_transition_reward_and_episode_dynamics(self):
+        task = {
+            "water_center": (8, 23), "plant_count": 25,
+            "toxicity_max": 0.7, "hunger_rate": 0.45, "thirst_rate": 0.53,
+        }
+        v1 = EmbodiedSurvivalEnv(task_config=task)
+        v2 = EmbodiedSurvivalEnvV2(task_config=task)
+        v1.reset(seed=8801)
+        v2.reset(seed=8801)
+        actions = [0, 7, 9, 3, 8, 6, 2, 9, 4, 1] * 30
+        for action in actions:
+            _, reward1, term1, trunc1, info1 = v1.step(action)
+            _, reward2, term2, trunc2, info2 = v2.step(action)
+            self.assertEqual(reward1, reward2)
+            self.assertEqual(term1, term2)
+            self.assertEqual(trunc1, trunc2)
+            self.assertEqual(info1, info2)
+            self.assertEqual((v1.x, v1.y), (v2.x, v2.y))
+            self.assertEqual((v1.hunger, v1.thirst, v1.energy),
+                             (v2.hunger, v2.thirst, v2.energy))
+            if term1 or trunc1:
+                break
+        v1.close()
+        v2.close()
 
 
 if __name__ == "__main__":
