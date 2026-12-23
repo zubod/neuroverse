@@ -1336,3 +1336,12 @@ PPO training seed 44:
 - Run #121 (`51357520227`, commit d448004...) completed successfully: environment unit tests, exhaustive 1,024-position drink-success geometry test, and Gymnasium checker all passed. This validates the environment's observation-distance and drink-success geometry independently of PPO audit callback bookkeeping.
 - Added x/y coordinate round-trip assertions to the full-grid observation test. The first workflow for that commit (#122) was cancelled after the branch advanced; the subsequent Run #123 (commit e9a1401...) is pending and includes those assertions plus a callback-action vs RolloutBuffer alignment guard in the PPO audit script.
 - Added `_step_actions` capture and exact action-array comparison at each rollout end. This closes a previously untested alignment link: the success event is attributed in callback order, while state bins and PPO probabilities are grouped using RolloutBuffer order. The new guard will fail loudly if those action sequences differ. No training has been started.
+
+
+## Section 134 — 2026-12-23: разрешён полный PPO mechanics replay для проверки Run #112
+
+- Пользователь явно разрешил запустить ранее ожидавшее подтверждения диагностическое воспроизведение протокола Run #65.
+- Запускается только dedicated workflow job `reptile-ppo-mechanics-audit` с trigger marker `[reptile-ppo-mechanics-audit]`. Протокол: 16 outer iterations ×4 task learners ×2048 inner PPO steps, seeds101/202/303; ожидается 393,216 environment interactions и реальные PPO optimizer updates.
+- Запуск включает актуальные строгие проверки: per-transition decoded observation water-distance против геометрии ближайшей water-cell; callback actions против `RolloutBuffer.actions`; ранее существующие проверки callback observations против buffer observations, water counter deltas и успешного питья.
+- Скрипт выполняет replay и формирует диагностические JSON-отчёты, но не сохраняет и не изменяет checkpoints. Не выполняется promotion. Не меняются Run #65 immutable checkpoints, main, Production, сайт или браузерная симуляция.
+- Результаты считаются подтверждёнными только после успешного завершения workflow и проверки загруженного artifact; если assertions выявят несоответствие, анализировать точную первую ошибку, не интерпретировать частичный отчёт как завершённый аудит.
