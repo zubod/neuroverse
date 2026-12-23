@@ -99,6 +99,11 @@ def evaluate_policy_dynamics(model, task, seeds):
 
 def main():
     root = Path("artifacts/run65")
+    # actions/download-artifact@v4 nests a single downloaded artifact in its artifact-name directory.
+    if not any(root.glob("reptile_ppo_seed_*.zip")):
+        nested = list(root.glob("*/reptile_ppo_seed_*.zip"))
+        if nested:
+            root = nested[0].parent
     out = Path("artifacts/reptile_adaptation_dynamics")
     out.mkdir(parents=True, exist_ok=True)
     records = []
