@@ -1726,3 +1726,27 @@ PPO training seed 44:
 - Stochastic held-out survival averaged1,186.56 (per-seed1,189/848/1,523), food107.92, water143.56, return+11.16. 32/240 episodes reached max_steps, 208/240 ended from thirst. Greedy argmax survival201.32; DRINK48.4% of actions; 104 hunger deaths and136 thirst deaths.
 - Relative to deterministic default-reward baseline run51405517407 (stochastic survival1,117.28), the survival bonus gave a modest +6.2% mean survival improvement in this deterministic run, much smaller than the earlier non-deterministic run51404627730 suggested. This indicates meaningful cross-run variability; avoid using the earlier +47% as the expected effect size.
 - Return-survival Pearson correlation remains strong: r=0.996 stochastic, r=0.952 greedy. Thus survival bonus improves reward alignment even though the behavioral survival gain is modest. Rule baseline still survives all 240 episodes to 3,000 steps. No model promotion or Production changes.
+
+
+## Section 174 — 2026-12-24: PPO v2 max-need / stronger-survival reward replication completed
+
+- Run 51408640518, conclusion SUCCESS, artifact ID 17694724876, artifact ZIP SHA-256 `4a4c1da276569e88cec9f52e73f70c9befff5ea72eb22370e8e97f56028436b5`. Three seeds, 131,072 steps/seed, eight parallel environments, v2 relational observations, survival bonus0.012, max-need relief mode, entropy0.015, no target-KL. Same held-out protocol (4 tasks ×20 episodes ×3 seeds).
+- Aggregate held-out deterministic survival 336.0 steps, food5.29, water204.06; 167/240 hunger deaths and 73/240 thirst deaths. Stochastic survival 875.85, food36.45, water51.38; 233/240 thirst deaths, 6 max-step episodes, 1 hunger death. The rule baseline survived all 240 episodes to 3,000 steps (food148.94, water152.35).
+- Relative to the earlier sum-need / survival-bonus0.012 deterministic rerun (stochastic survival1,186.56), max-need reduced sampled survival by about26%. This does not support replacing sum with max as the default. Keep max-need as an experimental branch only; the rule teacher's successful two-need balancing is not captured by a simple max potential.
+- This run used the then-current default reward clipping [-0.1,0.1]; it does not test the unclipped-reward hypothesis added later. No Run65 checkpoints were modified/promoted and no Production/browser simulation changes occurred.
+
+
+## Section 175 — 2026-12-24: exact same-runner PPO training reproducibility verified
+
+- Run 51409044564, conclusion SUCCESS, artifact ID 17693833439, ZIP SHA-256 `d0e648e366f8942e702852ac1fb8025126b03b1c1de708194e1e932a55bf8064`.
+- Trained the same PPO v2 seed101 configuration twice sequentially in one process on the same runner, each for 131,072 steps with eight environments and model initialization seed50101. Reapplied Python/NumPy/PyTorch/SB3 seeds before each replication.
+- Policy-state SHA-256 identical in both replications: `c3b16311d3fc4150c35d3a2b954f4a8c79e146973d2e1a005d07fb9a36335c03`; exact tensor equality true, relative L2 delta0, maximum absolute parameter delta0. No checkpoints were saved or modified.
+- Conclusion: the current deterministic setup is exactly reproducible within the same process/runner; cross-runner bitwise identity remains unproven and previously differed materially. This separates RNG-reset reproducibility from platform/runtime reproducibility.
+
+
+## Section 176 — 2026-12-24: reward clipping audit and teacher warm-start candidate prepared
+
+- Confirmed a reward-shaping pathology in the environment: the per-step [-0.1,0.1] clip caps large positive need-relief events (e.g. a successful drink) while small negative need-decay rewards accumulate across many movement steps. Consequently cumulative clipped reward can rank the 3,000-step rule baseline below shorter-lived PPO policies; the default survival bonus also underweights per-step hunger/thirst/energy decay. This is a mechanistic explanation supported by logged reward components, not yet proof that disabling clipping will improve PPO.
+- Added configurable reward-clip bounds to the v2 training harness; default values remain unchanged. Added tests for reward-component accounting under wide bounds and for the default cap on a large positive drink-relief reward. Runs51414304380 and51414339298 passed environment tests, compilation and Gymnasium checker.
+- Added an observation-only teacher behavior-cloning warm start: teacher trajectories are collected only on the 32 meta-training tasks; only the actor is pretrained, the critic remains uninitialized, and PPO then receives its full 131,072-step interaction budget. Both BC-only and PPO-fine-tuned policies are evaluated on identical held-out seeds. Added tests that teacher actions never select unavailable interactions/illegal moves and that cloning reduces teacher-action cross entropy.
+- Workflow 51414866067 is queued for the 3-seed, 8-env BC+PPO experiment using survival bonus0.012, max-need mode, wide reward bounds [-10,10], eight BC epochs. Environment/unit-test validation is still running; no result is claimed yet. This is an isolated research candidate; no production changes or checkpoint promotions.
