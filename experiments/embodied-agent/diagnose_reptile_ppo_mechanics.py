@@ -506,3 +506,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+# Authorized full Run 65 protocol replay: strict geometry and action-buffer alignment assertions are enabled.
