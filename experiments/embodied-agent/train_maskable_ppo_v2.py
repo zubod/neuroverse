@@ -39,6 +39,7 @@ METRICS = (
     "water_distance_mean", "water_distance_final", "failed_drink_attempts",
     "failed_eat_attempts", "blocked_moves", "episode_return",
 )
+REPORT_METRICS = METRICS + ("final_hunger", "final_thirst", "final_energy")
 
 STANDARD_V2_CHECKPOINT_SHA256 = {
     17694813771: {
@@ -103,6 +104,9 @@ def evaluate(model_or_callable, env_class, task, seeds, deterministic=True,
             obs, _, terminated, truncated, info = env.step(action)
             done = bool(terminated or truncated)
         row = {key: float(info[key]) for key in METRICS}
+        row["final_hunger"] = float(info["hunger"])
+        row["final_thirst"] = float(info["thirst"])
+        row["final_energy"] = float(info["energy"])
         row["action_counts"] = [int(x) for x in info["action_counts"]]
         row["termination_reason"] = info["termination_reason"]
         row["reward_components"] = {
@@ -120,7 +124,7 @@ def evaluate(model_or_callable, env_class, task, seeds, deterministic=True,
                 "min": min(row[metric] for row in rows),
                 "max": max(row[metric] for row in rows),
             }
-            for metric in METRICS
+            for metric in REPORT_METRICS
         },
         "action_counts_total": [
             sum(row["action_counts"][i] for row in rows) for i in range(10)
