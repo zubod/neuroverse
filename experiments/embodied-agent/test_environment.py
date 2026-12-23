@@ -125,6 +125,31 @@ class EmbodiedSurvivalEnvTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             EmbodiedSurvivalEnv(reward_config={"reward_clip_min": 0.2, "reward_clip_max": 0.1})
 
+    def test_gamma_matched_potential_reward_uses_discounted_next_potential(self):
+        env = EmbodiedSurvivalEnv(
+            reward_config={"need_relief_mode": "potential_sum", "potential_discount": 0.99}
+        )
+        old = (80.0, 30.0, 40.0)
+        new = (55.0, 50.0, 60.0)
+        old_phi = -(old[0] + old[1]) + 0.25 * old[2]
+        new_phi = -(new[0] + new[1]) + 0.25 * new[2]
+        expected = (0.99 * new_phi - old_phi) / 100.0
+        actual = env._calculate_need_relief(*old, *new, terminated=False)
+        self.assertAlmostEqual(actual, expected, places=10)
+        env.close()
+
+    def test_gamma_matched_potential_zeroes_next_potential_on_true_terminal(self):
+        env = EmbodiedSurvivalEnv(
+            reward_config={"need_relief_mode": "potential_sum", "potential_discount": 0.99}
+        )
+        old = (80.0, 30.0, 40.0)
+        new = (100.0, 50.0, 60.0)
+        old_phi = -(old[0] + old[1]) + 0.25 * old[2]
+        expected = -old_phi / 100.0
+        actual = env._calculate_need_relief(*old, *new, terminated=True)
+        self.assertAlmostEqual(actual, expected, places=10)
+        env.close()
+
     def test_cumulative_sum_need_relief_telescopes_to_episode_endpoint(self):
         env = EmbodiedSurvivalEnv()
         env.reset(seed=441)
