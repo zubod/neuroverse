@@ -1673,3 +1673,10 @@ PPO training seed 44:
 - Held-out stochastic inference averaged 1,117.28 survival steps, food103.19, water130.89, return-0.103. Per-seed survival1741/628/984; 42/240 max-step episodes, 198/240 thirst deaths.
 - Greedy argmax averaged 248.48 survival, but DRINK remained 64.9% of actions; 148 hunger deaths and 92 thirst deaths. Rule baseline again survived all 240 episodes to 3,000 steps.
 - This is the corrected matched-seed default v2 baseline for comparing the deterministic survival-reward rerun and the lower-entropy/KL candidate. A second same-code deterministic run51406153033 is pending to verify checkpoint-level reproducibility. No model promotion or Production changes.
+
+
+## Section 167 — 2026-12-23: reward/survival correlation analysis for survival-bonus candidate
+
+- Re-analyzed all 240 held-out episode records from Run51404627730. With default survival bonus0.002, Pearson correlation between episode return and survival duration was weak: r=0.131 for greedy v2 and r=0.317 for stochastic v2.
+- With survival bonus0.012, return-survival correlation rose to r=0.953 for greedy v2 and r=0.994 for stochastic v2. The same run's mean stochastic return was +14.30 at mean survival1,542 steps, versus -0.033 at 733 steps for the previous default-reward eight-env candidate.
+- This strongly supports that the increased survival bonus makes the reward objective track survival duration far more closely. It does not by itself prove the policy will survive consistently; the deterministic matched rerun remains pending.
