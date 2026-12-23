@@ -227,7 +227,8 @@ def main():
     parser.add_argument("--ent-coef", type=float, default=0.015)
     parser.add_argument("--target-kl", type=float, default=None)
     parser.add_argument("--survival-bonus", type=float, default=0.002)
-    parser.add_argument("--need-relief-mode", choices=("sum", "max"), default="sum")
+    parser.add_argument("--need-relief-mode", choices=("sum", "max", "potential_sum", "potential_max"), default="sum")
+    parser.add_argument("--potential-discount", type=float, default=0.99)
     parser.add_argument("--reward-clip-min", type=float, default=-0.1)
     parser.add_argument("--reward-clip-max", type=float, default=0.1)
     parser.add_argument("--bc-episodes-per-task", type=int, default=1)
@@ -248,9 +249,12 @@ def main():
         raise SystemExit("survival-bonus must be non-negative")
     if not np.isfinite(args.reward_clip_min) or not np.isfinite(args.reward_clip_max) or args.reward_clip_min >= args.reward_clip_max:
         raise SystemExit("reward clip bounds must be finite and min < max")
+    if not np.isfinite(args.potential_discount) or not 0.0 < args.potential_discount <= 1.0:
+        raise SystemExit("potential discount must be finite and in (0, 1]")
     reward_config = {
         "survival_bonus": float(args.survival_bonus),
         "need_relief_mode": args.need_relief_mode,
+        "potential_discount": float(args.potential_discount),
         "reward_clip_min": float(args.reward_clip_min),
         "reward_clip_max": float(args.reward_clip_max),
     }
