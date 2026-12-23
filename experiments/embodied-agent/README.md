@@ -133,3 +133,6 @@ A deterministic CPU rerun of the survival-bonus ablation is used to compare rewa
 
 
 The fixed-state v2 preference audit probes thirst/hunger combinations and resource distances with geometry-valid observations, then compares DRINK/EAT probabilities and deterministic argmax actions in default and KL-ablation checkpoints. It is inference-only.
+
+
+The fixed-state action-preference audit now compares default-reward, lower-entropy/target-KL, and survival-bonus PPO v2 checkpoints on the same valid observation bank.
