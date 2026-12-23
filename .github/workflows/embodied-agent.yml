@@ -532,13 +532,13 @@ jobs:
       - name: Download immutable survival-reward PPO v2 checkpoints
         uses: actions/download-artifact@v4
         with:
-          artifact-ids: 17694541559
+          artifact-ids: 17697993838
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
-          run-id: 51404627730
+          run-id: 51414445977
           path: experiments/embodied-agent/artifacts/ppo_v2_survival_reward
       - name: Evaluate greedy and categorical temperatures on identical held-out seeds
-        run: python diagnose_ppo_v2_inference_temperature.py --checkpoint-root artifacts/ppo_v2_survival_reward --source-training-artifact-id 17694541559 --eval-episodes 20 --train-seeds 101 202 303 --temperatures 0 0.5 0.75 1 1.25 1.5 2 --output artifacts/ppo_v2_survival_temperature
+        run: python diagnose_ppo_v2_inference_temperature.py --checkpoint-root artifacts/ppo_v2_survival_reward --source-training-artifact-id 17697993838 --eval-episodes 20 --train-seeds 101 202 303 --temperatures 0 0.5 0.75 1 1.25 1.5 2 --output artifacts/ppo_v2_survival_temperature
       - name: Upload survival-reward temperature sweep report
         if: always()
         uses: actions/upload-artifact@v4
