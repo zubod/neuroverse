@@ -1641,3 +1641,10 @@ PPO training seed 44:
 - Mean survival by temperature: T0=206.5; T0.5=918.7; T0.75=811.0; T1=457.5; T1.25=340.0; T1.5=256.3; T2=198.0. Sampling temperature materially changes behavior; greedy argmax is not a suitable default for this categorical policy.
 - T0.5 gave highest mean survival but over-selected DRINK (42.2% actions; 387 drinks/episode mean) and had 52 hunger deaths/240, 153 thirst deaths, 35 max-step episodes. T0.75 gave a better balance: food97.9, water145.9, only 2 hunger deaths, 23 max-step episodes, mean return +0.125; 215 episodes still died from thirst. Action DRINK share was 18.2%, EAT12.2%.
 - Results are highly seed-sensitive: at T0.75 mean survival by seed was 656/1,489/289. T0.75 is a promising inference setting for further testing, not an accepted deployment policy; robust thirst survival is not yet demonstrated.
+
+
+## Section 163 — 2026-12-23: repeated PPO v2 eight-env runs exposed CPU training nondeterminism
+
+- Duplicate workflows 51402407616 (commit `359032aa33692583ba60e9d0575340f5c7aed1479e200a20991bb5d8c5ab6064`) and 51402360181 (commit `b9fd54bd2189cc575d92471c25756c4965e1073bc298263e4aa2753328a97f62`) used identical `train_ppo_v2.py` blob SHA, same 8-env/131072-step/default PPO settings, same seeds101/202/303, and same reported runtime versions, but produced materially different checkpoint parameters and evaluation outcomes.
+- For seed101, policy state-dict relative L2 difference between the two checkpoints was 15.44%; checkpoint hashes differed for all three seeds. Stochastic mean survival differed 733.28 vs 933.24; deterministic mean survival 258.06 vs 222.79. This is not a harmless ZIP timestamp difference; model tensors differ.
+- Likely source is CPU/BLAS/PyTorch threading nondeterminism. Updated `train_ppo_v2.py` to set OMP/MKL/OpenBLAS/NumExpr/VECLIB threads to 1 before importing numerical libraries, call `torch.set_num_threads(1)`, `torch.set_num_interop_threads(1)`, enable `torch.use_deterministic_algorithms(True)`, and record these settings in the run manifest. A matched-seed rerun with these controls is pending in workflow 51405517407; reproducibility is not yet claimed until verified.
