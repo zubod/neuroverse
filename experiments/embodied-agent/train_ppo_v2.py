@@ -6,6 +6,12 @@ x/y features with exact action-affordance features and an edible-plant target.
 """
 from __future__ import annotations
 
+import os
+# Pin CPU math libraries to one thread before importing NumPy/PyTorch.
+for _thread_env in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS",
+                    "NUMEXPR_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
+    os.environ[_thread_env] = "1"
+
 import argparse
 import hashlib
 import json
@@ -32,6 +38,14 @@ METRICS = (
     "water_distance_mean", "water_distance_final", "failed_drink_attempts",
     "failed_eat_attempts", "blocked_moves", "episode_return",
 )
+
+
+def configure_determinism():
+    """Reduce CPU scheduling/BLAS nondeterminism for reproducible PPO runs."""
+    torch.set_num_threads(1)
+    torch.set_num_interop_threads(1)
+    torch.use_deterministic_algorithms(True)
+    torch.backends.mkldnn.deterministic = True
 
 
 def make_ppo(env, seed, ent_coef=0.015, target_kl=None):
@@ -147,6 +161,7 @@ def main():
     parser.add_argument("--run65-root", type=Path, default=Path("artifacts/run65"))
     parser.add_argument("--output", type=Path, default=Path("artifacts/ppo_v2_candidate"))
     args = parser.parse_args()
+    configure_determinism()
     if args.timesteps <= 0 or args.eval_episodes <= 0 or len(args.train_seeds) < 3 or args.n_envs <= 0:
         raise SystemExit("positive budgets, n_envs and at least three training seeds are required")
     rollout_size = 256 * args.n_envs
@@ -191,6 +206,13 @@ def main():
             "gymnasium": gymnasium.__version__,
             "stable_baselines3": stable_baselines3.__version__,
             "torch": torch.__version__,
+            "torch_num_threads": torch.get_num_threads(),
+            "torch_num_interop_threads": torch.get_num_interop_threads(),
+            "deterministic_algorithms": torch.are_deterministic_algorithms_enabled(),
+            "cpu_math_thread_env": {key: os.environ.get(key) for key in (
+                "OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS",
+                "NUMEXPR_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"
+            )},
         },
         "training_performed": True,
         "optimizer_steps_performed": True,
