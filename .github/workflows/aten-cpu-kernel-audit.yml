@@ -62,6 +62,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: neuro-core-aten-cpu-kernel-audit-${{ matrix.capability }}-${{ matrix.probe_slot }}-${{ github.sha }}
-          path: experiments/embodied-agent/artifacts/aten_cpu_kernel_audit/slot_${{ matrix.probe_slot }}/
+          path: experiments/embodied-agent/artifacts/aten_cpu_kernel_audit/cap_${{ matrix.capability }}/slot_${{ matrix.probe_slot }}/
           if-no-files-found: warn
           retention-days: 30
