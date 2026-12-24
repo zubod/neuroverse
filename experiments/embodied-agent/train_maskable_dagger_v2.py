@@ -8,6 +8,7 @@ fine-tuning is performed, so held-out survival isolates the imitation method.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import statistics
 from pathlib import Path
@@ -111,7 +112,7 @@ def evaluate_stage(model, eval_episodes, seed, stage_index):
     task_results = []
     for task_index, task in enumerate(HELD_OUT_TASKS):
         seeds = [
-            1_500_000 + seed * 1000 + stage_index * 100 + task_index * eval_episodes + j
+            1_500_000 + seed * 1000 + task_index * eval_episodes + j
             for j in range(eval_episodes)
         ]
         task_results.append({
@@ -130,10 +131,10 @@ def evaluate_stage(model, eval_episodes, seed, stage_index):
     return task_results
 
 
-def summarize_stages(seed_results):
+def summarize_stages(seed_results, dagger_rounds):
     metrics = ("survival_steps", "water_drunk", "episode_return", "water_distance_final")
     stage_names = ["initial_bc"] + [
-        f"dagger_round_{i}" for i in range(1, DAGGER_ROUNDS_DEFAULT + 1)
+        f"dagger_round_{i}" for i in range(1, dagger_rounds + 1)
     ]
     result = {}
     for stage in stage_names:
@@ -271,7 +272,7 @@ def main():
             "training_seed": int(seed),
             "ppo_timesteps": int(model.num_timesteps),
             "ppo_training_performed": False,
-            "teacher_dataset_sha256": __import__("hashlib").sha256(
+            "teacher_dataset_sha256": hashlib.sha256(
                 teacher_obs.tobytes() + teacher_actions.tobytes() + teacher_masks.tobytes()
             ).hexdigest(),
             "stages": stages,
@@ -296,7 +297,7 @@ def main():
         env.close()
         del model
 
-    results["aggregate_across_seeds_and_held_out_tasks"] = summarize_stages(results["seed_results"])
+    results["aggregate_across_seeds_and_held_out_tasks"] = summarize_stages(results["seed_results"], args.dagger_rounds)
     (args.output / "maskable_dagger_summary.json").write_text(
         json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8"
     )
