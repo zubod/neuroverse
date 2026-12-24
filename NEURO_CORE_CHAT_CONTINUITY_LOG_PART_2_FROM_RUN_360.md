@@ -545,4 +545,4 @@
 - Target episode is the only Run #382 cycle-escape failure: source training seed 202, held-out task 3, evaluation seed 11123012. The trace compares greedy, stochastic, the exact current cycle-escape rule, and a cycle-triggered stochastic candidate-selection variant. It records per-step position, needs, water distance, legal mask, action probabilities and chosen action.
 - At the latest check, Run #385 Environment tests completed SUCCESS and the dedicated trace job was setting up Python; no trace result is claimed yet.
 - Inference-only; immutable Run #357 checkpoints, Main, Production and browser simulation remain unchanged.
-- Read-only branch check: Main remains at b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6; feature/core-evolution head after this journal update is 7f1a9e9b9294401f1c3db1886681dee898a0aa4247a51cc1ee2d1833a04ab884.
+- Read-only branch check: Main remains at b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6; all new experiment and journal commits remain isolated to feature/core-evolution.
