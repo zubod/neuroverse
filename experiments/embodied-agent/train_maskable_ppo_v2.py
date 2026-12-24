@@ -157,15 +157,15 @@ def locate_checkpoint(root: Path, filename: str) -> Path:
 
 
 def collect_maskable_teacher_dataset(tasks, episodes_per_task, seed_offset, reward_config):
-    """Collect observation-only teacher demonstrations and verify every label is legal."""
-    observations, actions = [], []
+    """Collect teacher observations, legal labels and exact action masks for mask-aware BC."""
+    observations, actions, action_masks = [], [], []
     for task_index, task in enumerate(tasks):
         env = EmbodiedSurvivalEnvV2(task_config=task, reward_config=reward_config)
         for episode_index in range(episodes_per_task):
             obs, _ = env.reset(seed=int(seed_offset + task_index * episodes_per_task + episode_index))
             done = False
             while not done:
-                mask = env.action_masks()
+                mask = np.asarray(env.action_masks(), dtype=np.bool_)
                 action = int(baseline_action_v2(obs))
                 if action < 0 or action >= len(mask) or not bool(mask[action]):
                     raise RuntimeError(
@@ -173,12 +173,17 @@ def collect_maskable_teacher_dataset(tasks, episodes_per_task, seed_offset, rewa
                     )
                 observations.append(np.asarray(obs, dtype=np.float32).copy())
                 actions.append(action)
+                action_masks.append(mask.copy())
                 obs, _, terminated, truncated, _ = env.step(action)
                 done = bool(terminated or truncated)
         env.close()
     if not observations:
         raise RuntimeError("maskable teacher dataset is empty")
-    return np.stack(observations), np.asarray(actions, dtype=np.int64)
+    return (
+        np.stack(observations),
+        np.asarray(actions, dtype=np.int64),
+        np.stack(action_masks).astype(np.bool_, copy=False),
+    )
 
 
 def main():
@@ -296,24 +301,25 @@ def main():
         model = make_maskable_ppo(train_env, seed + 50_000, args.ent_coef, args.target_kl)
         bc_record = None
         if args.bc_episodes_per_task > 0:
-            teacher_observations, teacher_actions = collect_maskable_teacher_dataset(
+            teacher_observations, teacher_actions, teacher_action_masks = collect_maskable_teacher_dataset(
                 META_TRAIN_TASKS, args.bc_episodes_per_task,
                 seed * 100_000 + 31, reward_config
             )
             dataset_sha256 = hashlib.sha256(
-                teacher_observations.tobytes() + teacher_actions.tobytes()
+                teacher_observations.tobytes() + teacher_actions.tobytes() + teacher_action_masks.tobytes()
             ).hexdigest()
             initial_bc_policy_sha256 = policy_state_sha256(model)
             bc_record = behavior_clone_policy(
                 model, teacher_observations, teacher_actions,
-                args.bc_epochs, args.bc_batch_size, seed + 700_000
+                args.bc_epochs, args.bc_batch_size, seed + 700_000,
+                action_masks=teacher_action_masks,
             )
             bc_record.update({
                 "dataset_sha256": dataset_sha256,
                 "policy_state_sha256_before_bc": initial_bc_policy_sha256,
                 "policy_state_sha256_after_bc": policy_state_sha256(model),
             })
-            del teacher_observations, teacher_actions
+            del teacher_observations, teacher_actions, teacher_action_masks
         model.learn(total_timesteps=args.timesteps)
         policy_sha256 = policy_state_sha256(model)
         checkpoint = args.output / f"maskable_ppo_v2_seed_{seed}"
