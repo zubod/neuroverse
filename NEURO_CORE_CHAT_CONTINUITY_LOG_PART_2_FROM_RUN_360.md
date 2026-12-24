@@ -790,7 +790,13 @@ NEURO CORE будет приближаться к исходной цели не
   - threads1/strict profile: job159451168601, artifact17769747831, size1496 bytes, SHA-256 abd53231686c4e4511543ca33e3db06af52eb0090963d7684721cade9d825d3e; ZIP integrity passed. CPU Intel Xeon Platinum8573C; этот профиль дал телеметрию Run #389.
   - threads2/strict profile: job159451168537, artifact17767969375, size1494 bytes, SHA-256 eb508e6c54af44ab5dbbb74dbbe20712e826e949d2c9c23939dd80ce28298458; ZIP integrity passed. CPU AMD EPYC9V74; этот профиль дал телеметрию Run #388.
 - В обоих strict profiles включены deterministic algorithms, interop threads1, MKLDNN отключён и global RNG reseed выполняется перед каждым повтором. Несмотря на одинаковые зависимости, checkpoint, seed и strict inference settings, Intel и AMD дают разные, но внутри каждой платформы точно повторяемые траектории. Дополнительное подтверждение: ранее Run #393 на Intel Xeon6973P-C и Xeon Platinum8370C также воспроизвёл Run #389.
-- Run #399 тем самым локализует проблему до platform-dependent численной разницы на CPU/backend path (либо связанного с ней различия вычисления policy probabilities), а не до неустойчивости environment RNG или случайного сбоя внутри одного runner. AMD воспроизводит Run #388, Intel — Run #389. Точная первая расходящаяся операция/вероятность ещё не измерена; Run #401 добавляет сохранение per-step probability vectors и reference trace для вычисления первого расхождения.
+- Run #399 тем самым локализует проблему до platform-dependent численной разницы на CPU/backend path (либо связанного с ней различия вычисления policy probabilities), а не до неустойчивости environment RNG или случайного сбоя внутри одного runner. AMD воспроизводит Run #388, Intel — Run #389. Run #401 / ID 51589944657 завершился SUCCESS; Environment tests прошли SUCCESS, все три trace jobs завершились SUCCESS. Полные per-step traces и probability vectors сохранены:
+  - AMD EPYC9V45 default: job159453151585, artifact17770235595, size1253616 bytes, SHA-256 edd861c719159e149b7e330423653878cc5c1537d81f8ecf82b72c59cea4f3e2.
+  - AMD EPYC9V74 strict: job159453151665, artifact17769723428, size1253363 bytes, SHA-256 a7b644df50f5e277be9fb113e5ad7d415cfb3a200e6fe32848e0d0b7c0372c61.
+  - AMD EPYC7763 strict: job159453151715, artifact17769147946, size1253606 bytes, SHA-256 041495c86546ab174e094c9c74c246a37fd270b1bc4f721655d4ac070f3b6a66.
+  - ZIP integrity passed for all three artifacts; local SHA-256 совпал с GitHub artifact digest.
+- Все повторы точны внутри каждого runner. Между AMD EPYC9V45 и EPYC9V74 probability vectors совпали на всех 3000 шагах; между EPYC9V45 и EPYC7763 первые различия probabilities появились уже на шаге1, максимальная абсолютная разница составила 2.98e-7 для stochastic эпизода и 2.38e-7 для sampled-cycle эпизода. При этом actions и полные траектории этих двух AMD профилей остались одинаковыми на всех шагах.
+- Все три runner в Run #401 оказались AMD; поэтому прямого per-step сравнения AMD vs Intel этот run не дал. Cross-CPU trace replication вынесен в Run #403 (6 независимых runners), чтобы получить Intel trace и найти первый action divergence.
 - Probe inference-only: training=false, optimizer steps=false, checkpoints_saved=false, checkpoints_modified=false, models_promoted=false, Production/browser simulation unchanged.
 
 ### 3. Новый benchmark: zero-shot generalization на конфигурациях мира, отсутствовавших в исходном task grid
@@ -805,6 +811,6 @@ NEURO CORE будет приближаться к исходной цели не
 
 ### 4. Следующие действия
 
-1. Получить Run #399 original-default PyTorch probe; сопоставить trace hashes и телеметрию с Runs #388/#389.
-2. Завершить Run #397; проверить artifact digest/ZIP integrity, агрегаты, per-seed/per-task результаты и paired deltas против DAgger baseline.
+1. Завершить Run #403 cross-CPU trace replication и сопоставить AMD/Intel per-step probability vectors и первый action divergence.
+2. Завершить Run #397 и #402; использовать #402 как исправленный paired comparison, где каждый DAgger baseline сопоставлен с тем же training seed. Проверить artifact digest/ZIP integrity, агрегаты, per-seed/per-task результаты.
 3. Только после этого выбирать следующий контролируемый этап: few-shot adaptation на новых конфигурациях и сравнение с frozen zero-shot policy. Не объявлять параметрическую генерализацию доказательством novelty detection, причинного понимания или самостоятельного открытия новых законов мира.
