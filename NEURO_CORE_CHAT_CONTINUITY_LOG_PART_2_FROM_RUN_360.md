@@ -465,3 +465,12 @@
 - The combined evidence now localizes the known failure mechanism to actor-side deterministic action selection and brittle short movement cycles; stochastic masked inference and a simple anti-backtracking guard both rescue the known regression sets.
 - The anti-cycle guard is a promising inference wrapper, not yet accepted as a general fix. The independent-seed comparison is the next required validation.
 - Main, Production, browser simulation and immutable source checkpoints remain untouched.
+
+---
+
+## Section 262 — 2026-12-24: independent-seed audit workflow validation
+
+- Run #381 / ID `51570633037`: Environment tests completed SUCCESS, including dependency installation, all unit tests, existing script compilation, self-repair write-guard validation and Gymnasium environment checks. This run was triggered by the script commit before the workflow job was added; all experiment jobs were correctly skipped.
+- Run #382 / ID `51570661141`: Environment tests completed SUCCESS on the workflow commit; the dedicated independent-seed audit job started successfully.
+- Audit job ID `159389297955`: checkout and Python setup completed; CPU dependency installation was in progress at the time of this record. Checkpoint download and 240-episode evaluation had not yet begun.
+- No changes to Main, Production, browser simulation or source checkpoints. Await Run #382 artifact before making any inference-wrapper decision.
