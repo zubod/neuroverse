@@ -43,10 +43,14 @@ def main():
     parser.add_argument("--eval-episodes", type=int, default=20)
     parser.add_argument("--meta-envs", type=int, default=4)
     parser.add_argument("--eval-seed-base", type=int, default=14000000)
+    parser.add_argument("--disable-mkldnn", action="store_true",
+                        help="disable oneDNN/MKLDNN CPU kernels for the isolated backend ablation")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
 
     configure_determinism()
+    if args.disable_mkldnn:
+        torch.backends.mkldnn.enabled = False
     if tuple(ADAPTATION_BUDGETS) != (0, 1024, 5120, 10240):
         raise RuntimeError(f"Protocol v4 budget mismatch: {ADAPTATION_BUDGETS}")
     if args.eval_episodes != 20 or args.meta_envs != 4:
