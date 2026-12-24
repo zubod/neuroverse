@@ -4,6 +4,7 @@ name: NEURO CORE ATen CPU Kernel Audit
 # compares ATen tanh against NumPy and scalar math references
 # tests default and AVX2 CPU dispatch
 # includes isolated softmax/log-softmax reference comparison
+# adds Tanh vectorization threshold and layout probes
 
 on:
   push:
