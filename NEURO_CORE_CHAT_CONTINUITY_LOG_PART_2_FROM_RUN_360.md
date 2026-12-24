@@ -931,3 +931,17 @@ NEURO CORE будет приближаться к исходной цели не
 - Run #415 aggregate также воспроизвёл тот же старый validator defect (ожидание absolute10240 вместо source131072 + adaptation10240); seed jobs и адаптация завершились, ошибка только в aggregate validation. Исправленная логика source-plus-delta присутствует в Run #416.
 - Current Run #416 status: seed202 job159472908686 and seed303 job159472908693 completed SUCCESS; 24/36 adapted checkpoint reload/timestep checks passed. Seed202 artifact17772458221 (SHA-256 bfa1e41f3569735ceee67c18ea7d4ca9e30b7daba3be3e7f1e2b633c22986e3d), seed303 artifact17773023607 (SHA-256 da95d7af1d33765571ef1ec467e82a3191fb7e98f82a8da83b1cf8a2e890ed1d). Seed101 job159472908735 remains in the adaptation/evaluation step; aggregate job has not started yet.
 - Основной corrected workflow Run #416 остаётся обязательным для окончательного подтверждения: он дополнительно проверяет source timestep baselines и все36 adapted checkpoint reloads. Run #413 aggregate — preliminary, не заменяет Run #416.
+
+
+---
+
+## Section 275 — 2026-12-24: read-only architecture audit and open-world roadmap
+
+- Read-only audit of environment_v2.py (blob SHA-256 7fb22d2609b131d09ee1b54869951b7e3ea56a0b0abcf6c9f80555e41bd93b20), environment.py and test_environment_v2.py confirmed the current learning boundary:
+  - Fixed32×32 grid; two resource classes (plants and fixed water patch); plant biomass/nutrition/toxicity; hunger/thirst/energy/age/tolerance.
+  - Fixed ten-action discrete interface (8 movement + eat + drink).
+  - Fixed25-dimensional V2 observation encoding nearest edible plant, nearest water, local density, need values and affordances.
+  - Transition rules and reward are fixed; task variation changes parameters/positions, not entity classes or physical laws.
+- Interpretation: V2 is a useful reliable survival/parameter-generalization baseline, but it cannot represent arbitrary new entity types, generic unknown interactions or an unbounded relational world model. Current zero-shot/few-shot results must not be described as open-world discovery.
+- Added experiments/embodied-agent/OPEN_WORLD_WORLD_MODEL_ROADMAP.md (commit fab436006f47aba2c7f9f64a65df85bead306cd028065e177e8c768e6026f9b2). It defines a staged V3 path: object-centric entity schema and generic interactions; one hidden new mechanic; predictive world model and uncertainty; active safe hypothesis testing; transfer/continual learning and lifetime/lineage separation.
+- This is a documentation-only roadmap. No environment, policy, checkpoint, Main, Production or browser simulation was changed. Sequence constraint: complete the current adaptation benchmark first, then begin Stage A as a separate prototype with hidden-property leakage tests; preserve V2 as immutable baseline.
