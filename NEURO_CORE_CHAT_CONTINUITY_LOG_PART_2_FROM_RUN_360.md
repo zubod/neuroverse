@@ -70,3 +70,60 @@
 
 ### 7. Обязательное продолжение журнала
 Следующая новая запись должна быть **Section 251**. Все новые подтверждённые результаты с этого момента записывать в этот файл: `NEURO_CORE_CHAT_CONTINUITY_LOG_PART_2_FROM_RUN_360.md`. Не ограничиваться сообщением в чате — важные решения и результаты обязательно фиксировать здесь.
+
+---
+
+## Section 251 — 2026-12-24: параметрический аудит Run #357 и запуск точного task-level replay
+
+### 1. Неизменённые исходные artifacts и проверка целостности
+- Reptile Run #357: run ID `51541654710`, artifact ID `17753145193`, size 6,758,687 bytes, GitHub SHA-256 `e6d2ad24f5eec0ffef0746aef467416320b5db9885524cff3f996771429c6968`.
+- DAgger source: run ID `51531010057`, artifact ID `17748137441`, size 2,144,858 bytes, GitHub SHA-256 `be43e6a627fb9a9353169724f27ea9d3a73c67d3246b8569e921891c45f7a5a2`.
+- Оба ZIP скачаны и проверены локально: `zipfile.testzip() == None`; локальные SHA-256 совпали с GitHub artifact digests.
+- Подтверждено по исходному Reptile summary: Run #357 использовал `meta_step_size=0.1`, 16 outer iterations ×4 tasks ×2048 inner steps, 4 vector envs, balanced permutation cycles; это не Run #360 с epsilon 0.5.
+- Policy checkpoint содержит 12 float32 tensors: actor и critic MLP (два слоя по 64), 10-action head и value head; observation dimension 25.
+
+### 2. Сравнение исходных DAgger и frozen Reptile policy weights
+Прямое сравнение `policy.pth` из immutable DAgger round-3 и Reptile frozen checkpoints, без SB3 переобучения:
+- Actor relative L2 parameter delta по seed 101/202/303: 0.001523 / 0.001505 / 0.002151 (примерно 0.15–0.22%).
+- Critic relative L2 delta: 0.022940 / 0.019744 / 0.027629 (примерно 1.97–2.76%).
+- Полная policy relative L2 delta: 0.00848 / 0.00757 / 0.01086.
+- Значит, Reptile outer loop изменил value representation заметнее, чем actor, сохранив большую часть управляющей policy. Это согласуется с fixed-state результатом: DAgger thirst contrast 0.346363 против Reptile frozen 0.343648 (разница −0.002716).
+
+### 3. Сравнение Reptile frozen с post-adaptation PPO checkpoints
+По 12 held-out adapted checkpoints:
+- Actor relative L2 delta от frozen Reptile: 0.0073–0.0190.
+- Critic relative L2 delta: 0.0325–0.0615.
+- То есть PPO adaptation сдвигает critic существенно сильнее actor; actor всё же меняется в несколько раз больше, чем во время Reptile outer loop.
+- В action head наблюдаются изменения как drink-row, так и movement rows; однозначно приписывать всю деградацию thirst-conditioned поведению нельзя.
+
+### 4. Поведенческие изменения по четырём held-out task groups
+На общей fixed-state bank из 192 состояний, с точными action masks, сопоставлены frozen Reptile и каждый adapted checkpoint:
+- В целом thirst contrast: frozen 0.343648 → adapted 0.331849 (−0.011799).
+- High-thirst legal drink probability: 0.645298 → 0.647119 (+0.001821).
+- Low-thirst legal drink probability: 0.301650 → 0.315270 (+0.013619).
+- Следовательно, падение contrast связано главным образом с ростом вероятности питья при низкой жажде, а не с общим исчезновением реакции на высокую жажду.
+- Task 0: средняя paired survival delta −94.53 steps, но фактически весь эффект вызван seed101 (−283.6; seed202/303 0). Thirst contrast delta −0.01625.
+- Task 1: survival delta −20.13, только seed202 −60.4; contrast delta −0.00873.
+- Task 2 (thirst_rate 0.70, plant_count 110, toxicity_max 0.9): survival delta −101.37, seed101 −159.7 и seed303 −144.4, seed202 0; при этом thirst contrast не падает, а растёт на +0.00642.
+- Task 3 с теми же high-need условиями: survival delta 0 на всех трёх seeds, но thirst contrast падает на −0.02863.
+- Вывод: деградация survival не объясняется одним thirst-conditioning эффектом. Есть выраженная seed×task неоднородность; task 2 теряет survival без потери thirst contrast, task 3 теряет contrast без потери survival. Нужно искать также изменения movement/food choices, trajectory distribution и critic/advantage effects.
+- В фиксированных probes адаптация сдвигает вероятности нескольких movement action IDs; направление этих сдвигов различается по held-out task. До привязки action IDs к геометрическим направлениям не делать более сильных утверждений.
+
+### 5. Проверка optimizer reset
+- Исходный код `train_maskable_reptile_v2.py` вызывает `clear_optimizer_state(reptile)` и `clear_optimizer_state(multitask)` перед adaptation.
+- `clear_optimizer_state` очищает Adam state и возвращает число записей до очистки.
+- В Run #357 `reptile_optimizer_state_entries_cleared=0` означает, что у загруженного Reptile checkpoint optimizer state уже пуст: финальный Reptile model создаётся заново и получает только meta policy parameters. Это не свидетельство пропущенного reset.
+- Для multitask checkpoint до очистки было 12 optimizer-state entries. Гипотеза о переносе устаревших Adam moments из Reptile inner loop не подтверждается.
+
+### 6. Следующий причинный диагностический эксперимент
+Добавлен точный детерминированный replay Run #357, который:
+- повторяет те же DAgger initializations, balanced task schedule, seeds, task seeds, 16×4×2048 PPO inner updates и Reptile outer updates;
+- сравнивает hash каждого task-adapted policy и каждого outer meta-state с immutable Run #357 summary;
+- фиксирует per-task actor/critic parameter deltas, drink action-head deltas и fixed-probe action-preference deltas до/после каждого task update;
+- не сохраняет и не изменяет checkpoint files, не продвигает модели и не затрагивает Production/браузерную симуляцию.
+- Новый скрипт: `experiments/embodied-agent/diagnose_maskable_reptile_dagger_inner_audit.py`.
+- Script commit: `3a334532da1ac4159b56b03639e6e03390a371634989c04294b916b8f8bc13c4`.
+- Workflow job marker: `[maskable-reptile-dagger-inner-audit]`; workflow commit: `03f932d393351fd9477e15005f88310bd2e6072a86193e98b54f854a2b59b6f2`.
+- Run #363: ID `51561629300`, script-only commit, status in progress at time of record.
+- Run #364: ID `51561679399`, workflow commit with diagnostic job, status in progress; Environment tests job `159358204619` in progress. На момент записи диагностический job ещё не был показан как начатый.
+- Replay budget: 393,216 environment interactions total (131,072 per seed). Это in-memory PPO replay с optimizer/environment steps, но `checkpoints_saved=false`; это не read-only inference. Acceptance: causal task-level interpretation разрешена только если task hashes и meta hashes полностью совпадут с Run #357. При несовпадении replay считать недетерминированным/несопоставимым и не делать причинных выводов.
