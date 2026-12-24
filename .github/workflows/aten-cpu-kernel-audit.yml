@@ -2,6 +2,7 @@ name: NEURO CORE ATen CPU Kernel Audit
 # isolated diagnostic rerun after package-index correction
 # includes per-layer pre-activation snapshots for divergence localization
 # compares ATen tanh against NumPy and scalar math references
+# tests default and AVX2 CPU dispatch
 
 on:
   push:
@@ -25,6 +26,7 @@ jobs:
       fail-fast: false
       matrix:
         probe_slot: [a, b, c, d, e, f, g, h]
+        capability: [default, avx2]
     steps:
       - name: Checkout SHA-256 feature branch commit
         run: |
@@ -44,13 +46,13 @@ jobs:
       - name: Capture ATen/PyTorch CPU kernel fingerprints without training
         working-directory: experiments/embodied-agent
         env:
-          ATEN_CPU_CAPABILITY: default
+          ATEN_CPU_CAPABILITY: ${{ matrix.capability }}
           OPENBLAS_CORETYPE: HASWELL
           NPY_DISABLE_CPU_FEATURES: X86_V3
           OPENBLAS_NUM_THREADS: "1"
           OMP_NUM_THREADS: "1"
           MKL_NUM_THREADS: "1"
-          ATEN_KERNEL_AUDIT_OUTPUT: artifacts/aten_cpu_kernel_audit/slot_${{ matrix.probe_slot }}
+          ATEN_KERNEL_AUDIT_OUTPUT: artifacts/aten_cpu_kernel_audit/cap_${{ matrix.capability }}/slot_${{ matrix.probe_slot }}
         run: |
           python -m py_compile audit_aten_cpu_kernels.py
           python audit_aten_cpu_kernels.py
@@ -59,7 +61,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: neuro-core-aten-cpu-kernel-audit-${{ matrix.probe_slot }}-${{ github.sha }}
+          name: neuro-core-aten-cpu-kernel-audit-${{ matrix.capability }}-${{ matrix.probe_slot }}-${{ github.sha }}
           path: experiments/embodied-agent/artifacts/aten_cpu_kernel_audit/slot_${{ matrix.probe_slot }}/
           if-no-files-found: warn
           retention-days: 30
