@@ -502,6 +502,7 @@
 - Two-cycle escape: mean 2988.25; 239/240 reached max_steps; 1 below 3000 (one thirst death at 180); 1 catastrophic; minimum 180.
 - Paired vs greedy: stochastic +64.1417 mean survival steps (9 better, 231 equal, 0 worse); cycle escape +52.3917 (8 better, 232 equal, 0 worse).
 - Paired bootstrap percentile 95% interval for mean survival gain vs greedy: stochastic [+24.20, +113.13] steps; cycle escape [+18.39, +94.93] steps. Wilson 95% interval for failure rate: greedy 1.99%–6.97%; stochastic 0%–1.58%; cycle escape 0.074%–2.32%.
+- Cluster-bootstrap sensitivity check (resampling the 12 training-seed × held-out-task groups, 50,000 replicates) gives 95% intervals: stochastic [+24.95, +108.30] steps; cycle escape [+13.59, +96.57] steps. These cluster-aware intervals preserve the positive mean-gain conclusion while accounting for within-group episode dependence.
 - Stochastic masked sampling improved every greedy failure: all 9 greedy failures reached 3000. Cycle escape rescued 8/9; it did not rescue seed 202 / task 3 / evaluation seed 11123012 (180 steps, thirst death), although it detected 55 cycles and overrode 34 actions in that episode. Stochastic sampling reached 3000 on this exact same episode.
 - By task, stochastic reached 3000 in all 60 episodes for each task. Cycle escape reached 3000 in tasks 0,1,2, but task3 retained the single 180-step failure. The failure is therefore not a general across-task collapse but a concrete counterexample to treating the current two-cycle guard as sufficient.
 
