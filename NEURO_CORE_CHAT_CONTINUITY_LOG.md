@@ -2371,3 +2371,16 @@ PPO training seed 44:
 - Multi-task adapted контроль повторно показывает high/low thirst drink delta +0.3793 (12/12 groups positive), hunger eat delta +0.1560; scratch adapted drink delta около +0.001. DAgger round3 на тех же probes показывает thirst delta +0.3577 и hunger delta +0.4996.
 - Следствие: epsilon0.3 слегка сдвигает Reptile в правильном направлении по питью, но эффект на порядок меньше multi-task/DAgger и не сопровождается прохождением survival gate; 4×8192 не даёт устойчивого эффекта. Это подтверждает, что простое увеличение inner-loop depth или outer step size не устраняет основную проблему meta-policy state conditioning.
 - Actions Run #328 всё ещё выполняет 8×4096 Reptile и DAgger independent-seed replication404/505/606. До их завершения не выбирать победителя и не менять reward/architecture. Ни один checkpoint не promoted; Main/Production/browser simulation не изменялись.
+
+
+## Section 224 — 2026-12-24: контрольная точка перед ожиданием завершения Run328
+
+- На момент передачи в ожидание единственный незавершённый Actions workflow — Run #328 (`51531010057`). В нём:
+  - Reptile 4×8192 — SUCCESS, artifact `17747170060` downloaded, SHA-256 verified.
+  - Reptile epsilon0.3 — SUCCESS, artifact `17746382991` downloaded, SHA-256 verified.
+  - Reptile 8×4096 — still in progress.
+  - DAgger independent-seed replication404/505/606 — still in progress.
+- Read-only audits завершены: Run327 legacy Run65 diagnostics; Run332 Run322 fixed-state action audit; Run335 Run313 DAgger fixed-state audit; Run337 fixed-state audit для epsilon0.3 и 4×8192. Их результаты и выводы записаны в Sections216–223.
+- Исправления диагностических скриптов проверены Environment tests; Run330/334 были неуспешными только из-за пути извлечения artifact и отсутствующего поля checkpoint в summary соответственно; исправленные повторные runs332/335 прошли SUCCESS.
+- Текущий feature branch HEAD: `9fc1144bc4f9b6143c8e442eeaa9c121a9e87981c609ea2e2035f5fdfeb6b66e`. Main HEAD: `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`; Main не изменён. Production/browser simulation не изменялись. Checkpoints не promoted.
+- Следующее действие при возобновлении: проверить Run328; скачать и SHA-256 сверить artifacts 8×4096 и DAgger replication; проанализировать held-out survival, water metrics, paired deltas и per-seed consistency; затем провести fixed-state action audit для 8×4096 и независимого DAgger, если artifacts доступны. Не менять reward/architecture до завершения этой проверки.
