@@ -2078,3 +2078,26 @@ PPO training seed 44:
 - Run51500267278: environment-tests SUCCESS, 49 tests passed; job159157499956 всё ещё выполняет обучение action-mask-aware BC + MaskablePPO для seeds101/202/303. Evaluation T0.5/0.75/1.0 ещё не началась.
 - Эти два experiment runs остаются pending; не записывать результаты обучения/оценки до получения artifacts и полного workflow conclusion.
 - Main HEAD остаётся b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6. Main/Production не изменялись.
+
+
+## Section 204 — 2026-12-24: action-mask-aware BC завершён; warm-start не улучшает MaskablePPO
+
+### Подтверждённый результат Run 51500267278
+- Run51500267278 завершился SUCCESS; Environment tests и отдельный training/evaluation job159157499956 прошли успешно. Артефакт ID17734460181, ZIP SHA-256 `d85958214a026581c93e12875cfa4b2ef52bf28df3d2b1d3c32fb7a05694e968`.
+- Обучены три независимые MaskablePPO реплики с action-mask-aware BC warm-start: seeds101/202/303; 2 BC epochs, batch512, 96,000 teacher samples на seed; затем 131,072 PPO timesteps на seed. Во всех трёх случаях checkpoint reload verification=true; исходные Run65 и standard PPO v2 checkpoint hashes сверены, не изменялись.
+- BC loss снизился примерно с2.00 до0.40, teacher-action accuracy составила около90–91%. Однако высокая accuracy не обеспечила устойчивого survival поведения.
+- На первичной held-out оценке (4 задачи ×20 эпизодов на seed) средняя deterministic survival по seeds составила: seed101=220.7, seed202=517.9, seed303=414.3; stochastic survival соответственно177.4,205.6,287.1. Основные завершения — thirst. Даже лучшая seed202 имеет существенный разрыв с no-BC MaskablePPO.
+- Matched inference sweep на отдельном held-out seed block (offset980000; 240 эпизодов на temperature):
+  - T0.5: mean survival274.4, water drunk41.6;
+  - T0.75: mean survival220.5, water drunk12.6;
+  - T1.0: mean survival203.7, water drunk8.4.
+  - Failed drink/eat actions и blocked moves равны0 при всех температурах: action masks сохраняют legality, но не гарантируют эффективный выбор действий.
+- Сопоставимые no-BC MaskablePPO replicas ранее показывали примерно1.9–2.4k mean survival на held-out sweep. Следовательно, action-mask-aware BC warm-start остаётся значительно хуже no-BC baseline. Не продвигать эти BC checkpoints и не интегрировать их в browser/production.
+- Важное уточнение гипотезы: исправление несоответствия BC distribution/action masks было корректным и подтверждено тестами, но не устранило BC regression. Следовательно, прежний objective mismatch не является достаточным объяснением провала. Teacher baseline на held-out задачах достигает 3000 шагов, тогда как BC+PPO student после обучения резко теряет water-seeking competence. Возможное разрушение полезного imitation поведения последующими PPO updates пока не локализовано, поскольку pre-PPO BC checkpoint отдельно не сохранялся и не оценивался.
+- Следующий рациональный диагностический шаг после завершения matched epochs sweep: отделить качество BC до PPO fine-tuning от поведения после PPO (сохранить/evaluate pre-PPO actor отдельно), и анализировать action/trajectory drift. Не запускать ещё один большой BC/PPO training sweep без этой локализации.
+
+### Оставшаяся активная проверка
+- Run51500563332 / job159158493131: matched read-only temperature sweep для BC epochs1/2/4 на одинаковом held-out seed block и T0.5/0.75/1.0. Environment tests SUCCESS; evaluation step выполняется; artifact ещё не опубликован. Результат pending и не включён в выводы выше.
+
+### Сохранность
+- Все эксперименты и результаты остаются на feature/core-evolution. Main, Production, browser simulation, Run65 и reference checkpoints не изменялись; ни один checkpoint не promoted.
