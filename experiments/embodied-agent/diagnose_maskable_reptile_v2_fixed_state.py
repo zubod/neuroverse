@@ -23,6 +23,13 @@ def mean(values):
     return statistics.fmean(values) if values else None
 
 
+def locate_file(root: Path, filename: str) -> Path:
+    matches = sorted(root.rglob(filename))
+    if len(matches) != 1:
+        raise FileNotFoundError(f"Expected exactly one {filename!r} under {root}; found {len(matches)}")
+    return matches[0]
+
+
 def summarize_group(row):
     probes = row["probes"]
     high_valid = [p["p_drink"] for p in probes if p["thirst"] >= 70 and p["can_drink"]]
@@ -47,9 +54,7 @@ def main():
     parser.add_argument("--artifact-root", type=Path, required=True)
     parser.add_argument("--output", type=Path, default=Path("artifacts/run322_fixed_state_audit"))
     args = parser.parse_args()
-    summary_path = args.artifact_root / "maskable_reptile_summary.json"
-    if not summary_path.is_file():
-        raise FileNotFoundError(f"Run 322 summary not found: {summary_path}")
+    summary_path = locate_file(args.artifact_root, "maskable_reptile_summary.json")
     source = json.loads(summary_path.read_text(encoding="utf-8"))
     probes = build_probes()
     output = {
@@ -68,9 +73,7 @@ def main():
     }
 
     def inspect(label, seed, task_index, filename, expected_zip_hash, expected_state_hash):
-        path = args.artifact_root / filename
-        if not path.is_file():
-            raise FileNotFoundError(f"Missing Run 322 checkpoint: {path}")
+        path = locate_file(args.artifact_root, filename)
         zip_hash = hashlib.sha256(path.read_bytes()).hexdigest()
         if expected_zip_hash and zip_hash != expected_zip_hash:
             raise RuntimeError(f"checkpoint ZIP SHA mismatch for {filename}")
