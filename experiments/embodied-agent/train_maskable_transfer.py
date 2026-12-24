@@ -144,8 +144,21 @@ def adapt_and_measure(meta_checkpoint, seed, task_index, task, eval_seeds,
         )
         previous_budget = budget
 
-    meta.save(output_dir / f"adapted_maskable_meta_seed_{seed}_task_{task_index}")
-    scratch.save(output_dir / f"adapted_maskable_scratch_seed_{seed}_task_{task_index}")
+    meta_path = output_dir / f"adapted_maskable_meta_seed_{seed}_task_{task_index}"
+    scratch_path = output_dir / f"adapted_maskable_scratch_seed_{seed}_task_{task_index}"
+    meta.save(meta_path)
+    scratch.save(scratch_path)
+    meta_steps = int(meta.num_timesteps)
+    scratch_steps = int(scratch.num_timesteps)
+    meta_hash = policy_state_sha256(meta)
+    scratch_hash = policy_state_sha256(scratch)
+    del meta, scratch
+    meta_reloaded = MaskablePPO.load(str(meta_path), device="cpu")
+    scratch_reloaded = MaskablePPO.load(str(scratch_path), device="cpu")
+    if int(meta_reloaded.num_timesteps) != meta_steps or policy_state_sha256(meta_reloaded) != meta_hash:
+        raise RuntimeError(f"adapted meta checkpoint reload mismatch for seed {seed}, task {task_index}")
+    if int(scratch_reloaded.num_timesteps) != scratch_steps or policy_state_sha256(scratch_reloaded) != scratch_hash:
+        raise RuntimeError(f"adapted scratch checkpoint reload mismatch for seed {seed}, task {task_index}")
     result = {
         "task_index": int(task_index),
         "task_config": task,
@@ -153,10 +166,15 @@ def adapt_and_measure(meta_checkpoint, seed, task_index, task, eval_seeds,
         "adaptation_environment_seed": adaptation_seed,
         "scratch_initialization_seed": scratch_seed,
         "meta_optimizer_state_entries_cleared": meta_optimizer_states_cleared,
-        "meta_policy_hash_after_adaptation": policy_state_sha256(meta),
-        "scratch_policy_hash_after_adaptation": policy_state_sha256(scratch),
+        "meta_actual_timesteps_including_meta_pretraining": meta_steps,
+        "scratch_actual_timesteps": scratch_steps,
+        "meta_checkpoint_reload_verified": True,
+        "scratch_checkpoint_reload_verified": True,
+        "meta_policy_hash_after_adaptation": meta_hash,
+        "scratch_policy_hash_after_adaptation": scratch_hash,
         "curves": curves,
     }
+    del meta_reloaded, scratch_reloaded
     meta_env.close()
     scratch_env.close()
     del meta, scratch
