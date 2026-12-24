@@ -2101,3 +2101,13 @@ PPO training seed 44:
 
 ### Сохранность
 - Все эксперименты и результаты остаются на feature/core-evolution. Main, Production, browser simulation, Run65 и reference checkpoints не изменялись; ни один checkpoint не promoted.
+
+
+## Section 205 — 2026-12-24: подготовлен изолированный BC-only probe до PPO fine-tuning
+
+- По результатам Run51500267278 выявлено, что финальная BC+PPO оценка не позволяет определить, возникает ли water-seeking collapse непосредственно после imitation learning или только в последующих PPO updates: исходный workflow не оценивал и не сохранял policy между этими стадиями.
+- В `experiments/embodied-agent/train_maskable_ppo_v2.py` добавлен флаг `--bc-only`: он выполняет тот же seeded model initialization и action-mask-aware teacher BC, сохраняет/перезагружает полученный checkpoint и запускает прежнюю held-out evaluation, но пропускает PPO fine-tuning. При этом summary отдельно отражает `ppo_training_performed=false`, `behavior_cloning_performed=true`; исходный обычный training path сохраняется.
+- Добавлен отдельный workflow job `ppo-v2-maskable-bc-pre-ppo-probe`, запускаемый только commit marker `[ppo-v2-maskable-bc-pre-ppo-probe]`. Он использует те же seeds101/202/303, 2 BC epochs, teacher dataset, reward/config, Run65 и standard PPO v2 reference artifacts; PPO timesteps=0. Цель — получить BC-only baseline, который можно напрямую сопоставить с уже завершённым BC+PPO Run51500267278 и no-BC baseline.
+- Code commit: `770e628384ba62306030b61ca5a328e4cc1600d1984d21db138bba509d7694e2`. Workflow commit/trigger: `1c5eadd7c8a87c3d486732bbc4a6bf7f3088afd2eedc728dbcb95e6e88daa321`. Новый workflow Run51502393120; environment-tests job159163917739 ещё выполняется на момент записи. BC-only job должен запускаться только после успешных tests; его результат pending.
+- Матched read-only BC epoch sweep Run51500563332 / job159158493131 всё ещё выполняет evaluation для epochs1/2/4 и температур0.5/0.75/1.0; artifact отсутствует, результат pending.
+- Эти изменения диагностические; никаких checkpoints не promoted. Все изменения только на feature/core-evolution; Main и Production не изменялись.
