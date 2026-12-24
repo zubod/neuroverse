@@ -161,3 +161,11 @@
 - Run #364: ID `51561679399`, exact task-level DAgger-initialized Reptile replay workflow commit; environment-tests completed SUCCESS. The run remained in progress at the time of this record; the wrapper exposes only the first page of jobs, so the appended diagnostic job's final state was not yet confirmed.
 - Run #363: ID `51561629300`, script-only commit; completed SUCCESS (environment-tests only; diagnostic job had not yet been added to that commit).
 - Run #366 and #364 remain pending for artifact-backed analysis. No scientific acceptance or checkpoint promotion has occurred.
+
+---
+
+## Section 253 — 2026-12-24: статус диагностических workflow после Section 252
+- Run #364 / ID `51561679399`: workflow всё ещё `in_progress`; Environment tests job завершён SUCCESS. Artifact list пока пуст. Это точный task-level replay (393,216 PPO/environment interactions in-memory, no checkpoints saved).
+- Run #366 / ID `51562256048`: workflow всё ещё `in_progress`; Environment tests job завершён SUCCESS. Artifact list пока пуст. Это paired trajectory inference replay для 12 survival-changing episode pairs.
+- Оба workflow не завершены; научные выводы по ним не добавлять до получения artifacts и проверки hash/episode replay gates.
+- Последний подтверждённый код/workflow остаётся только в `feature/core-evolution`; Main, Production и браузерная симуляция не изменялись. Checkpoint promotion не выполнялся.
