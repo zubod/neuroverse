@@ -5513,7 +5513,7 @@ jobs:
         run: |
           python -m py_compile audit_fixed_input_cpu_gradients.py
           python audit_fixed_input_cpu_gradients.py \
-            --checkpoint artifacts/run357/maskable_reptile_seed_101.zip \
+            --checkpoint artifacts/run357 \
             --output "artifacts/fixed_input_cpu_gradient_audit/slot_${{ matrix.probe_slot }}"
       - name: Upload fixed-input CPU gradient audit
         if: always()
