@@ -2824,7 +2824,7 @@ jobs:
           retention-days: 30
 
   ppo-v2-maskable-transfer:
-    name: Action-masked transfer and fast-adaptation benchmark
+    name: Action-masked transfer and fast-adaptation benchmark (paired 4-env rollouts)
     if: contains(github.event.head_commit.message, '[maskable-transfer]')
     needs: environment-tests
     runs-on: ubuntu-latest
