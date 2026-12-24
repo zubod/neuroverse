@@ -4421,6 +4421,80 @@ NEURO CORE будет приближаться к исходной цели не
 - optimizer steps=0; environment steps=0; training=false; checkpoint_loaded=false; checkpoint_modified=false.
 - Reptile not promoted; DAgger round3 frozen; acceptance gate unchanged; V3 Stage A not started.
 
+---
+
+## Section 293 — 2026-12-24: Tanh shape/scalar-path and libc comparison
+
+### 1. Run #27 — shape/layout matrix
+
+- Run #27 / ID `51652023135`, commit `74c8d736e5d38fbdd9b1b3d11d5b5d2dd2a610268184c0022b7e42c90ed29b9c`, conclusion SUCCESS; 16/16 jobs SUCCESS.
+- 8 DEFAULT + 8 AVX2 runners. Все 16 ZIP artifacts проверены по GitHub digest и локальному SHA-256; ZIP integrity успешна, JSON/NPZ читаются.
+- CPU matrix включала AMD и Intel в обоих capability режимах. Внутри каждого capability результаты Tanh побитно совпали внутри AMD-группы и внутри Intel-группы.
+- Проверены размеры 1,2,3,4,7,8,9,15,16,17,31,32,33,63,64,65,127,128,129,256,1024, а также contiguous и transposed 2D layouts.
+- Межвендорная разница зависит от значений входа, а не от появления batch/vector path на размере 127: первые 125 элементов совпадают; первый отличающийся элемент — index 125. Для 127/128/129 элементов — 1 различие (max 2.9802322e-8); для 256 — 5 различий; для 1024 — 24 различия (max 5.9604645e-8). Это опровергает раннюю гипотезу о простом пороге векторизации по длине.
+- Этот run не содержал one-element Torch-call vs batch comparison; он показал только, что расхождения привязаны к отдельным значениям входа.
+
+| Capability | Slot | CPU | Artifact ID | Size | SHA-256 |
+|---|---|---|---:|---:|---|
+| default | a | AMD EPYC 7763 | 17795546503 | 505084 | `7835b962a834b031c56ca9dbb2e790fe7580a6a25fcbe5dd212cb970fdbd9507` |
+| default | b | AMD EPYC 7763 | 17795192728 | 505084 | `ab5db41296f7a699e06532ecd82132071eeb330e6e3db4e796d4dbdc13b5db78` |
+| default | c | Intel Xeon Platinum 8370C | 17795665988 | 521012 | `9d5a20612151fce84798a2543e6e58abf062d0512f95bb1534ef488e7e3b2f13` |
+| default | d | AMD EPYC 7763 | 17795465880 | 505083 | `6f053921ba5d8e1ff3259c79b485b1e427abdac242a9627b4a42a28d03fa7980` |
+| default | e | Intel Xeon Platinum 8370C | 17795710850 | 521010 | `6a05338643a577d00b135bdc8f8b26522be722859513a2bbc9652f75aa11530f` |
+| default | f | Intel Xeon 6973P-C | 17795272497 | 521009 | `349f9ee9a351c45d9187ef0738a85f685425c075c711522f1bb9ff4f68df61ad` |
+| default | g | Intel Xeon 6975P-C | 17794624747 | 521072 | `0e63a0451a7c36d2bcd36143272e68dc7e4ca6b059f76b43390a8c04bee0d956` |
+| default | h | AMD EPYC 9V45 | 17793903507 | 505172 | `5049cac2f8436e78aa39d60427b4131142b3a319025adf7d30b6220e250808b0` |
+| avx2 | a | Intel Xeon Platinum 8370C | 17795302294 | 520723 | `aeb018a917d9c638937a52125b4efc15b1bea5cce137c074e1d8c6bb345e7fb8` |
+| avx2 | b | AMD EPYC 9V45 | 17793474420 | 504911 | `a9470b9a62b991bb96b8e7092cd13e8836cca3e538e28a5d152ac27e538a6a65` |
+| avx2 | c | AMD EPYC 9V74 | 17794578203 | 504894 | `c2088c010113f31c2a53be0ff44ac6027fdfaa5b432615ded165cfa754f0ac9d` |
+| avx2 | d | Intel Xeon Platinum 8573C | 17793793758 | 520778 | `792eabbdda399e2d29122bd5607073c897e8d1d33cd5ada11b95634a47e3d0c1` |
+| avx2 | e | AMD EPYC 7763 | 17795031268 | 504824 | `1720c50f61d6ab6f42b081238c88d3c3666a5829ea314bb303c7ca61e79e2c0c` |
+| avx2 | f | AMD EPYC 9V45 | 17794731867 | 504913 | `1d6bfef93382f73b9c652da0ad2831740f764fb52a7b96fb96aa164a780bd90e` |
+| avx2 | g | AMD EPYC 9V74 | 17794158227 | 504894 | `d8686c68037bab0c462c43c5f7fd708b318493a319dde6f3f250e18576556c1e` |
+| avx2 | h | AMD EPYC 7763 | 17794722070 | 520778 | `792eabbdda399e2d29122bd5607073c897e8d1d33cd5ada11b95634a47e3d0c1` |
+
+### 2. Run #29 — one-element calls and libc references
+
+- Run #29 / ID `51652383877`, commit `c46b99c9bbc47b3a27c0a6f17180e82a1712aac62d330b3886acbb4193bd0dda`, conclusion SUCCESS; 16/16 jobs SUCCESS.
+- 8 DEFAULT + 8 AVX2 runners. Все 16 ZIP artifacts проверены по GitHub digest и локальному SHA-256; ZIP integrity успешна, JSON/NPZ читаются.
+- Добавлены отдельные массивы: batched `torch.tanh`, последовательность из 128 вызовов `torch.tanh` на one-element slices, NumPy Tanh, Python double `math.tanh`, libc `tanhf(float)` и libc `tanh(double)` с cast в float.
+- На каждом runner batched `torch.tanh` и последовательность one-element Torch calls совпали побитно. Значит наблюдаемая разница не объясняется только размером batch или переходом между этими двумя формами вызова.
+- Все AMD runner (DEFAULT и AVX2, EPYC 7763/9V45/9V74) дали побитно одинаковые результаты; Torch Tanh совпал с libc `tanhf`, libc double и NumPy на 128 фиксированных значениях.
+- Два Intel AVX2 runner (Xeon 6973P-C и 6975P-C) дали побитно одинаковые результаты друг с другом, но для одного входа index 125 (`x=0.3005637`) Torch Tanh вернул float на 1 ULP ниже libc `tanhf`/double/NumPy. На остальных 127 значениях совпадение. Этот single-value discrepancy согласуется с прежними shape probes: первые расхождения появляются при добавлении именно этого значения в input sequence.
+- Вывод: межвендорная Tanh-разница теперь сведена к конкретному входному значению и одному ULP на данной 128-элементной probe. Это указывает на различие в CPU math implementation/dispatch ATen Tanh, но ещё не доказывает конкретный внутренний kernel. Не менять модельный Tanh на NumPy/libm без проверки autograd backward и полного policy graph.
+
+| Capability | Slot | CPU | Artifact ID | Size | SHA-256 |
+|---|---|---|---:|---:|---|
+| default | a | AMD EPYC 9V74 | 17794648297 | 505246 | `8f6fb42e17d70a4d51d1bd8a8798ceb7a0113151a04354b60973a03a1fa824fd` |
+| default | b | AMD EPYC 7763 | 17795855691 | 505175 | `57f0b0da6ac5b4e57a3a7784e46e888a4eeac1dc18162a4b6b8dbccc82582476` |
+| default | c | AMD EPYC 9V45 | 17795915388 | 505263 | `70dfb2ac90dc398c0708c8898c53c41d080588c08cebd93f7bd89ab348cbb27f` |
+| default | d | AMD EPYC 9V45 | 17795236763 | 505263 | `b2c583361db119eb240ad43bfec42be09f16ec5c0a500e50c163648fc29dc9d2` |
+| default | e | AMD EPYC 9V45 | 17794124699 | 505263 | `5a55463b10a5e09109b1698af2b1a0dce3df6b61b9fce0e270db6de21112aaf0` |
+| default | f | AMD EPYC 9V45 | 17794673090 | 505263 | `acfbae19211ffdd5a1b0be22ba5d78a989a5c2da74c28264ada3c0e78d75f41c` |
+| default | g | AMD EPYC 9V74 | 17795263126 | 505178 | `45a5b6d16e96c3284d58a08c96b7de1de3fca5fda03e92bdfb9d7d8eb54dc452` |
+| default | h | AMD EPYC 9V74 | 17795556121 | 505249 | `47f0441c5dccd6e868c076dabe87d4dd37853a92882d3e973686fae27803d394` |
+| avx2 | a | AMD EPYC 9V45 | 17795905414 | 505002 | `77f418bf64fdc2e765f41a79ac49ddb0b5fe237df00f180d6aea5a4cf41e3883` |
+| avx2 | b | Intel Xeon 6973P-C | 17794038569 | 520807 | `dd03577e14cc76b82dcfe962a15ad9055fdeb95447d32c2995c69a0c3a63460e` |
+| avx2 | c | Intel Xeon 6975P-C | 17794154671 | 520877 | `12e4c06ad456d6ab287895131745cfe30a57209ba91093a6c1890b49cc5de6a5` |
+| avx2 | d | AMD EPYC 7763 | 17794774857 | 504916 | `7c1eac259354a01c25ac3031bb7208c4cecdfbbeb7d01ad723a429f21fdb9280` |
+| avx2 | e | AMD EPYC 9V74 | 17795610968 | 504988 | `acffcb2cc83a53e201b010864f844ecc0289b26b9910078bf445a3f5c4c20517` |
+| avx2 | f | AMD EPYC 9V45 | 17795172047 | 505002 | `77f418bf64fdc2e765f41a79ac49ddb0b5fe237df00f180d6aea5a4cf41e3883` |
+| avx2 | g | AMD EPYC 9V45 | 17795317673 | 505004 | `f8f9290627fe8ac9bbdd38fe270459ab3b6cac9328842ac7e961faef0d9e1777` |
+| avx2 | h | AMD EPYC 9V45 | 17795166998 | 505002 | `cb13257cf8cc147dacb947d6413b9d2d655170e9f066510776fd1b84c9e9f8a8` |
+
+### 3. Next diagnostic steps
+
+1. Сверить PyTorch 2.16.0 source и конкретную CPU Tanh dispatch registration для scalar и vector paths; подтвердить, какой путь использован на Intel и AMD.
+2. Добавить probe с 0-D tensor и прямым C++ `std::tanh(float)` для того же единственного значения, затем проверить совпадение с libc `tanhf` и ATen.
+3. Проверить backward Tanh gradient для этого значения и повторить fixed policy graph, чтобы установить, полностью ли одно-ULP отличие объясняет наблюдаемые policy/value gradient deltas.
+4. Не менять training code, checkpoints, acceptance gate или promotion path до воспроизводимого portable fix.
+
+### 4. Safeguards
+
+- Все изменения только на `feature/core-evolution`; Main, Production, browser simulation и original checkpoints не менялись.
+- optimizer steps=0; environment steps=0; training=false; checkpoint_loaded=false; checkpoint_modified=false.
+- Reptile not promoted; DAgger round3 frozen; acceptance gate unchanged; V3 Stage A not started.
+
 # E. Как формировался архив и как его продолжать
 
 ## E1. Исходная сборка (Runs #1–#360)
