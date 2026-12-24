@@ -4654,7 +4654,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        torch_threads: [1, 2]
+        torch_threads: [0, 1, 2]
     defaults:
       run:
         working-directory: experiments/embodied-agent
