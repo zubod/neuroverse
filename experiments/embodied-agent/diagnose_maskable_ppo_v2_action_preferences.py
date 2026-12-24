@@ -164,6 +164,7 @@ def audit_model(model, probes):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--bc-root", type=Path, required=True)
+    parser.add_argument("--no-bc-root", type=Path, action="append", default=[])
     parser.add_argument("--output", type=Path, default=Path("artifacts/maskable_action_preferences"))
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
@@ -178,30 +179,39 @@ def main():
         "production_or_browser_simulation_changed": False,
         "models": {},
     }
-    for seed in (101, 202, 303):
-        checkpoint = locate_checkpoint(
-            args.bc_root, f"maskable_ppo_v2_seed_{seed}.zip"
-        )
-        model = MaskablePPO.load(str(checkpoint), device="cpu")
-        report["models"][str(seed)] = {
-            "checkpoint_sha256": hashlib.sha256(checkpoint.read_bytes()).hexdigest(),
-            **audit_model(model, probes),
-        }
-        del model
+    model_roots = [("bc_only", args.bc_root)] + [
+        (f"no_bc_replica_{index + 1}", root)
+        for index, root in enumerate(args.no_bc_root)
+    ]
+    for label, root in model_roots:
+        report["models"][label] = {}
+        for seed in (101, 202, 303):
+            checkpoint = locate_checkpoint(
+                root, f"maskable_ppo_v2_seed_{seed}.zip"
+            )
+            model = MaskablePPO.load(str(checkpoint), device="cpu")
+            report["models"][label][str(seed)] = {
+                "checkpoint_sha256": hashlib.sha256(checkpoint.read_bytes()).hexdigest(),
+                **audit_model(model, probes),
+            }
+            del model
     (args.output / "maskable_action_preferences.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
     )
     compact = {
-        seed: {
-            "teacher_argmax_agreement": row["teacher_argmax_agreement"]["mean"],
-            "teacher_action_probability": row["mean_teacher_action_probability"]["mean"],
-            "low_thirst_p_drink": row["mean_p_drink_when_thirst_low"]["mean"],
-            "high_thirst_p_drink": row["mean_p_drink_when_thirst_high"]["mean"],
-            "high_hunger_p_eat": row["mean_p_eat_when_hunger_high"]["mean"],
-            "mean_entropy": row["mean_entropy"]["mean"],
-            "argmax_action_counts": row["argmax_action_counts"],
+        label: {
+            seed: {
+                "teacher_argmax_agreement": row["teacher_argmax_agreement"]["mean"],
+                "teacher_action_probability": row["mean_teacher_action_probability"]["mean"],
+                "low_thirst_p_drink": row["mean_p_drink_when_thirst_low"]["mean"],
+                "high_thirst_p_drink": row["mean_p_drink_when_thirst_high"]["mean"],
+                "high_hunger_p_eat": row["mean_p_eat_when_hunger_high"]["mean"],
+                "mean_entropy": row["mean_entropy"]["mean"],
+                "argmax_action_counts": row["argmax_action_counts"],
+            }
+            for seed, row in seeds.items()
         }
-        for seed, row in report["models"].items()
+        for label, seeds in report["models"].items()
     }
     print(json.dumps(compact, ensure_ascii=False, indent=2))
 
