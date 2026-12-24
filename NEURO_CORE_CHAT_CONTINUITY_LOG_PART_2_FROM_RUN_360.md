@@ -871,6 +871,9 @@ NEURO CORE будет приближаться к исходной цели не
 - Task2 — наиболее трудная конфигурация: water center(12,18), plant_count35, toxicity_max0.95, hunger_rate0.62, thirst_rate0.74. DAgger достиг max_steps в41/60 stochastic эпизодов; Reptile — в36/60. Остальные завершились преимущественно hunger/thirst. В этой задаче Reptile meta также слабее DAgger.
 - Multitask meta имел высокую среднюю долю unique_positions, но существенно меньше food/water intake и преимущественно завершался thirst/hunger; более широкое перемещение не превратилось в полезную адаптивную стратегию.
 
+- Run #402 / ID51590384317, corrected pairing script: SUCCESS; evaluation artifact ID17771122372; size36865 bytes; SHA-256 88a84fb0c88056b89689baee8622eef34a7eff8ad870e01296ee682290df0fe4; ZIP integrity passed. The corrected report independently confirms the matched-pair results: Reptile mean delta−43.11 (13 wins/212 ties/15 losses); multitask mean delta−2077.03 (1 win/19 ties/220 losses).
+- Run #402 and Run #397 produced identical survival and termination outcomes across all1440 episode rows. Only one ancillary telemetry row differed: DAgger seed202/task3/evaluation seed13003017/stochastic had food166 vs167, water166 vs169, and mean water distance7.7777 vs7.5117; survival remained3000 and termination remained max_steps. This is another small behavior-telemetry divergence despite unchanged survival, so CPU/runtime capture in Runs #404/#405 remains important.
+
 ### 4. Интерпретация и ограничения
 
 - Это параметрическая генерализация в той же механике среды: новые позиции воды и невиданные комбинации/экстремальные значения параметров. Это не тест открытия новых типов объектов, новых законов физики, причинного понимания или активного обучения.
