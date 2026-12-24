@@ -5,6 +5,7 @@ name: NEURO CORE ATen CPU Kernel Audit
 # tests default and AVX2 CPU dispatch
 # includes isolated softmax/log-softmax reference comparison
 # adds Tanh vectorization threshold and layout probes
+# compares one-element ATen calls with a batched vector call
 
 on:
   push:
