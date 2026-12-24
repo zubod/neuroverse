@@ -37,7 +37,7 @@ REWARD_CONFIG = {
 }
 TRAIN_SEEDS = (101, 202, 303)
 META_TIMESTEPS_DEFAULT = 131072
-META_ENVS_DEFAULT = 8
+META_ENVS_DEFAULT = 4
 ADAPTATION_ENTROPY = 0.005
 ADAPTATION_TARGET_KL = 0.03
 
@@ -92,9 +92,9 @@ def train_meta_policy(seed, timesteps, n_envs, output_dir):
 
 
 def adapt_and_measure(meta_checkpoint, seed, task_index, task, eval_seeds,
-                      eval_episodes, output_dir):
-    meta_env = make_env(task_config=task, n_envs=1)
-    scratch_env = make_env(task_config=task, n_envs=1)
+                      eval_episodes, output_dir, n_envs):
+    meta_env = make_env(task_config=task, n_envs=n_envs)
+    scratch_env = make_env(task_config=task, n_envs=n_envs)
     adaptation_seed = int(seed) * 1000 + int(task_index) + 1
     meta_env.seed(adaptation_seed)
     scratch_env.seed(adaptation_seed)
@@ -241,9 +241,11 @@ def main():
         raise SystemExit("at least three unique independent training seeds are required")
     if args.meta_timesteps % (256 * args.meta_envs):
         raise SystemExit("meta timesteps must be divisible by 256 * meta env count")
+    if args.meta_envs != 4:
+        raise SystemExit("the paired transfer protocol currently fixes both meta and adaptation to 4 envs")
     for budget in ADAPTATION_BUDGETS:
-        if budget % 256:
-            raise SystemExit("all adaptation budgets must be divisible by the 256-step rollout")
+        if budget % (256 * args.meta_envs):
+            raise SystemExit("all adaptation budgets must be divisible by 256 * the shared env count")
 
     train_signatures = {json.dumps(task, sort_keys=True) for task in META_TRAIN_TASKS}
     held_out_signatures = {json.dumps(task, sort_keys=True) for task in HELD_OUT_TASKS}
@@ -306,7 +308,7 @@ def main():
             ]
             seed_record["held_out_task_results"].append(adapt_and_measure(
                 checkpoint, int(seed), task_index, task, eval_seeds,
-                args.eval_episodes, args.output,
+                args.eval_episodes, args.output, args.meta_envs,
             ))
         results["seed_results"].append(seed_record)
         (args.output / f"maskable_transfer_seed_{seed}.json").write_text(
