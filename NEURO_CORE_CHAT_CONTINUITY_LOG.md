@@ -2506,3 +2506,9 @@ PPO training seed 44:
 - Independent seeds404/505/606 deterministic survival по стадиям: initial BC232.92 → round1 329.58 → round2 2224.89 → round3 2959.33; water_drunk5.14→11.11→116.00→157.29. Stochastic survival: 145.99→203.47→2897.58→3000.00; water_drunk0.61→4.75→170.00→169.27.
 - Original Run313 deterministic survival: initial BC276.60 → round1 371.83 → round2 2423.68 → round3 2920.31; water_drunk6.67→13.45→125.08→155.96. Это повторяемая across-seed динамика: обычный BC warm-start сам по себе слаб; learner-state DAgger collection + relabeling/BC round2 резко улучшает held-out control.
 - Этот результат поддерживает следующий исследовательский кандидат после завершения текущих ablations: использовать проверенный DAgger round3 policy как initialization/prior для отдельного Reptile run и измерять, улучшает ли meta-training adaptation относительно frozen DAgger prior. Это не следует запускать до фиксации результатов Run347/348, чтобы не смешивать текущие факторы; никаких checkpoint transfers/promotions пока нет.
+
+## Section 238 — 2026-12-24: добавлен stage-by-stage DAgger audit для локализации момента появления urgency conditioning
+
+- Добавлен read-only fixed-state audit для initial BC, DAgger round1 и round2 независимой replication404/505/606. Он использует тот же verified source artifact17748137441, те же192 fixed probes, exact masks, policy hash checks; existing round3 audit Run346 остаётся эталоном. Script parameterization позволяет выбрать `initial_bc`, `dagger_round_1`, `dagger_round_2` без копирования checkpoint code.
+- Workflow commit `a3742ce8111d64437dcc0334f511071ba36fbfe71afde18cc806477f4f97369b`; Actions Run #351 (`51540729044`) queued. Результат pending; это позволит проверить, на какой стадии DAgger начинает формировать urgency-sensitive policy, а не только на какой стадии достигает held-out survival.
+- No training, optimizer steps, checkpoint changes, or promotion are part of this audit.
