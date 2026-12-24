@@ -2530,3 +2530,10 @@ PPO training seed 44:
 - Exact task schedule was verified from `reptile_outer_history`: all32 tasks visited exactly4 times per seed (128 visits), with unique tasks within each batch. Therefore balanced high breadth eliminates sampling imbalance but does not produce a useful Reptile initialization.
 - Read-only fixed-state audit for artifact17749349408 added in Actions Run #358 (`515?` run ID pending; trigger commit `3161e95166ff3dd7bcb4f5792737bf47bb562a53a6631b761e49b2c65492294d`). It will use the common192 probe bank, exact masks and policy hashes; outcome pending.
 - This result plus balanced16×4, random16×8 and 8×4096 show that broader/even task coverage does not fix Reptile's failure. Run348 epsilon1.0 remains in progress; DAgger-initialized Reptile experiment has been added and is undergoing CI validation.
+
+## Section 241 — 2026-12-24: fixed-state audit balanced high-breadth Reptile подтверждает отсутствие urgency conditioning
+
+- Actions Run #358 (`51541902187`) завершился SUCCESS. Audit artifact17750147046 скачан в `/mnt/data/reptile_balanced_high_breadth_fixed_state_audit.zip`; SHA-256 `4443d188ff7418e2f8f9cda144b71511ad771a2c07355e940588c224ee6b4fbf` совпал с GitHub digest. Источник — balanced high-breadth Reptile artifact17749349408. 42 checkpoint groups, 192 common probes, exact masks and policy/checkpoint hash checks; read-only, no training or checkpoint modifications.
+- Balanced high-breadth Reptile adapted thirst delta high-minus-low among drink-valid states +0.00062 (5/12 groups positive); per-seed +0.00722/-0.01004/+0.00467. Hunger delta +0.00647 (10/12 positive), also negligible. Scratch thirst delta+0.00096/hunger-0.00073. Reptile remains essentially indistinguishable from scratch.
+- Multi-task adapted on same probes retains thirst delta+0.37929 and hunger delta+0.15598, 12/12 groups positive. Invalid drink probability remains0 when action is masked.
+- Thus balanced sampling at both64 visits (2/task) and128 visits (4/task), plus random128-visit high breadth, all fail to create state-conditioned thirst policy. This is now a repeated, directly verified failure mode, not merely an inference from survival metrics.
