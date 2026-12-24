@@ -898,3 +898,18 @@ NEURO CORE будет приближаться к исходной цели не
 2. Активные workflow runs: #413 (ID51594880915), #414 (ID51594973931), #415 (ID51595808456), #416 (ID51595840687). #416 — основной исправленный запуск: seed runner записывает source pretraining steps, aggregator проверяет absolute timesteps = source steps +10240 для Reptile/multitask и10240 для scratch, а также reload_verified для всех36 adapted checkpoints. Ранние #413–#415 — параллельные предыдущие версии runner/aggregator; использовать их как диагностические дубли, а не вместо #416.
 3. После завершения сравнить Reptile adaptation с frozen Reptile, frozen/adapted multitask, scratch и frozen DAgger; применить bootstrap gate по12 seed-task groups. Даже provisional pass требует fresh independent training-seed replication; не продвигать checkpoints.
 4. После этого постепенно перейти к novelty detection, causal/world-model prediction и active exploration на новых механиках; parameter generalization и few-shot adaptation не считать самостоятельным открытием новых закономерностей.
+
+
+---
+
+## Section 274 — 2026-12-24: preliminary few-shot adaptation observations (Run #413, seeds101/303 only)
+
+- Run #413 / ID51594880915 is still running because seed202 has not completed. Seed101 and seed303 jobs completed SUCCESS and their artifacts passed ZIP integrity and local SHA-256 verification:
+  - Seed101 artifact17772119636, size1907617, SHA-256 e9d13de06704d860ce13e4154dc826941a7287a7590a328c214228719ecde512; CPU AMD EPYC9V45.
+  - Seed303 artifact17772487294, size1907597, SHA-256 bade662f4e0c237cc7b33303e5f89a41608756acc02cbc8706c099c2e8c5d576; CPU Intel Xeon6975P-C.
+- Both reports cover all four novel tasks and the complete v4 budget curve0/1024/5120/10240, deterministic evaluation, 20 episodes per task/checkpoint, four adaptation environments. Planned PPO adaptation interactions per seed:122,880.
+- Preliminary Reptile adaptation at budget10240:
+  - Seed101: Task2 survival1283→1784 (+501); Task1 2947→3000 (+53); Tasks0/3 remained at3000 ceiling.
+  - Seed303: Task2 survival1869→2192 (+323); Task1 and Tasks0/3 reached/retained3000.
+- Multitask adaptation remained substantially weaker; scratch made little progress. Reptile adapted checkpoint reload verification passed for all12 task/method copies in each completed seed. Absolute timesteps were141312 for Reptile/multitask (131072 source pretraining +10240 adaptation) and10240 for scratch. Reptile optimizer state had0 entries to clear in these two checkpoints; multitask had12.
+- These two seed results are promising for Task2 adaptation but are preliminary only: seed202 is pending, the first workflow's aggregate is not complete, and the primary corrected workflow Run #416 still needs to finish all three seeds and the source-timestep/reload validation. No acceptance gate has passed, and no adapted checkpoint is promoted.
