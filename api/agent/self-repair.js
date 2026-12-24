@@ -167,6 +167,12 @@ export default async function handler(req, res) {
     }
     if (!sameOrigin(req)) return send(res, 403, { ok: false, error: "Origin rejected." });
     const body = req.body || {};
+    if (!["validate", "restore"].includes(body.action)) {
+      return send(res, 400, {
+        ok: false,
+        error: "Недопустимое действие. Автоматическая публикация патча в main отключена; разрешены только validate и явно запрошенный restore."
+      });
+    }
     if (typeof body.expectedSha !== "string" || !/^[a-f0-9]{40}$/i.test(body.expectedSha)) {
       return send(res, 400, { ok: false, error: "Требуется SHA исходного index.html для защиты от конкурентной записи." });
     }
