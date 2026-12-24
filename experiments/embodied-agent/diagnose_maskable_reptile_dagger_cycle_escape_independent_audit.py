@@ -42,7 +42,6 @@ def next_position(env, action):
 
 
 def run_episode(model, task, eval_seed, mode):
-    rng = np.random.default_rng(int(eval_seed) + 700000003)
     env = EmbodiedSurvivalEnvV2(task_config=task, reward_config=REWARD_CONFIG)
     obs, _ = env.reset(seed=int(eval_seed))
     rng = np.random.default_rng(int(eval_seed) + 700000003)
@@ -140,7 +139,7 @@ def main():
     report["episode_count"] = len(groups)
     report["aggregate"] = {}
     greedy = [g["results"]["greedy"]["survival_steps"] for g in groups]
-    for mode in ("greedy", "stochastic", "cycle_escape"):
+    for mode in ("greedy", "stochastic", "cycle_escape", "cycle_escape_sample"):
         vals = [g["results"][mode]["survival_steps"] for g in groups]
         deltas = [v - b for v, b in zip(vals, greedy)]
         report["aggregate"][mode] = {
@@ -165,7 +164,7 @@ def main():
     for task_index in range(4):
         subset = [g for g in groups if g["task_index"] == task_index]
         report["by_task"][str(task_index)] = {}
-        for mode in ("greedy", "stochastic", "cycle_escape"):
+        for mode in ("greedy", "stochastic", "cycle_escape", "cycle_escape_sample"):
             vals = [g["results"][mode]["survival_steps"] for g in subset]
             report["by_task"][str(task_index)][mode] = {
                 "mean_survival": statistics.fmean(vals),
