@@ -283,3 +283,44 @@
 - Если stochastic inference существенно снижает catastrophic loop rate, это подтвердит узкую причину — brittle argmax/navigation — но не будет считаться исправлением модели или доказательством улучшения generalization.
 - Следующая training ablation должна сравнивать frozen/adapted на navigation-specific metric и catastrophic loop rate, с заранее зафиксированным acceptance gate; не менять reward/environment до этого.
 - Checkpoints immutable; no promotion, Production or browser-simulation changes.
+
+---
+
+## Section 257 — 2026-12-24: следующий диагностический пакет — inference robustness и actor/critic causal controls
+
+### 1. Run #368 завершён
+- Workflow #368 / ID `51564817261`: completed SUCCESS; artifact #17759881724 SHA-256 `09bf48aff43dfdc2036ed27cf0486d193a04060884c5d062b734960517d95875`.
+- Local ZIP SHA matched GitHub digest; ZIP integrity passed; all 12 vanilla replay pairs reproduced source metrics exactly.
+- Подтверждённое изменение water-navigation argmax на adapted trajectories: по 21,471 states frozen policy на тех же состояниях выбирала движение, уменьшающее расстояние до воды, в 41.9% случаев; adapted policy — в 28.5%. На пяти task2 regression episodes: 44.7% vs 25.1%.
+- На severe seed303/task2/eval2003040: first divergence step14; frozen P(action6)=0.380, adapted P(action3)=0.289 и P(action6)=0.275. Adapted затем выбирает двухпозиционный цикл. Это локальная action-distribution причина, а не недоступность питья по маске.
+- Важно: cross-policy sample состоит только из 12 уже обнаруженных regression episodes; не экстраполировать проценты на всю популяцию состояний.
+
+### 2. Run #370 — deterministic vs stochastic inference
+- Script commit `799ba5c4fb9be81f9dab12b850ae5a3e58265cca1dfc829f2fbe8ea628c513de`.
+- Workflow commit `ebd90a290bd9997ec0c24f4fd3187a22c2f1db263b8b71660e9d1b92fa4f50e3`; run ID `51564955265`.
+- Environment tests завершились SUCCESS; основной matched inference job всё ещё выполняется, artifact не опубликован на момент записи.
+- Сравнение: frozen/adapted × deterministic/stochastic, 96 matched groups / 384 episodes.
+
+### 3. Run #374 — actor-only vs critic-only adaptation controls
+- Script final commit `966394feccbe5b701280a6be76732ddee675a772e66d09dbf6874a319bc51e6b`.
+- Workflow commit `3155a95d0bd9861e1bd251ec44fa1e96b78fc1cfb1cd103d5221679f3d33d6cb`; run ID `51565870749`.
+- Сравнивает на тех же 12 seed×held-out-task groups:
+  - actor-only PPO: critic parameters frozen;
+  - critic-only PPO: actor parameters frozen;
+  - frozen и full-PPO source outcomes из Run #357.
+- Повторяет исходные adaptation seeds, budget stages 1024/5120/10240, optimizer reset, 4 envs и 20 evaluation seeds.
+- Инварианты проверяются hashes: critic обязан остаться неизменным при actor-only; actor — при critic-only.
+- 2 control variants ×12 groups ×10,240 steps =245,760 training environment interactions total. In-memory only; checkpoints not saved or modified.
+- Environment tests completed SUCCESS; control job ещё выполняется, artifact не опубликован.
+
+### 4. Run #376 — minimal cycle escape inference control
+- Script commit `e7392b900bfb94cba14f6394fb1cf2da686530bf54fe7d1e97cc112093e703b0`.
+- Workflow commit `bd2b6dcbf7c70c82b883b39d52bbecffbc8ab5b4bb35d4b827116f167ab4c87a`; run ID `51566209706`.
+- Inference-only test: после паттерна A→B→A временно исключить немедленный возврат в B, если есть другая legal action; compare vanilla vs cycle escape на всех 12 confirmed regression episodes.
+- Это диагностический control, не изменение модели/environment и не production fix. Проверяется, можно ли устранить локальные циклы без переобучения.
+- Workflow in progress at record time; artifact pending.
+
+### 5. Research interpretation
+- Главная рабочая гипотеза уточнена: held-out PPO adaptation может создавать brittle movement argmax в состояниях около water obstacles; маленькие сдвиги logits меняют greedy route и иногда образуют короткий цикл.
+- Следующие решения зависят от результатов #370/#374/#376. Пока не менять environment observations/reward, не запускать большой hyperparameter sweep, не продвигать checkpoint.
+- Main, Production, browser simulation and immutable source artifacts remain untouched.
