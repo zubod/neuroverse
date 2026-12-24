@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import platform
 from pathlib import Path
@@ -66,11 +67,15 @@ def main() -> None:
     # immutable policy audit, but use deterministic synthetic parameters.
     p1_linear = F.linear(obs, p1w, p1b)
     p1 = torch.tanh(p1_linear)
+    p1_numpy_tanh = torch.from_numpy(np.tanh(p1_linear.detach().cpu().numpy()).copy())
+    p1_scalar_tanh = torch.tensor([math.tanh(float(x)) for x in p1_linear.detach().reshape(-1)], dtype=torch.float32).reshape_as(p1_linear)
     p2_linear = F.linear(p1, p2w, p2b)
     p2 = torch.tanh(p2_linear)
     logits = F.linear(p2, aw, ab)
     v1_linear = F.linear(obs, v1w, v1b)
     v1 = torch.tanh(v1_linear)
+    v1_numpy_tanh = torch.from_numpy(np.tanh(v1_linear.detach().cpu().numpy()).copy())
+    v1_scalar_tanh = torch.tensor([math.tanh(float(x)) for x in v1_linear.detach().reshape(-1)], dtype=torch.float32).reshape_as(v1_linear)
     v2_linear = F.linear(v1, v2w, v2b)
     v2 = torch.tanh(v2_linear)
     values_linear = F.linear(v2, vw, vb)
@@ -91,8 +96,10 @@ def main() -> None:
 
     tensors = {
         "observations": obs, "policy_linear_1": p1_linear, "policy_hidden_1": p1,
+        "policy_numpy_tanh_1": p1_numpy_tanh, "policy_scalar_math_tanh_1": p1_scalar_tanh,
         "policy_linear_2": p2_linear, "policy_hidden_2": p2, "logits": logits,
         "value_linear_1": v1_linear, "value_hidden_1": v1,
+        "value_numpy_tanh_1": v1_numpy_tanh, "value_scalar_math_tanh_1": v1_scalar_tanh,
         "value_linear_2": v2_linear, "value_hidden_2": v2,
         "value_linear_out": values_linear, "values": values, "log_probabilities": logp,
         "selected_log_probabilities": selected, "probabilities": probs,
