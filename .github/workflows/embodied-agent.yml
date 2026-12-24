@@ -46,9 +46,9 @@ jobs:
           python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4"
           python -m pip install -r requirements.txt
       - name: Run unit tests
-        run: python -m unittest -v test_environment.py test_environment_v2.py test_transfer.py test_reptile.py test_boundary_feedback.py test_fixed_state_probe.py test_ppo_imitation.py test_maskable_ppo_v2.py test_maskable_transfer.py
+        run: python -m unittest -v test_environment.py test_environment_v2.py test_transfer.py test_reptile.py test_boundary_feedback.py test_fixed_state_probe.py test_ppo_imitation.py test_maskable_ppo_v2.py test_maskable_transfer.py test_maskable_dagger.py
       - name: Compile PPO v2 candidate scripts
-        run: python -m py_compile environment.py environment_v2.py train_ppo_v2.py train_ppo_v2_no_bc.py train_maskable_ppo_v2.py train_maskable_transfer.py diagnose_ppo_v2_inference_temperature.py verify_ppo_v2_bc_same_runner_reproducibility.py diagnose_ppo_v2_inference_temperature.py diagnose_ppo_v2_action_preferences.py diagnose_maskable_ppo_v2_action_preferences.py diagnose_ppo_v2_same_runner_reproducibility.py verify_ppo_v2_no_bc_cross_process_reproducibility.py
+        run: python -m py_compile environment.py environment_v2.py train_ppo_v2.py train_ppo_v2_no_bc.py train_maskable_ppo_v2.py train_maskable_transfer.py train_maskable_dagger_v2.py diagnose_ppo_v2_inference_temperature.py verify_ppo_v2_bc_same_runner_reproducibility.py diagnose_ppo_v2_inference_temperature.py diagnose_ppo_v2_action_preferences.py diagnose_maskable_ppo_v2_action_preferences.py diagnose_ppo_v2_same_runner_reproducibility.py verify_ppo_v2_no_bc_cross_process_reproducibility.py
       - name: Validate serverless self-repair write guard
         working-directory: .
         run: |
@@ -2972,6 +2972,46 @@ jobs:
         with:
           name: neuro-core-ppo-v2-maskable-bc-vs-no-bc-action-audit-${{ github.sha }}
           path: experiments/embodied-agent/artifacts/ppo_v2_maskable_bc_vs_no_bc_action_audit/
+          if-no-files-found: warn
+          retention-days: 30
+
+  ppo-v2-maskable-dagger:
+    name: DAgger learner-state relabeling without PPO fine-tuning
+    if: contains(github.event.head_commit.message, '[maskable-dagger]')
+    needs: environment-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    defaults:
+      run:
+        working-directory: experiments/embodied-agent
+    steps:
+      - name: Checkout feature branch commit
+        working-directory: .
+        run: |
+          git init --object-format=sha256 "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$GITHUB_SHA"
+          git -C "$GITHUB_WORKSPACE" checkout --detach FETCH_HEAD
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: experiments/embodied-agent/requirements.txt
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4"
+          python -m pip install -r requirements.txt
+      - name: Train three-seed DAgger policies on learner-visited states
+        run: |
+          python train_maskable_dagger_v2.py --eval-episodes 20 --train-seeds 101 202 303 --dagger-rounds 3 --dagger-episodes-per-task 4 --bc-epochs 2 --bc-batch-size 512 --output artifacts/maskable_dagger
+      - name: Upload DAgger checkpoints and complete held-out reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neuro-core-maskable-dagger-${{ github.sha }}
+          path: experiments/embodied-agent/artifacts/maskable_dagger/
           if-no-files-found: warn
           retention-days: 30
 
