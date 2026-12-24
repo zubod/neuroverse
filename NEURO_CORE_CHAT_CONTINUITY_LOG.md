@@ -2069,3 +2069,12 @@ PPO training seed 44:
 - Run51500719611: environment-tests CI for api/agent/self-repair.js syntax and explicit main-write guard is still running through dependency installation; no conclusion yet.
 - Current verified Main branch HEAD: b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6. All current changes and workflow jobs remain on feature/core-evolution; Main and Production have not been modified.
 - Current continuity log SHA after Section201: 19edc337f8b3c1ee05bcb80fd547e62da100091598223f558ecc5796e8df5fb1. Continue polling the three runs; do not treat active training/evaluation as complete.
+
+## Section 203 — 2026-12-24: защитный барьер main подтверждён CI; обучение mask-aware BC продолжается
+
+- Run51500719611 завершился SUCCESS. Environment tests: 49 tests passed; py_compile и Gymnasium checks passed; Node `node --check api/agent/self-repair.js` прошёл; grep подтвердил наличие allow-list и вывел `SELF_REPAIR_MAIN_WRITE_GUARD_PASSED`.
+- Следовательно, implicit/default patch POST больше не может записать main; допустимы только беззаписной validate и отдельный restore из выбранной резервной копии. Само изменение находится только на feature/core-evolution.
+- Run51500563332: environment-tests SUCCESS; job159158493131 всё ещё устанавливает CPU dependencies перед скачиванием artifact и matched inference sweeps.
+- Run51500267278: environment-tests SUCCESS, 49 tests passed; job159157499956 всё ещё выполняет обучение action-mask-aware BC + MaskablePPO для seeds101/202/303. Evaluation T0.5/0.75/1.0 ещё не началась.
+- Эти два experiment runs остаются pending; не записывать результаты обучения/оценки до получения artifacts и полного workflow conclusion.
+- Main HEAD остаётся b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6. Main/Production не изменялись.
