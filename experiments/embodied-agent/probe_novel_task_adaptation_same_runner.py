@@ -164,6 +164,17 @@ def main():
             "same_process_same_runner": True,
         },
         "runtime": runtime_metadata(),
+        "cpu_dispatch": {
+            "torch_cpu_capability": (
+                torch.backends.cpu.get_cpu_capability()
+                if hasattr(torch.backends, "cpu") and hasattr(torch.backends.cpu, "get_cpu_capability")
+                else "unavailable"
+            ),
+            "ATEN_CPU_CAPABILITY": os.environ.get("ATEN_CPU_CAPABILITY"),
+            "OPENBLAS_CORETYPE": os.environ.get("OPENBLAS_CORETYPE"),
+            "OPENBLAS_NUM_THREADS": os.environ.get("OPENBLAS_NUM_THREADS"),
+            "OMP_NUM_THREADS": os.environ.get("OMP_NUM_THREADS"),
+        },
         "threadpools": threadpools,
         "checkpoint_comparison": checkpoint_comparison,
         "metric_comparison": metric_comparison,
