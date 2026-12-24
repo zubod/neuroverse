@@ -51,6 +51,7 @@ def stable_json_hash(value) -> str:
 
 def policy_probs(model, obs, mask):
     tensor, _ = model.policy.obs_to_tensor(np.asarray(obs, dtype=np.float32))
+    tensor = tensor.to(dtype=next(model.policy.parameters()).dtype)
     mask_tensor = torch.as_tensor(mask, dtype=torch.bool, device=tensor.device).reshape(1, -1)
     with torch.no_grad():
         probs = model.policy.get_distribution(
@@ -163,6 +164,7 @@ def main():
     parser.add_argument("--source-reptile-artifact-id", type=int, required=True)
     parser.add_argument("--output", type=Path, default=Path("artifacts/rng_determinism_probe"))
     parser.add_argument("--torch-threads", type=int, choices=(0, 1, 2), required=True)
+    parser.add_argument("--inference-precision", choices=("float32", "float64"), default="float32")
     args = parser.parse_args()
 
     if args.torch_threads > 0:
@@ -185,6 +187,8 @@ def main():
             task_record["adapted_checkpoints"]["reptile"]["checkpoint"],
         )
         model = MaskablePPO.load(str(checkpoint), device="cpu")
+        if args.inference_precision == "float64":
+            model.policy.double()
         model.policy.set_training_mode(False)
         repeats = []
         for repeat_index in range(3):
@@ -229,6 +233,7 @@ def main():
     report = {
         "experiment": "Run #388/#389 telemetry divergence repeatability probe",
         "source_reptile_artifact_id": args.source_reptile_artifact_id,
+        "inference_precision": args.inference_precision,
         "torch_threads_requested": args.torch_threads,
         "torch_threads_actual": torch.get_num_threads(),
         "torch_interop_threads_actual": torch.get_num_interop_threads(),
@@ -257,7 +262,7 @@ def main():
         "targets": results,
     }
     args.output.mkdir(parents=True, exist_ok=True)
-    target_path = args.output / f"rng_determinism_probe_torch_threads_{args.torch_threads}.json"
+    target_path = args.output / f"rng_determinism_probe_{args.inference_precision}_torch_threads_{args.torch_threads}.json"
     target_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({
         "torch_threads": args.torch_threads,
