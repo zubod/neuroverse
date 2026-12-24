@@ -110,6 +110,10 @@ def adapt_control(checkpoint, task, seed, task_index, mode):
         "actor": group_delta(actor_before, actor_after),
         "critic": group_delta(critic_before, critic_after),
     }
+    if mode == "actor_only" and not metrics["critic"]["unchanged"]:
+        raise RuntimeError("critic parameters changed during actor-only adaptation")
+    if mode == "critic_only" and not metrics["actor"]["unchanged"]:
+        raise RuntimeError("actor parameters changed during critic-only adaptation")
     return model, env, {
         "adaptation_seed": adaptation_seed,
         "optimizer_state_entries_cleared": optimizer_entries,
