@@ -1446,3 +1446,45 @@ NEURO CORE будет приближаться к исходной цели не
 
 - Рабочая ветка остаётся `feature/core-evolution`; Main HEAD остаётся `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`. Production и browser simulation не менялись.
 - Run435 использовал те же immutable Run357 Reptile/multitask и DAgger round3 sources; все source hashes совпали с Run434. Адаптированные checkpoints — только artifacts. DAgger round3 frozen; Reptile не продвигался; acceptance gate не менялся; V3 Stage A не запускался.
+
+
+---
+
+## Section 288 — 2026-12-24: Run #439 локализовал CPU divergence в fixed-input forward/backward path
+
+### 1. Исправление и успешный запуск Run #439
+
+- Первый Run #437 / ID `51625397196` завершился FAILURE в диагностическом job: скрипт ожидал checkpoint непосредственно в `artifacts/run357/maskable_reptile_seed_101.zip`, тогда как `actions/download-artifact` распаковал его во вложенную папку с именем artifact. Python compile и загрузка artifact прошли; ошибка была только в пути к файлу. Никаких optimizer/environment steps не выполнялось.
+- Скрипт исправлен: при передаче каталога он ищет ровно один `maskable_reptile_seed_101.zip` рекурсивно и прекращает работу при нуле или нескольких совпадениях. Workflow теперь передаёт корень `artifacts/run357`.
+- Run #439 / ID `51625867366`, commit `760bedd05b10406ae9dda01fb941f908710bfbb12a6df20373350ea1cabf7a12`, завершился SUCCESS. Environment tests и все четыре fixed-input matrix jobs успешны. Все artifacts скачаны, ZIP integrity `testzip()=None`, JSON/NPZ прочитаны, SHA-256 совпал с GitHub artifact digest.
+
+| Slot | CPU model | Artifact ID | Size (bytes) | SHA-256 |
+|---|---|---:|---:|---|
+| a | AMD EPYC 9V74 80-Core | 17784292584 | 61367 | `0554180b0d7e29b9da6508442b21bc85eeea88732dd316320c973d7802e58724` |
+| b | Intel Xeon Platinum 8573C | 17783583308 | 61378 | `7b28ba929f21bd8827f41fafc8ccdfcd5f45e7b71df8747324da597ae2d95f13` |
+| c | Intel Xeon Platinum 8573C | 17784941426 | 61379 | `db95a63bd36c84601e8a0f8786c001f947c7aaa9b81bf972a0df08ab55c00a43` |
+| d | AMD EPYC 7763 64-Core | 17783509571 | 61367 | `66935b4d1d445e7ae838c5019d158be063b0284890bed5db9258f2980c4afd06` |
+
+### 2. Подтверждённый fixed-input runtime
+
+- Во всех четырёх jobs совпал source policy hash `0de68f9cca4cb5d75354409cccf34ad11a5fff74ff8257700cd73bdec504ad7f`; Torch `2.16.0+cpu`; ATen capability `DEFAULT`; NumPy X86_V2 via `NPY_DISABLE_CPU_FEATURES=X86_V3`; OpenBLAS Haswell; MKLDNN false; Torch/interop/OpenBLAS/OMP один поток; deterministic algorithms enabled.
+- Fixed batch создаётся чистой целочисленной арифметикой Python: 128 observations × 25 features, фиксированные actions/advantages/returns. Поэтому входы совпали побитово на всех runner. Скрипт вычислил policy logits, value outputs, log probabilities, entropy, loss и backward gradients. Никаких optimizer steps, environment steps, training или checkpoint writes не было.
+- Два AMD runner (EPYC 9V74 и EPYC 7763) дали побитово идентичные logits, values, loss и все 12,363 gradient elements. Два Intel Xeon 8573C runner также дали одинаковые результаты между собой. Значит, расхождение устойчиво связано с классом CPU, а не с номером runner/слота.
+
+### 3. AMD vs Intel: первая точка расхождения найдена
+
+- На идентичных inputs AMD и Intel дали разные logits: совпали 271 из 1,280 значений; max absolute delta `5.7220459e-6`, mean `8.8801e-7`. Value outputs совпали 35/128; max delta `6.3330e-8`. Selected log probabilities max delta `6.6757e-6`; entropy max delta `8.3447e-7`.
+- Policy gradients уже различаются на этом одном фиксированном backward pass: первый policy layer max delta `1.2666e-7`, mean `3.8395e-8`; второй policy layer max delta `2.2352e-8`, mean `3.6052e-9`; action layer max delta `3.3528e-8`, mean `3.3252e-9`. Value gradients различаются ещё меньше (порядка 1e-9). `value_loss` и `total_loss` совпали точно; `policy_loss` отличается на `2.9802e-8`.
+- Это доказывает, что cross-CPU divergence возникает уже в Torch forward/backward numeric path до PPO optimizer и до environment rollout. Следовательно, одного контроля seed, rollout RNG и environment determinism недостаточно. Малые численные отличия в logits/gradients могут накапливаться и усиливаться за тысячи PPO updates, объясняя большие различия финальных policy weights.
+- По текущим данным нельзя утверждать, какой именно низкоуровневый backend/ядро даёт различие: фикс-input audit использовал ATen DEFAULT, OpenBLAS Haswell и MKLDNN disabled, но ещё не изолировал OpenBLAS от внутренних Torch GEMM/CPU kernels. Это следующий предмет абляции.
+
+### 4. Следующий контроль — Run #440, OpenBLAS Katmai/Core2
+
+- Добавлен отдельный job `fixed-input-cpu-gradient-katmai-audit`, marker `[cpu-fixed-input-gradient-katmai-audit]`. Он повторяет тот же fixed-input audit и ту же исходную policy, но меняет только `OPENBLAS_CORETYPE=CORE2` (runtime API ранее показывал для этого значения effective architecture `Katmai`). ATen остаётся DEFAULT, NumPy X86_V2, MKLDNN false, один поток.
+- Цель — проверить, исчезает ли AMD/Intel fixed-input difference при максимально консервативном OpenBLAS path. Если сохраняется, OpenBLAS не единственный источник; следующий шаг — добавить `torch.__config__.show()/parallel_info()` и изолировать ATen GEMM implementation/portable scalar reference.
+- Run #440 / ID `51626588970` зарегистрирован; Environment tests выполняются. Артефактов и научных результатов пока нет.
+
+### 5. Защита проекта
+
+- Рабочая ветка остаётся `feature/core-evolution`; Main HEAD остаётся `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`. Production и browser simulation не менялись.
+- Использован только immutable Run357 Reptile policy source. Скрипт только читает checkpoint; optimizer steps=0, environment steps=0, training=false, checkpoint_modified=false. Адаптированные Run434/435 artifacts не продвигались; DAgger round3 frozen; acceptance gate не менялся; V3 Stage A не запускался.
