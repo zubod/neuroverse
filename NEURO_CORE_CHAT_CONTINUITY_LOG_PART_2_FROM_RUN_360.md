@@ -127,3 +127,37 @@
 - Run #363: ID `51561629300`, script-only commit, status in progress at time of record.
 - Run #364: ID `51561679399`, workflow commit with diagnostic job, status in progress; Environment tests job `159358204619` in progress. На момент записи диагностический job ещё не был показан как начатый.
 - Replay budget: 393,216 environment interactions total (131,072 per seed). Это in-memory PPO replay с optimizer/environment steps, но `checkpoints_saved=false`; это не read-only inference. Acceptance: causal task-level interpretation разрешена только если task hashes и meta hashes полностью совпадут с Run #357. При несовпадении replay считать недетерминированным/несопоставимым и не делать причинных выводов.
+
+---
+
+## Section 252 — 2026-12-24: episode-level evidence and paired trajectory audit
+
+### 1. Episode-level re-analysis of immutable Run #357 report
+- Source: verified Reptile artifact `17753145193`; all 12 held-out seed×task groups were checked by comparing frozen and 10,240-step adapted `episodes_detail` on their paired evaluation seeds.
+- Survival changed in 12 episode pairs across 4/12 groups:
+  - seed101/task0: episodes 5, 6, 9, 11, 15, 19;
+  - seed101/task2: episodes 0, 12, 14, 15;
+  - seed202/task1: episode 15;
+  - seed303/task2: episode 0.
+- Most concrete anomaly: seed303/task2/episode0 — frozen Reptile survived 3000 steps and consumed 151 water +150 food; adapted Reptile died of thirst at step 112 with zero water and zero food. The adapted action counts contained only movement IDs 0–7 and no eat (8) or drink (9).
+- Other large matched regressions:
+  - seed101/task0/episode9: frozen 3000 steps, 162 water/156 food; adapted 403 steps, 21 water/15 food.
+  - seed101/task2/episode0: frozen 3000 steps, 217 water/183 food; adapted 1730 steps, 94 water/101 food.
+  - seed202/task1/episode15: frozen 3000 steps, 122 water/115 food; adapted 1792 steps, 76 water/54 food, termination by hunger.
+- These are paired source-report facts, not yet independently replay-verified. They suggest a trajectory/resource-acquisition failure mode that fixed-state action-preference tests alone do not reveal. Do not yet attribute it to a specific movement direction or PPO update.
+
+### 2. New read-only paired trajectory diagnostic
+- Script: `experiments/embodied-agent/diagnose_maskable_reptile_dagger_trajectory_audit.py`.
+- Replays only episode pairs whose survival changed, using the exact deterministic `MaskablePPO.predict(..., action_masks=...)` evaluation path and the original evaluation seeds.
+- Records per-step positions, needs, distances to water/plant, legal actions, chosen action, movement vector, reward and action-success signal; summarizes first eat/drink action, opportunities to drink, path revisits and terminal metrics.
+- Replays frozen and adapted immutable checkpoints; no training or optimizer steps, no checkpoint writes/modifications, no promotions and no Production/browser-simulation changes.
+- Script commit: `76931a80f36b9cef69cd19abd9b8f3125ef8630c616cf557ffe28a462d22074a`.
+- Workflow job marker: `[maskable-reptile-dagger-trajectory-audit]`; workflow commit: `d9a3d029f8c7bc098b1b26d2a2420fc59734c224df4c188d911ad9e8414e25ce`.
+- Run #365: ID `51562227096`, script-only commit; workflow completed SUCCESS (environment-tests only because trajectory job was added in the next commit).
+- Run #366: ID `51562256048`, workflow commit with trajectory job; status in progress at time of record, Environment tests job still in progress.
+- Exactness gate: only interpret the trajectories if each frozen/adapted episode replay reproduces the source episode metrics and action counts. If replay does not match, investigate evaluation nondeterminism before causal claims.
+
+### 3. Other diagnostic workflow state
+- Run #364: ID `51561679399`, exact task-level DAgger-initialized Reptile replay workflow commit; environment-tests completed SUCCESS. The run remained in progress at the time of this record; the wrapper exposes only the first page of jobs, so the appended diagnostic job's final state was not yet confirmed.
+- Run #363: ID `51561629300`, script-only commit; completed SUCCESS (environment-tests only; diagnostic job had not yet been added to that commit).
+- Run #366 and #364 remain pending for artifact-backed analysis. No scientific acceptance or checkpoint promotion has occurred.
