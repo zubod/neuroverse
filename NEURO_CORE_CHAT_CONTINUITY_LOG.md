@@ -2417,3 +2417,10 @@ PPO training seed 44:
 - Script commit 3d0727d57c14cd495bbb4b50dfe07281e098b5fe4d1bbbe11f61e2083d0e7394. Actions Run #342 (51536714770) завершил Environment tests SUCCESS: unit tests, compile PPO v2 candidate scripts, self-repair write guard validation и Gymnasium environment checker — все шаги SUCCESS.
 - Balanced-task training Run #341 (51536437152) использует предыдущий commit b970186f22d8893992c5045f137f1109f64b10e0ab75e5e31db2eb38f494b7f0, в котором уже есть сама balanced schedule logic и divisibility validation; дополнительные assertions из commit 3d0727d... — defensive-only и не меняют расписание. Run341 продолжает обучение.
 - Latest feature branch HEAD на момент записи: 3d0727d57c14cd495bbb4b50dfe07281e098b5fe4d1bbbe11f61e2083d0e7394. Main остаётся b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6; Main/Production не изменялись.
+
+## Section 228 — 2026-12-24: paired bootstrap уточняет неопределённость survival gain для Reptile 8×4096
+
+- На основе проверенного summary artifact17746259747 рассчитаны 50,000 group-level bootstrap resamples по 12 paired seed-task groups. Для Reptile 8×4096 survival delta adapted-minus-frozen: +1.95 при1024, 95% CI [-2.02,+6.33]; +1.44 при5120, CI [-4.53,+7.78]; -0.27 при10240, CI [-4.90,+3.65]. Все интервалы включают ноль.
+- Survival delta adapted Reptile minus scratch: +3.07 при1024, CI [-1.76,+7.50]; +1.03 при5120, CI [-4.40,+6.91]; -2.51 при10240, CI [-5.44,+0.27]. Интервалы также включают ноль; при10240 Reptile не показывает даже положительного среднего преимущества над scratch.
+- Это group-level resampling по 12 группам, а не hierarchical bootstrap по трём training seeds; интерпретировать как оценку неопределённости paired task groups, не как независимые 12 seeds. В сочетании с per-seed знаками и fixed-state audit результат не поддерживает принятие 8×4096.
+- No training, checkpoint changes, or promotion performed for this analysis.
