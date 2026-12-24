@@ -5305,3 +5305,57 @@ jobs:
           path: experiments/embodied-agent/artifacts/adaptation_repro_baseline_cpu/slot_${{ matrix.probe_slot }}/
           if-no-files-found: warn
           retention-days: 30
+
+
+  effective-cpu-dispatch-diagnostics:
+    name: Effective CPU dispatch diagnostics (${{ matrix.probe_slot }})
+    if: contains(github.event.head_commit.message, '[cpu-dispatch-effective-audit]')
+    needs: environment-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        probe_slot: [a, b, c, d]
+    defaults:
+      run:
+        working-directory: experiments/embodied-agent
+    steps:
+      - name: Checkout feature branch commit
+        working-directory: .
+        run: |
+          git init --object-format=sha256 "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$GITHUB_SHA"
+          git -C "$GITHUB_WORKSPACE" checkout --detach FETCH_HEAD
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: experiments/embodied-agent/requirements.txt
+      - name: Install CPU dependencies and dispatch inspection
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4"
+          python -m pip install -r requirements.txt threadpoolctl
+      - name: Inspect effective NumPy, OpenBLAS, and ATen dispatch without training
+        env:
+          ATEN_CPU_CAPABILITY: default
+          OPENBLAS_CORETYPE: CORE2
+          OPENBLAS_VERBOSE: "2"
+          NPY_DISABLE_CPU_FEATURES: AVX,AVX2,AVX512F,AVX512_SKX,AVX512_CLX,AVX512_CNL,AVX512_ICL,AVX512_SPR,FMA3,F16C
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+          CPU_DISPATCH_AUDIT_OUTPUT: artifacts/effective_cpu_dispatch/slot_${{ matrix.probe_slot }}/effective_cpu_dispatch.json
+        run: |
+          python -m py_compile diagnose_effective_cpu_dispatch.py
+          python diagnose_effective_cpu_dispatch.py
+      - name: Upload effective CPU dispatch diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neuro-core-effective-cpu-dispatch-${{ matrix.probe_slot }}-${{ github.sha }}
+          path: experiments/embodied-agent/artifacts/effective_cpu_dispatch/slot_${{ matrix.probe_slot }}/
+          if-no-files-found: warn
+          retention-days: 30
