@@ -108,27 +108,34 @@ def collect_student_state_labels(model, tasks, episodes_per_task, seed_offset):
     )
 
 
-def evaluate_stage(model, eval_episodes, seed, stage_index):
+def evaluate_stage(model, eval_episodes, seed, stage_index, cached_teacher_results=None):
     task_results = []
+    teacher_results = []
     for task_index, task in enumerate(HELD_OUT_TASKS):
         seeds = [
             1_500_000 + seed * 1000 + task_index * eval_episodes + j
             for j in range(eval_episodes)
         ]
+        teacher_result = (
+            cached_teacher_results[task_index]
+            if cached_teacher_results is not None
+            else evaluate(
+                baseline_action_v2, EmbodiedSurvivalEnvV2, task, seeds,
+                deterministic=True, reward_config=REWARD_CONFIG, use_masks=True,
+            )
+        )
+        teacher_results.append(teacher_result)
         task_results.append({
             "task_index": task_index,
             "task_config": task,
             "evaluation_seeds": seeds,
-            "teacher_rule": evaluate(
-                baseline_action_v2, EmbodiedSurvivalEnvV2, task, seeds,
-                deterministic=True, reward_config=REWARD_CONFIG, use_masks=True,
-            ),
+            "teacher_rule": teacher_result,
             "student_maskable_deterministic": evaluate(
                 model, EmbodiedSurvivalEnvV2, task, seeds,
                 deterministic=True, reward_config=REWARD_CONFIG, use_masks=True,
             ),
         })
-    return task_results
+    return task_results, teacher_results
 
 
 def summarize_stages(seed_results, dagger_rounds):
@@ -222,14 +229,15 @@ def main():
             model, all_obs, all_actions, args.bc_epochs, args.bc_batch_size,
             int(seed) + 700_000, action_masks=all_masks,
         )
+        initial_task_results, cached_teacher_results = evaluate_stage(
+            model, args.eval_episodes, int(seed), 0
+        )
         stages = {
             "initial_bc": {
                 "bc_metrics": bc_metrics,
                 "dataset_samples": int(len(all_actions)),
                 "policy_state_sha256": policy_state_sha256(model),
-                "held_out_task_results": evaluate_stage(
-                    model, args.eval_episodes, int(seed), 0
-                ),
+                "held_out_task_results": initial_task_results,
             }
         }
 
@@ -264,8 +272,9 @@ def main():
                 "policy_state_sha256": state_hash,
                 "checkpoint_reload_verified": True,
                 "held_out_task_results": evaluate_stage(
-                    model, args.eval_episodes, int(seed), round_index
-                ),
+                    model, args.eval_episodes, int(seed), round_index,
+                    cached_teacher_results=cached_teacher_results,
+                )[0],
             }
 
         seed_record = {
