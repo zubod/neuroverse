@@ -126,6 +126,10 @@ def main():
             "reptile_multitask": args.source_reptile_artifact_id,
             "dagger_round3": args.source_dagger_artifact_id,
         },
+        "source_pretraining_steps": {
+            "reptile": int(source["reptile_pretraining_steps"]),
+            "multitask": int(source["multitask_pretraining_steps"]),
+        },
         "source_checkpoints": {
             "dagger": {
                 "filename": dagger_checkpoint.name,
