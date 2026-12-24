@@ -46,6 +46,12 @@ def main() -> None:
         outputs[f"numpy_tanh_n{n}"] = torch.from_numpy(np.tanh(x.numpy()).copy())
         outputs[f"scalar_tanh_n{n}"] = torch.tensor([math.tanh(float(v)) for v in x], dtype=torch.float32)
 
+    probe = fixed(128)
+    outputs["torch_tanh_batch_128"] = torch.tanh(probe)
+    outputs["torch_tanh_scalar_loop_128"] = torch.cat([torch.tanh(probe[i:i+1]) for i in range(128)])
+    outputs["numpy_tanh_batch_128"] = torch.from_numpy(np.tanh(probe.numpy()).copy())
+    outputs["scalar_math_tanh_batch_128"] = torch.tensor([math.tanh(float(v)) for v in probe], dtype=torch.float32)
+
     base = fixed(16 * 8).reshape(16, 8)
     outputs["torch_tanh_matrix_contiguous"] = torch.tanh(base)
     outputs["numpy_tanh_matrix_contiguous"] = torch.from_numpy(np.tanh(base.numpy()).copy())
