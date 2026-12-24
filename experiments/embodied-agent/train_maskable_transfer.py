@@ -177,7 +177,6 @@ def adapt_and_measure(meta_checkpoint, seed, task_index, task, eval_seeds,
     del meta_reloaded, scratch_reloaded
     meta_env.close()
     scratch_env.close()
-    del meta, scratch
     return result
 
 
