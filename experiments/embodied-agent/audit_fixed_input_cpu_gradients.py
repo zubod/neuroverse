@@ -92,7 +92,16 @@ def main() -> None:
     torch.backends.mkldnn.enabled = False
     torch.use_deterministic_algorithms(True)
 
-    checkpoint_bytes = args.checkpoint.read_bytes()
+    checkpoint_path = args.checkpoint
+    if checkpoint_path.is_dir():
+        matches = list(checkpoint_path.rglob("maskable_reptile_seed_101.zip"))
+        if len(matches) != 1:
+            raise RuntimeError(
+                f"expected exactly one maskable_reptile_seed_101.zip under {checkpoint_path}, "
+                f"found {len(matches)}"
+            )
+        checkpoint_path = matches[0]
+    checkpoint_bytes = checkpoint_path.read_bytes()
     with zipfile.ZipFile(io.BytesIO(checkpoint_bytes)) as archive:
         state = torch.load(
             io.BytesIO(archive.read("policy.pth")),
