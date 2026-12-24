@@ -517,3 +517,16 @@
 - Do not accept the present two-cycle guard as the default safety wrapper; it failed one independent episode.
 - Next validation: run a second, larger independent-seed bank (new seed range) comparing greedy, stochastic masked sampling and cycle escape, while capturing the full trace of the remaining cycle-escape failure. Inspect sampling-seed sensitivity and per-task/per-training-seed behavior before any runtime integration decision.
 - Keep source Run #357 checkpoints immutable. All further work remains on `feature/core-evolution`.
+
+
+---
+
+## Section 265 — 2026-12-24: queued larger independent-seed replication after Run #382
+
+- Based on Run #382, added a separate workflow job named maskable-reptile-dagger-cycle-independent-replication to .github/workflows/embodied-agent.yml.
+- Workflow commit: 7804e88daf9105af699c97304c586baec7eab9d57780ae55628a18e8e2c7906c; workflow file blob SHA: 5ca66fd0035565ecc36e30a8e2b37ab13a9b8123559354ff09d2451a345eab73.
+- New Run #383 / ID 51575698778, link: https://github.com/zubod/neuroverse/actions/runs/51575698778
+- Planned 480 fresh episodes (3 source training seeds ×4 held-out tasks ×40 new evaluation seeds), seed base 9,300,000; compare greedy argmax, categorical masked stochastic sampling and bounded two-cycle escape using the same immutable Run #357 adapted checkpoints.
+- This is a second independent seed bank, separate from Run #382's seed base 9,100,000. No checkpoint training or modification is requested; the job is inference-only and uses a separate run artifact.
+- At the latest check, Run #383 was queued; no experiment result exists yet. Do not treat queueing or eventual workflow SUCCESS as evidence of model efficacy.
+- Main, Production, browser simulation and immutable Run #357 checkpoints remain unchanged.
