@@ -74,7 +74,7 @@ def main():
     for seed_record in source["seed_results"]:
         seed = int(seed_record["training_seed"])
         stage = seed_record["stages"]["dagger_round_3"]
-        filename = stage["checkpoint"]
+        filename = f"maskable_dagger_seed_{seed}_round_3.zip"
         checkpoint = locate_file(args.artifact_root, filename)
         zip_hash = hashlib.sha256(checkpoint.read_bytes()).hexdigest()
         model = MaskablePPO.load(str(checkpoint), device="cpu")
