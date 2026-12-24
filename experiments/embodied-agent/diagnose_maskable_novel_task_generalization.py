@@ -10,10 +10,14 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import platform
 import statistics
 from pathlib import Path
 
+import gymnasium
 import numpy as np
+import sb3_contrib
+import stable_baselines3
 import torch
 from sb3_contrib import MaskablePPO
 
@@ -210,8 +214,33 @@ def main():
             "paired_episode_count": len(comparisons),
         }
 
+    cpu_model = "unknown"
+    cpuinfo = Path("/proc/cpuinfo")
+    if cpuinfo.exists():
+        for line in cpuinfo.read_text(errors="replace").splitlines():
+            if line.lower().startswith("model name"):
+                cpu_model = line.split(":", 1)[-1].strip()
+                break
+    runtime = {
+        "python": platform.python_version(),
+        "platform": platform.platform(),
+        "machine": platform.machine(),
+        "cpu_model": cpu_model,
+        "numpy": np.__version__,
+        "torch": torch.__version__,
+        "gymnasium": gymnasium.__version__,
+        "stable_baselines3": stable_baselines3.__version__,
+        "sb3_contrib": sb3_contrib.__version__,
+        "torch_threads": torch.get_num_threads(),
+        "torch_interop_threads": torch.get_num_interop_threads(),
+        "deterministic_algorithms": torch.are_deterministic_algorithms_enabled(),
+        "mkldnn_enabled": torch.backends.mkldnn.enabled,
+    }
+
     report = {
         "experiment": "Run #357 zero-shot generalization to novel task configurations",
+        "runtime": runtime,
+        "episode_count": len(rows),
         "source_reptile_artifact_id": args.source_reptile_artifact_id,
         "source_dagger_artifact_id": args.source_dagger_artifact_id,
         "evaluation_seed_base": args.seed_base,
