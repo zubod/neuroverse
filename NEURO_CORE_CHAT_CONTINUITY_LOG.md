@@ -2175,3 +2175,12 @@ PPO training seed 44:
 - Fixed-state audit workflow Run с marker `[maskable-bc-policy-audit]` добавлен и ожидает выполнения; он скачивает неизменённый BC-only artifact и проверяет teacher-action agreement, drink/eat conditioning, entropy и action probabilities на 192 фиксированных состояниях.
 - Отдельный action-masked v2 transfer benchmark добавлен, но первый запуск Run51503721532 использует раннюю версию с несовпадающим числом сред при transfer. Исправленная версия теперь фиксирует 4 envs и для meta-training, и для adaptation, что согласуется с rollout budgets 1,024/5,120/10,240. Исправленный повтор ожидает CI/запуска по marker `[maskable-transfer]`; старый run не использовать как acceptance evidence.
 - Main/Production, Run65 и reference checkpoints не изменялись. Все изменения — только `feature/core-evolution`.
+
+
+## Section 210 — 2026-12-24: fixed-state audit подтверждает directional/action-preference collapse BC
+
+- BC-only fixed-state audit Run51504105327 завершился SUCCESS; artifact ID17735450518, size66,653 bytes, SHA-256 `a8a7162be40e1e16a3c66ab75d6688bb8d06819aecc5225d83c7da3d1d43d4ce`. Использовано192 геометрически валидных состояния с точными action masks; аудит inference-only.
+- Argmax agreement BC actor с teacher на этих фиксированных состояниях составил лишь7.3% (seed101),6.8% (seed202),7.8% (seed303). Средняя вероятность teacher action — около9–10%; policy entropy0.84–0.89.
+- На состояниях с thirst>=70 teacher-action argmax agreement всего3.1%,1.0%,1.0%; на far-water подмножестве (distance>=5) agreement2.1%,0%,0%. На high-hunger/can-eat подмножестве agreement31–37%. В высоком thirst состоянии actor преимущественно выбирает movement actions0/1, а не teacher-directed action; при возможности пить argmax action9 почти не выбирается.
+- Все invalid/masked action probabilities проверяются как строго0; значит, наблюдаемая проблема — не нарушение legality, а неверное распределение вероятностей среди разрешённых действий. Это согласуется с trajectory результатами BC-only (thirst termination) и показывает, что aggregate training-set accuracy около90% маскирует серьёзную ошибку на фиксированных геометрических состояниях.
+- Текущая гипотеза: сильный class imbalance в teacher action labels + недостаточная coverage состояний/направлений приводит к схлопыванию actor policy. Это ещё не доказанная причинность. Следующая paired проверка сравнит те же fixed-state probes на BC-only и двух независимых no-BC MaskablePPO replicas; затем можно выбрать между DAgger learner-state relabeling, class-balanced BC и отказом от imitation.
