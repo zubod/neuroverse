@@ -7,6 +7,7 @@ from stable_baselines3.common.vec_env import DummyVecEnv
 
 from environment_v2 import EmbodiedSurvivalEnvV2
 from diagnose_ppo_v2_inference_temperature import choose_action
+from diagnose_maskable_ppo_v2_action_preferences import build_probes, masked_policy_probs
 from train_maskable_ppo_v2 import collect_maskable_teacher_dataset, make_maskable_ppo, policy_state_sha256
 from train_ppo_v2 import behavior_clone_policy
 
@@ -52,6 +53,21 @@ class MaskablePPOV2Tests(unittest.TestCase):
         self.assertEqual(metrics["samples"], 512)
         self.assertTrue(metrics["action_mask_aware"])
         self.assertGreater(metrics["final_teacher_action_accuracy"], 0.0)
+        env.close()
+
+    def test_fixed_state_audit_uses_exact_legal_action_masks(self):
+        probes = build_probes()
+        self.assertEqual(len(probes), 192)
+        task = {"water_center": (24, 24), "plant_count": 10, "toxicity_max": 0.7}
+        env = DummyVecEnv([lambda: EmbodiedSurvivalEnvV2(task_config=task)])
+        model = make_maskable_ppo(env, seed=1210, ent_coef=0.005, target_kl=0.03)
+        for probe in probes:
+            mask = np.asarray(probe["action_mask"], dtype=np.bool_)
+            self.assertTrue(mask.any())
+            self.assertTrue(mask[probe["teacher_action"]])
+            probs = masked_policy_probs(model, probe["observation"], mask)
+            self.assertAlmostEqual(float(probs.sum()), 1.0, places=6)
+            self.assertTrue(np.all(probs[~mask] == 0.0))
         env.close()
 
     def test_maskable_policy_never_samples_a_masked_action(self):
