@@ -169,3 +169,45 @@
 - Run #366 / ID `51562256048`: workflow всё ещё `in_progress`; Environment tests job завершён SUCCESS. Artifact list пока пуст. Это paired trajectory inference replay для 12 survival-changing episode pairs.
 - Оба workflow не завершены; научные выводы по ним не добавлять до получения artifacts и проверки hash/episode replay gates.
 - Последний подтверждённый код/workflow остаётся только в `feature/core-evolution`; Main, Production и браузерная симуляция не изменялись. Checkpoint promotion не выполнялся.
+
+---
+
+## Section 254 — 2026-12-24: точное воспроизведение Run #357 и проверка парных траекторий завершены
+
+### 1. Run #364 — exact inner-loop replay
+- Workflow run #364: ID `51561679399`, completed SUCCESS.
+- Artifact ID `17758675711`, GitHub SHA-256 `419e728e08ae9fbdf008b1758c83c63eac5e27027337a61ee8deaf090609ec7a`; локальный SHA-256 совпал, ZIP integrity test passed.
+- Точный replay Run #357: 16 outer iterations ×4 tasks ×2048 PPO inner steps, 4 envs, seeds 101/202/303, всего 393,216 environment interactions.
+- **Все хеши совпали:** 192/192 task-adapted policy hashes и 48/48 outer meta-policy hashes. Все 3 seed replay exact. Это подтверждает, что воспроизведены те же inner PPO updates и Reptile outer states; task-level telemetry можно сопоставлять с Run #357.
+- По 192 task updates среднее относительное изменение actor L2 = 0.003978 (0.398%), critic L2 = 0.017787 (1.779%). Среднее изменение fixed-probe thirst contrast близко к нулю: −0.000119, но есть task-specific отрицательные вклады.
+- Самые отрицательные средние thirst-contrast изменения (по 6 посещениям каждой task index, три seeds × два визита):
+  - task 22: −0.003246; high-thirst drink P +0.000939, low-thirst +0.004184; actor delta 0.006649, critic 0.029785.
+  - task 29: −0.002624; high +0.000155, low +0.002779.
+  - task 30: −0.002424; high +0.000129, low +0.002553.
+  - task 23: −0.002525; high +0.000233, low +0.002758.
+  - task 5: −0.001913; task 7: −0.001755.
+- Негативные thirst-contrast task updates чаще увеличивают low-thirst drink probability, а не уменьшают high-thirst response. Эффекты малы и не складываются однонаправленно: суммарный mean по всем 192 updates почти нулевой. Это не доказывает, что какой-то конкретный meta-training task вызвал held-out regression.
+- Вывод: Reptile inner/outer training pipeline Run #357 полностью воспроизводим; крупное поведенческое ухудшение не объясняется единичным ошибочным/недетерминированным training replay. Требуется исследовать held-out PPO adaptation и траекторный argmax.
+
+### 2. Run #366 — exact paired trajectory replay
+- Workflow run #366: ID `51562256048`, completed SUCCESS.
+- Artifact ID `17758641276`, GitHub SHA-256 `b6f63cdcac7f91143c575c32f93926b1cb63d94be7da595b7d0de5f5dd1122d9`; локальный SHA-256 совпал, ZIP integrity test passed.
+- Все 12 paired episode replays (frozen + adapted) точно совпали с immutable Run #357 episode metrics, termination reason и action counts: 12/12 matched; report `all_episode_replays_match_source=true`.
+- Самый тяжёлый случай seed303 / held-out task2 / evaluation seed 2003040:
+  - frozen: 3000 steps, 151 water, 150 food;
+  - adapted: 112 steps, thirst termination, 0 water, 0 food.
+  - Первое расхождение action sequence — step 14: frozen выбрал action 6, adapted action 3 на одном и том же состоянии.
+  - Frozen позднее достигал позиции [7,25], Manhattan distance 1 от ближайшей water cell [7,24], после чего питьё становилось допустимым.
+  - Adapted после раннего отклонения застрял в двухпозиционном цикле [6,26] ↔ [7,27] на большей части оставшейся траектории; ближайшая вода оставалась на расстоянии 2–3. Он ни разу не получил legal drink action, поэтому отсутствие питья — не отказ выбрать action 9, а неспособность добраться до соседней клетки воды.
+- Environment v2 подтверждает: `can_drink = (water_distance <= 1)`; питьё маскируется как незаконное, пока агент не достигнет соседней клетки. Движение в шесть клеток самого водоёма запрещено.
+- Это подтверждённый failure mode: небольшое изменение actor decision на общей траектории может направить deterministic argmax в локальный цикл около препятствия-водоёма, и затем агент не получает возможности пить. Это объясняет конкретный тяжёлый эпизод, но не автоматически все 12 regressions.
+- В 12 парах первое action divergence происходило между шагами 0 и 20; во всех случаях состояние до первого расхождения было общим. Это делает cross-policy evaluation на одинаковых состояниях следующим корректным диагностическим шагом.
+
+### 3. Следующие read-only эксперименты
+- Добавлен `diagnose_maskable_reptile_dagger_cross_policy_audit.py`: на каждом состоянии из 12 подтверждённых траекторий вычисляет frozen и adapted action distributions на одном и том же observation/action mask; измеряет argmax, margins, вероятности, выбор движения относительно воды/еды и разницу policy preference vs state occupancy.
+- Script commit: `c000d9ab4d9a3d5cfaaf31cb4aab55fb830be97b57e0dd02500af047ccaa512e`.
+- Workflow commit: `32f4e18d8e1b9f28ab0374cc1cfea1060342ffd0a33b0a5ebbc41953ed108d57`; Run #368 ID `51564817261`, queued/in progress at record time; artifact ещё не опубликован.
+- Добавлен `diagnose_maskable_reptile_dagger_stochastic_audit.py`: matched frozen/adapted deterministic vs stochastic inference, 3 training seeds ×4 held-out tasks ×8 common evaluation seeds = 96 matched groups / 384 episodes. No training or optimizer steps.
+- Script commit: `799ba5c4fb9be81f9dab12b850ae5a3e58265cca1dfc829f2fbe8ea628c513de`.
+- Workflow commit: `ebd90a290bd9997ec0c24f4fd3187a22c2f1db263b8b71660e9d1b92fa4f50e3`; Run #370 ID `51564955265`, environment-tests in progress at record time; artifact ещё не опубликован.
+- Ни один checkpoint не изменён/не сохранён/не promoted. Production и browser simulation не менялись.
