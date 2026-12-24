@@ -460,7 +460,7 @@ def main():
         "run65_checkpoints_modified": False,
         "existing_maskable_checkpoints_modified": False,
         "production_or_browser_simulation_changed": False,
-        "interpretation": "True Reptile outer loop with MaskablePPO inner updates. Passing requires robust held-out adaptation improvements over frozen Reptile, multi-task MaskablePPO, and scratch under equal online budgets; this is not proof of consciousness or general intelligence.",
+        "interpretation": "True Reptile outer loop with MaskablePPO inner updates. Passing requires robust held-out adaptation improvements over frozen Reptile, multi-task MaskablePPO, scratch, and (when enabled) frozen DAgger prior under paired evaluation; this is not proof of consciousness or general intelligence.",
         "seed_results": [],
     }
 
