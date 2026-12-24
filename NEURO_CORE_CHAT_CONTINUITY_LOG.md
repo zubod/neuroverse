@@ -2244,3 +2244,24 @@ PPO training seed 44:
   - Run51505873028: true Reptile outer loop with MaskablePPO v2, matched multi-task and scratch comparisons.
 - CI Run51505919013 SUCCESS for current Reptile implementation and tests. CI Run51505506163 SUCCESS for current DAgger deterministic+stochastic summary code. The running training jobs are pinned to their own earlier commits as recorded above; do not assume later code changes retroactively affect them.
 - No training result is marked complete until the corresponding workflow finishes and its artifact is downloaded, hash-verified and analyzed. No experimental checkpoint is promoted.
+
+
+## Section 216 — 2026-12-24: восстановление текущей исследовательской точки и запуск параллельной диагностики
+
+- Продолжение выполнено строго в `feature/core-evolution`; актуальная ветка не переключалась на `main`. Последний проверенный commit после добавления независимых абляций: `1c4dc6d88668e577594739ffe58cb8b5ba2679a4fa92b58c9d41008a93f3ecf9`. Main/Production, Run 65 checkpoints и browser simulation не изменялись.
+- Повторно скачан и локально распакован полный artifact Run 322 (`17737585082`, 17,588,651 bytes; SHA-256 артефакта ранее сверялся с GitHub). Анализ summary и 12 paired seed-task groups подтвердил, что настоящий MaskablePPO Reptile v2 gate не проходит:
+  - frozen Reptile survival 141.60;
+  - Reptile-adapted 146.48 при 5,120 шагах (+4.88; только 5/12 групп положительные) и 143.39 при 10,240 шагах (+1.79; 5/12 положительные);
+  - frozen multi-task MaskablePPO 341.27; adapted multi-task 570.97 при 5,120 и 569.37 при 10,240;
+  - Reptile не превосходит multi-task baseline и не выполняет pre-registered требования по 5% improvement, 9/12 paired groups и положительным результатам каждого seed. Checkpoint не продвигался.
+- Полный artifact Run 313 (`17736098390`) подтверждает DAgger progression: initial BC 276.6, DAgger rounds 1/2/3: 371.8 / 2,423.7 / 2,920.3 mean survival; teacher-rule ceiling 3,000. Это imitation-learning result, не PPO и не самостоятельное доказательство learning-to-learn.
+- Run 322 action-count telemetry показывает, что Reptile frozen/adapted policies почти не освоили питьё, тогда как multi-task baseline значительно чаще выполняет успешные питьевые действия. Это согласуется с отсутствием полезного поведения в Reptile initialization, но само по себе ещё не устанавливает причину.
+- Commit `de0d0b6efb3d1dd409eccb27bd1ed098517eac29c3fbd7b8b206f0daae7f24f0` запустил Actions Run #327 (`51530058028`) с восемью read-only диагностическими jobs. Environment tests завершились SUCCESS. Подтверждённо завершены:
+  - Run65 learning-rate schedule audit: corrected/legacy mean LR ratio 1.0; перенос num_timesteps не подавлял LR в исследованной конфигурации.
+  - Run65 actor-layer audit: Reptile inner updates снижали drink probability на всех 12 seed-task groups; средний delta на near-water probes составил около -0.046 при thirst15, -0.044 при thirst70 и -0.042 при thirst95.
+  - Run65 parameter-conditioning audit: Reptile total relative parameter delta около 0.104; actor около 0.140, critic около 0.042. Это подтверждает реальное движение параметров, но движение направлено не в сторону питьевого поведения.
+  - Run65 advantage audit: у Reptile mean drink GAE был отрицательным; после adaptation 10,240 среднее число drink samples на replay-группу и успешных питьевых действий резко ниже исходного. Multi-task PPO adaptation показывал положительный mean drink advantage и существенно больше успешных питьевых действий.
+  - Run65 PPO mechanics audit: успешные питьевые действия происходили в adjacent water states; в near/mid/far bins попытки питья были неуспешными и имели отрицательный reward/GAE. Это наблюдение относится к legacy unmasked PPO/Run65, а не автоматически к MaskablePPO v2.
+- На момент записи в Run #327 ещё выполняются state-reward audit, Maskable Reptile state-conditioned inner audit и adaptation-dynamics trace. Их результаты не объявляются завершёнными.
+- В workflow добавлены отдельные изолированные jobs для equal-budget Reptile inner-loop depth ablations (8×4096 и 4×8192), outer step size 0.3 и независимой DAgger replication на seeds 404/505/606. Они запущены отдельным commit `1c4dc6d...`; Actions Run #328 (`51531010057`) был проверен в статусе queued. Все эксперименты используют отдельные output paths и не меняют существующие checkpoints.
+- Ни один экспериментальный checkpoint не promoted; ни один production/browser artifact не изменён. Pending результаты фиксировать только после завершения job, загрузки артефакта и проверки его содержимого.
