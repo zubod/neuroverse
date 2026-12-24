@@ -1998,3 +1998,31 @@ PPO training seed 44:
 - BC high-temperature sweep run51488224857 / environment-tests job159117235782: in progress; install dependencies is active. Evaluation job will run after tests pass.
 - All three workflows are attached to feature/core-evolution and use immutable artifact IDs. No Main/Production/Run65/checkpoint changes; no model promotion.
 - Results remain pending and must be polled in the next session. Continue from Sections193–199; do not restart already-running jobs or ask the user to repeat project context.
+
+## Section 200 — 2026-12-24: BC epoch ablation завершена; обнаружено несоответствие BC loss и action masks
+
+### Завершённые workflow runs и проверенные артефакты
+- Run51487724868 SUCCESS, artifact17727613005: read-only BC temperature sweep для неизменяемой 8-epoch модели, temperatures0.5/0.75/1.0, 240 episodes/temperature, общий eval offset980000.
+  - Mean survival по всем 12 seed-task группам: T0.5=1,000.64; T0.75=955.01; T1.0=809.26. На T0.5 было51/240 max_steps и189 thirst terminations.
+  - Seed101 остаётся работоспособным (mean survival примерно2,288 по T0.5), но seed202 около298 и seed303 около416; повышение sampling temperature не восстанавливает устойчивое drinking behavior.
+- Run51488224857 SUCCESS, artifact17729271134: high-temperature sweep для той же 8-epoch BC-модели.
+  - Mean survival: T1.25=766.64; T1.5=603.07; T2.0=445.53; max_steps episodes19/11/3 из240. Повышение температуры систематически ухудшает среднее survival и water drinking. Это отвергает гипотезу, что проблема seed202/303 решается более высокой sampling temperature.
+- Run51488047778 SUCCESS, artifact17730857030: три MaskablePPO BC ablation variants (1/2/4 epochs), каждый 3 training seeds ×131,072 PPO steps, одинаковая reward/config, action masks и 4 held-out tasks ×20 episodes.
+  - 1 epoch: mean survival329.00; max_steps3/240; thirst237/240; seed-level means [146.1,382.7,458.2].
+  - 2 epochs: mean survival867.68; max_steps20/240; thirst220/240; seed-level means [657.6,773.7,1,171.7].
+  - 4 epochs: mean survival264.93; max_steps0/240; thirst240/240; seed-level means [195.7,420.6,178.5].
+  - Invalid drink/eat actions и blocked moves оставались строго0 во всех вариантах. Teacher-action accuracy росла с ~71–75% (1 epoch) до ~89% (2 epochs) и ~91–94% (4 epochs), но это не переводилось в устойчивое выживание. 2 epochs лучше 1/4 в этом run, однако всё ещё существенно хуже no-BC MaskablePPO (~1,900–2,400 mean survival на сопоставимых sweeps). Не считать BC warm-start улучшением.
+- Все три artifacts были скачаны и их JSON summaries / per-seed task metrics проверены. Все три workflows и environment-tests завершились SUCCESS.
+
+### Новая техническая гипотеза и исправление
+- Проверка исходного кода выявила objective mismatch: teacher demonstrations собирались с проверкой legal action masks, но общая BC функция обучала MaskablePPO через `policy.get_distribution(obs)` без `action_masks`. При runtime и PPO updates использовалась action-masked distribution. Таким образом, BC loss оптимизировал другое распределение, чем то, которое реально исполняется.
+- Исправлено на feature/core-evolution:
+  - `collect_maskable_teacher_dataset` теперь сохраняет mask для каждого observation/action и валидирует label against that exact mask;
+  - dataset SHA-256 включает observations, labels и masks;
+  - `behavior_clone_policy` получил optional `action_masks`; при их передаче BC loss, accuracy и confusion matrix вычисляются по masked distribution. Обычный PPO BC path без масок не изменён;
+  - MaskablePPO trainer теперь передаёт сохранённые masks и записывает `action_mask_aware=true` в metadata.
+  - Unit test расширен: проверяет alignment masks/labels и нулевую вероятность masked actions в distribution.
+- Изменения в commits: 0ce8835721154dde1c0dd6e31fb60c6606c43e3756df535123800c00c2cf9b01, 7c51da0cdb7a22a4e83f6c8e5499ff634f042da8efb96dc16142165dc4a25675, 1faf2d5c3c2b5d36c1c29a2eb855cc832cfda6d74b8238670b5b5adbb02b5d79, 12914f6168b50e2d10ad5e13cc1d1fbe4ac694f8bcd4477e026120ba837dbc06.
+- Новый controlled training workflow добавлен commit0dd153b04a1b9d1b5dec41cc3dafd1b302f457b02b83be533e4e449d1e2fb1b3, run51500267278 queued: mask-aware BC warm-start 2 epochs, same 3 seeds / 131,072 PPO steps / strong MaskablePPO config; immediately followed by matched read-only temperature sweep T0.5/0.75/1.0 on eval offset980000. Run pending; не считать обучение или тест завершённым.
+- Дополнительно добавлен matched temperature sweep для старых 1/2/4 epoch variants (commit ac6f103a0981cb72c46c7969d6d23fd9997b2fa06c144d273ef89347db68d250, run51500051293). Environment tests SUCCESS; evaluation job159156747351 выполняется. Это позволит отделить training epoch effect от inference-temperature effect.
+- Main, Production, Run65 и все reference checkpoints не изменялись; ни один BC checkpoint не promoted.
