@@ -171,8 +171,22 @@ def main():
                 if hasattr(torch.backends, "cpu") and hasattr(torch.backends.cpu, "get_cpu_capability")
                 else "unavailable"
             ),
+            "numpy_cpu_features": {
+                key: bool(value)
+                for key, value in sorted(
+                    getattr(np._core._multiarray_umath, "__cpu_features__", {}).items()
+                )
+                if key.startswith(("AVX", "FMA"))
+            },
+            "numpy_cpu_baseline": list(
+                getattr(np._core._multiarray_umath, "__cpu_baseline__", ())
+            ),
+            "numpy_cpu_dispatch": list(
+                getattr(np._core._multiarray_umath, "__cpu_dispatch__", ())
+            ),
             "ATEN_CPU_CAPABILITY": os.environ.get("ATEN_CPU_CAPABILITY"),
             "OPENBLAS_CORETYPE": os.environ.get("OPENBLAS_CORETYPE"),
+            "NPY_DISABLE_CPU_FEATURES": os.environ.get("NPY_DISABLE_CPU_FEATURES"),
             "OPENBLAS_NUM_THREADS": os.environ.get("OPENBLAS_NUM_THREADS"),
             "OMP_NUM_THREADS": os.environ.get("OMP_NUM_THREADS"),
         },
