@@ -2681,6 +2681,7 @@ jobs:
           repository: ${{ github.repository }}
           run-id: 51488047778
           path: experiments/embodied-agent/artifacts/bc_epoch_variants
+          merge-multiple: true
       - name: Evaluate BC epoch variants on identical held-out seeds
         run: |
           set -euo pipefail
