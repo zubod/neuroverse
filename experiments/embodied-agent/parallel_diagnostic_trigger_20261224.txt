@@ -1,0 +1,12 @@
+Read-only parallel diagnostics requested by the project owner.
+No checkpoints, source training artifacts, Run 65, main, Production, or browser simulation may be modified.
+Triggers:
+[reptile-run65-param-audit]
+[reptile-run65-layer-logit-audit]
+[reptile-run65-lr-schedule-audit]
+[reptile-run65-advantage-audit]
+[reptile-run65-state-reward-audit]
+[reptile-state-conditioned-inner-audit]
+[reptile-ppo-mechanics-audit]
+[reptile-adaptation-dynamics]
+All jobs must write run-specific diagnostic artifacts only.
