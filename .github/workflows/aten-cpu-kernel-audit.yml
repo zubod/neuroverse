@@ -1,5 +1,6 @@
 name: NEURO CORE ATen CPU Kernel Audit
 # isolated diagnostic rerun after package-index correction
+# includes per-layer pre-activation snapshots for divergence localization
 
 on:
   push:
