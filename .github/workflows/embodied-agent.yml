@@ -4740,12 +4740,22 @@ jobs:
           repository: ${{ github.repository }}
           run-id: 51541654710
           path: experiments/embodied-agent/artifacts/run357
+      - name: Download immutable DAgger round-3 initialization checkpoints
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 17748137441
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 51531010057
+          path: experiments/embodied-agent/artifacts/dagger
       - name: Evaluate zero-shot generalization on four novel tasks
         run: |
           python -m py_compile diagnose_maskable_novel_task_generalization.py
           python diagnose_maskable_novel_task_generalization.py \
             --reptile-artifact-root artifacts/run357 \
+            --dagger-artifact-root artifacts/dagger \
             --source-reptile-artifact-id 17753145193 \
+            --source-dagger-artifact-id 17748137441 \
             --episodes-per-task 20 \
             --seed-base 13000000 \
             --output artifacts/novel_task_generalization
