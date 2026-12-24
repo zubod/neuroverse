@@ -65,3 +65,15 @@ The GitHub Actions workflow is isolated to `feature/core-evolution`, triggered b
 - Diagnostic replication uses the protocol above with 20 evaluation episodes per task/checkpoint, three independent training seeds (101, 202, 303), four held-out tasks, and adaptation budgets 0 / 1,024 / 5,120 / 10,240.
 - This run is the final diagnostic replication of the existing multi-task PPO transfer baseline. It is not a Reptile experiment and must not be interpreted as evidence that the agent has learned to learn.
 - The workflow is intentionally triggered separately from future Reptile runs so baseline and meta-learning results remain distinguishable.
+
+
+## Protocol v3 — action-masked relational-observation transfer (2026-12-24)
+
+- The v2 benchmark uses `EmbodiedSurvivalEnvV2` (25 relational/affordance observations) and SB3-Contrib MaskablePPO, with live action masks applied during meta-training, held-out adaptation, and evaluation.
+- Task split remains 32 meta-training configurations and four held-out configurations defined above; no held-out task or episode is used for training or teacher data.
+- Strong no-BC configuration: survival bonus0.01, sum-need reward, reward bounds[-10,10], entropy0.005, target-KL0.03; actor/critic networks [64,64].
+- Three independent meta-training seeds101/202/303; 131,072 interactions/seed using four parallel environments. The same four-environment count is retained for adaptation so budgets0/1,024/5,120/10,240 are exact rollout multiples.
+- Compared methods: frozen meta initialization, meta-initialized MaskablePPO adaptation, and fresh scratch MaskablePPO adaptation. Both adaptive methods receive identical held-out task, environment seeds, evaluation seeds, and interaction budgets. Adam optimizer state is cleared for meta initialization before adaptation; paired global RNG seeds are reset before each equal-budget update block. Checkpoint timestep and policy tensor hashes are verified after reload.
+- Twenty evaluation episodes per task/checkpoint. Primary metrics: survival and episode return; secondary: water interactions and final water distance. Episode-level results and per-seed/task paired deltas are retained.
+- This is a stronger action-masked multi-task transfer benchmark, not a Reptile outer-loop experiment. A positive result is transfer/fast-adaptation evidence only; it does not pass the full learning-to-learn acceptance gate without robust gains over both frozen and scratch policies across seeds and held-out tasks, and it does not authorize browser integration.
+- First workflow attempt with mismatched meta/adaptation environment counts is invalid and excluded. Corrected run fixes both to four environments and is tracked separately.
