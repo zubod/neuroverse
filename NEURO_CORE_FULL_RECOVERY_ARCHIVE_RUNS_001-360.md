@@ -4013,6 +4013,45 @@ NEURO CORE будет приближаться к исходной цели не
 - Рабочая ветка остаётся `feature/core-evolution`; Main HEAD остаётся `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`. Production и browser simulation не менялись.
 - Source checkpoints Run357 Reptile/multitask и DAgger round3 неизменны. Reptile не продвигался; acceptance gate не менялся; DAgger round3 остаётся frozen; V3 Stage A не запускался.
 
+
+---
+
+## Section 285 — 2026-12-24: Run #433 подтвердил единый CPU runtime profile; запущена изолированная адаптация Run #434
+
+### 1. Run #433 — runtime profile полностью подтверждён
+
+- Run #433 / GitHub Actions ID `51621209255`, commit `959f0074d8ee89cda4f6b09ae1ec204e08f239c6eaa9cafbf68bce8644581e46`, завершился SUCCESS. Environment tests и все четыре diagnostics matrix jobs успешны; все четыре artifacts скачаны, ZIP integrity `testzip()=None`, JSON корректен, SHA-256 совпал с GitHub artifact digest.
+
+| Slot | CPU model | Artifact ID | Size (bytes) | SHA-256 |
+|---|---|---:|---:|---|
+| a | AMD EPYC 9V45 96-Core | 17781804083 | 1841 | `09989771328c986be7f6bd0a54d6c888acf5a3fc5ba8069c389a43fcaec8eda2` |
+| b | AMD EPYC 7763 64-Core | 17783206089 | 1834 | `fc6c67f95cc1b968fe42b04049a763e81220b1400f1538b5be945da768c47633` |
+| c | AMD EPYC 9V74 80-Core | 17783170343 | 1838 | `275081abe2bde98f710d5df3b357008caefdb97dd076f32eb0607a780fbfa4c3` |
+| d | AMD EPYC 7763 64-Core | 17782262832 | 1838 | `ae646826f2ed360a3d273e54378d2d0cb63f6d3716d4d94986daeef401f66e4c` |
+
+- Во всех четырёх независимых runner подтверждено: `ATEN_CPU_CAPABILITY=avx2` и фактический `torch.backends.cpu.get_cpu_capability()=AVX2`; `OPENBLAS_CORETYPE=HASWELL` и runtime API `scipy_openblas_get_corename64_()=Haswell`; `NPY_DISABLE_CPU_FEATURES=X86_V3`, NumPy 2.4.6 baseline X86_V2 и все sampled float32/float64 signatures (add/subtract/multiply/divide/absolute/sqrt/maximum/minimum) выбрали только `baseline(X86_V2)`. Import warnings отсутствуют; OpenBLAS/OMP один поток.
+- Значит, полный целевой профиль теперь подтверждён на трёх AMD CPU моделях (EPYC 9V45, 9V74, 7763) в четырёх jobs. Это runtime evidence, не доказательство одинаковой математики при PPO adaptation. Run433 не загружал checkpoints и не выполнял обучение/optimizer/environment steps.
+- Важно: матрица Run433 на этот раз выдала четыре AMD runner; Intel Xeon в этом конкретном запуске не участвовал. Межархитектурную воспроизводимость нельзя считать доказанной до replay на Intel.
+
+### 2. Изолированный adaptation replay Run #434
+
+- В workflow добавлен отдельный job `maskable-novel-task-adaptation-unified-cpu-probe`, trigger marker `[adapt-repro-unified-cpu]`. Он повторяет ровно протокол Run427: immutable Run357 Reptile/multitask checkpoints и immutable DAgger round-3 initialization; seed101, Task2, adaptation budgets 0/1024/5120/10240, 4 adaptation environments, 20 deterministic evaluation episodes, 2 полных adaptation repeats в одном процессе на каждом runner.
+- Environment фиксирован: `ATEN_CPU_CAPABILITY=avx2`, `OPENBLAS_CORETYPE=HASWELL`, `NPY_DISABLE_CPU_FEATURES=X86_V3`, `OPENBLAS_NUM_THREADS=1`, `OMP_NUM_THREADS=1`; MKLDNN отключается через флаг probe. Отчёт сохраняет CPU model, фактический ATen capability, NumPy baseline/dispatch, environment и threadpool metadata, policy hashes и метрики.
+- Workflow commit: `9fd5212e7245b9a746e79783f0e73383f62575a725534ac0ba78ebcd20d8f888`. На момент записи commit уже опубликован, но workflow run ещё не подтверждён GitHub Actions API; не объявлять Run434 начатым до появления его ID и jobs.
+- Это ограниченный эксперимент на неизменяемых исходных checkpoints; полученные адаптированные checkpoints — только artifacts, не интегрировать и не продвигать.
+
+### 3. Следующая проверка
+
+1. Подтвердить регистрацию Run434, дождаться всех четырёх jobs и проверить artifacts/хеши/ZIP integrity.
+2. Сравнить меж-runner результаты с Run427 (где AMD и Intel различались) и отдельно сравнить одинаковые CPU модели между слотами. Проверить и точные policy hashes, и метрики, не полагаясь только на survival mean.
+3. Если текущий runner pool снова не даст Intel, добавить отдельный явно маркированный Intel-target runner job, если GitHub-hosted runner image позволяет выбрать его; не приписывать CPU architecture по номеру slot.
+4. Только если AMD+Intel воспроизводимость будет подтверждена, перейти к следующему изолированному контрольному этапу. Не менять acceptance gate и не продвигать checkpoints.
+
+### 4. Защита проекта
+
+- Рабочая ветка — `feature/core-evolution`. Main HEAD остаётся `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`; Production и browser simulation не менялись.
+- Run357 Reptile/multitask и DAgger round3 source checkpoints неизменны. DAgger round3 frozen; Reptile не продвигался; acceptance gate не менялся; V3 Stage A не запускался.
+
 # E. Как формировался архив и как его продолжать
 
 ## E1. Исходная сборка (Runs #1–#360)
