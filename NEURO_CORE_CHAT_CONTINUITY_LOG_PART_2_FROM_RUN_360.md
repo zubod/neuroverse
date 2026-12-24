@@ -394,3 +394,74 @@
 - Script commit: `d2de6247d89fa80ac0f5c0a6020d5c22e4873e4284e417e529d3ba2130928677`.
 - Workflow commit: `6a8f7909638a4666a4d20b1374ebd863ae4da048976e56de4d177257a8255b30`; Run #380 ID `51566998580`, queued/in progress at record time.
 - Run #374 actor-only/critic-only training control still in progress; Run #378 exact-seed stochastic regression check still in progress. No artifact yet.
+
+---
+
+## Section 261 — 2026-12-24: PPO actor/critic causal controls, exact-seed stochastic rescue и полный 240-episode anti-cycle audit
+
+### 1. Run #374 — actor-only vs critic-only adaptation controls
+
+- Workflow run #374 / ID `51565870749`: completed SUCCESS.
+- Artifact ID `17761770735`; expected GitHub SHA-256 `ffae942cf512aa8ddbcc1dbc64a58ad7585d33c09ee918c5e5a629116231afc9`.
+- Local ZIP SHA-256 совпал с GitHub digest; ZIP integrity test passed. Внутри один JSON `maskable_reptile_dagger_actor_critic_control.json`.
+- Источник immutable checkpoints: Run #357 artifact `17753145193`.
+- 3 training seeds ×4 held-out tasks =12 groups; 20 paired evaluation episodes/group; adaptation budget 10,240 steps/control/group; 245,760 training environment interactions total.
+- Все 12 actor-only и все 12 critic-only controls завершили ровно 10,240 actual training steps.
+- Проверены parameter hash invariants:
+  - actor-only: actor изменён во всех 12 groups; critic hash неизменен во всех 12; mean actor relative L2 delta 0.012810, critic delta 0.
+  - critic-only: critic изменён во всех 12; actor hash неизменен во всех 12; mean critic relative L2 delta 0.079731, actor delta 0.
+- Aggregate actor-only vs frozen:
+  - mean group survival delta −200.6625 steps; population SD 452.2309;
+  - 1 positive /4 negative /7 equal groups;
+  - 11 catastrophic episodes (<500 survival steps);
+  - task0 mean group delta −472.1333 (8 catastrophic episodes); task2 −295.9333 (3 catastrophic); task1 0; task3 −34.5833.
+- Aggregate critic-only vs frozen:
+  - survival delta exactly 0 in all 12 groups /240 episodes;
+  - 0 catastrophic episodes;
+  - episode-level survival outcomes and food/water metrics were identical to frozen baseline.
+- Interpretation: in this ablation, changing actor parameters is sufficient to produce the harmful navigation/survival regressions; critic-only adaptation, with actor weights hash-identical, does not alter policy behavior. Actor-only adaptation is not a remedy and appears worse than the source full-PPO adaptation on aggregate. This is a causal component control, not proof that all PPO regressions arise only from actor updates.
+- Report flags: training/optimizer/environment steps performed; checkpoints were not saved or modified; no model promotion; Production/browser simulation unchanged.
+
+### 2. Run #378 — exact-seed stochastic inference check
+
+- Workflow run #378 / ID `51566760252`: completed SUCCESS.
+- Artifact ID `17759793057`; expected GitHub SHA-256 `59cf50fb47f3383864797eef7d39629d66ebbd17b3281070269af55d9d6f18d1`.
+- Local ZIP SHA-256 совпал с GitHub digest; ZIP integrity test passed.
+- All 12 deterministic frozen/adapted replays matched the original Run #357 source metrics exactly (`all_deterministic_replays_match_source=true`).
+- On the same 12 exact source regression seeds:
+  - adapted deterministic mean survival 1,789.25; 10/12 below 3,000; minimum 112;
+  - adapted stochastic mean survival 3,000; 0/12 below 3,000; 0 catastrophic;
+  - frozen deterministic mean 2,869.42; 3/12 below 3,000;
+  - frozen stochastic 3,000 in all 12.
+- All 10 adapted deterministic regressions reached 3,000 under stochastic masked action sampling, including seed303/task2/eval2003040 (112 → 3,000; water intake 0 →135).
+- This confirms stochastic sampling rescues the exact known failures as well as the separate 96-group fresh-seed sample from Run #370. It remains inference-level evidence; it does not repair or change learned weights and is not yet a production decision.
+- Inference/environment steps performed; no training/optimizer steps, checkpoint saves/modifications, promotions or Production/browser-simulation changes.
+
+### 3. Run #380 — full 240-episode two-cycle escape validation
+
+- Workflow run #380 / ID `51566998580`: completed SUCCESS.
+- Artifact ID `17761397192`; expected GitHub SHA-256 `5a6ddcd8667d915af50fb2a1458244c3171ae47975131543ddd947ebf38fb696`.
+- Local ZIP SHA-256 совпал с GitHub digest; ZIP integrity test passed.
+- All 240 original held-out evaluation episodes replayed against Run #357 adapted checkpoints.
+- Source adapted survival mean 2,939.4625 (min 112); cycle-escape survival 3,000 in all 240.
+- Paired outcomes vs source adapted: 10 better, 230 equal, 0 worse; mean paired delta +60.5375 steps.
+- Both source catastrophic regressions (<500 with frozen baseline at 3,000) were rescued; cycle-escape catastrophic count 0.
+- Per task (60 episodes each): task0 +116.383 mean delta (5 better/55 equal); task1 +20.133 (1/59); task2 +105.633 (4/56); task3 0 (0/60); no worse episodes in any task.
+- Mean cycle detections 42.333 per episode; mean action overrides 24.679. The guard often detects repeats but changes the selected action only when the rule's conditions require it.
+- Interpretation: on the complete original 240-episode held-out bank, the anti-cycle rule had no survival regressions and restored every episode to the 3,000-step cap. This is strong validation on the original evaluation bank, but it is not an independent-seed replication; the next step is a separate fresh-seed comparison against both stochastic and greedy inference.
+- Inference/environment steps performed; no training/optimizer steps, checkpoint saves/modifications, promotions or Production/browser-simulation changes.
+
+### 4. Next independent-seed audit launched
+
+- Added `diagnose_maskable_reptile_dagger_cycle_escape_independent_audit.py`; commit `680b7d7296a0089ce4fd88f448b051a4ac6c3deca614cf961ac2f8d00aa829a1`.
+- Added workflow job `maskable-reptile-dagger-cycle-independent`; workflow commit `f7087b97e4704eced0dda2f55ddf6d9d149ada953476d1f127b4e88fd20c0b1f`.
+- Run #382 ID `51570661141` is the audit workflow run; Run #381 ID `51570633037` is the preceding script-commit environment-test run. Both were in progress at the time of this record.
+- Planned 240 independent evaluation episodes (3 training seeds ×4 held-out tasks ×20 new evaluation seeds, seed base 9,100,000), each evaluated using the same immutable adapted checkpoint under three inference modes: greedy argmax, categorical masked stochastic sampling, and two-cycle escape.
+- This is inference-only: no model training, optimizer steps, checkpoint writes, promotions, Production or browser-simulation changes.
+- Decision gate: do not introduce a runtime guard or promote any checkpoint until independent-seed outcomes and possible harms are inspected.
+
+### 5. Research decision
+
+- The combined evidence now localizes the known failure mechanism to actor-side deterministic action selection and brittle short movement cycles; stochastic masked inference and a simple anti-backtracking guard both rescue the known regression sets.
+- The anti-cycle guard is a promising inference wrapper, not yet accepted as a general fix. The independent-seed comparison is the next required validation.
+- Main, Production, browser simulation and immutable source checkpoints remain untouched.
