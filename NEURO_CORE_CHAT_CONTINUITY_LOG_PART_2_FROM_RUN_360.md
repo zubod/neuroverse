@@ -796,7 +796,19 @@ NEURO CORE будет приближаться к исходной цели не
   - AMD EPYC7763 strict: job159453151715, artifact17769147946, size1253606 bytes, SHA-256 041495c86546ab174e094c9c74c246a37fd270b1bc4f721655d4ac070f3b6a66.
   - ZIP integrity passed for all three artifacts; local SHA-256 совпал с GitHub artifact digest.
 - Все повторы точны внутри каждого runner. Между AMD EPYC9V45 и EPYC9V74 probability vectors совпали на всех 3000 шагах; между EPYC9V45 и EPYC7763 первые различия probabilities появились уже на шаге1, максимальная абсолютная разница составила 2.98e-7 для stochastic эпизода и 2.38e-7 для sampled-cycle эпизода. При этом actions и полные траектории этих двух AMD профилей остались одинаковыми на всех шагах.
-- Все три runner в Run #401 оказались AMD; поэтому прямого per-step сравнения AMD vs Intel этот run не дал. Cross-CPU trace replication вынесен в Run #403 (6 независимых runners), чтобы получить Intel trace и найти первый action divergence.
+- Все три runner в Run #401 оказались AMD; поэтому прямого per-step сравнения AMD vs Intel этот run не дал. Run #403 / ID 51590610393 завершился SUCCESS; Environment tests и все 6 cross-CPU trace jobs прошли SUCCESS. Все шесть artifacts проверены: ZIP integrity passed, локальный SHA-256 совпал с GitHub digest.
+  - slot a: artifact17771005205, size1253611, SHA-256 ffe65cae23e030c0c48c241b9f7a758c4df0b15f59bbcd37356c074a80083234, CPU AMD EPYC9V74.
+  - slot b: artifact17769278941, size1253363, SHA-256 9fe54e45757919740d963280d43cedfd8fb9f7f7310134e14ef8228ceb83d5a2, CPU AMD EPYC7763.
+  - slot c: artifact17770017197, size1251836, SHA-256 66df633863f09a8b771eb8c90b47bf2bdd39f89468f1c662c89a331e98d5a10c, CPU Intel Xeon6975P-C.
+  - slot d: artifact17770162921, size1253356, SHA-256 c1f3e1afc755879003c8515a59cd1351ed7d07f286dc5260471a4bc83343ff01, CPU AMD EPYC7763.
+  - slot e: artifact17770531291, size1253356, SHA-256 8d447caf487785a2b38f8a725c6ebfe4932d58864f2d774b9d6601991f5c36be, CPU AMD EPYC7763.
+  - slot f: artifact17768828960, size1253603, SHA-256 ca6578ff61d1b5a8334d3da371f24b6f5881d64deb7eaf93286c326fd169892d, CPU AMD EPYC9V45.
+- Все шесть runner использовали один и тот же strict inference profile: Torch threads2, interop threads1, deterministic algorithms=true, MKLDNN=false, одинаковые dependencies/checkpoint/seeds. Каждый runner повторил каждый эпизод трижды с точными per-step traces.
+- Пять AMD traces воспроизвели Run #388 телеметрию; Intel Xeon6975P-C воспроизвёл Run #389 телеметрию. Survival в обоих эпизодах остался 3000.
+- Для stochastic seed12531008 первая разница policy probabilities появляется на шаге1, но первая разница выбранного действия — на шаге457: observation, legal-action mask и environment state до выбора действия идентичны; AMD выбирает action1, Intel action0. Максимальная разница вероятностей на этом шаге около2.83e-7. Общий uniform draw для categorical sampling равен0.10945906817221585; cumulative probability action0 равна0.109458789229393 на AMD и0.10945907235145569 на Intel. Одно и то же случайное число находится между этими границами и поэтому даёт разные действия. Observation впервые расходится на следующем шаге458.
+- Для cycle_escape_sample seed12530006 первая разница выбранного действия — шаг362: до выбора действия observation, mask и environment state идентичны; AMD выбирает action5, Intel action3. Разница policy probabilities на этом шаге порядка4.77e-7–5.36e-7; observation расходится на шаге363.
+- Это устанавливает причинную цепочку: platform-specific float32 inference differences в policy probabilities → пересечение границы categorical sampling → другое действие при том же состоянии и seed → иная последующая траектория и телеметрия. Environment RNG и сам rollout повторяемы внутри каждой платформы. Исторические различия Runs #388/#389 объяснены CPU/backend-dependent численной вариацией; различие не связано с изменением checkpoint или environment code.
+- Следующий безопасный шаг — отдельный inference-only тест нормализации/квантизации probabilities и/или более точного вычисления, чтобы оценить cross-CPU стабильность. Ничего из этого пока не внедрять в базовый агент и не считать улучшением политики без paired evaluation.
 - Probe inference-only: training=false, optimizer steps=false, checkpoints_saved=false, checkpoints_modified=false, models_promoted=false, Production/browser simulation unchanged.
 
 ### 3. Новый benchmark: zero-shot generalization на конфигурациях мира, отсутствовавших в исходном task grid
@@ -811,6 +823,6 @@ NEURO CORE будет приближаться к исходной цели не
 
 ### 4. Следующие действия
 
-1. Завершить Run #403 cross-CPU trace replication и сопоставить AMD/Intel per-step probability vectors и первый action divergence.
-2. Завершить Run #397 и #402; использовать #402 как исправленный paired comparison, где каждый DAgger baseline сопоставлен с тем же training seed. Проверить artifact digest/ZIP integrity, агрегаты, per-seed/per-task результаты.
-3. Только после этого выбирать следующий контролируемый этап: few-shot adaptation на новых конфигурациях и сравнение с frozen zero-shot policy. Не объявлять параметрическую генерализацию доказательством novelty detection, причинного понимания или самостоятельного открытия новых законов мира.
+1. Завершить Run #397/#402 и независимый Run #404; проверить runtime metadata, artifact digest/ZIP integrity, агрегаты, per-seed/per-task результаты и paired deltas с matched DAgger seeds.
+2. Провести отдельный inference-only ablation для cross-CPU стабильности (probability quantization / higher-precision inference) и сравнить его с исходным sampling без продвижения в базовую политику.
+3. После получения zero-shot baseline выбрать few-shot adaptation на новых конфигурациях и сравнить с frozen policy. Не объявлять параметрическую генерализацию доказательством novelty detection, причинного понимания или самостоятельного открытия новых законов мира.
