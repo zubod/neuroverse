@@ -4663,7 +4663,7 @@ jobs:
         working-directory: .
         run: |
           git init --object-format=sha256 "$GITHUB_WORKSPACE"
-          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/\${GITHUB_REPOSITORY}.git"
+          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
           git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$GITHUB_SHA"
           git -C "$GITHUB_WORKSPACE" checkout --detach FETCH_HEAD
       - name: Set up Python
@@ -4682,8 +4682,8 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           artifact-ids: 17753145193
-          github-token: \${{ secrets.GITHUB_TOKEN }}
-          repository: \${{ github.repository }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
           run-id: 51541654710
           path: experiments/embodied-agent/artifacts/reptile
       - name: Repeat exact divergent episodes and hash every inference step
@@ -4692,13 +4692,13 @@ jobs:
           python diagnose_maskable_reptile_rng_determinism.py \
             --reptile-artifact-root artifacts/reptile \
             --source-reptile-artifact-id 17753145193 \
-            --torch-threads "\${{ matrix.torch_threads }}" \
-            --output "artifacts/rng_determinism_probe/threads_\${{ matrix.torch_threads }}"
+            --torch-threads "${{ matrix.torch_threads }}" \
+            --output "artifacts/rng_determinism_probe/threads_${{ matrix.torch_threads }}"
       - name: Upload repeatability probe
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: neuro-core-rng-determinism-probe-threads-\${{ matrix.torch_threads }}-\${{ github.sha }}
-          path: experiments/embodied-agent/artifacts/rng_determinism_probe/threads_\${{ matrix.torch_threads }}/
+          name: neuro-core-rng-determinism-probe-threads-${{ matrix.torch_threads }}-${{ github.sha }}
+          path: experiments/embodied-agent/artifacts/rng_determinism_probe/threads_${{ matrix.torch_threads }}/
           if-no-files-found: warn
           retention-days: 30
