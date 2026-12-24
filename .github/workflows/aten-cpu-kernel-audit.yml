@@ -52,6 +52,7 @@ jobs:
         run: |
           python -m py_compile audit_aten_cpu_kernels.py
           python audit_aten_cpu_kernels.py
+          python audit_aten_cpu_backward_kernels.py
       - name: Upload ATen CPU kernel fingerprints
         if: always()
         uses: actions/upload-artifact@v4
