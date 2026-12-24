@@ -3,6 +3,7 @@ name: NEURO CORE ATen CPU Kernel Audit
 # includes per-layer pre-activation snapshots for divergence localization
 # compares ATen tanh against NumPy and scalar math references
 # tests default and AVX2 CPU dispatch
+# includes isolated softmax/log-softmax reference comparison
 
 on:
   push:
