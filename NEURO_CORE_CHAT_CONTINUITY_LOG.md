@@ -2224,3 +2224,12 @@ PPO training seed 44:
 - Added `test_maskable_reptile.py` for Reptile parameter arithmetic, compatibility with MaskablePPO policy parameters, action-mask legality and rollout-budget alignment. Workflow job `ppo-v2-maskable-reptile` is gated by `[maskable-reptile]`; CI/training runs51505873028 and51505919013 are pending. No model is promoted.
 - DAgger run51504918373 remains in training; its original execution evaluates deterministic policy only. The current branch's DAgger script additionally includes stochastic held-out evaluation and a regression test for aggregation; CI runs51505499960/51505506163 passed.
 - All work remains on `feature/core-evolution`; Main/Production and Run65 are untouched.
+
+
+## Section 214 — 2026-12-24: Reptile v2 protocol finalized; current CI confirms implementation
+
+- Added Protocol v4 to `TRANSFER_ADAPTATION_PROTOCOL.md`: true Reptile outer loop, action-masked MaskablePPO inner learners, matched multi-task PPO baseline, scratch adaptation, fixed four-env rollouts, 131,072 equal pretraining interactions/seed and explicit acceptance gate requiring improvement over frozen Reptile, multi-task frozen/adapted and scratch.
+- Latest Reptile implementation includes exact interaction-budget assertions for each inner learner and the matched multi-task baseline. CI Run51505919013 completed SUCCESS after compiling `train_maskable_reptile_v2.py` and running `test_maskable_reptile.py`; test verifies Reptile parameter arithmetic, MaskablePPO compatibility and legal masked action prediction.
+- Reptile workflow Run51505873028 passed into the dedicated training job159176167694; training result/artifact pending. It uses commit3fa56a8, which contains the same experiment logic but predates the later additional exact-budget assertions; the separate latest CI confirms those assertions compile and pass. No checkpoint is promoted.
+- DAgger script's deterministic+stochastic stage summary regression test passed in Run51505506163. The already-running DAgger job Run51504918373 uses the earlier deterministic-only version; its outcome remains pending.
+- Corrected v2 transfer Run51504145135 remains active. Exploratory first run51503721532 completed and was analyzed in Section213; it showed useful zero-shot transfer but no adaptation improvement over frozen initialization.
