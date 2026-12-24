@@ -884,6 +884,14 @@ NEURO CORE будет приближаться к исходной цели не
 - Вывод на текущем этапе: DAgger round-3 остаётся лучшей надёжной отправной точкой; Reptile meta пока не улучшает zero-shot перенос на этих задачах; текущий multitask meta checkpoint нельзя считать пригодной заменой без диагностики причин отрицательного переноса.
 - Никакой checkpoint не изменён/не сохранён/не продвинут. Production, browser simulation и main не менялись.
 
+- Run #405 / ID51591063842 — independent evaluation seed bank13,100,000: SUCCESS; job159456919978; artifact ID17772961057; size37396 bytes; SHA-256 7190cbf3886873b150052d7959ead6ee4fcfdaa0197d06c1d084477f5328a716; ZIP integrity passed. Runtime: Intel Xeon8573C, Python3.11.18, NumPy2.4.6, Torch2.16.0+cpu, Gymnasium1.4.0, SB3/sb3-contrib2.9.2, threads1/interop1, deterministic=true, MKLDNN=false.
+- Run #405 stochastic means: DAgger2788.80 (28/240 below cap, 5 below500); Reptile2812.29 (28 below cap, 3 below500); multitask796.60 (223 below cap, 145 below500). Multitask remains severely worse.
+- Reptile-vs-DAgger paired analysis was recomputed at the 12 seed-task group level:
+  - Bank13,000,000: mean delta−43.11; 13 wins/212 ties/15 losses at episode level; 0/12 positive seed-task group means; 95% bootstrap CI [−102.38, −5.22]; all three per-seed group means negative.
+  - Independent bank13,100,000: mean delta+23.49; 17 wins/207 ties/16 losses; only2/12 positive seed-task group means; 95% bootstrap CI [−16.57, 80.29], which includes zero; per-seed group means +71.4, −27.7, +26.8.
+  - Task2 Reptile-vs-DAgger mean delta changes sign between banks (−145.9 then +122.1); task1 remains slightly negative in bank13.1m. The apparent Reptile advantage is not robust across independent evaluation banks.
+- Conclusion after two seed banks: there is no reproducible evidence that Reptile meta initialization improves zero-shot survival over the stronger DAgger round-3 prior on these novel parameter configurations. DAgger remains the reliable reference; Reptile may have task-specific effects but has not passed the transfer criterion. The multitask checkpoint shows consistent severe negative transfer.
+
 ### 5. Следующие действия
 
 1. Получить Run #402 с исправленным matched pairing на seed bank13,000,000 и Run #404 на независимом seed bank13,100,000 с CPU/runtime metadata.
