@@ -5341,8 +5341,8 @@ jobs:
           python -m pip install -r requirements.txt threadpoolctl
       - name: Inspect effective NumPy, OpenBLAS, and ATen dispatch without training
         env:
-          ATEN_CPU_CAPABILITY: default
-          OPENBLAS_CORETYPE: CORE2
+          ATEN_CPU_CAPABILITY: avx2
+          OPENBLAS_CORETYPE: HASWELL
           OPENBLAS_VERBOSE: "2"
           NPY_DISABLE_CPU_FEATURES: X86_V3
           OPENBLAS_NUM_THREADS: "1"
