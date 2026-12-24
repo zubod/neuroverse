@@ -211,3 +211,37 @@
 - Script commit: `799ba5c4fb9be81f9dab12b850ae5a3e58265cca1dfc829f2fbe8ea628c513de`.
 - Workflow commit: `ebd90a290bd9997ec0c24f4fd3187a22c2f1db263b8b71660e9d1b92fa4f50e3`; Run #370 ID `51564955265`, environment-tests in progress at record time; artifact ещё не опубликован.
 - Ни один checkpoint не изменён/не сохранён/не promoted. Production и browser simulation не менялись.
+
+---
+
+## Section 255 — 2026-12-24: локализация нестабильности по adaptation budget
+
+### 1. Повторный разбор исходного Run #357 summary по всем 240 paired evaluation episodes
+- Использован immutable Reptile artifact `17753145193`; ZIP ранее прошёл SHA-256 и ZIP integrity checks.
+- Для каждого из 3 training seeds ×4 held-out tasks ×20 evaluation seeds сопоставлены frozen и adapted survival на бюджетах 1024, 5120, 10240.
+- 1024: 5/240 episode outcomes изменились; 3 хуже / 2 лучше; mean paired survival delta −21.654; 1 catastrophic regression (<500 steps против frozen 3000): seed303/task2/eval 2003040 → 180 steps.
+- 5120: 15/240 изменились; 14 хуже / 1 лучше; mean delta −119.150; 5 catastrophic regressions:
+  - seed202/task0/eval1902011 → 198 steps;
+  - seed303/task2/eval2003043 →112;
+  - eval2003048 →157;
+  - eval2003051 →116;
+  - eval2003054 →110.
+- 10240: 12/240 изменились; 10 хуже /2 лучше; mean delta −54.008; 2 catastrophic regressions:
+  - seed101/task0/eval1801009 →403;
+  - seed303/task2/eval2003040 →112.
+- Важный факт: для seed303/task2/eval2003040 одна и та же frozen baseline 3000 steps, а адаптированные checkpoint versions дают 180 steps при 1024, 3000 при 5120 и 112 при 10240. Для других eval seeds catastrophic loops появляются на 5120 и исчезают на 10240.
+- Следовательно, regression не является монотонным «чем больше PPO updates, тем хуже». Малые изменения checkpoint способны включать/выключать детерминированные локальные циклы на конкретных траекториях. Нужно исследовать action distribution/argmax margin и stochastic robustness, а не только mean survival.
+- Эти counts — exploratory episode-level breakdown по тем же 240 evaluation seeds, а не независимая статистическая репликация.
+
+### 2. Run #368 — matched-state cross-policy audit
+- Script commit `c000d9ab4d9a3d5cfaaf31cb4aab55fb830be97b57e0dd02500af047ccaa512e`.
+- Workflow commit `32f4e18d8e1b9f28ab0374cc1cfea1060342ffd0a33b0a5ebbc41953ed108d57`; run ID `51564817261`.
+- Цель: оценить frozen и adapted distributions на каждом идентичном observation/action-mask из 12 source-verified trajectory pairs; измерить action probabilities, top-1 margin, action preference и направление движения относительно ближайшей воды/еды.
+- Environment tests SUCCESS; cross-policy artifact ещё не опубликован на момент записи; workflow оставался in progress.
+
+### 3. Run #370 — deterministic vs stochastic inference audit
+- Script commit `799ba5c4fb9be81f9dab12b850ae5a3e58265cca1dfc829f2fbe8ea628c513de`.
+- Workflow commit `ebd90a290bd9997ec0c24f4fd3187a22c2f1db263b8b71660e9d1b92fa4f50e3`; run ID `51564955265`.
+- 3 training seeds ×4 held-out tasks ×8 common evaluation seeds =96 matched groups; в каждом группе frozen/adapted сравниваются в deterministic и stochastic masked inference (384 episodes).
+- Только inference/environment steps; no training, optimizer steps, checkpoint writes, promotions or Production changes.
+- На момент записи Environment tests ещё выполнялись; artifact не опубликован.
