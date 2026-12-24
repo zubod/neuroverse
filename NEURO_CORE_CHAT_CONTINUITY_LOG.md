@@ -2204,3 +2204,23 @@ PPO training seed 44:
 - Workflow job `ppo-v2-maskable-dagger` запускается по marker `[maskable-dagger]`: seeds101/202/303, 1 initial teacher episode/task, 3 DAgger rounds, 4 student episodes/task/round, 2 BC epochs/stage, batch512, 20 held-out evaluation episodes/task. PPO optimizer/rollout training не используется.
 - Paired fixed-state audit Run51504491722 уже показал, что две no-BC MaskablePPO replicas имеют значительно выше teacher-action agreement, drink preference under thirst и entropy, чем BC-only actor. Это подтверждает, что DAgger следует оценивать как отдельный imitation repair, не заменяя текущую no-BC baseline.
 - Исправленный MaskablePPO transfer benchmark Run51504145135 (4 envs meta+adaptation) и старый ошибочный run51503721532 остаются в работе; старый run не использовать как acceptance evidence. Ни одна модель не promoted.
+
+
+## Section 213 — 2026-12-24: первый v2 transfer benchmark завершён; запущена настоящая Reptile+MaskablePPO ветка
+
+### Первый MaskablePPO v2 multi-task transfer результат
+- Run51503721532 завершился SUCCESS; artifact17734529292, size4,458,892 bytes, SHA-256 `9ace9ae92cfcac964124ea59c0e60474030d720429276798aa67b19c970cd045`; архив скачан, локальный SHA совпал.
+- Это exploratory run с8 meta-training envs и1 adaptation env. Он успешно выполнился, но summary не сохраняет явные actual timesteps каждого adapted checkpoint и reload verification, поэтому это не окончательный acceptance run.
+- По 12 seed-task groups, mean survival:
+  - frozen multi-task initialization, budget0:347.8;
+  - meta-initialization after adaptation:296.5 @1,024;268.6 @5,120;272.5 @10,240;
+  - scratch:140.9 @0;139.9 @1,024;143.6 @5,120;142.3 @10,240.
+- Meta-initialization превосходит scratch на всех12 seed-task groups, но адаптация ухудшает его относительно frozen initialization: mean paired deltas−51.2/−79.2/−75.3 steps; положительных groups5/12,4/12,3/12. Water drunk также снижается с198.2 frozen до170.7/149.2/127.8 после адаптации. Это zero-shot transfer evidence, не learning-to-learn: текущий PPO adaptation разрушает часть полезного transfer prior.
+- Исправленный paired run51504145135 использует4 envs и в meta-training, и adaptation; он отдельно проверяет exact interaction counts и reload hashes. Результат pending.
+
+### Reptile v2
+- Добавлен `train_maskable_reptile_v2.py`: настоящий first-order Reptile outer loop с MaskablePPO inner learners в `EmbodiedSurvivalEnvV2`, live action masks, 32 meta tasks и4 held-out tasks. Reptile и multi-task PPO baseline получают одинаковый общий pretraining budget131,072 interactions/seed; inner updates2048 steps/task,4 tasks/outer iteration,16 iterations, meta step0.1. Adaptation compares Reptile, multi-task, frozen and scratch policies on identical seeds/budgets0/1,024/5,120/10,240.
+- Reptile inner task policies all start from the same meta parameter initialization; outer update applies `theta += epsilon * mean(phi_task - theta)`. Adam state is not carried across task learners; before held-out adaptation optimizer state is explicitly cleared. Meta, multi-task and adapted checkpoints verify timestep counts and policy hashes on reload.
+- Added `test_maskable_reptile.py` for Reptile parameter arithmetic, compatibility with MaskablePPO policy parameters, action-mask legality and rollout-budget alignment. Workflow job `ppo-v2-maskable-reptile` is gated by `[maskable-reptile]`; CI/training runs51505873028 and51505919013 are pending. No model is promoted.
+- DAgger run51504918373 remains in training; its original execution evaluates deterministic policy only. The current branch's DAgger script additionally includes stochastic held-out evaluation and a regression test for aggregation; CI runs51505499960/51505506163 passed.
+- All work remains on `feature/core-evolution`; Main/Production and Run65 are untouched.
