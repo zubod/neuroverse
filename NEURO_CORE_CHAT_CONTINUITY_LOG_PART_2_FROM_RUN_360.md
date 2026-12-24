@@ -894,6 +894,7 @@ NEURO CORE будет приближаться к исходной цели не
 
 ### 5. Следующие действия
 
-1. Получить Run #402 с исправленным matched pairing на seed bank13,000,000 и Run #404 на независимом seed bank13,100,000 с CPU/runtime metadata.
-2. Если результаты воспроизводятся, подготовить few-shot adaptation benchmark прежде всего для Task2: frozen DAgger/Reptile controls vs равный PPO adaptation budget, независимые evaluation seeds, измерение улучшения, стоимости обучения и забывания. Не заменять DAgger baseline до положительного paired evidence.
-3. После этого расширять benchmark к неизвестным механикам и active exploration; не путать parameter generalization с самостоятельным открытием закономерностей.
+1. Завершить novel-task few-shot adaptation extension, определённый в NOVEL_TASK_ADAPTATION_PROTOCOL.md. Runner использует существующий Protocol v4 implementation: 4 adaptation envs, budgets0/1024/5120/10240, optimizer-state reset, deterministic evaluation и 20 episodes на task/checkpoint.
+2. Активные workflow runs: #413 (ID51594880915), #414 (ID51594973931), #415 (ID51595808456), #416 (ID51595840687). #416 — основной исправленный запуск: seed runner записывает source pretraining steps, aggregator проверяет absolute timesteps = source steps +10240 для Reptile/multitask и10240 для scratch, а также reload_verified для всех36 adapted checkpoints. Ранние #413–#415 — параллельные предыдущие версии runner/aggregator; использовать их как диагностические дубли, а не вместо #416.
+3. После завершения сравнить Reptile adaptation с frozen Reptile, frozen/adapted multitask, scratch и frozen DAgger; применить bootstrap gate по12 seed-task groups. Даже provisional pass требует fresh independent training-seed replication; не продвигать checkpoints.
+4. После этого постепенно перейти к novelty detection, causal/world-model prediction и active exploration на новых механиках; parameter generalization и few-shot adaptation не считать самостоятельным открытием новых закономерностей.
