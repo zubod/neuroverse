@@ -53,13 +53,19 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--artifact-root", type=Path, required=True)
     parser.add_argument("--output", type=Path, default=Path("artifacts/run313_dagger_fixed_state"))
+    parser.add_argument("--source-artifact-id", type=int, default=17736098390)
+    parser.add_argument("--label", type=str, default="Run 313 DAgger")
+    parser.add_argument("--stage", type=str, default="dagger_round_3")
     args = parser.parse_args()
+    if not args.label.strip() or args.source_artifact_id <= 0:
+        raise SystemExit("label must be non-empty and source artifact ID must be positive")
     source_path = locate_file(args.artifact_root, "maskable_dagger_summary.json")
     source = json.loads(source_path.read_text(encoding="utf-8"))
     probes = build_probes()
     output = {
-        "experiment": "Run 313 DAgger fixed-state action preference audit",
-        "source_artifact_id": 17736098390,
+        "experiment": f"{args.label} fixed-state action preference audit",
+        "source_artifact_id": args.source_artifact_id,
+        "source_stage": args.stage,
         "probe_count": len(probes),
         "action_masks_used": True,
         "training_performed": False,
@@ -73,7 +79,9 @@ def main():
     }
     for seed_record in source["seed_results"]:
         seed = int(seed_record["training_seed"])
-        stage = seed_record["stages"]["dagger_round_3"]
+        if args.stage not in seed_record["stages"]:
+            raise KeyError(f"stage {args.stage!r} missing for seed {seed_record['training_seed']}")
+        stage = seed_record["stages"][args.stage]
         filename = f"maskable_dagger_seed_{seed}_round_3.zip"
         checkpoint = locate_file(args.artifact_root, filename)
         zip_hash = hashlib.sha256(checkpoint.read_bytes()).hexdigest()
@@ -106,7 +114,7 @@ def main():
         "mean_entropy": mean([m["mean_entropy"] for m in models]),
     }
     args.output.mkdir(parents=True, exist_ok=True)
-    target = args.output / "run313_dagger_fixed_state_action_audit.json"
+    target = args.output / "dagger_fixed_state_action_audit.json"
     target.write_text(json.dumps(output, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({"aggregate": output["aggregate"], "models": output["models"]}, ensure_ascii=False, indent=2))
 
