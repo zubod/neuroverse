@@ -95,15 +95,14 @@ def adapt_control(checkpoint, task, seed, task_index, mode):
         else:
             trainable_parameters.append(name)
 
-    actual_steps = 0
+    initial_timesteps = int(model.num_timesteps)
     previous = 0
     for budget in ADAPTATION_BUDGETS[1:]:
         increment = int(budget - previous)
         paired_seed = int(seed) * 1_000_000 + int(task_index) * 10_000 + int(budget)
         set_random_seed(paired_seed, using_cuda=False)
         model.learn(total_timesteps=increment, reset_num_timesteps=False)
-        actual_steps += int(model.num_timesteps) - (previous if previous else 0)
-        previous = int(model.num_timesteps)
+        previous += increment
 
     actor_after = group_state(model, ACTOR_PREFIXES)
     critic_after = group_state(model, CRITIC_PREFIXES)
@@ -111,11 +110,10 @@ def adapt_control(checkpoint, task, seed, task_index, mode):
         "actor": group_delta(actor_before, actor_after),
         "critic": group_delta(critic_before, critic_after),
     }
-    eval_seeds = None
     return model, env, {
         "adaptation_seed": adaptation_seed,
         "optimizer_state_entries_cleared": optimizer_entries,
-        "actual_training_steps": int(model.num_timesteps),
+        "actual_training_steps": int(model.num_timesteps) - initial_timesteps,
         "frozen_parameter_names": frozen_parameters,
         "trainable_parameter_names": trainable_parameters,
         "parameter_deltas": metrics,
