@@ -114,7 +114,8 @@ def main():
     for method in ("reptile_frozen", "reptile_adapted", "multitask_frozen",
                    "multitask_adapted", "scratch", "dagger_frozen"):
         metric_comparison[method] = {}
-        for budget in ("0", "1024", "5120", "10240"):
+        budgets = ("0",) if method.endswith("_frozen") else ("0", "1024", "5120", "10240")
+        for budget in budgets:
             first = repeats[0]["curves"][method][budget]["metrics"]
             second = repeats[1]["curves"][method][budget]["metrics"]
             metric_comparison[method][budget] = {
