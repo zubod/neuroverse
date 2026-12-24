@@ -540,7 +540,8 @@
 - Added inference-only script: experiments/embodied-agent/diagnose_maskable_reptile_dagger_cycle_failure_trace.py.
 - Script commit: 104e93b981672ef9f1245b329eda876ae20d513f460ed4a0504f515e6f609920.
 - Added workflow job maskable-reptile-dagger-cycle-failure-trace; workflow commit: 519b8b5a384ecd880d757e573490e633117c02e7d67dfaff287359ed83018631.
-- Run #384 / ID 51575897571, link: https://github.com/zubod/neuroverse/actions/runs/51575897571.
+- Script-commit Run #384 / ID 51575897571 completed SUCCESS; its Environment tests, unit tests, script compilation and Gymnasium checks all passed. It did not yet include the newly added trace job.
+- Workflow commit: 519b8b5a384ecd880d757e573490e633117c02e7d67dfaff287359ed83018631. Targeted trace workflow Run #385 / ID 51575924115, link: https://github.com/zubod/neuroverse/actions/runs/51575924115.
 - Target episode is the only Run #382 cycle-escape failure: source training seed 202, held-out task 3, evaluation seed 11123012. The trace compares greedy, stochastic, the exact current cycle-escape rule, and a cycle-triggered stochastic candidate-selection variant. It records per-step position, needs, water distance, legal mask, action probabilities and chosen action.
-- At the latest check, Environment tests were still installing dependencies; the targeted audit job had not started. No trace result is claimed yet.
+- At the latest check, Run #385 Environment tests completed SUCCESS and the dedicated trace job was setting up Python; no trace result is claimed yet.
 - Inference-only; immutable Run #357 checkpoints, Main, Production and browser simulation remain unchanged.
