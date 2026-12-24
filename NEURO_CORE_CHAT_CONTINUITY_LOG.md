@@ -2233,3 +2233,14 @@ PPO training seed 44:
 - Reptile workflow Run51505873028 passed into the dedicated training job159176167694; training result/artifact pending. It uses commit3fa56a8, which contains the same experiment logic but predates the later additional exact-budget assertions; the separate latest CI confirms those assertions compile and pass. No checkpoint is promoted.
 - DAgger script's deterministic+stochastic stage summary regression test passed in Run51505506163. The already-running DAgger job Run51504918373 uses the earlier deterministic-only version; its outcome remains pending.
 - Corrected v2 transfer Run51504145135 remains active. Exploratory first run51503721532 completed and was analyzed in Section213; it showed useful zero-shot transfer but no adaptation improvement over frozen initialization.
+
+
+## Section 215 — 2026-12-24: acceptance gate pre-registered and parallel experiments remain active
+
+- Reptile v2 acceptance gate now has explicit quantitative thresholds in `TRANSFER_ADAPTATION_PROTOCOL.md`: at budget5,120 or10,240, Reptile-adapted survival must exceed frozen Reptile, frozen/adapted multi-task MaskablePPO and scratch by at least5%; paired deltas positive in at least9/12 seed-task groups and positive for each seed; 95% bootstrap CI over the12 paired group means excludes0; no held-out task has negative mean delta across all seeds; episode return regression versus frozen Reptile no worse than5%; then a fresh independent seed replication is required. If any condition fails, gate stays closed.
+- Current long-running experiments:
+  - Run51504145135: corrected four-env MaskablePPO transfer/fast-adaptation benchmark.
+  - Run51504918373: three-seed DAgger learner-state relabeling (deterministic held-out evaluation in this first run).
+  - Run51505873028: true Reptile outer loop with MaskablePPO v2, matched multi-task and scratch comparisons.
+- CI Run51505919013 SUCCESS for current Reptile implementation and tests. CI Run51505506163 SUCCESS for current DAgger deterministic+stochastic summary code. The running training jobs are pinned to their own earlier commits as recorded above; do not assume later code changes retroactively affect them.
+- No training result is marked complete until the corresponding workflow finishes and its artifact is downloaded, hash-verified and analyzed. No experimental checkpoint is promoted.
