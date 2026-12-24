@@ -1975,3 +1975,11 @@ PPO training seed 44:
 - Action-frequency totals при T1 согласуются с collapse: доля DRINK action (index9) составляет21.8% у seed101, но4.7% у seed202 и3.9% у seed303. У strong no-BC MaskablePPO обе предыдущие реплики сохраняют более высокую долю питья на всех трёх seeds и значительно более высокое survival; на общем T1 sweep seed-level mean survival для двух no-BC replicas составлял примерно [2294,2179,1473] и [1415,1853,2467] соответственно.
 - Рабочая гипотеза для последующих контролируемых экспериментов: 8-epoch BC warm-start чрезмерно смещает actor на некоторых seeds, а последующий PPO с target_kl0.03 не всегда возвращает water-seeking competence. Это пока гипотеза, не доказанная причина. Сначала дождаться read-only temperature sweep; затем сравнить BC epochs1/2/4 против no-BC control с теми же seeds и hardware protocol, сохраняя masks и все исходные checkpoints.
 - Никаких изменений training code/checkpoints не внесено на основании этой гипотезы; активный BC temperature sweep остаётся единственной новой работой после Section195.
+
+## Section 197 — 2026-12-24: запущена проверка силы BC warm-start
+
+- Добавлен workflow job ppo-v2-maskable-bc-epochs-ablation, commit 90f126035cfc4c6e8f012f45a4e3249d4780a296023636d9d5f57a1c3d1a279b, trigger marker [ppo-v2-maskable-bc-epochs-ablation].
+- Job обучает три отдельные MaskablePPO BC warm-start варианта с одинаковыми training seeds 101/202/303, 131,072 PPO steps/seed, тем же strong survival/KL config и тем же teacher dataset protocol; отличаются только BC epochs: 1, 2 и 4 (предыдущий эксперимент использовал 8).
+- Все варианты сохраняются в отдельных artifact subdirectories; Run65 и strong standard PPO v2 reference checkpoints только скачиваются для сравнения и не изменяются. Ветвь feature/core-evolution; promotion/deployment не предусмотрены.
+- Это контролируемая проверка гипотезы о чрезмерно сильном BC warm-start, а не утверждение, что меньшее число epochs улучшит результат. Дождаться температурного sweep 8-epoch модели и всех трёх новых training reports, затем оценить seed-level survival, water actions, termination reasons, action-mask validity и checkpoint tensor hashes.
+- На момент записи temperature sweep run51487724868: environment-tests SUCCESS, evaluation job159116197924 выполняется. Новому epoch-ablation run ID ещё не присвоен; результат pending.
