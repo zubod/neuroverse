@@ -161,13 +161,14 @@ def main():
     parser.add_argument("--reptile-artifact-root", type=Path, required=True)
     parser.add_argument("--source-reptile-artifact-id", type=int, required=True)
     parser.add_argument("--output", type=Path, default=Path("artifacts/rng_determinism_probe"))
-    parser.add_argument("--torch-threads", type=int, choices=(1, 2), required=True)
+    parser.add_argument("--torch-threads", type=int, choices=(0, 1, 2), required=True)
     args = parser.parse_args()
 
-    torch.set_num_threads(args.torch_threads)
-    torch.set_num_interop_threads(1)
-    torch.use_deterministic_algorithms(True)
-    torch.backends.mkldnn.enabled = False
+    if args.torch_threads > 0:
+        torch.set_num_threads(args.torch_threads)
+        torch.set_num_interop_threads(1)
+        torch.use_deterministic_algorithms(True)
+        torch.backends.mkldnn.enabled = False
 
     summary = json.loads(locate(
         args.reptile_artifact_root, "maskable_reptile_summary.json"
@@ -187,9 +188,10 @@ def main():
         repeats = []
         for repeat_index in range(3):
             fixed_seed = int(target["evaluation_seed"])
-            random.seed(fixed_seed)
-            np.random.seed(fixed_seed)
-            torch.manual_seed(fixed_seed)
+            if args.torch_threads > 0:
+                random.seed(fixed_seed)
+                np.random.seed(fixed_seed)
+                torch.manual_seed(fixed_seed)
             repeats.append(run_episode(
                 model, task_record["task_config"], fixed_seed, target["mode"]
             ))
@@ -225,10 +227,12 @@ def main():
     report = {
         "experiment": "Run #388/#389 telemetry divergence repeatability probe",
         "source_reptile_artifact_id": args.source_reptile_artifact_id,
-        "torch_threads": args.torch_threads,
-        "torch_interop_threads": 1,
-        "deterministic_algorithms": True,
-        "mkldnn_enabled": False,
+        "torch_threads_requested": args.torch_threads,
+        "torch_threads_actual": torch.get_num_threads(),
+        "torch_interop_threads_actual": torch.get_num_interop_threads(),
+        "deterministic_algorithms": torch.are_deterministic_algorithms_enabled(),
+        "mkldnn_enabled": torch.backends.mkldnn.enabled,
+        "global_rng_seeded_for_repeat": args.torch_threads > 0,
         "runtime": {
             "python": platform.python_version(),
             "platform": platform.platform(),
