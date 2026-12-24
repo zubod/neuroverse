@@ -3779,6 +3779,76 @@ NEURO CORE будет приближаться к исходной цели не
 4. Следующий критерий — Run426/427: проверить NumPy feature mask, ATen capability, OpenBLAS runtime dispatch, policy hashes и exact metrics; только затем выбирать стандартизированный CPU profile.
 5. Main, Production, browser simulation, исходные и recovery checkpoints остаются нетронутыми. Продолжать только в `feature/core-evolution`; V3 Stage A не запускать до разрешения текущего reproducibility issue.
 
+
+---
+
+## Section 279 — 2026-12-24: Run #426/#427 — conservative CPU dispatch matrix и проверка воспроизводимости
+
+### 1. Статус запусков и конфигурация
+
+- Run #426: GitHub Actions ID `51611614988`, conclusion SUCCESS, head commit `d89d1e30670c4a5ffd3b80e35fcbe10745613e8a7463d3945b6a11febe7e4d8d`. Изменён только диагностический сбор NumPy CPU dispatch в `experiments/embodied-agent/probe_novel_task_adaptation_same_runner.py`; Environment tests job `159525029727` SUCCESS. Matrix jobs для этого commit не запускались; artifacts отсутствуют. Это подготовительный диагностический commit, не отдельный научный эксперимент.
+- Run #427: GitHub Actions ID `51611671176`, conclusion SUCCESS, head commit `0134b915ee667dcbcc472d6d08ebdeb2bc704d608141612e6e79bbb3b4c576c4`. Environment tests job `159525222001` SUCCESS; четыре matrix jobs SUCCESS:
+  - slot a, job `159525922280`;
+  - slot b, job `159525922192`;
+  - slot c, job `159525922228`;
+  - slot d, job `159525922257`.
+- Сохранён Protocol v4 same-runner replay: training seed101, held-out Task2, immutable Run357 Reptile/multitask sources + immutable DAgger round-3 initialization; 4 adaptation environments; budgets 0/1024/5120/10240; 20 deterministic evaluation episodes; две полные адаптации в одном процессе на каждом runner. MKLDNN выключен; deterministic algorithms включены; Torch threads/interop и OpenBLAS/OMP — по одному потоку.
+- Runtime controls из workflow: `ATEN_CPU_CAPABILITY=default`, `OPENBLAS_CORETYPE=CORE2`, `NPY_DISABLE_CPU_FEATURES=AVX,AVX2,AVX512F,AVX512_SKX,AVX512_CLX,AVX512_CNL,AVX512_ICL,AVX512_SPR,FMA3,F16C`, `OPENBLAS_NUM_THREADS=1`, `OMP_NUM_THREADS=1`. Переменные задавались в job environment до запуска Python/импорта NumPy.
+
+### 2. Независимая проверка четырёх artifacts
+
+Все четыре artifacts скачаны через GitHub Actions, локально пересчитан SHA-256, выполнен `zipfile.testzip()`, JSON отчёт `same_runner_adaptation_reproducibility.json` успешно разобран. Все локальные digest совпали с GitHub artifact digest:
+
+| Slot / CPU | Artifact ID | Size (bytes) | SHA-256 |
+|---|---:|---:|---|
+| a — AMD EPYC 9V45 | 17779270906 | 896557 | `1a6e83d5f2db709cc8a336a0a882ce309084f40f4bdeb7a0cb290811572894dc` |
+| b — AMD EPYC 9V45 | 17777844561 | 896588 | `39ceae0ffd2023e106f6c9a7a043eb45128e5f728c9d515a19a66486f7ebf120` |
+| c — AMD EPYC 7763 | 17778443791 | 896561 | `30111ab44a17c718a3d73f043440257523650ca0acb2d82e116d41ebf5f8e638` |
+| d — Intel Xeon 6975P-C | 17778467581 | 896402 | `a175b85b88850bb0e877e6e4f8a894baff9846b0ae129424be9538005c4fed89` |
+
+- Во всех четырёх отчётах `all_adapted_policy_states_exact_match=true` и `all_evaluation_metric_means_exact_match=true`: две адаптации на каждом runner дали идентичные policy-state hashes и идентичные средние метрики.
+- Все четыре jobs загрузили одни и те же immutable source artifacts: Run357 Reptile/multitask artifact `17753145193` и DAgger round-3 artifact `17748137441`; их source hashes в отчётах совпадают. Source checkpoints не модифицировались.
+
+### 3. Межпроцессорные результаты
+
+- Три AMD runner (два EPYC 9V45 и один EPYC 7763) дали одинаковые три policy-state hashes:
+  - Reptile: `e01f130d29cc44b742db79d8e4b776cc78a76fa03dacb460f12fd43f4742f7d5`;
+  - multitask: `f427fb071033014ff7e2ca026fc6062a442ab2bc37d41b2aa06c38e9d81f23df`;
+  - scratch: `9e21a1a028b945671c0bcbb5a8b78e239d60dac9cbc075239e57a4b33c9f002f`.
+- Intel Xeon 6975P-C сохранил отдельные hashes:
+  - Reptile: `696812e8187e369706a77c5e91e79a06106d7328b9d176e6a765b3194c209367`;
+  - multitask: `584f9ed8c2388e639b53626f3a6f010a436b76ed4862168ae892f18ff3826fe6`;
+  - scratch: `e8a18c86e48841a66e2be875db30e6471399c7c6081d379bafcc2947c01c2aa7`.
+- Reptile Task2 mean survival steps:
+  - budget 0: 1283.05 на всех четырёх runner;
+  - budget 1024: 1089.65 на всех четырёх;
+  - budget 5120: AMD 1309.85, Intel 1578.65 (разница 268.80);
+  - budget 10240: AMD 1625.25, Intel 1632.10 (разница 6.85).
+- На budget10240 Reptile mean episode return: AMD 16.335996, Intel 16.894316; water_drunk: AMD 73.40, Intel 77.60; final water distance: AMD 4.40, Intel 6.50. На budget5120 соответствующие survival means 1309.85 vs 1578.65, return 12.936407 vs 15.981086, water_drunk 54.85 vs 72.40, final water distance 5.40 vs 4.15.
+- Multitask и scratch policy hashes также разделяются по AMD/Intel, несмотря на одинаковые исходные checkpoints и одинаковую повторяемость внутри runner. Multitask survival на budget10240 составил 194.85 у всех; scratch — 114.85 у всех. Совпадение этих агрегатов не означает совпадения параметров policy.
+- Вывод: консервативная конфигурация нормализовала результаты между тремя наблюдаемыми AMD runner, но не обеспечила bitwise convergence между AMD и Intel. Разница survival на финальном бюджете значительно сократилась относительно прежнего AVX2 сравнения, однако policy states всё ещё различаются. Нельзя объявлять единый универсальный runtime или смешивать все четыре runner как один однородный вычислительный профиль.
+
+### 4. Что диагностировано, а что пока не доказано
+
+- Во всех отчётах зафиксированы `torch_cpu_capability=DEFAULT`, `ATEN_CPU_CAPABILITY=default`, `OPENBLAS_CORETYPE=CORE2`, OpenBLAS 0.3.31.188.0, один поток OpenBLAS/OMP, MKLDNN=false. `threadpoolctl` сообщил architecture `Katmai` для OpenBLAS во всех четырёх jobs, несмотря на заданный `OPENBLAS_CORETYPE=CORE2`. Это наблюдаемое расхождение в диагностическом fingerprint; само по себе оно ещё не доказывает, что override проигнорирован. Нужна проверка фактического имени ядра через OpenBLAS runtime API.
+- NumPy отчёт показывает baseline `X86_V2`, список compiled dispatch targets `X86_V3`, `X86_V4`, `AVX512_ICL`, `AVX512_SPR`, а также CPU feature flags. Эти поля описывают доступные аппаратные возможности/скомпилированные targets и не показывают, какой target фактически выбран конкретной NumPy-функцией. Поэтому одного `__cpu_features__` / `__cpu_dispatch__` недостаточно, чтобы подтвердить эффективное действие `NPY_DISABLE_CPU_FEATURES`.
+- В workflow environment переменная NumPy mask действительно задавалась до запуска процесса Python. Но probe не записывал `numpy.lib.introspect.opt_func_info()` или per-function current dispatch, а также не фиксировал прямой OpenBLAS core name. Поэтому пока нельзя утверждать ни что NumPy mask не сработал, ни что он полностью унифицировал используемые функции.
+- В текущем эксперименте сохраняется полноценная PPO adaptation с optimizer steps; это не read-only inference. Однако source checkpoints неизменны, adapted checkpoints не продвигались и не интегрировались.
+
+### 5. Следующий диагностический шаг
+
+1. Сначала выполнить отдельный лёгкий diagnostics-only matrix на тех же четырёх runner без PPO training: сохранить `numpy.lib.introspect.opt_func_info()` для representative float32/float64 add/multiply/dot/matmul/reduction kernels, `np.show_runtime()`, фактический OpenBLAS core name (через экспортируемый runtime API, если он доступен), `threadpoolctl` и PyTorch ATen capability.
+2. Для NumPy проверить, что dispatchable X86_V3/X86_V4 и AVX/FMA targets реально исключены из выбранных функций, а не делать вывод по hardware feature flags. Для OpenBLAS сравнить запрошенный CORE2 с реально возвращаемым runtime target.
+3. Если effective dispatch окажется одинаковым, а hashes останутся разными, перейти к более узкой factorial ablation (ATen / NumPy / OpenBLAS по отдельности), не запуская новый full-seed benchmark до локализации причины.
+4. После установления общего runtime провести свежую independent-seed replication; только она может подтвердить пригодность профиля для последующих benchmark.
+
+### 6. Защита проекта и acceptance
+
+- Рабочая ветка: `feature/core-evolution`; текущий branch HEAD после синхронизации журналов: `a4619b272da81542405fcef598eed4f90089ffd01f11f88a8b04c9df2a2b5f53`.
+- Main HEAD независимо проверен и остаётся `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`. Production и browser simulation не менялись.
+- Reptile не продвигать; acceptance gate не менять; DAgger round3 остаётся frozen reference. Ни один checkpoint не продвигался и не интегрировался.
+- V3 Stage A не запускать до разрешения CPU reproducibility issue. Следующая работа — effective-dispatch diagnostics-only matrix, затем причинная изоляция CPU backend paths.
+
 # E. Как формировался архив и как его продолжать
 
 ## E1. Исходная сборка (Runs #1–#360)
