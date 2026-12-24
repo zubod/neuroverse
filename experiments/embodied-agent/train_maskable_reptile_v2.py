@@ -13,10 +13,10 @@ import random
 import statistics
 from pathlib import Path
 
-import torch
 from stable_baselines3.common.utils import set_random_seed
 from sb3_contrib import MaskablePPO
 
+from environment_v2 import EmbodiedSurvivalEnvV2
 from train_maskable_ppo_v2 import (
     configure_determinism,
     evaluate,
@@ -170,7 +170,7 @@ def adapt_and_compare(reptile_checkpoint, multitask_checkpoint, seed,
     )
 
     frozen_reptile = evaluate(
-        reptile, __import__("environment_v2").EmbodiedSurvivalEnvV2, task, eval_seeds,
+        reptile, EmbodiedSurvivalEnvV2, task, eval_seeds,
         deterministic=True, reward_config=REWARD_CONFIG, use_masks=True,
     )
     frozen_multitask = evaluate(
