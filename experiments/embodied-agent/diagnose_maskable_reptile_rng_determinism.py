@@ -54,9 +54,18 @@ def policy_probs(model, obs, mask):
     tensor = tensor.to(dtype=next(model.policy.parameters()).dtype)
     mask_tensor = torch.as_tensor(mask, dtype=torch.bool, device=tensor.device).reshape(1, -1)
     with torch.no_grad():
-        probs = model.policy.get_distribution(
-            tensor, action_masks=mask_tensor
-        ).distribution.probs[0]
+        if tensor.dtype == torch.float64:
+            # SB3 preprocesses Box observations back to float32 inside
+            # get_distribution; bypass that cast for this isolated precision probe.
+            features = model.policy.pi_features_extractor(tensor)
+            latent_pi = model.policy.mlp_extractor.forward_actor(features)
+            distribution = model.policy._get_action_dist_from_latent(latent_pi)
+            distribution.apply_masking(mask_tensor)
+        else:
+            distribution = model.policy.get_distribution(
+                tensor, action_masks=mask_tensor
+            )
+        probs = distribution.distribution.probs[0]
     return probs.detach().cpu().numpy()
 
 
