@@ -1158,3 +1158,41 @@ NEURO CORE будет приближаться к исходной цели не
 - Main HEAD независимо проверен и остаётся `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`. Production и browser simulation не менялись.
 - Reptile не продвигать; acceptance gate не менять; DAgger round3 остаётся frozen reference. Ни один checkpoint не продвигался и не интегрировался.
 - V3 Stage A не запускать до разрешения CPU reproducibility issue. Следующая работа — effective-dispatch diagnostics-only matrix, затем причинная изоляция CPU backend paths.
+
+
+---
+
+## Section 280 — 2026-12-24: подготовка и запуск effective CPU dispatch diagnostics-only matrix
+
+### 1. Причина отдельного диагностического этапа
+
+- Run #427 показал, что прежняя NumPy metadata (`__cpu_features__` и `__cpu_dispatch__`) не отражает фактически выбранную реализацию каждой операции. Это аппаратные feature flags и список собранных dispatch targets, а не per-function selected kernel.
+- NumPy предоставляет `numpy.lib.introspect.opt_func_info()` для получения `current` и `available` реализации отдельных функций. В официальной документации также указано, что `NPY_DISABLE_CPU_FEATURES` нужно задать до импорта NumPy; именно поэтому проверка выполняется в новом процессе с переменными окружения на уровне GitHub Actions job.
+- OpenBLAS runtime variables documentation указывает, что `OPENBLAS_CORETYPE` переопределяет автоматический выбор ядра в DYNAMIC_ARCH build; Run #427 при этом показал `threadpoolctl architecture=Katmai` при запрошенном CORE2. Нужна проверка экспортируемого OpenBLAS runtime API, а не вывод только по переменной окружения или threadpoolctl.
+
+### 2. Добавленный диагностический probe
+
+- Новый файл: `experiments/embodied-agent/diagnose_effective_cpu_dispatch.py`.
+- Commit: `79bb074f17542c16b53b07cd12c840018bf55418cff9f2fb2b0f2b4f30265ba3`.
+- Probe фиксирует:
+  - NumPy per-function dispatch через `np.lib.introspect.opt_func_info()` для float32/float64 arithmetic, absolute, sqrt, maximum и minimum;
+  - `np.show_runtime()`, NumPy baseline, compiled dispatch targets и hardware feature flags;
+  - PyTorch ATen CPU capability, версии и thread counts;
+  - threadpoolctl metadata и попытку получить фактический OpenBLAS core/config через экспортируемые runtime symbols;
+  - environment variables и import warnings.
+- Скрипт не загружает checkpoints, не создаёт среду, не выполняет environment steps, PPO training или optimizer steps. Он не меняет main, Production или browser simulation.
+
+### 3. Workflow и текущий статус запуска
+
+- В `.github/workflows/embodied-agent.yml` добавлен отдельный matrix job `effective-cpu-dispatch-diagnostics`, trigger marker `[cpu-dispatch-effective-audit]`, slots a/b/c/d.
+- Workflow commit: `493b2f20974f2dce62f900544fb9dbd3ed6cfaae55bdf6e529ff1da3bd9ebe3c`.
+- Run #428: ID `51619033417`, commit `79bb074f17542c16b53b07cd12c840018bf55418cff9f2fb2b0f2b4f30265ba3`; на момент записи Environment tests job `159549949951` выполнялся. Этот commit добавил только script; effective-dispatch matrix в нём не должен запускаться.
+- Run #429: ID `51619068154`, commit `493b2f20974f2dce62f900544fb9dbd3ed6cfaae55bdf6e529ff1da3bd9ebe3c`; на момент записи Environment tests job `159550062411` выполнялся. Четыре diagnostics-only matrix jobs ещё не появились в списке jobs, поэтому их запуск и результаты пока не подтверждены.
+- В diagnostics job заданы те же NumPy/OpenBLAS/ATen controls, что в Run #427; дополнительно включён `OPENBLAS_VERBOSE=2` для получения runtime target в логах. В отличие от Run #427, этот этап не запускает адаптацию и не использует source artifacts.
+- Следующий шаг: дождаться Environment tests и четырёх matrix jobs Run #429, проверить отчёты и job logs, затем отдельно зафиксировать, какие NumPy функции реально используют baseline/dispatch kernels и какой OpenBLAS target возвращает runtime API.
+
+### 4. Защита проекта
+
+- Рабочая ветка: `feature/core-evolution`; последний workflow commit на момент записи: `493b2f20974f2dce62f900544fb9dbd3ed6cfaae55bdf6e529ff1da3bd9ebe3c`.
+- Main остаётся на `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`; Production и browser simulation не менялись.
+- Reptile не продвигался, acceptance gate не менялся, checkpoints не модифицировались и не интегрировались. V3 Stage A остаётся заблокированным до решения воспроизводимости.
