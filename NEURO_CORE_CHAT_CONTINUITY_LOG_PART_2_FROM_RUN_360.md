@@ -1196,3 +1196,13 @@ NEURO CORE будет приближаться к исходной цели не
 - Рабочая ветка: `feature/core-evolution`; последний workflow commit на момент записи: `493b2f20974f2dce62f900544fb9dbd3ed6cfaae55bdf6e529ff1da3bd9ebe3c`.
 - Main остаётся на `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`; Production и browser simulation не менялись.
 - Reptile не продвигался, acceptance gate не менялся, checkpoints не модифицировались и не интегрировались. V3 Stage A остаётся заблокированным до решения воспроизводимости.
+
+
+---
+
+## Section 281 — 2026-12-24: Run #428 validation complete; Run #429 diagnostics matrix pending
+
+- Run #428 / ID `51619033417`, commit `79bb074f17542c16b53b07cd12c840018bf55418cff9f2fb2b0f2b4f30265ba3`, завершился SUCCESS. Environment tests job `159549949951` — SUCCESS; остальные workflow experiment jobs были SKIPPED, как и ожидалось для commit без trigger marker. Это подтверждает, что добавление diagnostics script само по себе не запустило training/ablation jobs.
+- Run #429 / ID `51619068154`, commit `493b2f20974f2dce62f900544fb9dbd3ed6cfaae55bdf6e529ff1da3bd9ebe3c`, на момент этой записи остаётся IN_PROGRESS. Environment tests job `159550062411` находится на шаге Install dependencies; четыре effective-dispatch matrix jobs ещё не стартовали. Научных результатов по Run429 пока нет.
+- Run428 не создавал artifacts и не выполнял PPO training. Run429 предназначен только для CPU runtime diagnostics; до его результатов не менять интерпретацию Run427 и не запускать новую адаптацию.
+- Следующая контрольная точка: завершение Environment tests Run429, появление четырёх matrix jobs, затем проверка per-function NumPy dispatch, OpenBLAS runtime core и ATen capability. Только после проверки artifacts и logs формулировать вывод о фактической унификации runtime.
