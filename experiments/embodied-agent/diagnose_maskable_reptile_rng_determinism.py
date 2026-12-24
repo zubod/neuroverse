@@ -52,7 +52,7 @@ def stable_json_hash(value) -> str:
 def policy_probs(model, obs, mask):
     tensor, _ = model.policy.obs_to_tensor(np.asarray(obs, dtype=np.float32))
     mask_tensor = torch.as_tensor(mask, dtype=torch.bool, device=tensor.device).reshape(1, -1)
-    with torch.inference_mode():
+    with torch.no_grad():
         probs = model.policy.get_distribution(
             tensor, action_masks=mask_tensor
         ).distribution.probs[0]
