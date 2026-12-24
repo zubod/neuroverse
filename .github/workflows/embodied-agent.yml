@@ -3505,3 +3505,52 @@ jobs:
           path: experiments/embodied-agent/artifacts/maskable_reptile_balanced_tasks/
           if-no-files-found: warn
           retention-days: 30
+
+  maskable-dagger-replication-fixed-state-audit:
+    name: Independent-seed DAgger replication fixed-state audit (read-only)
+    if: contains(github.event.head_commit.message, '[maskable-dagger-replication-fixed-state-audit]')
+    needs: environment-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: experiments/embodied-agent
+    steps:
+      - name: Checkout feature branch commit
+        working-directory: .
+        run: |
+          git init --object-format=sha256 "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$GITHUB_SHA"
+          git -C "$GITHUB_WORKSPACE" checkout --detach FETCH_HEAD
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: experiments/embodied-agent/requirements.txt
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4"
+          python -m pip install -r requirements.txt
+      - name: Download immutable independent-seed DAgger artifact
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 17748137441
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 51531010057
+          path: experiments/embodied-agent/artifacts/dagger_replication
+      - name: Audit independent-seed DAgger fixed-state preferences
+        run: |
+          python -m py_compile diagnose_maskable_dagger_fixed_state.py
+          python diagnose_maskable_dagger_fixed_state.py --artifact-root artifacts/dagger_replication --source-artifact-id 17748137441 --label "Independent-seed DAgger 404/505/606" --stage dagger_round_3 --output artifacts/dagger_replication_fixed_state
+      - name: Upload independent-seed DAgger fixed-state report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neuro-core-dagger-replication-fixed-state-audit-${{ github.sha }}
+          path: experiments/embodied-agent/artifacts/dagger_replication_fixed_state/
+          if-no-files-found: warn
+          retention-days: 30
