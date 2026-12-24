@@ -1039,3 +1039,52 @@ NEURO CORE будет приближаться к исходной цели не
 3. Finish Run425 and compare CPU dispatch fingerprints plus policy hashes across all slots. If fixed AVX2 converges hashes, make that a candidate standardized benchmark runtime and verify with a fresh full-seed replay. If it does not, investigate remaining CPU-specific paths before making scientific claims.
 4. For future benchmark aggregation, record CPU model, exposed CPU capability, OpenBLAS coretype, ATen CPU capability, MKLDNN status, thread counts, library versions, source checkpoint hashes, and repeated policy-state hashes. Do not combine mixed execution-path adaptation results as if they were one homogeneous protocol.
 5. Main, Production, browser simulation, source checkpoints and recovery checkpoints remain untouched. No promotion or integration was performed. Continue on `feature/core-evolution`; V3 Stage A remains sequenced after resolving this reproducibility issue.
+
+
+---
+
+## Section 278 — 2026-12-24: Run #425 завершён; фиксированный AVX2 частично нормализует адаптацию, но не устраняет межархитектурное расхождение
+
+### 1. Статус и проверка артефактов
+
+- Run #425, GitHub Actions ID `51608398753`, conclusion SUCCESS, head commit `c00a52d20133bfc462b46bbcbb77f417c04f6c7e797660128296d22b58828b67`. Environment tests и все четыре matrix jobs завершились SUCCESS.
+- Протокол сохранён: training seed101, held-out Task2, Run357 immutable Reptile/multitask sources + DAgger round3 initialization, 4 adaptation environments, budgets 0/1024/5120/10240, 20 deterministic evaluation episodes, две полные адаптации на каждом runner, MKLDNN выключен.
+- Во всех четырёх jobs: exact repeat1/repeat2 match для всех трёх adapted policy-state SHA-256 и для всех средних evaluation metrics. Итого 4 независимых runner ×2 повтора; никакой source checkpoint не изменён.
+- Все четыре ZIP artifact были скачаны и независимо проверены: SHA-256 совпадает с GitHub artifact digest, `zipfile.testzip()` не выявил повреждений, JSON отчёты успешно разобраны.
+  - slot a, Intel Xeon Platinum 8573C: artifact `17778290304`, 896,557 bytes, SHA-256 `8c0e0c9900b29f1cef6c3b15b592659c00a3b7e68b10ec9b6352323c2fb3fbcb`.
+  - slot b, AMD EPYC 9V74: artifact `17777797583`, 896,642 bytes, SHA-256 `44f86b8735d797fcacdd909a8cbc33de77ea12433621061300e42908c9474f65`.
+  - slot c, AMD EPYC 7763: artifact `17778221595`, 896,661 bytes, SHA-256 `d256962af3be3348854c86aa693031c9788a050e0aaa8e9d15650cb5cc82d8da`.
+  - slot d, Intel Xeon 6973P-C: artifact `17776328940`, 896,538 bytes, SHA-256 `2f940d7329f286e825de858c6fe8da55f6a6f131853f2a58d5dd89eff6aafd65`.
+
+### 2. Что изменилось при принудительном AVX2
+
+- Во всех четырёх runner фактически зафиксированы `torch_cpu_capability=AVX2`, `ATEN_CPU_CAPABILITY=avx2`, `OPENBLAS_CORETYPE=HASWELL`, `OPENBLAS_NUM_THREADS=1`, `OMP_NUM_THREADS=1`; `mkldnn_enabled=false`, deterministic algorithms=true.
+- Два Intel runner дали полностью одинаковые три policy-state hashes и все evaluation means:
+  - Reptile `b171a6acac3ba7d730be343bae083abd2942a1e06fed38bd9a6539fe3a3d8c14`
+  - multitask `bb729969179d93f9d0d4fdbd84520873f89b8f682a9e23e0d36b1fcbc08baa04`
+  - scratch `c532ac230fa9f5356b153a6dddff9831bf1515f7f00616d8a5e05f1a794dd710`
+- Два AMD runner также дали полностью одинаковые три policy-state hashes и все evaluation means:
+  - Reptile `9461aac4cd45041d17246f27bf4fe64ef25f1ea0c80417f0bfcef9426d7a8920`
+  - multitask `ced2332278c4ab00b817d0157069ee1f1c8a486a328eded7959aba82fd7b564e`
+  - scratch `a860be660252d398069810818a335af632d80861ba676c8bb86a9b0f033d650f`
+- Reptile Task2 mean survival steps по бюджетам:
+  - frozen budget0: 1283.05 на всех runner;
+  - budget1024: 1089.65 на всех runner;
+  - budget5120: Intel 1514.75, AMD 1488.45 (разница 26.30);
+  - budget10240: Intel 1423.05, AMD 1522.95 (разница 99.90).
+- Сравнение с предыдущими прогонами: AMD EPYC7763/9V74 при фиксированном AVX2 теперь совпадают с прежним Run416 policy hash; два Intel runner совпадают между собой, но образуют другой policy-hash/performance group. Это указывает, что явное управление ATen/OpenBLAS dispatch существенно снижает часть прежнего расхождения между AMD-моделями, но не обеспечивает единую траекторию между наблюдаемыми Intel и AMD runner.
+- Нельзя пока объявлять причину окончательно установленной: зафиксированы ATen/OpenBLAS/MKLDNN, но NumPy CPU SIMD dispatch до этого эксперимента отдельно не маскировался. CPU-family grouping — наблюдаемая корреляция в этих runner, а не доказательство конкретного виновного kernel.
+
+### 3. Следующий контролируемый тест — conservative baseline CPU
+
+- Добавлен следующий экспериментальный workflow: `ATEN_CPU_CAPABILITY=default`, `OPENBLAS_CORETYPE=CORE2`, `NPY_DISABLE_CPU_FEATURES=AVX,AVX2,AVX512F,AVX512_SKX,AVX512_CLX,AVX512_CNL,AVX512_ICL,AVX512_SPR,FMA3,F16C`; MKLDNN выключен, потоки ограничены одним. Цель — проверить, исчезнет ли межгрупповое расхождение при переходе к более консервативным CPU kernels.
+- Диагностический JSON дополнен сведениями о фактических NumPy CPU features, baseline и dispatch list. Это позволит отличить переменные окружения от реально активных возможностей NumPy.
+- Run #426 (source/diagnostic metadata update) и Run #427 (conservative CPU matrix) запущены; результаты пока не включать в научные выводы до завершения и проверки всех четырёх jobs и artifacts.
+
+### 4. Решение
+
+1. Run416 остаётся corrected aggregate Protocol v4; его Task2 adaptation result маркируется hardware-sensitive.
+2. Run425 доказывает строгую внутриплатформенную повторяемость и частичную нормализацию при фиксированном AVX2, но не даёт основания смешивать Intel и AMD результаты в один aggregate.
+3. Acceptance gate не менять; Reptile не продвигать; DAgger round3 остаётся frozen reference.
+4. Следующий критерий — Run426/427: проверить NumPy feature mask, ATen capability, OpenBLAS runtime dispatch, policy hashes и exact metrics; только затем выбирать стандартизированный CPU profile.
+5. Main, Production, browser simulation, исходные и recovery checkpoints остаются нетронутыми. Продолжать только в `feature/core-evolution`; V3 Stage A не запускать до разрешения текущего reproducibility issue.
