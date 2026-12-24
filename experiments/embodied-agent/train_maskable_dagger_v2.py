@@ -314,6 +314,7 @@ def main():
                 task_stages[stage_name] = {
                     "teacher_rule": stage["held_out_task_results"][task_index]["teacher_rule"],
                     "student_maskable_deterministic": stage["held_out_task_results"][task_index]["student_maskable_deterministic"],
+                    "student_maskable_stochastic": stage["held_out_task_results"][task_index]["student_maskable_stochastic"],
                 }
             seed_record["held_out_task_results"].append({
                 "task_index": task_index,
