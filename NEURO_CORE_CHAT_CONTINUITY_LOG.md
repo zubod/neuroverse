@@ -2126,3 +2126,16 @@ PPO training seed 44:
   - T1.0: no-BC=352.3 / 313.3; BC+PPO=8.4.
 - BC+PPO уступает обеим независимым no-BC replicas на каждой температуре и демонстрирует резкое снижение drinking behavior. Это paired held-out evidence; action masks остаются корректными, но legality сама по себе не даёт эффективной стратегии. BC warm-start отклонён как текущая стратегия обучения, checkpoints остаются экспериментальными.
 - Источники и протоколы read-only; ни один checkpoint не изменён и не promoted. Матched epochs1/2/4 sweep и BC-only pre-PPO probe остаются отдельными pending проверками.
+
+
+## Section 207 — 2026-12-24: завершён matched sweep BC epochs 1/2/4
+
+- Run51500563332 завершился SUCCESS: environment-tests и read-only evaluation job159158493131 успешны. Артефакт ID17733996479, ZIP SHA-256 `7e2ac8af7c29e7c710c5b944f57f1b6503f0959f92f2695ff66a11ef06f9b0c1`. Проверены все три temperature summary и seed/task результаты; evaluation offset980000, 20 episodes/task, температуры0.5/0.75/1.0; обучение и изменение checkpoints не выполнялись.
+- Средняя survival по всем 12 seed-task группам:
+  - BC1 epoch: T0.5=508.6; T0.75=480.8; T1.0=418.5.
+  - BC2 epochs: T0.5=986.3; T0.75=1,012.3; T1.0=921.1.
+  - BC4 epochs: T0.5=480.4; T0.75=343.5; T1.0=315.2.
+- BC2 epochs — лучший из трёх вариантов, но остаётся заметно ниже no-BC MaskablePPO replicas на тех же evaluation seeds/tasks/temperatures (примерно1.68–2.42k survival). BC1 и BC4 ещё слабее. Во всех трёх вариантах failed drink/eat actions и blocked moves=0; это не проблема legality, а качество survival/drinking strategy.
+- Water drunk mean при BC2 epochs: T0.5=102.4, T0.75=90.1, T1.0=65.0; no-BC replicas в том же sweep показывали существенно больше воды (примерно313–1,315 в зависимости от replica/temperature). Значит, меньший BC epoch count не устраняет утрату water-seeking competence.
+- Вывод: BC warm-start не принимается как основной training strategy; no-BC MaskablePPO остаётся сильнейшей подтверждённой baseline. Дальнейшие BC experiments должны сначала изолировать BC-only качество до PPO, а не просто перебирать epochs/temperature.
+- Run51500563332 не изменял модели и не затрагивал Main/Production/Run65. BC-only pre-PPO probe Run51502393120 остаётся pending.
