@@ -138,6 +138,8 @@ def train_multitask_baseline(seed, total_steps, n_envs, output_dir):
     checkpoint = output_dir / f"maskable_multitask_seed_{seed}"
     model.save(checkpoint)
     actual_steps = int(model.num_timesteps)
+    if actual_steps != int(total_steps):
+        raise RuntimeError(f"multi-task training budget mismatch: expected {total_steps}, got {actual_steps}")
     policy_hash = policy_state_sha256(model)
     env.close()
     del model
@@ -370,6 +372,8 @@ def main():
             int(seed), args.outer_iterations, args.tasks_per_iteration,
             args.inner_steps, args.meta_step_size, args.meta_envs, args.output,
         )
+        if reptile_steps != total_planned_steps:
+            raise RuntimeError("Reptile inner-loop interactions differ from planned budget")
         multitask_checkpoint, multitask_steps, multitask_hash = train_multitask_baseline(
             int(seed), reptile_steps, args.meta_envs, args.output
         )
