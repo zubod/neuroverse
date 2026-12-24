@@ -3897,6 +3897,50 @@ NEURO CORE будет приближаться к исходной цели не
 - Run428 не создавал artifacts и не выполнял PPO training. Run429 предназначен только для CPU runtime diagnostics; до его результатов не менять интерпретацию Run427 и не запускать новую адаптацию.
 - Следующая контрольная точка: завершение Environment tests Run429, появление четырёх matrix jobs, затем проверка per-function NumPy dispatch, OpenBLAS runtime core и ATen capability. Только после проверки artifacts и logs формулировать вывод о фактической унификации runtime.
 
+
+---
+
+## Section 282 — 2026-12-24: Run #429 выявил неработающую NumPy mask и неподтверждённый OpenBLAS CORE2 override
+
+### 1. Завершение diagnostics-only Run #429
+
+- Run #429 / GitHub Actions ID `51619068154`, commit `493b2f20974f2dce62f900544fb9dbd3ed6cfaae55bdf6e529ff1da3bd9ebe3c`, завершился SUCCESS. Environment tests job `159550062411` и четыре matrix jobs завершились SUCCESS: slot d `159550841776`, a `159550841778`, c `159550841804`, b `159550841935`.
+- Все четыре diagnostics artifacts скачаны и проверены: ZIP integrity `testzip()=None`, JSON прочитан, локальный SHA-256 совпал с GitHub artifact digest.
+
+| Slot | Artifact ID | Size (bytes) | SHA-256 |
+|---|---:|---:|---|
+| a | 17781738463 | 1986 | `9a68d11b2d06c088f836f2eec398be1d8a76e931adaf9ef98fcfa1837498f821` |
+| b | 17781886289 | 1984 | `12e94bd7c2130d7492330a6ecdd42bef20e6fbb8ce439b34f710d6800b18f79e` |
+| c | 17781232539 | 1986 | `d4cc50ff58ad968c6c3be689d91e4359c1d35b6cd120759b05ed8524172d5519` |
+| d | 17781264928 | 1973 | `9b45789496677e02dff82d6b140086e89cf05a77abff81bfcbd0181db0575fbe` |
+
+### 2. Подтверждённые runtime findings
+
+- Во всех четырёх jobs NumPy 2.4.6 был собран с baseline `X86_V2` и dispatch targets `X86_V3`, `X86_V4`, `AVX512_ICL`, `AVX512_SPR`. Запрошенная маска Run427 `AVX,AVX2,AVX512F,AVX512_SKX,AVX512_CLX,AVX512_CNL,AVX512_ICL,AVX512_SPR,FMA3,F16C` не соответствовала dispatch target names этой сборки. NumPy выдал явное ImportWarning: эти имена не входят в dispatch targets и игнорируются.
+- `numpy.lib.introspect.opt_func_info()` показал фактическое использование ускоренных реализаций: arithmetic add/subtract/multiply/divide — `X86_V3`; часть absolute/maximum/minimum — `X86_V4` (в отдельных slot абсолютные операции выбирали X86_V3). Следовательно, Run427 не отключал NumPy AVX2/AVX512-пути, несмотря на заданную переменную окружения. Это исправляет прежнюю неопределённость: маска была неэффективна, а не просто недостаточно диагностирована.
+- ATen оставался `DEFAULT` при `ATEN_CPU_CAPABILITY=default`, MKLDNN был выключен; OpenBLAS 0.3.31.188.0, один поток. Прямой вызов `scipy_openblas_get_corename64_` вернул `Katmai` во всех четырёх jobs при запрошенном `OPENBLAS_CORETYPE=CORE2`; `threadpoolctl` сообщал то же значение. Это доказывает, что в этом runtime эффективное имя ядра не стало CORE2. Скрипт не фиксировал CPU model в Run429, поэтому модель каждого runner не приписывается задним числом.
+- Диагностический этап не загружал checkpoints и не выполнял optimizer steps, training или environment steps. Main, Production и browser simulation не менялись.
+
+### 3. Исправленная NumPy mask и следующий контроль
+
+- NumPy runtime dispatch docs описывают target groups `X86_V2/X86_V3/X86_V4`; X86_V3 включает AVX/AVX2/FMA3, X86_V4 — AVX512 базовый уровень. `NPY_DISABLE_CPU_FEATURES` принимает именно dispatchable feature-group names и должен быть задан до импорта NumPy. Источники: NumPy SIMD build options https://numpy.org/doc/stable/reference/simd/build-options.html и NumPy 2.7 dev docs https://numpy.org/devdocs/reference/simd/build-options.html.
+- В diagnostics script добавлено поле фактической модели CPU из `/proc/cpuinfo` (с fallback на `platform.processor()`). В workflow NumPy mask заменена на `X86_V3,X86_V4,AVX512_ICL,AVX512_SPR`; это отдельная проверка в новом процессе, не PPO experiment.
+- Commit script: `b1f4fc2a005d8f0d72d88a2187a3dcb102060c03585668fa939061ea0791aa7c`; workflow trigger commit: `edd75aa1daf9d5c68ed422addbaf6a283979a4eb18ad87b4b276dd372264c1cd`.
+- Run #431 / ID `51620279929`, commit `edd75aa1daf9d5c68ed422addbaf6a283979a4eb18ad87b4b276dd372264c1cd`: Environment tests job `159554129761` завершился SUCCESS; четыре diagnostics matrix jobs созданы и находятся в очереди/выполнении. На момент этой записи artifacts ещё не появились, поэтому действие новой маски пока не считается подтверждённым.
+- Локальная проверка на NumPy 2.3.5 подтвердила, что старая AVX-названная маска корректно отключает соответствующие kernels в той сборке, но групповые имена `X86_V3` там отсутствуют в dispatch list и потому не переносимы на неё. Это подчёркивает необходимость опираться на фактический compiled dispatch list версии NumPy; CI 2.4.6 проверяет именно групповой вариант.
+- Дополнительно локальный тест bundled SciPy OpenBLAS показал, что `OPENBLAS_CORETYPE=CORE2` возвращает `Katmai`, тогда как `OPENBLAS_CORETYPE=HASWELL` возвращает `Haswell`. Run425 уже показал, что HASWELL является доступным target в его matrix. Поэтому последующий adaptation replay должен использовать проверенный `HASWELL`, а не CORE2.
+
+### 4. Следующий эксперимент и ограничения
+
+1. Дождаться Run431, проверить во всех четырёх artifacts CPU model, NumPy per-function `current` и отсутствие невалидных-mask warnings. Для успешного NumPy baseline должны исчезнуть X86_V3/X86_V4 из current implementations; baseline X86_V2 останется.
+2. После подтверждения маски провести controlled same-runner adaptation replay с `ATEN_CPU_CAPABILITY=avx2`, `OPENBLAS_CORETYPE=HASWELL`, NumPy ограниченной до baseline X86_V2, MKLDNN disabled, один поток, исходные immutable checkpoints и тот же протокол seed101/Task2. Это проверит, устраняет ли NumPy dispatch последнюю причину различий Run425.
+3. Не менять acceptance gate, не продвигать Reptile, не размораживать DAgger round3 и не запускать V3 Stage A до подтверждения межпроцессорной воспроизводимости. Все дальнейшие адаптированные checkpoints остаются только экспериментальными artifacts.
+
+### 5. Защита веток
+
+- Продолжать только в `feature/core-evolution`. Main HEAD остаётся `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`; Production и browser simulation не менялись.
+- Исходные Run357 Reptile/multitask и DAgger round3 checkpoints не изменялись. Ни один checkpoint не продвигался и не интегрировался.
+
 # E. Как формировался архив и как его продолжать
 
 ## E1. Исходная сборка (Runs #1–#360)
