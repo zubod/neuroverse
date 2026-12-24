@@ -2528,7 +2528,7 @@ PPO training seed 44:
 - Held-out Reptile frozen survival141.38. Adapted survival:142.96 при1024 (+1.58; 3/12 groups positive),143.44 при5120 (+2.06;4/12),142.44 при10240 (+1.06;7/12). Финальный gain лишь0.75%, ниже gate≥5%; positive groups7/12 вместо≥9/12.
 - At10240 Reptile survival142.44 против scratch145.63 (delta -3.19; only2/12 groups positive; all three per-seed averages negative: -6.43/-1.98/-1.16). Seed-cluster t-CI [-10.23,+3.85]. Water_drunk9.78 против scratch15.53; final distance24.26 против25.30. Balanced high-breadth хуже scratch по survival и water count.
 - Exact task schedule was verified from `reptile_outer_history`: all32 tasks visited exactly4 times per seed (128 visits), with unique tasks within each batch. Therefore balanced high breadth eliminates sampling imbalance but does not produce a useful Reptile initialization.
-- Read-only fixed-state audit for artifact17749349408 added in Actions Run #358 (`515?` run ID pending; trigger commit `3161e95166ff3dd7bcb4f5792737bf47bb562a53a6631b761e49b2c65492294d`). It will use the common192 probe bank, exact masks and policy hashes; outcome pending.
+- Read-only fixed-state audit for artifact17749349408 added in Actions Run #358 (`51541902187`; trigger commit `3161e95166ff3dd7bcb4f5792737bf47bb562a53a6631b761e49b2c65492294d`). It will use the common192 probe bank, exact masks and policy hashes; outcome pending.
 - This result plus balanced16×4, random16×8 and 8×4096 show that broader/even task coverage does not fix Reptile's failure. Run348 epsilon1.0 remains in progress; DAgger-initialized Reptile experiment has been added and is undergoing CI validation.
 
 ## Section 241 — 2026-12-24: fixed-state audit balanced high-breadth Reptile подтверждает отсутствие urgency conditioning
