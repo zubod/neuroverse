@@ -107,7 +107,9 @@ def summarize(values):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--reptile-artifact-root", type=Path, required=True)
+    parser.add_argument("--dagger-artifact-root", type=Path, required=True)
     parser.add_argument("--source-reptile-artifact-id", type=int, required=True)
+    parser.add_argument("--source-dagger-artifact-id", type=int, required=True)
     parser.add_argument("--episodes-per-task", type=int, default=20)
     parser.add_argument("--seed-base", type=int, default=13000000)
     parser.add_argument("--output", type=Path, default=Path("artifacts/novel_task_generalization"))
@@ -123,31 +125,28 @@ def main():
     ).read_text(encoding="utf-8"))
 
     policies = []
-    dagger_paths = set()
     for seed_record in summary["seed_results"]:
-        dagger_paths.add(seed_record["dagger_initialization_checkpoint"])
-    if len(dagger_paths) != 1:
-        raise RuntimeError(f"expected one shared DAgger initialization; found {sorted(dagger_paths)}")
-    policies.append({
-        "family": "dagger_initialization",
-        "training_seed": None,
-        "checkpoint": next(iter(dagger_paths)),
-    })
-    for seed_record in summary["seed_results"]:
+        training_seed = int(seed_record["training_seed"])
+        policies.append({
+            "family": "dagger_initialization",
+            "training_seed": training_seed,
+            "checkpoint": seed_record["dagger_initialization_checkpoint"],
+        })
         for family, field in (
             ("reptile_meta", "reptile_checkpoint"),
             ("multitask_meta", "multitask_checkpoint"),
         ):
             policies.append({
                 "family": family,
-                "training_seed": int(seed_record["training_seed"]),
+                "training_seed": training_seed,
                 "checkpoint": seed_record[field],
             })
 
     rows = []
     policy_hashes = {}
     for policy in policies:
-        checkpoint = locate(args.reptile_artifact_root, policy["checkpoint"])
+        checkpoint_root = args.dagger_artifact_root if policy["family"] == "dagger_initialization" else args.reptile_artifact_root
+        checkpoint = locate(checkpoint_root, policy["checkpoint"])
         model = MaskablePPO.load(str(checkpoint), device="cpu")
         model.policy.set_training_mode(False)
         digest = policy_hash(model)
@@ -211,6 +210,7 @@ def main():
     report = {
         "experiment": "Run #357 zero-shot generalization to novel task configurations",
         "source_reptile_artifact_id": args.source_reptile_artifact_id,
+        "source_dagger_artifact_id": args.source_dagger_artifact_id,
         "evaluation_seed_base": args.seed_base,
         "episodes_per_task": args.episodes_per_task,
         "novel_tasks": NOVEL_TASKS,
