@@ -170,20 +170,36 @@ def main():
 
     reload_checks = []
     for seed in seed_results:
+        source_steps = seed["source_pretraining_steps"]
+        expected_absolute_steps = {
+            "reptile": int(source_steps["reptile"]) + 10240,
+            "multitask": int(source_steps["multitask"]) + 10240,
+            "scratch": 10240,
+        }
         for task in seed["held_out_task_results"]:
             checkpoints = task["adapted_checkpoints"]
             for method in ("reptile", "multitask", "scratch"):
                 record = checkpoints[method]
-                if int(record["actual_timesteps"]) != 10240 or not record["reload_verified"]:
+                actual = int(record["actual_timesteps"])
+                expected = expected_absolute_steps[method]
+                adaptation_interactions = (
+                    actual - int(source_steps[method])
+                    if method in ("reptile", "multitask") else actual
+                )
+                if actual != expected or adaptation_interactions != 10240 or not record["reload_verified"]:
                     raise RuntimeError(
                         f"adapted checkpoint reload/timestep verification failed: "
-                        f"seed={seed['training_seed']} task={task['task_index']} method={method}"
+                        f"seed={seed['training_seed']} task={task['task_index']} method={method} "
+                        f"expected_absolute={expected} actual={actual} "
+                        f"adaptation_interactions={adaptation_interactions}"
                     )
                 reload_checks.append({
                     "training_seed": int(seed["training_seed"]),
                     "task_index": int(task["task_index"]),
                     "method": method,
-                    "actual_timesteps": int(record["actual_timesteps"]),
+                    "source_pretraining_steps": int(source_steps.get(method, 0)),
+                    "actual_absolute_timesteps": actual,
+                    "adaptation_interactions": adaptation_interactions,
                     "reload_verified": bool(record["reload_verified"]),
                 })
 
