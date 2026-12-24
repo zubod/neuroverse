@@ -42,19 +42,58 @@ def checkpoint_sha256(path: Path) -> str:
     return hashlib.sha256(path.with_suffix(".zip").read_bytes()).hexdigest()
 
 
+
+
+
+def locate_artifact_file(root: Path, filename: str) -> Path:
+    matches = sorted(root.rglob(filename))
+    if len(matches) != 1:
+        raise FileNotFoundError(
+            f"Expected exactly one {filename!r} under {root}; found {len(matches)}"
+        )
+    return matches[0]
+
+
+def load_dagger_round3_initialization(artifact_root: Path, dagger_seed: int):
+    summary_path = locate_artifact_file(artifact_root, "maskable_dagger_summary.json")
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    records = [
+        row for row in summary["seed_results"]
+        if int(row["training_seed"]) == int(dagger_seed)
+    ]
+    if len(records) != 1:
+        raise RuntimeError(f"expected one DAgger seed record for {dagger_seed}, found {len(records)}")
+    stage = records[0]["stages"]["dagger_round_3"]
+    checkpoint = locate_artifact_file(
+        artifact_root, f"maskable_dagger_seed_{int(dagger_seed)}_round_3.zip"
+    )
+    model = MaskablePPO.load(str(checkpoint), device="cpu")
+    state_hash = policy_state_sha256(model)
+    del model
+    if state_hash != stage["policy_state_sha256"]:
+        raise RuntimeError(f"DAgger round3 policy-state SHA mismatch for seed {dagger_seed}")
+    zip_hash = hashlib.sha256(checkpoint.read_bytes()).hexdigest()
+    return checkpoint, state_hash, zip_hash
+
+
 def train_reptile_policy(seed, outer_iterations, tasks_per_iteration,
                          inner_steps, meta_step_size, n_envs, output_dir,
-                         balanced_task_sampling=False):
+                         balanced_task_sampling=False, initial_checkpoint=None):
     rng = random.Random(int(seed))
     set_random_seed(int(seed) + 50_000, using_cuda=False)
-    bootstrap_env = make_env(task_config=META_TRAIN_TASKS[0], n_envs=n_envs)
-    bootstrap = make_maskable_ppo(
-        bootstrap_env, int(seed) + 50_000,
-        ent_coef=ADAPTATION_ENTROPY, target_kl=ADAPTATION_TARGET_KL,
-    )
-    meta_state = clone_policy_state(bootstrap)
-    bootstrap_env.close()
-    del bootstrap
+    if initial_checkpoint is None:
+        bootstrap_env = make_env(task_config=META_TRAIN_TASKS[0], n_envs=n_envs)
+        bootstrap = make_maskable_ppo(
+            bootstrap_env, int(seed) + 50_000,
+            ent_coef=ADAPTATION_ENTROPY, target_kl=ADAPTATION_TARGET_KL,
+        )
+        meta_state = clone_policy_state(bootstrap)
+        bootstrap_env.close()
+        del bootstrap
+    else:
+        bootstrap = MaskablePPO.load(str(initial_checkpoint), device="cpu")
+        meta_state = clone_policy_state(bootstrap)
+        del bootstrap
 
     history = []
     total_interactions = 0
