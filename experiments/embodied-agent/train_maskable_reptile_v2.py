@@ -65,6 +65,13 @@ def train_reptile_policy(seed, outer_iterations, tasks_per_iteration,
             permutation = list(range(len(META_TRAIN_TASKS)))
             rng.shuffle(permutation)
             task_schedule.extend(permutation)
+        visit_counts = [task_schedule.count(index) for index in range(len(META_TRAIN_TASKS))]
+        if len(set(visit_counts)) != 1:
+            raise RuntimeError(f"balanced task schedule is not uniform: {visit_counts}")
+        for start in range(0, len(task_schedule), tasks_per_iteration):
+            batch = task_schedule[start:start + tasks_per_iteration]
+            if len(batch) != tasks_per_iteration or len(set(batch)) != tasks_per_iteration:
+                raise RuntimeError(f"balanced task batch contains duplicates or is incomplete: {batch}")
     for outer_index in range(outer_iterations):
         if task_schedule is None:
             selected = rng.sample(range(len(META_TRAIN_TASKS)), tasks_per_iteration)
