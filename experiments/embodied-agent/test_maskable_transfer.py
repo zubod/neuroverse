@@ -23,7 +23,7 @@ class MaskableTransferTests(unittest.TestCase):
         train = {str(sorted(task.items())) for task in META_TRAIN_TASKS}
         held_out = {str(sorted(task.items())) for task in HELD_OUT_TASKS}
         self.assertTrue(train.isdisjoint(held_out))
-        self.assertTrue(all(budget % 256 == 0 for budget in ADAPTATION_BUDGETS))
+        self.assertTrue(all(budget % (256 * 4) == 0 for budget in ADAPTATION_BUDGETS))
         self.assertEqual(ADAPTATION_BUDGETS, (0, 1024, 5120, 10240))
 
     def test_maskable_policy_uses_live_action_masks_and_optimizer_reset_preserves_weights(self):
