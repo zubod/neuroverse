@@ -1623,3 +1623,54 @@ NEURO CORE будет приближаться к исходной цели не
 - Все изменения — только в `feature/core-evolution`. Main, Production, browser simulation и original checkpoints не менялись.
 - Все перечисленные аудиты read-only: optimizer steps=0, environment steps=0, training=false, checkpoint_loaded=false, checkpoint_modified=false.
 - Reptile не продвигался; DAgger round3 frozen; acceptance gate не менялся; V3 Stage A не запускался.
+
+---
+
+## Section 291 — 2026-12-24: ATen dispatch-mode ablation (DEFAULT vs AVX2)
+
+### 1. Run #15 — complete 16-job matrix
+
+- Run #15 / ID `51650497074`, commit `7e1122e00eb46ea8957642df03e997678a0b2ede9f6ab216b01feb0ac865959e`, conclusion SUCCESS; 16/16 jobs SUCCESS.
+- Матрица: 8 runner с `ATEN_CPU_CAPABILITY=default` и 8 с `ATEN_CPU_CAPABILITY=avx2`; все 16 ZIP artifacts загружены, SHA-256 совпал с GitHub digest, `zipfile.testzip()=None`, JSON/NPZ читаются.
+- DEFAULT: 6 AMD + 2 Intel. AVX2: 7 AMD + 1 Intel. PyTorch `2.16.0+cpu`, NumPy `2.4.6`; один thread, MKLDNN выключен в runtime.
+- В каждом dispatch режиме результаты побитно одинаковы внутри AMD-группы и внутри Intel-группы. Межвендорное расхождение сохраняется при обоих режимах: первые linear pre-activations одинаковы, а Tanh hidden-1 расходится в 120/8192 policy значений и 113/8192 value значений; max delta 5.9604645e-8. Logits расходятся в 979/1280 элементов, max delta 1.4305115e-6.
+- Tanh outputs на одном CPU family не изменились при переключении DEFAULT↔AVX2: AMD hash одинаков, Intel hash одинаков. Значит переключение этих двух ATen dispatch modes само по себе не устраняет первую межвендорную Tanh-разницу.
+- При этом DEFAULT↔AVX2 на одном и том же AMD runner меняет downstream softmax/log-softmax path: для EPYC 9V74 `log_probabilities` отличаются в 286/1280 значений (max 4.7683716e-7), `probabilities` — в 565/1280 (max 5.9604645e-8), entropy — в 35/128 (max 3.5762787e-7), total loss — на 2.9802322e-8. Аналогичная картина на EPYC 7763. Linear outputs, Tanh outputs и logits при этом совпадают между двумя режимами на одном CPU.
+- Вывод: воспроизводимость зависит как минимум от двух отдельных участков: межвендорное расхождение впервые видно в ATen Tanh; выбор CPU dispatch влияет на последующие log-softmax/softmax/reduction и gradients даже при одинаковых logits. Точные исходные kernel/function ещё не доказаны.
+
+| Capability | Slot | CPU | Artifact ID | Size | SHA-256 |
+|---|---|---|---:|---:|---|
+| default | a | AMD EPYC 7763 | 17795170059 | 481636 | `2fc3bd1d61656aee5396336f4d0e1f98bf8ffae57d4d865c670809a41a56eaea` |
+| default | b | Intel Xeon 6975P-C | 17795200488 | 490812 | `89db4a04681742288e79111443bb1d7c607be9520041019a28895b7600a2b7c0` |
+| default | c | AMD EPYC 9V74 | 17793963139 | 481708 | `d1abbf6e9ecf8bc963fb0bc6ef9089f940a8045829f51807a36d5f5c6d86cb77` |
+| default | d | AMD EPYC 7763 | 17793499162 | 481636 | `419255a327c66ee9ee0ad2c1cddb2d253e2fb59d288a579cf4e020bca65e6fff` |
+| default | e | Intel Xeon 6973P-C | 17794156901 | 490746 | `289039fcc22cd2462985b2cce9666013e46751325b05c383e6f06864712da809` |
+| default | f | AMD EPYC 9V74 | 17794353507 | 481637 | `960b4085921e262feadfbd9d0424628b47ee1ecca7f7a70bb445cf714b36901b` |
+| default | g | AMD EPYC 9V74 | 17794531675 | 481705 | `b59be0e551795e5cb8d452e583afb998b7d136ec461da13a280c58ace725a920` |
+| default | h | AMD EPYC 7763 | 17794876597 | 481636 | `2fc3bd1d61656aee5396336f4d0e1f98bf8ffae57d4d865c670809a41a56eaea` |
+| avx2 | a | AMD EPYC 9V45 | 17794775661 | 481734 | `515ce3b2c692fb2fee2b9772f42d62c88eefd0be419f07746c3359b5d76edfac` |
+| avx2 | b | AMD EPYC 9V45 | 17794146876 | 481736 | `c5dccf0319982dbe034382cccd31c4dae20eced7e6878085278259109975397b` |
+| avx2 | c | Intel Xeon Platinum 8573C | 17795210388 | 490655 | `cb2454c705b029acb319541eb9f1f84cce9b4c2ffe49bbfab343340ae2e4d72c` |
+| avx2 | d | AMD EPYC 7763 | 17794156920 | 481649 | `8ed24926a83351073f9510f754b0d5a32a0d0f1a4d1bebac1a6b3006a1bdd4be` |
+| avx2 | e | AMD EPYC 9V74 | 17793373405 | 481717 | `9658eb7183f0a1b6db63c4ae0561eb7ad3536197c70a3683bc34f9db7f27deee` |
+| avx2 | f | AMD EPYC 7763 | 17793238720 | 481649 | `f7377b514f92693a2e4b1153a17475ed18e938fe3dd13165c483b7576e9172ac` |
+| avx2 | g | AMD EPYC 9V74 | 17795165017 | 481717 | `9349e0408ff9ed5b0a7b2913a166f758c39ced0c11cdca3ed59bd9d09c21b15e` |
+| avx2 | h | AMD EPYC 7763 | 17794451303 | 481648 | `3a4c9e0852faca4f58e07998855cd2da637ee2364bed555dd2210d920dac2426` |
+
+### 2. Infrastructure note
+
+- Run #14 completed successfully but the workflow artifact upload path did not include the new capability subdirectory, so its outputs were not retained as artifacts and were not used for scientific conclusions.
+- Corrected upload path to include both capability and slot; Run #15 is the validated rerun with all 16 artifacts present.
+
+### 3. Next diagnostic steps
+
+1. Keep the existing fixed pre-activation arrays and separately audit ATen `tanh`, `log_softmax`, `softmax`, and entropy reduction with identical input tensors.
+2. Compare default/AVX2 within identical CPU model, and compare AMD/Intel under the same capability; avoid conflating the activation and normalization effects.
+3. Inspect the PyTorch 2.16 CPU implementation and vector math dispatch before considering a replacement. NumPy/scalar math outputs are diagnostic references only; do not insert them into the differentiable training path.
+4. No optimizer, environment, training, or checkpoint writes. No change to acceptance gate, DAgger reference, Reptile promotion, or V3 Stage A.
+
+### 4. Safeguards
+
+- Work remains only on `feature/core-evolution`; Main, Production, browser simulation, and original checkpoints remain untouched.
+- optimizer steps=0; environment steps=0; training=false; checkpoint_loaded=false; checkpoint_modified=false.
+- Reptile not promoted; DAgger round3 remains frozen; acceptance gate unchanged; V3 Stage A not started.
