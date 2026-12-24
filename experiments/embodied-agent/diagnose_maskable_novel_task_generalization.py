@@ -190,14 +190,17 @@ def main():
                 )
 
     # Pair stochastic outcomes to the shared DAgger baseline by task and evaluation seed.
-    dagger = {(r["task_index"], r["evaluation_seed"]): r["survival_steps"]
+    dagger = {(r["training_seed"], r["task_index"], r["evaluation_seed"]): r["survival_steps"]
               for r in rows if r["family"] == "dagger_initialization" and r["mode"] == "stochastic"}
+    expected_dagger_pairs = len(summary["seed_results"]) * len(NOVEL_TASKS) * args.episodes_per_task
+    if len(dagger) != expected_dagger_pairs:
+        raise RuntimeError(f"DAgger paired baseline key mismatch: expected {expected_dagger_pairs}, got {len(dagger)}")
     paired = {}
     for family in ("reptile_meta", "multitask_meta"):
         comparisons = []
         for r in rows:
             if r["family"] == family and r["mode"] == "stochastic":
-                base = dagger[(r["task_index"], r["evaluation_seed"])]
+                base = dagger[(r["training_seed"], r["task_index"], r["evaluation_seed"])]
                 comparisons.append(r["survival_steps"] - base)
         paired[family] = {
             "mean_delta_vs_dagger": statistics.fmean(comparisons),
