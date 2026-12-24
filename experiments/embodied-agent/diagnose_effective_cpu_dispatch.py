@@ -54,6 +54,16 @@ def _openblas_runtime_symbols(threadpools):
     return results
 
 
+def _cpu_model_name():
+    try:
+        for line in Path("/proc/cpuinfo").read_text(encoding="utf-8", errors="replace").splitlines():
+            if line.lower().startswith("model name"):
+                return line.split(":", 1)[1].strip()
+    except OSError:
+        pass
+    return platform.processor() or "unavailable"
+
+
 def main():
     output = Path(os.environ.get("CPU_DISPATCH_AUDIT_OUTPUT", "effective_cpu_dispatch.json"))
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -96,6 +106,7 @@ def main():
             "python": platform.python_version(),
             "platform": platform.platform(),
             "machine": platform.machine(),
+            "cpu_model": _cpu_model_name(),
             "numpy": np.__version__,
             "torch": torch.__version__,
             "torch_cpu_capability": (
