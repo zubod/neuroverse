@@ -4179,6 +4179,45 @@ NEURO CORE будет приближаться к исходной цели не
 - Рабочая ветка остаётся `feature/core-evolution`; Main HEAD остаётся `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`. Production и browser simulation не менялись.
 - Использован только immutable Run357 Reptile policy source. Скрипт только читает checkpoint; optimizer steps=0, environment steps=0, training=false, checkpoint_modified=false. Адаптированные Run434/435 artifacts не продвигались; DAgger round3 frozen; acceptance gate не менялся; V3 Stage A не запускался.
 
+
+---
+
+## Section 289 — 2026-12-24: Run #440 подтвердил, что смена OpenBLAS core не меняет Torch fixed-input divergence
+
+### 1. Run #440 завершён
+
+- Run #440 / ID `51626588970`, commit `2d08fe06006ce1fcb9299f57574df0bf4ea0076d81c3d5984398736ff02fcb07`, conclusion SUCCESS.
+- Environment tests завершились SUCCESS; все четыре `fixed-input-cpu-gradient-katmai-audit` matrix jobs завершились SUCCESS.
+- Все четыре artifact ZIP скачаны. Для каждого `zipfile.testzip()=None`; JSON и NPZ читаются; SHA-256 файла совпал с GitHub artifact digest.
+
+| Slot | CPU model | Artifact ID | Size (bytes) | SHA-256 |
+|---|---|---:|---:|---|
+| a | AMD EPYC 9V74 80-Core | 17784524336 | 61362 | `56934951555d815b09bff08968a0fb891067cb937ad522c67ed46275fefe75cf` |
+| b | Intel Xeon Platinum 8573C | 17784519402 | 61378 | `b0dcd9d45d5632bfa2ec2cbccb8665b2692a123c4d22b977de74121f2f0e2610` |
+| c | AMD EPYC 9V45 96-Core | 17785356270 | 61362 | `cddf9a00fc95ccabfedb060521e09eeb2a13bd70ab77e4ed73124fe21052e9d1` |
+| d | Intel Xeon Platinum 8573C | 17784858281 | 61378 | `a668f60900a6db3463ba081fb85a092af63fb9840cbdc1b17b253a5faad10da9` |
+
+### 2. OpenBLAS ablation: результат однозначный
+
+- Единственное намеренное отличие от Run #439 — `OPENBLAS_CORETYPE=CORE2`; threadpoolctl/runtime сообщает effective OpenBLAS architecture `Katmai`. ATen остаётся DEFAULT, NumPy X86_V2, MKLDNN disabled, один поток; исходный policy state hash тот же: `0de68f9cca4cb5d75354409cccf34ad11a5fff74ff8257700cd73bdec504ad7f`.
+- Сравнение всех 20 массивов NPZ между Run #439 (OpenBLAS HASWELL) и Run #440 (OpenBLAS CORE2/Katmai) показало точное побитное совпадение на каждом CPU class: AMD EPYC 9V74 — 20/20 массивов, max delta 0; Intel Xeon 8573C — 20/20 массивов, max delta 0. Дополнительные AMD EPYC 7763 и EPYC 9V45 также совпали со всем AMD-профилем Run #440 — 20/20 массивов.
+- Следовательно, изменение OpenBLAS core type с HASWELL на CORE2/Katmai не меняет результаты этого Torch forward/backward path. Это сильное отрицательное свидетельство против OpenBLAS как источника измеренного расхождения. Вывод ограничен проверенным workload и установленными библиотеками; он не доказывает, что OpenBLAS никогда не влияет на другие части проекта.
+- Между AMD и Intel расхождение сохраняется при обоих OpenBLAS core settings. На идентичном fixed batch logits отличаются в 1009 из 1280 элементов; max absolute delta `5.7220459e-6`, mean `8.8801e-7`. Values отличаются в 93/128 элементов, max delta `6.3330e-8`. Policy gradients также различаются; например, первый policy layer max delta `1.2666e-7`, action layer max delta `3.3528e-8`. Value loss и total loss совпадают, policy loss отличается на `2.9802e-8`.
+- Наиболее вероятная область для дальнейшей изоляции — ATen/PyTorch CPU GEMM и связанные CPU kernels, а не OpenBLAS dispatch. Это пока локализация на уровне вычислительного стека, не доказательство конкретного kernel.
+
+### 3. Следующий безопасный этап
+
+1. Снять `torch.__config__.show()`, `torch.__config__.parallel_info()`, linked BLAS/LAPACK/build flags и runtime symbol map на тех же runner.
+2. Добавить диагностическую абляцию с Torch matmul/linear изолированно от OpenBLAS, сравнить отдельные операции и portable scalar reference на одном фиксированном batch.
+3. Только после определения конкретного источника решать, можно ли добиться cross-CPU bitwise reproducibility или требуется зафиксировать один CPU/backend для научных сравнений.
+4. Не менять acceptance gate и не трактовать совпадение loss/mean metrics как полную воспроизводимость.
+
+### 4. Защита проекта
+
+- Работа продолжалась только в `feature/core-evolution`. Main HEAD остаётся `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`; Production и browser simulation не менялись.
+- Использован только immutable Run357 Reptile source. Audit read-only: optimizer steps=0, environment steps=0, training=false, checkpoint_modified=false.
+- Reptile не продвигался; DAgger round3 остаётся frozen; acceptance gate не менялся; V3 Stage A не запускался.
+
 # E. Как формировался архив и как его продолжать
 
 ## E1. Исходная сборка (Runs #1–#360)
