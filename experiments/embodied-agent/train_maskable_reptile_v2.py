@@ -209,7 +209,8 @@ def train_multitask_baseline(seed, total_steps, n_envs, output_dir):
 
 
 def adapt_and_compare(reptile_checkpoint, multitask_checkpoint, seed,
-                      task_index, task, eval_seeds, output_dir, n_envs):
+                      task_index, task, eval_seeds, output_dir, n_envs,
+                      dagger_checkpoint=None):
     reptile_env = make_env(task_config=task, n_envs=n_envs)
     multitask_env = make_env(task_config=task, n_envs=n_envs)
     scratch_env = make_env(task_config=task, n_envs=n_envs)
@@ -248,6 +249,15 @@ def adapt_and_compare(reptile_checkpoint, multitask_checkpoint, seed,
         "multitask_adapted": {"0": frozen_multitask},
         "scratch": {"0": scratch_initial},
     }
+    if dagger_checkpoint is not None:
+        dagger = MaskablePPO.load(str(dagger_checkpoint), device="cpu")
+        curves["dagger_frozen"] = {
+            "0": evaluate(
+                dagger, EmbodiedSurvivalEnvV2, task, eval_seeds,
+                deterministic=True, reward_config=REWARD_CONFIG, use_masks=True,
+            )
+        }
+        del dagger
 
     previous_budget = 0
     for budget in ADAPTATION_BUDGETS[1:]:
