@@ -163,6 +163,29 @@ def main():
         raise RuntimeError("adaptation budget mismatch across seed reports")
     if any(len(x["held_out_task_results"]) != 4 for x in seed_results):
         raise RuntimeError("each seed must contain all four novel task results")
+    if any(x.get("adaptation_environment_count") != 4 for x in seed_results):
+        raise RuntimeError("all seed reports must use four adaptation environments")
+    if any("runtime" not in x for x in seed_results):
+        raise RuntimeError("CPU/runtime metadata missing from a seed report")
+
+    reload_checks = []
+    for seed in seed_results:
+        for task in seed["held_out_task_results"]:
+            checkpoints = task["adapted_checkpoints"]
+            for method in ("reptile", "multitask", "scratch"):
+                record = checkpoints[method]
+                if int(record["actual_timesteps"]) != 10240 or not record["reload_verified"]:
+                    raise RuntimeError(
+                        f"adapted checkpoint reload/timestep verification failed: "
+                        f"seed={seed['training_seed']} task={task['task_index']} method={method}"
+                    )
+                reload_checks.append({
+                    "training_seed": int(seed["training_seed"]),
+                    "task_index": int(task["task_index"]),
+                    "method": method,
+                    "actual_timesteps": int(record["actual_timesteps"]),
+                    "reload_verified": bool(record["reload_verified"]),
+                })
 
     aggregate_results = aggregate(seed_results)
     acceptance = {
@@ -183,6 +206,8 @@ def main():
         "seed_task_group_count": 12,
         "evaluation_episode_count": 3120,
         "runtime_by_seed": runtime_by_seed,
+        "adapted_checkpoint_reload_checks": reload_checks,
+        "adapted_checkpoint_reload_check_count": len(reload_checks),
         "aggregate_across_seeds_and_novel_tasks": aggregate_results,
         "acceptance": acceptance,
         "full_gate_pass": False,
