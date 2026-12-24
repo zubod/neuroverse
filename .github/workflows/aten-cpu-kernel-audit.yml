@@ -1,6 +1,7 @@
 name: NEURO CORE ATen CPU Kernel Audit
 # isolated diagnostic rerun after package-index correction
 # includes per-layer pre-activation snapshots for divergence localization
+# compares ATen tanh against NumPy and scalar math references
 
 on:
   push:
