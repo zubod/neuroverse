@@ -3941,6 +3941,41 @@ NEURO CORE будет приближаться к исходной цели не
 - Продолжать только в `feature/core-evolution`. Main HEAD остаётся `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`; Production и browser simulation не менялись.
 - Исходные Run357 Reptile/multitask и DAgger round3 checkpoints не изменялись. Ни один checkpoint не продвигался и не интегрировался.
 
+
+---
+
+## Section 283 — 2026-12-24: Run #431 завершён; исправление NumPy mask направлено в Run #432
+
+### 1. Результат Run #431 и проверка артефактов
+
+- Run #431 / GitHub Actions ID `51620279929`, commit `edd75aa1daf9d5c68ed422addbaf6a283979a4eb18ad87b4b276dd372264c1cd`, завершился SUCCESS. Environment tests и все четыре diagnostics matrix jobs завершились SUCCESS.
+- Все четыре artifacts скачаны, ZIP integrity проверена (`testzip()=None`), JSON разобран, локальный SHA-256 совпал с GitHub digest:
+
+| Slot / CPU model | Artifact ID | Size (bytes) | SHA-256 |
+|---|---:|---:|---|
+| a — AMD EPYC 9V45 96-Core | 17782141732 | 2016 | `83eb5dc486dce4715925236fffc35cb2b3b07062fac4f6352510b57bff148363` |
+| b — AMD EPYC 9V45 96-Core | 17781882326 | 2016 | `83eb5dc486dce4715925236fffc35cb2b3b07062fac4f6352510b57bff148363` |
+| c — Intel Xeon 6975P-C | 17782791462 | 2012 | `c67955ba5c106fdea86f1b14574019f306db9ef014d740bb452db8f40e4f7d4c` |
+| d — Intel Xeon 6975P-C | 17782935339 | 2014 | `0f63a5855ddec3f02d30fe8ef2e51e934a721f29f65e576852e34a24b5886a8c` |
+
+### 2. Обязательное уточнение к Section 282
+
+- Section 282 предварительно сообщил, что commit `edd75aa` уже передавал в effective diagnostics новую NumPy mask. Проверка фактического environment в artifacts Run431 показала, что это утверждение было неверным: во всех четырёх jobs по-прежнему стояла старая маска `AVX,AVX2,AVX512F,AVX512_SKX,AVX512_CLX,AVX512_CNL,AVX512_ICL,AVX512_SPR,FMA3,F16C`.
+- Причина — при редактировании workflow замена совпала с первым одноимённым параметром в соседнем job `maskable-novel-task-adaptation-baseline-cpu-probe`, а не с параметром `effective-cpu-dispatch-diagnostics`. Это обнаружено по реальному содержимому artifact до проведения нового PPO experiment. Baseline job восстановлен к исходной маске; effective diagnostics теперь адресно задаёт `NPY_DISABLE_CPU_FEATURES=X86_V3`.
+- Следовательно, Run431 не проверял исправленную маску и не может считаться доказательством её эффективности. Его данные подтверждают лишь, что CPU model теперь собирается корректно и что старая маска всё ещё оставляет NumPy kernels X86_V3/X86_V4 активными.
+- Run431 artifacts показывают одинаковые выбранные NumPy implementations на двух AMD EPYC9V45 и двух Intel Xeon6975P-C runner: add/subtract/multiply/divide — X86_V3; maximum/minimum и часть absolute — X86_V4; остальные absolute/sqrt варианты могут использовать baseline X86_V2. OpenBLAS runtime API всё ещё возвращает Katmai при CORE2; ATen — DEFAULT. PPO, optimizer и environment steps не выполнялись.
+
+### 3. Корректирующий запуск Run #432
+
+- Исправленный workflow commit: `a22a8e544f44c9823493b250c51e5dd778e985c8816b9dcfa06aafa65dad50d7`, commit message содержит trigger `[cpu-dispatch-effective-audit]`.
+- Run #432 / ID `51620745980` создан на `feature/core-evolution`; Environment tests job `159555678125` находится в процессе. Четыре diagnostics jobs и их artifacts на момент записи ещё не завершены/не появились. Только Run432 сможет проверить, что маска `X86_V3` действительно отключает X86_V3 и все более новые NumPy targets на NumPy 2.4.6.
+- Никакой адаптационный или training job не был запущен этим diagnostics marker. Следующий шаг — проверить все четыре Run432 artifacts и только после подтверждения baseline X86_V2 готовить same-runner replay с ATen AVX2 + OpenBLAS HASWELL + NumPy baseline.
+
+### 4. Защита проекта
+
+- Рабочая ветка остаётся `feature/core-evolution`. Main HEAD остаётся `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`; Production и browser simulation не менялись.
+- Исходные Run357 Reptile/multitask и DAgger round3 checkpoints не изменялись. Reptile не продвигался, acceptance gate не менялся, DAgger round3 остаётся frozen; V3 Stage A не запускался.
+
 # E. Как формировался архив и как его продолжать
 
 ## E1. Исходная сборка (Runs #1–#360)
