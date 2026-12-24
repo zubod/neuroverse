@@ -328,6 +328,13 @@ def aggregate(seed_results):
         "multitask_adapted": None,
         "scratch": None,
     }
+    has_dagger_prior = bool(
+        seed_results
+        and seed_results[0]["held_out_task_results"]
+        and "dagger_frozen" in seed_results[0]["held_out_task_results"][0]["curves"]
+    )
+    if has_dagger_prior:
+        methods["dagger_frozen"] = "0"
     metrics = ("survival_steps", "episode_return", "water_drunk", "water_distance_final")
     result = {}
     for budget in ADAPTATION_BUDGETS:
@@ -349,7 +356,7 @@ def aggregate(seed_results):
                 }
         if budget > 0:
             result[key]["paired_deltas"] = {}
-            for comparator in ("reptile_frozen", "multitask_frozen", "multitask_adapted", "scratch"):
+            for comparator in ("reptile_frozen", "multitask_frozen", "multitask_adapted", "scratch") + (("dagger_frozen",) if has_dagger_prior else ()):
                 result[key]["paired_deltas"][f"reptile_minus_{comparator}"] = {}
                 base_key = "0" if comparator.endswith("_frozen") else key
                 for metric in metrics:
