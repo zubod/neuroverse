@@ -1,6 +1,7 @@
 import unittest
 
 import numpy as np
+import torch
 from sb3_contrib import MaskablePPO
 from stable_baselines3.common.vec_env import DummyVecEnv
 
@@ -19,25 +20,37 @@ class MaskablePPOV2Tests(unittest.TestCase):
             "reward_clip_min": -10.0,
             "reward_clip_max": 10.0,
         }
-        observations, actions = collect_maskable_teacher_dataset(
+        observations, actions, action_masks = collect_maskable_teacher_dataset(
             [task], episodes_per_task=1, seed_offset=1200,
             reward_config=reward_config,
         )
         self.assertEqual(observations.shape[1], EmbodiedSurvivalEnvV2.OBSERVATION_SIZE)
+        self.assertEqual(action_masks.shape, (len(actions), 10))
         self.assertTrue(np.all((actions >= 0) & (actions < 10)))
+        self.assertTrue(action_masks[np.arange(len(actions)), actions].all())
 
         env = DummyVecEnv([
             lambda: EmbodiedSurvivalEnvV2(task_configs=[task], reward_config=reward_config)
         ])
         model = make_maskable_ppo(env, seed=1201, ent_coef=0.005, target_kl=0.03)
+        sample_obs = torch.as_tensor(observations[:32], dtype=torch.float32)
+        sample_masks = torch.as_tensor(action_masks[:32], dtype=torch.bool)
+        with torch.no_grad():
+            masked_probs = model.policy.get_distribution(
+                sample_obs, action_masks=sample_masks
+            ).distribution.probs
+        self.assertTrue(torch.all(masked_probs[~sample_masks] == 0).item())
+
         before = policy_state_sha256(model)
         metrics = behavior_clone_policy(
             model, observations[:512], actions[:512],
             epochs=1, batch_size=64, seed=1202,
+            action_masks=action_masks[:512],
         )
         after = policy_state_sha256(model)
         self.assertNotEqual(before, after)
         self.assertEqual(metrics["samples"], 512)
+        self.assertTrue(metrics["action_mask_aware"])
         self.assertGreater(metrics["final_teacher_action_accuracy"], 0.0)
         env.close()
 
