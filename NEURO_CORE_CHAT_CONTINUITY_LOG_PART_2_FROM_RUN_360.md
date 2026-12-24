@@ -758,3 +758,48 @@ PPO, DAgger, Reptile и другие алгоритмы — инструмент
 NEURO CORE будет приближаться к исходной цели не тогда, когда просто достигнет высокого процента выживания в текущей симуляции, а когда сможет самостоятельно обнаружить ранее неизвестную механику мира, спланировать безопасное исследование, вывести и проверить закономерность, сохранить знание, перенести его на новую задачу и использовать полученный опыт для более эффективного обучения в будущем — с воспроизводимыми результатами и без ручного программирования конкретного решения под каждое нововведение.
 
 **Статус записи:** это стратегическое требование и набор будущих критериев оценки, а не утверждение, что перечисленные способности уже реализованы. Текущие подтверждённые результаты и ограничения из Sections 260–270 сохраняют силу.
+
+
+---
+
+## Section 272 — 2026-12-24: повторная проверка детерминизма Runs #388/#389; подготовлен zero-shot benchmark новых конфигураций мира
+
+### 1. Повторный разбор исходных расхождений
+
+- Повторно сравнены отчёты Runs #388 и #389: 240 одинаковых ключей эпизодов; survival_steps совпадает во всех 240 эпизодах для всех четырёх режимов. Различаются только дополнительные счётчики в двух эпизодах:
+  - seed303 / task1 / eval seed12531008 / stochastic: Run #388 food84, water115, mean water distance12.0956667, unique positions128; Run #389 food86, water116, 12.4326667, 136.
+  - seed303 / task0 / eval seed12530006 / cycle_escape_sample: Run #388 food91, water217, mean water distance8.4463333, cycle detections125, overrides77, unique positions122; Run #389 food90, water229, 8.413, cycle detections126, overrides78, unique positions117.
+- Проверены Git blob SHA исходников обоих запусков: environment.py, environment_v2.py, train_maskable_transfer.py и requirements.txt совпадают побайтно. Отличается только diagnose_maskable_reptile_dagger_cycle_escape_independent_audit.py; функциональная разница — защитный fallback при нулевой сумме весов в sampled escape. Для обычного stochastic режима эта ветка не используется.
+- В обоих исходных workflow установлены одинаковые версии: Python3.11.18, NumPy2.4.6, Torch2.16.0+cpu, Gymnasium1.4.0, Stable-Baselines3 2.9.2, sb3-contrib2.9.2. Оба запускали Ubuntu26.04.1 / image ubuntu-26.04 версии 20261214.36.1. Исходный checkpoint artifact ID17753145193 один и тот же.
+- Следовательно, найденные различия не объясняются различием версий этих файлов, библиотек, checkpoint ID или итоговых survival-метрик. Причина расхождения телеметрии пока не установлена.
+
+### 2. Run #393 — повторяемость двух точных эпизодов подтверждена в контролируемых условиях
+
+- Workflow Run #393 / ID 51588503476, commit 6dd0c058900aa4464b4f55f83cf0c47e2189541cefa099c4b8c442485b675e3d: SUCCESS; Environment tests прошли.
+- Два независимых job проверили каждый исходный эпизод трижды в одном процессе, записывая SHA-256 каждого шага для observation, legal-action mask, policy probabilities, внутреннего состояния среды и выбранного действия.
+- Job Torch threads=1: job ID 159448665805; artifact ID 17768258343; размер1439 bytes; SHA-256 c49894e2951224d2c7096ab44eda19d8cdbe5d6b4f819cff72b6c2ec293b2f14; ZIP integrity passed.
+- Job Torch threads=2: job ID 159448665751; artifact ID 17769067553; размер1467 bytes; SHA-256 b61a0032c236c9b87524e5ad9400d8d4e19d4896328110b3244dd0ff1e4c5fc0; ZIP integrity passed.
+- Все три повтора каждого эпизода в каждом job дали идентичные полные trace hashes и action hashes. Результаты также совпали между двумя конфигурациями потоков и разными CPU:
+  - CPU Intel Xeon6973P-C, Torch threads1;
+  - CPU Intel Xeon Platinum8370C, Torch threads2.
+- seed12531008 / stochastic: 3000 steps, food86, water116, mean water distance12.4326667, unique positions136.
+- seed12530006 / cycle_escape_sample: 3000 steps, food90, water229, mean water distance8.413, cycle detections126, overrides78, unique positions117.
+- Оба результата точно совпадают с телеметрией Run #389 и не совпадают с двумя телеметрическими строками Run #388.
+- В этом строгом профиле использованы deterministic algorithms, Torch threads1/2, interop threads1 и отключён MKLDNN. Это подтверждает повторяемость при заданной конфигурации, но ещё не объясняет историческое расхождение Run #388. Дополнительный probe исходного PyTorch default runtime (без принудительных deterministic/thread overrides и без глобального reseed) добавлен в Run #399; его результат на момент записи ещё не получен.
+- Probe inference-only: training=false, optimizer steps=false, checkpoints_saved=false, checkpoints_modified=false, models_promoted=false, Production/browser simulation unchanged.
+
+### 3. Новый benchmark: zero-shot generalization на конфигурациях мира, отсутствовавших в исходном task grid
+
+- Добавлен изолированный скрипт experiments/embodied-agent/diagnose_maskable_novel_task_generalization.py.
+- Сравниваются три семейства неизменяемых политик Run #357: DAgger round-3 initialization, Reptile meta-checkpoints и multitask meta-checkpoints; по три независимых training seeds. Для каждого checkpoint сравниваются greedy и masked-stochastic inference.
+- Добавлены четыре task-конфигурации, отсутствующие в исходной 32-task meta-training grid и четырёх ранее использованных held-out задачах: новые позиции воды в середине границ/внутренней области, а также комбинации plant_count, toxicity, hunger_rate и thirst_rate за пределами исходных диапазонов. Это тест параметрической генерализации в прежней механике среды, а не тест обнаружения совершенно новой физики или новых типов объектов.
+- План: 3 seeds ×3 policy families ×4 tasks ×20 evaluation seeds ×2 inference modes = 1440 episodes. Никакой адаптации или обучения в этом benchmark нет; он создаёт zero-shot baseline для последующих few-shot/continual-learning экспериментов.
+- Для DAgger initialization используется отдельный неизменяемый source artifact ID 17748137441 (Run ID 51531010057); для Reptile/multitask checkpoints — Run #357 artifact ID 17753145193 (Run ID 51541654710). Обнаружено и исправлено первоначальное предположение, что DAgger checkpoint общий: в действительности каждому из training seeds101/202/303 соответствует свой DAgger round-3 checkpoint (seeds404/505/606).
+- Run #397 / ID 51588926379 запущен с обоими source artifacts; Environment tests завершились SUCCESS, загрузка обоих immutable artifacts прошла SUCCESS, zero-shot evaluation выполняется. Итоговый artifact и метрики пока не получены.
+- Все новые файлы и workflow остаются в feature/core-evolution. Main остаётся неизменным на b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6. Checkpoints не изменялись и не продвигались; Production и browser simulation не менялись.
+
+### 4. Следующие действия
+
+1. Получить Run #399 original-default PyTorch probe; сопоставить trace hashes и телеметрию с Runs #388/#389.
+2. Завершить Run #397; проверить artifact digest/ZIP integrity, агрегаты, per-seed/per-task результаты и paired deltas против DAgger baseline.
+3. Только после этого выбирать следующий контролируемый этап: few-shot adaptation на новых конфигурациях и сравнение с frozen zero-shot policy. Не объявлять параметрическую генерализацию доказательством novelty detection, причинного понимания или самостоятельного открытия новых законов мира.
