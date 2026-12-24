@@ -385,6 +385,10 @@ def main():
     parser.add_argument("--meta-envs", type=int, default=META_ENVS_DEFAULT)
     parser.add_argument("--eval-episodes", type=int, default=20)
     parser.add_argument("--train-seeds", type=int, nargs="+", default=list(TRAIN_SEEDS))
+    parser.add_argument("--dagger-init-artifact-root", type=Path, default=None)
+    parser.add_argument("--dagger-init-seeds", type=int, nargs="+", default=None,
+                        help="round-3 DAgger seeds aligned positionally with --train-seeds")
+    parser.add_argument("--dagger-init-source-artifact-id", type=int, default=None)
     parser.add_argument("--output", type=Path, default=Path("artifacts/maskable_reptile"))
     args = parser.parse_args()
     configure_determinism()
@@ -403,6 +407,16 @@ def main():
         raise SystemExit("positive evaluation episodes and at least three unique seeds are required")
     if not 0.0 < args.meta_step_size <= 1.0:
         raise SystemExit("meta step size must be in (0, 1]")
+    if args.dagger_init_artifact_root is None:
+        if args.dagger_init_seeds is not None or args.dagger_init_source_artifact_id is not None:
+            raise SystemExit("DAgger init seeds and artifact ID require --dagger-init-artifact-root")
+    else:
+        if args.dagger_init_seeds is None or len(args.dagger_init_seeds) != len(args.train_seeds):
+            raise SystemExit("--dagger-init-seeds must provide one seed per --train-seeds entry")
+        if len(set(args.dagger_init_seeds)) != len(args.dagger_init_seeds):
+            raise SystemExit("DAgger initialization seeds must be unique")
+        if args.dagger_init_source_artifact_id is None or args.dagger_init_source_artifact_id <= 0:
+            raise SystemExit("a positive --dagger-init-source-artifact-id is required")
 
     total_planned_steps = args.outer_iterations * args.tasks_per_iteration * args.inner_steps
     total_task_visits = args.outer_iterations * args.tasks_per_iteration
@@ -412,7 +426,10 @@ def main():
         raise SystemExit("total Reptile interactions must align with vectorized rollout size")
     args.output.mkdir(parents=True, exist_ok=True)
     results = {
-        "experiment": "NEURO CORE v2 Reptile outer-loop with MaskablePPO inner updates",
+        "experiment": "NEURO CORE v2 DAgger-initialized Reptile" if args.dagger_init_artifact_root else "NEURO CORE v2 Reptile outer-loop with MaskablePPO inner updates",
+        "initialization_mode": "independent_dagger_round3" if args.dagger_init_artifact_root else "random_maskable_ppo",
+        "dagger_init_source_artifact_id": args.dagger_init_source_artifact_id,
+        "dagger_init_seed_mapping": dict(zip([int(x) for x in args.train_seeds], [int(x) for x in args.dagger_init_seeds])) if args.dagger_init_seeds else {},
         "algorithm": "Reptile first-order meta-update: theta <- theta + epsilon * mean(phi_task - theta)",
         "policy_type": "SB3-Contrib MaskablePPO",
         "environment": "EmbodiedSurvivalEnvV2 (25 relational/affordance observations)",
@@ -447,11 +464,21 @@ def main():
         "seed_results": [],
     }
 
-    for seed in args.train_seeds:
+    for seed_index, seed in enumerate(args.train_seeds):
+        dagger_checkpoint = None
+        dagger_init_seed = None
+        dagger_init_state_hash = None
+        dagger_init_zip_hash = None
+        if args.dagger_init_artifact_root is not None:
+            dagger_init_seed = int(args.dagger_init_seeds[seed_index])
+            dagger_checkpoint, dagger_init_state_hash, dagger_init_zip_hash = load_dagger_round3_initialization(
+                args.dagger_init_artifact_root, dagger_init_seed
+            )
         reptile_checkpoint, reptile_steps, history, reptile_hash = train_reptile_policy(
             int(seed), args.outer_iterations, args.tasks_per_iteration,
             args.inner_steps, args.meta_step_size, args.meta_envs, args.output,
             balanced_task_sampling=args.balanced_task_sampling,
+            initial_checkpoint=dagger_checkpoint,
         )
         if reptile_steps != total_planned_steps:
             raise RuntimeError("Reptile inner-loop interactions differ from planned budget")
@@ -462,6 +489,10 @@ def main():
             raise RuntimeError("Reptile and multi-task baseline pretraining budgets differ")
         seed_record = {
             "training_seed": int(seed),
+            "dagger_initialization_seed": dagger_init_seed,
+            "dagger_initialization_checkpoint": dagger_checkpoint.name if dagger_checkpoint else None,
+            "dagger_initialization_policy_state_sha256": dagger_init_state_hash,
+            "dagger_initialization_checkpoint_sha256": dagger_init_zip_hash,
             "reptile_pretraining_steps": reptile_steps,
             "multitask_pretraining_steps": multitask_steps,
             "reptile_checkpoint": reptile_checkpoint.name + ".zip",
@@ -481,6 +512,7 @@ def main():
             curves = adapt_and_compare(
                 reptile_checkpoint, multitask_checkpoint, int(seed),
                 task_index, task, eval_seeds, args.output, args.meta_envs,
+                dagger_checkpoint=dagger_checkpoint,
             )
             seed_record["held_out_task_results"].append(curves)
         results["seed_results"].append(seed_record)
@@ -492,10 +524,13 @@ def main():
     (args.output / "maskable_reptile_summary.json").write_text(
         json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8"
     )
+    compact_methods = ["reptile_frozen", "reptile_adapted", "multitask_frozen", "multitask_adapted", "scratch"]
+    if args.dagger_init_artifact_root is not None:
+        compact_methods.append("dagger_frozen")
     compact = {
         budget: {
             method: row[method]["survival_steps"]["mean_across_seed_task_groups"]
-            for method in ("reptile_frozen", "reptile_adapted", "multitask_frozen", "multitask_adapted", "scratch")
+            for method in compact_methods
         }
         for budget, row in results["aggregate_across_seeds_and_held_out_tasks"].items()
     }
