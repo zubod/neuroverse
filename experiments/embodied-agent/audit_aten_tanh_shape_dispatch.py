@@ -2,6 +2,7 @@
 """Read-only ATen Tanh shape/layout dispatch audit."""
 from __future__ import annotations
 
+import ctypes
 import hashlib
 import json
 import math
@@ -47,10 +48,19 @@ def main() -> None:
         outputs[f"scalar_tanh_n{n}"] = torch.tensor([math.tanh(float(v)) for v in x], dtype=torch.float32)
 
     probe = fixed(128)
+    libm = ctypes.CDLL("libm.so.6")
+    libm_tanhf = libm.tanhf
+    libm_tanhf.argtypes = [ctypes.c_float]
+    libm_tanhf.restype = ctypes.c_float
+    libm_tanh = libm.tanh
+    libm_tanh.argtypes = [ctypes.c_double]
+    libm_tanh.restype = ctypes.c_double
     outputs["torch_tanh_batch_128"] = torch.tanh(probe)
     outputs["torch_tanh_scalar_loop_128"] = torch.cat([torch.tanh(probe[i:i+1]) for i in range(128)])
     outputs["numpy_tanh_batch_128"] = torch.from_numpy(np.tanh(probe.numpy()).copy())
     outputs["scalar_math_tanh_batch_128"] = torch.tensor([math.tanh(float(v)) for v in probe], dtype=torch.float32)
+    outputs["libm_tanhf_batch_128"] = torch.tensor([libm_tanhf(ctypes.c_float(float(v))) for v in probe], dtype=torch.float32)
+    outputs["libm_tanh_double_cast_batch_128"] = torch.tensor([libm_tanh(float(v)) for v in probe], dtype=torch.float32)
 
     base = fixed(16 * 8).reshape(16, 8)
     outputs["torch_tanh_matrix_contiguous"] = torch.tanh(base)
