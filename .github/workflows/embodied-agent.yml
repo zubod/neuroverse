@@ -4757,7 +4757,7 @@ jobs:
             --source-reptile-artifact-id 17753145193 \
             --source-dagger-artifact-id 17748137441 \
             --episodes-per-task 20 \
-            --seed-base 13000000 \
+            --seed-base 13100000 \
             --output artifacts/novel_task_generalization
       - name: Upload zero-shot generalization report
         if: always()
