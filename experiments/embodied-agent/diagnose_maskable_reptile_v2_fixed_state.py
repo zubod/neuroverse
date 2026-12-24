@@ -1,0 +1,140 @@
+"""Read-only fixed-state action-preference audit for Run 322 MaskablePPO Reptile.
+
+Loads immutable frozen and adapted Reptile, matched multi-task and scratch
+checkpoints. Uses the same geometry-valid 192-state probe bank and exact
+environment action masks for every checkpoint. No optimizer or environment
+transition steps are performed.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import statistics
+from pathlib import Path
+
+from sb3_contrib import MaskablePPO
+
+from diagnose_maskable_ppo_v2_action_preferences import build_probes, audit_model
+from train_maskable_ppo_v2 import policy_state_sha256
+
+
+def mean(values):
+    return statistics.fmean(values) if values else None
+
+
+def summarize_group(row):
+    probes = row["probes"]
+    high_valid = [p["p_drink"] for p in probes if p["thirst"] >= 70 and p["can_drink"]]
+    low_valid = [p["p_drink"] for p in probes if p["thirst"] <= 35 and p["can_drink"]]
+    high_invalid = [p["p_drink"] for p in probes if p["thirst"] >= 70 and not p["can_drink"]]
+    high_hunger_valid = [p["p_eat"] for p in probes if p["hunger"] >= 70 and p["can_eat"]]
+    return {
+        "high_thirst_can_drink_p": mean(high_valid),
+        "low_thirst_can_drink_p": mean(low_valid),
+        "high_thirst_cannot_drink_p": mean(high_invalid),
+        "high_hunger_can_eat_p": mean(high_hunger_valid),
+        "teacher_argmax_agreement": row["teacher_argmax_agreement"]["mean"],
+        "mean_teacher_action_probability": row["mean_teacher_action_probability"]["mean"],
+        "mean_entropy": row["mean_entropy"]["mean"],
+        "argmax_action_counts": row["argmax_action_counts"],
+        "probe_count": row["probe_count"],
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--artifact-root", type=Path, required=True)
+    parser.add_argument("--output", type=Path, default=Path("artifacts/run322_fixed_state_audit"))
+    args = parser.parse_args()
+    summary_path = args.artifact_root / "maskable_reptile_summary.json"
+    if not summary_path.is_file():
+        raise FileNotFoundError(f"Run 322 summary not found: {summary_path}")
+    source = json.loads(summary_path.read_text(encoding="utf-8"))
+    probes = build_probes()
+    output = {
+        "experiment": "Run 322 fixed-state action preference audit",
+        "source_artifact_id": 17737585082,
+        "probe_count": len(probes),
+        "action_masks_used": True,
+        "training_performed": False,
+        "optimizer_steps_performed": False,
+        "environment_steps_performed": False,
+        "checkpoints_modified": False,
+        "checkpoints_saved": False,
+        "models_promoted": False,
+        "production_or_browser_simulation_changed": False,
+        "models": {},
+    }
+
+    def inspect(label, seed, task_index, filename, expected_zip_hash, expected_state_hash):
+        path = args.artifact_root / filename
+        if not path.is_file():
+            raise FileNotFoundError(f"Missing Run 322 checkpoint: {path}")
+        zip_hash = hashlib.sha256(path.read_bytes()).hexdigest()
+        if expected_zip_hash and zip_hash != expected_zip_hash:
+            raise RuntimeError(f"checkpoint ZIP SHA mismatch for {filename}")
+        model = MaskablePPO.load(str(path), device="cpu")
+        state_hash = policy_state_sha256(model)
+        if expected_state_hash and state_hash != expected_state_hash:
+            raise RuntimeError(f"policy-state SHA mismatch for {filename}")
+        row = audit_model(model, probes)
+        del model
+        key = f"{label}_seed_{seed}" + (f"_task_{task_index}" if task_index is not None else "")
+        output["models"][key] = {
+            "method": label,
+            "seed": int(seed),
+            "task_index": task_index,
+            "checkpoint": filename,
+            "checkpoint_sha256": zip_hash,
+            "policy_state_sha256": state_hash,
+            **summarize_group(row),
+            "p_drink_by_thirst_and_water_distance": row["p_drink_by_thirst_and_water_distance"],
+            "full_probe_rows": row["probes"],
+        }
+
+    for seed_record in source["seed_results"]:
+        seed = int(seed_record["training_seed"])
+        inspect(
+            "reptile_frozen", seed, None, seed_record["reptile_checkpoint"],
+            seed_record["reptile_checkpoint_sha256"], seed_record["reptile_policy_state_sha256"],
+        )
+        inspect(
+            "multitask_frozen", seed, None, seed_record["multitask_checkpoint"],
+            seed_record["multitask_checkpoint_sha256"], seed_record["multitask_policy_state_sha256"],
+        )
+        for task_record in seed_record["held_out_task_results"]:
+            task_index = int(task_record["task_index"])
+            for method in ("reptile", "multitask", "scratch"):
+                checkpoint = task_record["adapted_checkpoints"][method]
+                inspect(
+                    f"{method}_adapted", seed, task_index, checkpoint["checkpoint"],
+                    None, checkpoint["policy_state_sha256"],
+                )
+
+    aggregate = {}
+    for method in sorted({v["method"] for v in output["models"].values()}):
+        rows = [v for v in output["models"].values() if v["method"] == method]
+        aggregate[method] = {
+            "checkpoint_groups": len(rows),
+            "high_thirst_can_drink_p": mean([r["high_thirst_can_drink_p"] for r in rows]),
+            "low_thirst_can_drink_p": mean([r["low_thirst_can_drink_p"] for r in rows]),
+            "high_thirst_cannot_drink_p": mean([r["high_thirst_cannot_drink_p"] for r in rows]),
+            "high_hunger_can_eat_p": mean([r["high_hunger_can_eat_p"] for r in rows]),
+            "teacher_argmax_agreement": mean([r["teacher_argmax_agreement"] for r in rows]),
+            "mean_teacher_action_probability": mean([r["mean_teacher_action_probability"] for r in rows]),
+            "mean_entropy": mean([r["mean_entropy"] for r in rows]),
+            "mean_argmax_action_counts": [
+                mean([r["argmax_action_counts"][str(action)] for r in rows])
+                for action in range(10)
+            ],
+        }
+    output["aggregate"] = aggregate
+    args.output.mkdir(parents=True, exist_ok=True)
+    target = args.output / "run322_fixed_state_action_audit.json"
+    target.write_text(json.dumps(output, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps({"aggregate": aggregate, "checkpoint_groups": len(output["models"])}, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()
