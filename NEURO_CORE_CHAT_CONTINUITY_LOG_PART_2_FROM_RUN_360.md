@@ -546,3 +546,29 @@
 - At the latest check, Run #385 Environment tests completed SUCCESS and the dedicated trace job was setting up Python; no trace result is claimed yet.
 - Inference-only; immutable Run #357 checkpoints, Main, Production and browser simulation remain unchanged.
 - Read-only branch check: Main remains at b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6; all new experiment and journal commits remain isolated to feature/core-evolution.
+
+
+---
+
+## Section 267 — 2026-12-24: traced Run #382's remaining failure; sampled cycle escape rescued it
+
+### 1. Run #385 trace artifact verified
+- Run #385 / ID 51575924115: completed SUCCESS, including targeted replay and artifact upload.
+- Artifact ID 17764940092; expected GitHub SHA-256 `8fd5b1dc58c5c4148ff957aec62ccdded01c25ada8ec04bf0ab6d8f1b89090e7`; local SHA-256 matched; ZIP integrity passed.
+- Trace JSON size: 5,442,074 bytes. Source immutable Run #357 artifact 17753145193; no training/optimizer steps, checkpoint writes/modifications, promotions or Production/browser-simulation changes.
+- Exact counterexample: training seed 202, held-out task 3, evaluation seed 11123012.
+
+### 2. Mechanism identified
+- Greedy argmax and the existing deterministic cycle-escape both died from thirst at step 180. Greedy visited 39 unique positions; current cycle escape visited 44, detected 55 cycles and overrode 34 actions, but still failed.
+- The current guard's deterministic next-highest legal action repeatedly changed direction locally without reliably escaping the broader route trap. Near the end it continued alternating among positions around the water area while water distance remained 3–6; the legal drink action never became available.
+- Stochastic masked sampling on the same checkpoint/task/episode seed reached 3000 steps, drank 127 times and visited 113 unique positions.
+- A targeted cycle-triggered stochastic candidate-selection variant was tested on this exact episode: only when an A→B→A repeat was detected, it sampled from legal actions that did not immediately return to B, weighted by the policy probabilities. It reached 3000 steps, drank 156 times, visited 100 unique positions, with 60 cycle detections and 39 overrides.
+- This is a targeted single-episode diagnostic, not yet a general performance claim. The result supports testing randomized escape choices rather than a fixed deterministic fallback ranking.
+
+### 3. Sampled-escape validation launched
+- Extended the independent-seed audit script with the fourth mode `cycle_escape_sample`; zero-probability candidate sets fall back to uniform sampling over allowed candidates.
+- Final script commit: `fa654ee51da6e8a222a0c703979427ccd71516f9d35c23e38b259d55d0969993`.
+- Workflow job added for 240 fresh episodes (3 source training seeds ×4 held-out tasks ×20 episodes), seed base 9,500,000, comparing greedy, stochastic, deterministic cycle escape and cycle-triggered stochastic escape.
+- Workflow commit: `1c1bc5c2d08355f719efcc6daa765d6e02cb78efc8fe4c653694a7f3856173c3`.
+- Run #388 / ID 51576601517 was queued at the latest status check. No aggregate result exists yet.
+- Separately, Run #383's 480-episode fresh-seed replication (seed base 9,300,000) was still running. All jobs use immutable Run #357 checkpoints and remain inference-only.
