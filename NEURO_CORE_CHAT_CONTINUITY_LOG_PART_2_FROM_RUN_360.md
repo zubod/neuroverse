@@ -364,3 +364,33 @@
 - Workflow commit: `6396bc5e8c5d26233b96a29389dfe2afd5e36192d41fc12516940d64e160a8db`; Run #378 ID `51566760252`, queued/in progress at record time; environment tests were still running, artifact pending.
 - Run #374 actor-only/critic-only adaptation and Run #376 two-cycle escape inference remain in progress; no artifacts yet.
 - No checkpoint, model, environment, Main, Production or browser-simulation changes.
+
+---
+
+## Section 260 — 2026-12-24: двухпозиционный anti-cycle inference control спас все 10 regression episodes
+
+### 1. Run #376 завершён
+- Workflow #376 / ID `51566209706`: completed SUCCESS.
+- Artifact ID `17759842529`, size 7,735 bytes, GitHub SHA-256 `e2a81025548f9df4fc11c785a4e6082fa6300265169728577c1b68fd5c0d7ff0`; local SHA-256 matched; ZIP integrity passed.
+- 12 regression pairs replayed; all vanilla frozen/adapted replays matched source exactly.
+- Rule: after observed position sequence A→B→A, if current deterministic argmax would return to B, select the next-highest-probability legal action that does not return immediately to B (unless a legal eat/drink action ranks higher).
+
+### 2. Result on the 12 known regression episodes
+- Все 10 adapted episodes, где source PPO adaptation снизила survival ниже 3000, cycle escape поднял обратно до 3000 steps.
+- Оба adapted episodes, которые уже имели 3000, остались на 3000.
+- Включая два catastrophic cases:
+  - seed101/task0/eval1801009: 403 → 3000;
+  - seed303/task2/eval2003040: 112 → 3000.
+- В severe seed303/task2 episode cycle rule made 8 action overrides after detecting repeated A↔B pattern; the agent escaped the local cycle and reached survival cap.
+- No training/optimizer steps, no checkpoint writes/modifications, no promotions. Это inference-only intervention, не изменение learned weights.
+
+### 3. Interpretation and limits
+- Это сильное подтверждение, что короткий deterministic backtracking cycle является непосредственным механизмом catastrophic failures в известных regression episodes.
+- Однако 12 episodes были выбраны именно потому, что в них уже наблюдалась regression; нельзя считать 10/10 rescue оценкой общей эффективности.
+- Возможны побочные эффекты на обычных траекториях и более сложных маршрутах. Поэтому правило не принимается как production fix до полной проверки на всех 240 исходных held-out evaluation seeds и независимых новых seeds.
+
+### 4. Следующий validation
+- Добавлен full 240-episode audit `diagnose_maskable_reptile_dagger_cycle_escape_full_audit.py`, применяющий тот же rule к каждому исходному Run #357 adapted checkpoint на всех 20 held-out evaluation seeds для каждого seed×task group.
+- Script commit: `d2de6247d89fa80ac0f5c0a6020d5c22e4873e4284e417e529d3ba2130928677`.
+- Workflow commit: `6a8f7909638a4666a4d20b1374ebd863ae4da048976e56de4d177257a8255b30`; Run #380 ID `51566998580`, queued/in progress at record time.
+- Run #374 actor-only/critic-only training control still in progress; Run #378 exact-seed stochastic regression check still in progress. No artifact yet.
