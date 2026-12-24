@@ -43,7 +43,8 @@ def checkpoint_sha256(path: Path) -> str:
 
 
 def train_reptile_policy(seed, outer_iterations, tasks_per_iteration,
-                         inner_steps, meta_step_size, n_envs, output_dir):
+                         inner_steps, meta_step_size, n_envs, output_dir,
+                         balanced_task_sampling=False):
     rng = random.Random(int(seed))
     set_random_seed(int(seed) + 50_000, using_cuda=False)
     bootstrap_env = make_env(task_config=META_TRAIN_TASKS[0], n_envs=n_envs)
@@ -57,8 +58,19 @@ def train_reptile_policy(seed, outer_iterations, tasks_per_iteration,
 
     history = []
     total_interactions = 0
+    task_schedule = None
+    if balanced_task_sampling:
+        task_schedule = []
+        while len(task_schedule) < outer_iterations * tasks_per_iteration:
+            permutation = list(range(len(META_TRAIN_TASKS)))
+            rng.shuffle(permutation)
+            task_schedule.extend(permutation)
     for outer_index in range(outer_iterations):
-        selected = rng.sample(range(len(META_TRAIN_TASKS)), tasks_per_iteration)
+        if task_schedule is None:
+            selected = rng.sample(range(len(META_TRAIN_TASKS)), tasks_per_iteration)
+        else:
+            start = outer_index * tasks_per_iteration
+            selected = task_schedule[start:start + tasks_per_iteration]
         adapted_states = []
         task_records = []
         for task_index in selected:
@@ -306,6 +318,7 @@ def main():
     parser.add_argument("--tasks-per-iteration", type=int, default=4)
     parser.add_argument("--inner-steps", type=int, default=2048)
     parser.add_argument("--meta-step-size", type=float, default=0.1)
+    parser.add_argument("--balanced-task-sampling", action="store_true", help="cycle shuffled task permutations so every meta task receives equal visits")
     parser.add_argument("--meta-envs", type=int, default=META_ENVS_DEFAULT)
     parser.add_argument("--eval-episodes", type=int, default=20)
     parser.add_argument("--train-seeds", type=int, nargs="+", default=list(TRAIN_SEEDS))
@@ -329,6 +342,9 @@ def main():
         raise SystemExit("meta step size must be in (0, 1]")
 
     total_planned_steps = args.outer_iterations * args.tasks_per_iteration * args.inner_steps
+    total_task_visits = args.outer_iterations * args.tasks_per_iteration
+    if args.balanced_task_sampling and (len(META_TRAIN_TASKS) % args.tasks_per_iteration or total_task_visits % len(META_TRAIN_TASKS)):
+        raise SystemExit("balanced task sampling requires task batches and total visits to divide the meta-task set exactly")
     if total_planned_steps % rollout:
         raise SystemExit("total Reptile interactions must align with vectorized rollout size")
     args.output.mkdir(parents=True, exist_ok=True)
@@ -340,6 +356,7 @@ def main():
         "action_masks_enabled_during_training_adaptation_and_evaluation": True,
         "outer_iterations": args.outer_iterations,
         "tasks_per_iteration": args.tasks_per_iteration,
+        "task_sampling_strategy": "balanced_permutation_cycles" if args.balanced_task_sampling else "independent_no_replacement_per_outer_iteration",
         "inner_steps_per_task": args.inner_steps,
         "meta_step_size": args.meta_step_size,
         "meta_parallel_environments": args.meta_envs,
@@ -371,6 +388,7 @@ def main():
         reptile_checkpoint, reptile_steps, history, reptile_hash = train_reptile_policy(
             int(seed), args.outer_iterations, args.tasks_per_iteration,
             args.inner_steps, args.meta_step_size, args.meta_envs, args.output,
+            balanced_task_sampling=args.balanced_task_sampling,
         )
         if reptile_steps != total_planned_steps:
             raise RuntimeError("Reptile inner-loop interactions differ from planned budget")
