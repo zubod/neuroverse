@@ -826,3 +826,49 @@ NEURO CORE будет приближаться к исходной цели не
 1. Завершить Run #397/#402 и независимый Run #404; проверить runtime metadata, artifact digest/ZIP integrity, агрегаты, per-seed/per-task результаты и paired deltas с matched DAgger seeds.
 2. Провести отдельный inference-only ablation для cross-CPU стабильности (probability quantization / higher-precision inference) и сравнить его с исходным sampling без продвижения в базовую политику.
 3. После получения zero-shot baseline выбрать few-shot adaptation на новых конфигурациях и сравнить с frozen policy. Не объявлять параметрическую генерализацию доказательством novelty detection, причинного понимания или самостоятельного открытия новых законов мира.
+
+
+---
+
+## Section 273 — 2026-12-24: первый zero-shot benchmark на новых конфигурациях мира (Run #397)
+
+### 1. Проверенный запуск и артефакт
+
+- Run #397 / ID 51588926379, job ID159449889802: SUCCESS. Environment tests, загрузка обоих immutable source artifacts, evaluation и upload прошли SUCCESS.
+- Evaluation artifact ID17770812885; размер36874 bytes; SHA-256 2350d940a450947794fff6c5c6407a1ae483630a393124be0fead9298a0124e2; ZIP integrity passed.
+- Отчёт содержит ровно1440 episode rows: 3 training seeds (101/202/303) ×3 policy families ×4 novel tasks ×20 evaluation seeds ×2 inference modes (greedy/stochastic).
+- Сравнивались DAgger round-3 initialization, Reptile meta-checkpoints и multitask meta-checkpoints. Training/optimizer steps не выполнялись; все checkpoints только загружались и использовались для inference.
+- Этот первый run не записывал CPU runtime metadata. Отдельный независимый повтор Run #404 добавлен с runtime capture и новым evaluation seed bank.
+
+### 2. Stochastic inference — агрегаты первого seed bank
+
+- DAgger initialization: mean survival2864.64; median3000; 19/240 ниже3000; 6/240 ниже500.
+- Reptile meta: mean2821.53; median3000; 25/240 ниже3000; 7/240 ниже500.
+- Multitask meta: mean787.60; median385; 221/240 ниже3000; 142/240 ниже500.
+- DAgger по этому zero-shot benchmark — сильнейший из трёх проверенных семейств. Reptile meta не показал улучшения относительно соответствующего DAgger initialization; multitask meta продемонстрировал тяжёлый negative transfer в этих конфигурациях.
+
+### 3. Matched comparisons и разбивка по задачам
+
+- Первоначальная версия отчёта имела ошибку в ключе paired DAgger baseline: при одинаковых evaluation seeds baseline одного training seed мог перезаписать baseline другого seed. Все per-episode rows сохранены; paired deltas ниже пересчитаны независимо по ключу (training_seed, task_index, evaluation_seed). Исправление внесено в скрипт; Run #402 повторяет тот же seed bank с исправленным pairing.
+- Reptile meta vs matched DAgger stochastic: 240 paired episodes; mean delta −43.11; 13 wins, 212 ties, 15 losses; median delta0. Это не свидетельствует о положительном переносе от Reptile meta-update.
+- Multitask meta vs matched DAgger stochastic: mean delta −2077.03; 1 win, 19 ties, 220 losses.
+- Среднее stochastic survival по четырём novel tasks:
+  - Task0: DAgger3000; Reptile3000; multitask1037.08.
+  - Task1: DAgger3000; Reptile2973.42; multitask978.90.
+  - Task2: DAgger2458.55; Reptile2312.68; multitask385.53.
+  - Task3: DAgger3000; Reptile3000; multitask748.90.
+- Task2 — наиболее трудная конфигурация: water center(12,18), plant_count35, toxicity_max0.95, hunger_rate0.62, thirst_rate0.74. DAgger достиг max_steps в41/60 stochastic эпизодов; Reptile — в36/60. Остальные завершились преимущественно hunger/thirst. В этой задаче Reptile meta также слабее DAgger.
+- Multitask meta имел высокую среднюю долю unique_positions, но существенно меньше food/water intake и преимущественно завершался thirst/hunger; более широкое перемещение не превратилось в полезную адаптивную стратегию.
+
+### 4. Интерпретация и ограничения
+
+- Это параметрическая генерализация в той же механике среды: новые позиции воды и невиданные комбинации/экстремальные значения параметров. Это не тест открытия новых типов объектов, новых законов физики, причинного понимания или активного обучения.
+- Результат ограничен четырьмя заранее выбранными конфигурациями и одним evaluation seed bank. Нельзя обобщать его на все возможные миры.
+- Вывод на текущем этапе: DAgger round-3 остаётся лучшей надёжной отправной точкой; Reptile meta пока не улучшает zero-shot перенос на этих задачах; текущий multitask meta checkpoint нельзя считать пригодной заменой без диагностики причин отрицательного переноса.
+- Никакой checkpoint не изменён/не сохранён/не продвинут. Production, browser simulation и main не менялись.
+
+### 5. Следующие действия
+
+1. Получить Run #402 с исправленным matched pairing на seed bank13,000,000 и Run #404 на независимом seed bank13,100,000 с CPU/runtime metadata.
+2. Если результаты воспроизводятся, подготовить few-shot adaptation benchmark прежде всего для Task2: frozen DAgger/Reptile controls vs равный PPO adaptation budget, независимые evaluation seeds, измерение улучшения, стоимости обучения и забывания. Не заменять DAgger baseline до положительного paired evidence.
+3. После этого расширять benchmark к неизвестным механикам и active exploration; не путать parameter generalization с самостоятельным открытием закономерностей.
