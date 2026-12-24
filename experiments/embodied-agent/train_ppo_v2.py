@@ -131,8 +131,8 @@ def collect_teacher_dataset(tasks, episodes_per_task, seed_offset):
     return np.stack(observations), np.asarray(actions, dtype=np.int64)
 
 
-def behavior_clone_policy(model, observations, actions, epochs, batch_size, seed):
-    """Warm-start only the actor from teacher demonstrations; leave critic untrained."""
+def behavior_clone_policy(model, observations, actions, epochs, batch_size, seed, action_masks=None):
+    """Warm-start only the actor; optionally train/evaluate under each sample's legal-action mask."""
     if len(observations) != len(actions) or len(actions) < 2:
         raise ValueError("teacher observations/actions must be aligned and contain at least two rows")
     if epochs <= 0 or batch_size <= 1:
@@ -143,11 +143,30 @@ def behavior_clone_policy(model, observations, actions, epochs, batch_size, seed
         raise RuntimeError("could not locate PPO actor parameters")
     obs_tensor = torch.as_tensor(observations, dtype=torch.float32, device=model.device)
     action_tensor = torch.as_tensor(actions, dtype=torch.long, device=model.device)
+    mask_tensor = None
+    if action_masks is not None:
+        mask_array = np.asarray(action_masks, dtype=np.bool_)
+        if mask_array.ndim != 2 or mask_array.shape[0] != len(actions):
+            raise ValueError("action_masks must be a 2D array aligned with teacher actions")
+        if not bool(mask_array.any(axis=1).all()):
+            raise ValueError("every teacher sample must allow at least one action")
+        if not bool(mask_array[np.arange(len(actions)), np.asarray(actions, dtype=np.int64)].all()):
+            raise ValueError("teacher dataset contains an action forbidden by its stored mask")
+        mask_tensor = torch.as_tensor(mask_array, dtype=torch.bool, device=model.device)
+
+    def actor_logits(indices=None):
+        selected_obs = obs_tensor if indices is None else obs_tensor[indices]
+        selected_masks = mask_tensor if indices is None or mask_tensor is None else mask_tensor[indices]
+        if selected_masks is None:
+            distribution = model.policy.get_distribution(selected_obs)
+        else:
+            distribution = model.policy.get_distribution(selected_obs, action_masks=selected_masks)
+        return distribution.distribution.logits
+
     optimizer = torch.optim.Adam(actor_parameters, lr=1e-3)
     generator = np.random.default_rng(int(seed))
-
     with torch.no_grad():
-        initial_logits = model.policy.get_distribution(obs_tensor).distribution.logits
+        initial_logits = actor_logits()
         initial_loss = float(torch.nn.functional.cross_entropy(initial_logits, action_tensor).item())
 
     model.policy.set_training_mode(True)
@@ -155,7 +174,7 @@ def behavior_clone_policy(model, observations, actions, epochs, batch_size, seed
         order = generator.permutation(len(actions))
         for start in range(0, len(order), int(batch_size)):
             indices = torch.as_tensor(order[start:start + int(batch_size)], dtype=torch.long, device=model.device)
-            logits = model.policy.get_distribution(obs_tensor[indices]).distribution.logits
+            logits = actor_logits(indices)
             labels = action_tensor[indices]
             loss = torch.nn.functional.cross_entropy(logits, labels)
             optimizer.zero_grad(set_to_none=True)
@@ -164,7 +183,7 @@ def behavior_clone_policy(model, observations, actions, epochs, batch_size, seed
             optimizer.step()
     model.policy.set_training_mode(False)
     with torch.no_grad():
-        final_logits = model.policy.get_distribution(obs_tensor).distribution.logits
+        final_logits = actor_logits()
         final_predictions = final_logits.argmax(dim=1)
         final_loss = float(torch.nn.functional.cross_entropy(final_logits, action_tensor).item())
         final_accuracy = float((final_predictions == action_tensor).float().mean().item())
@@ -185,6 +204,7 @@ def behavior_clone_policy(model, observations, actions, epochs, batch_size, seed
         "samples": int(len(actions)),
         "epochs": int(epochs),
         "batch_size": int(batch_size),
+        "action_mask_aware": mask_tensor is not None,
         "initial_cross_entropy": initial_loss,
         "final_cross_entropy": float(final_loss),
         "final_teacher_action_accuracy": float(final_accuracy),
