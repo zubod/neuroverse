@@ -570,5 +570,5 @@
 - Final script commit: `fa654ee51da6e8a222a0c703979427ccd71516f9d35c23e38b259d55d0969993`.
 - Workflow job added for 240 fresh episodes (3 source training seeds ×4 held-out tasks ×20 episodes), seed base 9,500,000, comparing greedy, stochastic, deterministic cycle escape and cycle-triggered stochastic escape.
 - Workflow commit: `1c1bc5c2d08355f719efcc6daa765d6e02cb78efc8fe4c653694a7f3856173c3`.
-- Run #388 / ID 51576601517 was queued at the latest status check. No aggregate result exists yet.
+- Run #388 / ID 51576601517: Environment tests completed SUCCESS; dedicated sampled-escape audit job ID 159408755112 was queued at the latest status check. No aggregate result exists yet.
 - Separately, Run #383's 480-episode fresh-seed replication (seed base 9,300,000) was still running. All jobs use immutable Run #357 checkpoints and remain inference-only.
