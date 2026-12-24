@@ -1935,3 +1935,33 @@ PPO training seed 44:
 - Main, Production, исходный Run65 и reference checkpoints не изменялись.
 - Новые обученные модели не продвигаются автоматически; результаты сначала будут сверены по seed, action distribution, invalid actions, termination reasons и checkpoint tensor hashes.
 - Ни один pending run не записывается как успешный до получения его итогового статуса и артефактов.
+## Section 195 — 2026-12-24: свежие PPO репликации подтвердили детерминизм процесса; BC-MaskablePPO проверяется отдельно
+
+### Run #270 — завершённые paired sweeps и fresh-process audit
+- Run #270 (51431732984) завершился SUCCESS; все три experiment jobs завершились SUCCESS, артефакты скачаны и проверены:
+  - fresh-process reproducibility artifact 17706581624;
+  - paired no-BC PPO sweep artifact 17705997230;
+  - paired MaskablePPO sweep artifact 17705443921.
+- Fresh-process audit обучил две полные strong no-BC PPO v2 реплики последовательно в двух отдельных свежих Python processes на одном runner: каждый process обучал seeds 101/202/303 по 131,072 steps, 8 envs. Все три policy tensor SHA-256 совпали между процессами побайтно:
+  - seed 101: b5238046527df8ab485928f05f3e6f066ca0f32e8f321b57ed14daab6194602f;
+  - seed 202: 5293091ac722df2bf7f2a06117918f371411b5e6d8069bae0dfe214a67c2053b;
+  - seed 303: e90b970158482737851bdf1141f94092940d42e122e51f89f85921e9044a442f.
+  Оба процесса завершились с code 0; все checkpoint reload checks passed. Runner fingerprint: AMD EPYC 7763, 4 logical CPUs, Python 3.11.18, NumPy 2.4.6, Gymnasium 1.4.0, SB3 2.9.2, Torch 2.16.0+cpu, torch intra/inter-op threads 1, deterministic algorithms enabled, BLAS/OpenMP thread variables=1. CPU-model extraction через /proc/cpuinfo остался пустым, но lscpu JSON содержит модель CPU.
+- Это подтверждает точную воспроизводимость данного no-BC training path на одном и том же runner между отдельными Python processes. Это НЕ доказывает межrunner воспроизводимость и не объясняет полностью различия старых Run #261/#262: у старых artifacts нет lscpu fingerprint, поэтому приписывать расхождения конкретно CPU пока нельзя.
+- Paired no-BC PPO inference (одинаковый held-out seed block, 240 episodes/temperature) показал выраженную разницу между двумя прежними checkpoint families:
+  - artifact 17699469104: T 0.5 = 1,481.84; T 0.75 = 1,613.47; T 1.0 = 1,154.78 mean survival;
+  - artifact 17701831353: T 0.5 = 2,356.03; T 0.75 = 2,115.25; T 1.0 = 1,425.40.
+  У обеих реплик остаются failed drinks/eats и blocked moves; у первой наилучший из проверенных режимов T 0.75, у второй T 0.5. Таким образом, разные checkpoints, полученные в прошлых независимых runs, действительно имеют разную inference-кривую; результат нельзя сводить к выбору единой температуры.
+- Paired MaskablePPO inference на одинаковом held-out seed block:
+  - artifact 17698298933: T 0.5 = 1,679.78; T 0.75 = 2,113.03; T 1.0 = 1,982.09;
+  - artifact 17698738853: T 0.5 = 2,371.93; T 0.75 = 2,416.17; T 1.0 = 1,911.92.
+  Обе модели сохранили строго нулевые failed drinks, failed eats и blocked moves на всех температурах. T 0.75 — лучший режим для обеих; второй checkpoint выше первого, но это всё ещё заметная cross-run вариативность. Sweep read-only, checkpoints не менялись.
+- Run #275 (51432262818) завершился SUCCESS; MaskablePPO + teacher warm-start artifact 17704559208 получен. Для каждого seed BC собрал 96,000 teacher samples, 8 epochs, batch 512; teacher action legality проверялась action masks. BC accuracy по seeds: 94.94%, 93.69%, 95.45%; cross-entropy снизился примерно с 2.30 до 0.17–0.20. Dataset SHA и actor SHA сохранены для каждого seed; actor изменился после BC.
+- Однако held-out результат новой MaskablePPO+BC модели при стандартной stochastic inference T=1 оказался слабым: среднее survival 858.56/3000 на 240 эпизодах, 32 max_steps, 208 thirst terminations. При этом invalid interactions и blocked moves равны нулю. Для сравнения, тот же evaluation block: исходный strong MaskablePPO T=1 давал около 1,935 survival; teacher baseline — 3,000 во всех 240 эпизодах. Высокая teacher-action accuracy сама по себе не дала хорошего переносимого поведения после PPO fine-tuning. Не объявлять BC warm-start улучшением; нужно проверить температурную кривую и причины водного starvation.
+- Runs #277 (51433288892) и #278 (51433298202) завершили environment/unit/compile CI успешно после RNG/hardware metadata changes.
+
+### Следующий evaluation job
+- Добавлен отдельный read-only job ppo-v2-maskable-bc-temperature-sweep в .github/workflows/embodied-agent.yml; commit 614394f135568fed48d10fb02517eeb859189785f7fd0bf7079201cf31b68557.
+- Job запускается только по commit marker [ppo-v2-maskable-bc-sweep], скачивает неизменяемый BC artifact 17704559208, использует action masks и тот же held-out seed block / offset 980000, температуры 0.5/0.75/1.0. Он не выполняет обучение и не изменяет checkpoints.
+- Triggered workflow run 51487724868 queued на момент записи. Результат и артефакт пока pending; после завершения сравнить BC-модель с двумя исходными MaskablePPO replicas на одинаковых seeds и температурах.
+- Все изменения остаются в feature/core-evolution; Main, Production, Run65 и reference checkpoints не изменялись. Никакой checkpoint не promoted.
