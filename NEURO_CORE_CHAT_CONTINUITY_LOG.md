@@ -2561,3 +2561,8 @@ PPO training seed 44:
 - В high-thirst states, где drink недоступно, invalid P(DRINK)=0; masks remain correct. Интерпретация: большой outer step даёт более условную policy, но переносит слишком резкий update и делает дальнейшую PPO adaptation нестабильной.
 - Для проверки промежуточного компромисса между epsilon0.3 (малый survival gain, почти нулевая conditioning) и epsilon1.0 (лучше conditioning, но деградация survival) запущен epsilon0.5 Run #360 (`51544137630`), те же16×4×2048, seeds101/202/303, random task schedule и interaction budget. Результат pending.
 - DAgger-initialized Reptile Run357 (`51541654710`) всё ещё обучается; после его завершения провести fixed-state audit Reptile meta-checkpoints и сравнить с frozen DAgger prior.
+
+## Section 245 — 2026-12-24: epsilon0.5 ablation запущен; сравнение outer-step curve продолжается
+
+- Actions Run #360 (`51544137630`, commit `22dc06caeea90b23993a8e8f626b2942e2f31b23c072567f3d5c5937e1d7f866`) Environment tests SUCCESS; epsilon0.5 training job прошёл setup and is running. It keeps random task sampling and the same 16×4×2048/seed101,202,303 budget as epsilon0.3 and epsilon1.0, so outer-step-size is the only intended factor.
+- Run357 DAgger-initialized Reptile training continues. No result or artifact claimed until each job finishes and digest verification completes.
