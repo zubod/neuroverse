@@ -82,7 +82,13 @@ def main():
         if args.stage not in seed_record["stages"]:
             raise KeyError(f"stage {args.stage!r} missing for seed {seed_record['training_seed']}")
         stage = seed_record["stages"][args.stage]
-        filename = f"maskable_dagger_seed_{seed}_round_3.zip"
+        if args.stage == "initial_bc":
+            checkpoint_name = f"maskable_dagger_seed_{seed}_initial_bc"
+        elif args.stage.startswith("dagger_round_") and args.stage.removeprefix("dagger_round_").isdigit():
+            checkpoint_name = f"maskable_dagger_seed_{seed}_round_{int(args.stage.removeprefix('dagger_round_'))}"
+        else:
+            raise ValueError(f"unsupported DAgger checkpoint stage: {args.stage!r}")
+        filename = checkpoint_name + ".zip"
         checkpoint = locate_file(args.artifact_root, filename)
         zip_hash = hashlib.sha256(checkpoint.read_bytes()).hexdigest()
         model = MaskablePPO.load(str(checkpoint), device="cpu")
