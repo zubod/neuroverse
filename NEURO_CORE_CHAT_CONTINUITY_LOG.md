@@ -2311,3 +2311,24 @@ PPO training seed 44:
 - Источник — immutable Run313 artifact `17736098390` из workflow `51504918373`, финальные DAgger round-3 checkpoints для seeds101/202/303. Audit сравнит P(DRINK) при high/low thirst на drinkable states, P(EAT) при high/low hunger на edible states, teacher-action agreement и entropy.
 - Workflow job добавлен в `.github/workflows/embodied-agent.yml` с trigger `[maskable-dagger-fixed-state-audit]`; workflow commit `b01d365140941fefa4520320f33c6586c0838f0dc1995b03c6e10a8615ec4e59`. Actions Run #334 (`51533140247`) проверен в статусе queued; Run #333 (`51533131641`) выполняет environment tests. Результат audit пока pending.
 - Параллельные equal-budget Reptile/DAgger experiments Run #328 остаются в работе; никаких результатов до проверки artifacts не фиксировать. Никаких checkpoints не promoted, Main/Production/browser simulation не изменялись.
+
+
+## Section 220 — 2026-12-24: первые два equal-budget Reptile ablations завершены; epsilon0.3 не исправляет провал
+
+- В Actions Run #328 (`51531010057`, immutable training commit `1c4dc6d88668e577594739ffe58cb8b5ba2679a4fa92b58c9d41008a93f3ecf9`) завершились SUCCESS два training jobs; их artifacts скачаны, распакованы и проверены по GitHub SHA-256:
+  - Reptile epsilon0.3: artifact `17746382991`, SHA-256 `cf15e6031c4338c4840302ceffbadc90577d9f5c8bfba135733419cf4425c09a`.
+  - Reptile inner-loop 4×8192: artifact `17747170060`, SHA-256 `f68c84f5e05c656ccec5b9d5bcdd0511a7ced62ae0cd591425e17b472ab14a45`.
+- Оба запуска выполнили 131,072 pretraining environment interactions на каждый seed101/202/303 и использовали 12 held-out seed-task groups, как и было запланировано. Ни один checkpoint не promoted; Run65 и Run322 checkpoints не изменялись.
+- Reptile epsilon0.3 (16 outer ×4 tasks ×2048, epsilon0.3):
+  - Frozen survival 143.29.
+  - Adapted survival: 144.96 при1024 (+1.68; 3/12 positive), 144.54 при5120 (+1.25; 4/12), 144.34 при10240 (+1.05; 5/12).
+  - Paired bootstrap 95% CI для survival delta при10240: [-3.25, +6.83]; seed means: -3.66 / -1.54 / +8.35. Gate (5% improvement, 9/12 positive, positive per seed) не пройден.
+- Reptile 4×8192 (4 outer ×4 tasks ×8192, epsilon0.1):
+  - Frozen survival 143.74.
+  - Adapted survival: 144.03 при1024 (+0.29; 5/12 positive), 145.40 при5120 (+1.66; 4/12), 145.03 при10240 (+1.29; 5/12).
+  - Paired bootstrap 95% CI для survival delta при10240: [-2.74, +5.83]; seed means: +2.20 / +0.95 / +0.71. Gate не пройден.
+- В обоих ablations multi-task MaskablePPO остаётся значительно сильнее: frozen survival341.27, adapted570.97 при5120 и569.37 при10240. Reptile при10240 практически не превосходит scratch (epsilon0.3: 144.34 против145.63; 4×8192:145.03 против145.63).
+- Более длинный inner loop 4×8192 временно снижает final water distance до17.72 при5120, но при10240 distance возвращается к26.52; среднее water_drunk падает с15.36 при5120 до13.27 при10240. Epsilon0.3 также не даёт устойчивого улучшения питьевого поведения. Это не свидетельствует о сформированной стабильной urgency-sensitive policy.
+- Методологическое ограничение equal-budget depth ablation: при неизменном total interaction budget более длинный inner loop неизбежно уменьшает число task visits/outer updates (4×8192 =16 task visits; 8×4096 =32; базовый16×4×2048 =64). Поэтому это сравнение распределения бюджета между глубиной и шириной meta-training, а не чистый однопараметрический тест inner_steps. Epsilon0.3 — более чистая однофакторная абляция относительно базового schedule; она также не прошла gate.
+- На момент записи в Run #328 остаются в работе: Reptile 8×4096 и независимая DAgger replication seeds404/505/606. Их результаты не предполагать и не фиксировать до загрузки/проверки artifacts.
+- Следующий шаг: дождаться двух оставшихся jobs; затем сравнить все четыре абляции, при необходимости выполнить фиксированный state-preference audit для лучших кандидатов и не менять reward/architecture до этого анализа. Main/Production/browser simulation не изменялись.
