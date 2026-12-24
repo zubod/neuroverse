@@ -2361,3 +2361,13 @@ PPO training seed 44:
 - DAgger policy round3 значительно более детерминирована (entropy0.585) и лучше согласуется с teacher, чем Reptile adapted (entropy1.920, agreement24.35%) и multi-task PPO adapted (entropy1.450, agreement37.20%).
 - Run #328 по-прежнему выполняет Reptile 8×4096 и independent-seed DAgger replication404/505/606. Run #337 выполняет fixed-state action audit для Reptile epsilon0.3 и 4×8192 artifacts. Их результаты pending.
 - Main/Production/browser simulation и checkpoints не изменялись; ни один checkpoint не promoted.
+
+
+## Section 223 — 2026-12-24: fixed-state audit Reptile epsilon0.3 и 4×8192 подтверждает слабую urgency conditioning
+
+- Actions Run #337 (`51534050763`) завершился SUCCESS. Artifact `17746213619` скачан и SHA-256 совпал с GitHub digest `e588c3482724390770fc6efcb4ec5dcc22ae9fd2d52e0bacfdcaf782a4975173`. Audit использовал те же 192 fixed probes, action masks и policy-state hash checks, что Run332; training/optimizer/environment steps не выполнялись.
+- Reptile epsilon0.3 (12 adapted groups): P(DRINK | high thirst, can drink)=0.400, low thirst=0.385; mean delta +0.0152, 95% bootstrap CI [+0.0028,+0.0289], positive groups8/12. Это статистически различимое, но очень слабое urgency conditioning по сравнению с multi-task +0.3793 и DAgger +0.3577. High-hunger P(EAT) delta +0.0175 против multi-task +0.1560 и DAgger +0.4996.
+- Reptile 4×8192 (12 adapted groups): P(DRINK | high thirst, can drink)=0.325, low thirst=0.323; mean delta +0.0020, 95% CI [-0.0044,+0.0094], positive groups5/12. High-hunger P(EAT) delta +0.0116. Более длинный inner loop не сформировал измеримую urgency-sensitive drinking policy.
+- Multi-task adapted контроль повторно показывает high/low thirst drink delta +0.3793 (12/12 groups positive), hunger eat delta +0.1560; scratch adapted drink delta около +0.001. DAgger round3 на тех же probes показывает thirst delta +0.3577 и hunger delta +0.4996.
+- Следствие: epsilon0.3 слегка сдвигает Reptile в правильном направлении по питью, но эффект на порядок меньше multi-task/DAgger и не сопровождается прохождением survival gate; 4×8192 не даёт устойчивого эффекта. Это подтверждает, что простое увеличение inner-loop depth или outer step size не устраняет основную проблему meta-policy state conditioning.
+- Actions Run #328 всё ещё выполняет 8×4096 Reptile и DAgger independent-seed replication404/505/606. До их завершения не выбирать победителя и не менять reward/architecture. Ни один checkpoint не promoted; Main/Production/browser simulation не изменялись.
