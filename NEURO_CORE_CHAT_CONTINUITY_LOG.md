@@ -2566,3 +2566,10 @@ PPO training seed 44:
 
 - Actions Run #360 (`51544137630`, commit `22dc06caeea90b23993a8e8f626b2942e2f31b23c072567f3d5c5937e1d7f866`) Environment tests SUCCESS; epsilon0.5 training job прошёл setup and is running. It keeps random task sampling and the same 16×4×2048/seed101,202,303 budget as epsilon0.3 and epsilon1.0, so outer-step-size is the only intended factor.
 - Run357 DAgger-initialized Reptile training continues. No result or artifact claimed until each job finishes and digest verification completes.
+
+## Section 246 — 2026-12-24: контрольная точка перед переходом в ожидание
+
+- Завершены и проверены DAgger replication404/505/606, DAgger stage audits initial BC/round1/round2/round3, Reptile 8×4096, random high-breadth16×8, balanced16×4, balanced high-breadth16×8 и их fixed-state audits, epsilon1.0 Reptile и его fixed-state audit. Все artifacts downloaded and SHA-256 verified against GitHub metadata before analysis.
+- Два training jobs остаются in progress: Run357 `51541654710` DAgger-initialized Reptile (balanced16×4×2048; DAgger seeds404/505/606 mapped to Reptile seeds101/202/303) и Run360 `51544137630` epsilon0.5 ablation. Их результаты не заявлять до завершения, download/hash verification and paired analysis.
+- Feature branch HEAD `f21155490eac72435a31e03736e88b5e78d44ecbb506e6290c82d927b0e172ea`; Main HEAD remains `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`. No Main/Production/browser simulation changes, no checkpoint promotion.
+- Next on resume: poll Run357/360; inspect artifacts and verify digests; analyze held-out survival, per-seed paired deltas and task coverage; run fixed-state audit for DAgger-initialized Reptile artifact; only then choose next meta-learning direction. Keep `NEURO_CORE_CHAT_CONTINUITY_LOG.md` as source of continuity.
