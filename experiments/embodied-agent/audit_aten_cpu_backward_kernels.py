@@ -64,12 +64,17 @@ def main() -> None:
 
     # Policy and value branches mirror the 25->64->64 architecture of the
     # immutable policy audit, but use deterministic synthetic parameters.
-    p1 = torch.tanh(F.linear(obs, p1w, p1b))
-    p2 = torch.tanh(F.linear(p1, p2w, p2b))
+    p1_linear = F.linear(obs, p1w, p1b)
+    p1 = torch.tanh(p1_linear)
+    p2_linear = F.linear(p1, p2w, p2b)
+    p2 = torch.tanh(p2_linear)
     logits = F.linear(p2, aw, ab)
-    v1 = torch.tanh(F.linear(obs, v1w, v1b))
-    v2 = torch.tanh(F.linear(v1, v2w, v2b))
-    values = F.linear(v2, vw, vb).squeeze(-1)
+    v1_linear = F.linear(obs, v1w, v1b)
+    v1 = torch.tanh(v1_linear)
+    v2_linear = F.linear(v1, v2w, v2b)
+    v2 = torch.tanh(v2_linear)
+    values_linear = F.linear(v2, vw, vb)
+    values = values_linear.squeeze(-1)
 
     actions = torch.tensor([(i * 7 + 3) % 10 for i in range(batch)], dtype=torch.int64)
     advantages = fixed(batch, 13, 7, 101, 50.0)
@@ -85,9 +90,11 @@ def main() -> None:
     total_loss.backward()
 
     tensors = {
-        "observations": obs, "policy_hidden_1": p1, "policy_hidden_2": p2,
-        "logits": logits, "value_hidden_1": v1, "value_hidden_2": v2,
-        "values": values, "log_probabilities": logp,
+        "observations": obs, "policy_linear_1": p1_linear, "policy_hidden_1": p1,
+        "policy_linear_2": p2_linear, "policy_hidden_2": p2, "logits": logits,
+        "value_linear_1": v1_linear, "value_hidden_1": v1,
+        "value_linear_2": v2_linear, "value_hidden_2": v2,
+        "value_linear_out": values_linear, "values": values, "log_probabilities": logp,
         "selected_log_probabilities": selected, "probabilities": probs,
         "entropy": entropy, "policy_loss": policy_loss.detach(),
         "value_loss": value_loss.detach(), "entropy_mean": entropy_mean.detach(),
