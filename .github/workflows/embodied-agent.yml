@@ -2766,3 +2766,60 @@ jobs:
             experiments/embodied-agent/artifacts/ppo_v2_maskable_bc_maskaware_temperature_sweep/
           if-no-files-found: warn
           retention-days: 30
+
+  ppo-v2-maskable-bc-pre-ppo-probe:
+    name: Isolated MaskablePPO BC before PPO fine-tuning
+    if: contains(github.event.head_commit.message, '[ppo-v2-maskable-bc-pre-ppo-probe]')
+    needs: environment-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    defaults:
+      run:
+        working-directory: experiments/embodied-agent
+    steps:
+      - name: Checkout feature branch commit
+        working-directory: .
+        run: |
+          git init --object-format=sha256 "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$GITHUB_SHA"
+          git -C "$GITHUB_WORKSPACE" checkout --detach FETCH_HEAD
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: experiments/embodied-agent/requirements.txt
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4"
+          python -m pip install -r requirements.txt
+      - name: Download immutable Run 65 comparison checkpoints
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 17614452869
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 51217256226
+          path: experiments/embodied-agent/artifacts/run65
+      - name: Download strong standard PPO v2 reference checkpoints
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 17697993838
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 51414445977
+          path: experiments/embodied-agent/artifacts/ppo_v2_strong
+      - name: Evaluate isolated BC actor before PPO updates
+        run: |
+          python train_maskable_ppo_v2.py --timesteps 0 --bc-only --eval-episodes 20 --train-seeds 101 202 303 --n-envs 8 --survival-bonus 0.01 --ent-coef 0.005 --target-kl 0.03 --reward-clip-min -10 --reward-clip-max 10 --source-v2-artifact-id 17697993838 --v2-root artifacts/ppo_v2_strong --bc-episodes-per-task 1 --bc-epochs 2 --bc-batch-size 512 --output artifacts/ppo_v2_maskable_bc_only
+      - name: Upload isolated BC actor evaluation
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neuro-core-ppo-v2-maskable-bc-pre-ppo-probe-${{ github.sha }}
+          path: experiments/embodied-agent/artifacts/ppo_v2_maskable_bc_only/
+          if-no-files-found: warn
+          retention-days: 30
+
