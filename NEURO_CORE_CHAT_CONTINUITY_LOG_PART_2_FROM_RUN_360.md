@@ -572,3 +572,16 @@
 - Workflow commit: `1c1bc5c2d08355f719efcc6daa765d6e02cb78efc8fe4c653694a7f3856173c3`.
 - Run #388 / ID 51576601517: Environment tests completed SUCCESS; dedicated sampled-escape audit job ID 159408755112 was queued at the latest status check. No aggregate result exists yet.
 - Separately, Run #383's 480-episode fresh-seed replication (seed base 9,300,000) was still running. All jobs use immutable Run #357 checkpoints and remain inference-only.
+
+
+---
+
+## Section 268 — 2026-12-24: parallel validation jobs active; branch isolation rechecked
+
+- Run #383 / ID 51575698778: Environment tests completed SUCCESS; 480-episode fresh-seed three-mode evaluation is actively running. No result artifact yet.
+- Run #388 / ID 51576601517: Environment tests completed SUCCESS; 240-episode four-mode sampled-escape evaluation is actively running. No result artifact yet.
+- Script-only validation runs #386 and #387 both completed SUCCESS on Environment tests. Their commits were intermediate revisions of the sampled-escape diagnostic; the final sampled-escape run is #388.
+- Run #385 targeted trace completed SUCCESS and its artifact/result are recorded in Section 267.
+- Read-only branch check: Main remains unchanged at b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6. All new code, workflows, artifacts and journal updates remain on feature/core-evolution.
+- No training or optimizer steps were performed by the active validation jobs; all use immutable Run #357 checkpoints. No checkpoint saves/modifications, promotions, Main/Production or browser-simulation changes.
+- Next action when jobs finish: verify artifact digests and ZIP integrity, analyze paired episode outcomes by task and training seed, inspect worst cases and sampled-escape overrides, then record only verified findings. Do not promote or integrate a runtime inference wrapper without a separate evidence-based decision.
