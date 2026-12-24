@@ -52,14 +52,16 @@ def summarize_group(row):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--artifact-root", type=Path, required=True)
+    parser.add_argument("--source-artifact-id", type=int, default=17737585082)
+    parser.add_argument("--label", default="Run 322")
     parser.add_argument("--output", type=Path, default=Path("artifacts/run322_fixed_state_audit"))
     args = parser.parse_args()
     summary_path = locate_file(args.artifact_root, "maskable_reptile_summary.json")
     source = json.loads(summary_path.read_text(encoding="utf-8"))
     probes = build_probes()
     output = {
-        "experiment": "Run 322 fixed-state action preference audit",
-        "source_artifact_id": 17737585082,
+        "experiment": f"{args.label} fixed-state action preference audit",
+        "source_artifact_id": args.source_artifact_id,
         "probe_count": len(probes),
         "action_masks_used": True,
         "training_performed": False,
