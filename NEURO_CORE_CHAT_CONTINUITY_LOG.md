@@ -2341,3 +2341,23 @@ PPO training seed 44:
 - Расширен `diagnose_maskable_reptile_v2_fixed_state.py`: теперь он принимает source artifact ID и label, чтобы тем же 192-state masked probe bank сравнить не только Run322, но и Reptile ablations. Добавлен отдельный read-only workflow job, который скачивает verified artifacts epsilon0.3 (`17746382991`) и inner4×8192 (`17747170060`) из Run328 и анализирует их fixed-state urgency conditioning. Workflow commit `0b032f21e29dd1dc0c6628f30d0b0585aa25dc07b2f95411a9f0493cb24cd1ea`; Actions Run #337 (`51534050763`) проверен в статусе queued. Run #336 — вспомогательная проверка Environment tests.
 - Run #328 по-прежнему выполняет последние два training jobs: Reptile 8×4096 и независимую DAgger replication seeds404/505/606. Первые два Reptile artifacts уже проверены и занесены в Section220; новых результатов для оставшихся jobs пока нет.
 - Ни один checkpoint не promoted; Main/Production/browser simulation и исходные checkpoints не изменялись. Текущий feature branch head: `0b032f21e29dd1dc0c6628f30d0b0585aa25dc07b2f95411a9f0493cb24cd1ea`.
+
+
+## Section 222 — 2026-12-24: DAgger fixed-state audit подтверждает urgency-sensitive policy
+
+- Actions Run #335 (`51533922293`) завершился SUCCESS; DAgger fixed-state read-only job также SUCCESS. Artifact `17747171303` скачан и SHA-256 совпал с GitHub digest `b06ef3076ab3b89ce6432865134442805e6e220bc964ca4d8f1a49cdbca0a489`.
+- Проверены финальные DAgger round-3 checkpoints seeds101/202/303; все три policy-state hashes совпали с immutable Run313 summary. Для каждого checkpoint выполнен inference на том же 192-state probe bank с точными v2 action masks; training/optimizer/environment steps отсутствовали, checkpoints не менялись.
+- Aggregate DAgger round3:
+  - P(DRINK | high thirst, can drink)=0.6225; P(DRINK | low thirst, can drink)=0.2647; delta=+0.3577.
+  - P(EAT | high hunger, can eat)=0.6402; P(EAT | low hunger, can eat)=0.1406; delta=+0.4996.
+  - Teacher argmax agreement=43.06%; mean entropy=0.585 nats.
+  - Все три seed groups имеют положительную thirst-conditioned разницу (+0.347 / +0.419 / +0.307) и hunger-conditioned разницу (+0.484 / +0.504 / +0.511).
+- Сопоставление одинаковых fixed probes:
+  - DAgger thirst delta +0.358, hunger delta +0.500.
+  - Multi-task MaskablePPO v2 adapted thirst delta +0.379, hunger delta +0.156.
+  - Reptile v2 adapted thirst delta -0.0018 (95% CI включает ноль), hunger delta +0.0113.
+  - Scratch adapted thirst delta +0.0010.
+  Это подтверждает, что observation/action-mask design позволяет сформировать urgency-sensitive policy; Reptile не извлекает эту зависимость из своих meta/inner updates. DAgger не является самостоятельным доказательством learning-to-learn, но служит сильным teacher-imitation control.
+- DAgger policy round3 значительно более детерминирована (entropy0.585) и лучше согласуется с teacher, чем Reptile adapted (entropy1.920, agreement24.35%) и multi-task PPO adapted (entropy1.450, agreement37.20%).
+- Run #328 по-прежнему выполняет Reptile 8×4096 и independent-seed DAgger replication404/505/606. Run #337 выполняет fixed-state action audit для Reptile epsilon0.3 и 4×8192 artifacts. Их результаты pending.
+- Main/Production/browser simulation и checkpoints не изменялись; ни один checkpoint не promoted.
