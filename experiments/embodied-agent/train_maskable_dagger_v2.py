@@ -134,6 +134,10 @@ def evaluate_stage(model, eval_episodes, seed, stage_index, cached_teacher_resul
                 model, EmbodiedSurvivalEnvV2, task, seeds,
                 deterministic=True, reward_config=REWARD_CONFIG, use_masks=True,
             ),
+            "student_maskable_stochastic": evaluate(
+                model, EmbodiedSurvivalEnvV2, task, seeds,
+                deterministic=False, reward_config=REWARD_CONFIG, use_masks=True,
+            ),
         })
     return task_results, teacher_results
 
@@ -146,7 +150,7 @@ def summarize_stages(seed_results, dagger_rounds):
     result = {}
     for stage in stage_names:
         result[stage] = {}
-        for method in ("teacher_rule", "student_maskable_deterministic"):
+        for method in ("teacher_rule", "student_maskable_deterministic", "student_maskable_stochastic"):
             result[stage][method] = {}
             for metric in metrics:
                 values = [
@@ -329,9 +333,11 @@ def main():
     )
     compact = {
         stage: {
-            "student_survival": data["student_maskable_deterministic"]["survival_steps"]["mean_across_seed_task_groups"],
+            "student_deterministic_survival": data["student_maskable_deterministic"]["survival_steps"]["mean_across_seed_task_groups"],
+            "student_stochastic_survival": data["student_maskable_stochastic"]["survival_steps"]["mean_across_seed_task_groups"],
             "teacher_survival": data["teacher_rule"]["survival_steps"]["mean_across_seed_task_groups"],
-            "student_water": data["student_maskable_deterministic"]["water_drunk"]["mean_across_seed_task_groups"],
+            "student_deterministic_water": data["student_maskable_deterministic"]["water_drunk"]["mean_across_seed_task_groups"],
+            "student_stochastic_water": data["student_maskable_stochastic"]["water_drunk"]["mean_across_seed_task_groups"],
         }
         for stage, data in results["aggregate_across_seeds_and_held_out_tasks"].items()
     }
