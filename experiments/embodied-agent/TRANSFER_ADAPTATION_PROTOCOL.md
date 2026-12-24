@@ -88,3 +88,16 @@ The GitHub Actions workflow is isolated to `feature/core-evolution`, triggered b
 - A matched multi-task MaskablePPO baseline receives the same 131,072 interaction budget on the 32 meta-training tasks. Held-out adaptation compares frozen Reptile, adapted Reptile, frozen/adapted multi-task PPO, and scratch MaskablePPO using identical task/environment/evaluation seeds and equal online budgets0/1,024/5,120/10,240. Adam moments are not transferred into adaptation.
 - Twenty evaluation episodes per held-out task/checkpoint. Full episode telemetry, per-task outer-loop history, action-mask legality, paired deltas, policy hashes and checkpoint reload verification are retained.
 - This is the primary operational learning-to-learn gate for the current environment family. A pass requires reproducible improvement from Reptile adaptation over its own frozen initialization, the equally trained multi-task initialization (frozen and adapted), and scratch adaptation, across independent seeds and held-out tasks. Zero-shot transfer alone is insufficient. A pass would support faster adaptation only within this environment family, not consciousness or general intelligence.
+
+
+### Reptile v2 quantitative acceptance rule (pre-registered)
+
+At least one adaptation budget of 5,120 or 10,240 steps must satisfy all of the following:
+
+1. Reptile-adapted mean survival is at least5% higher than each of: frozen Reptile, frozen multi-task MaskablePPO, adapted multi-task MaskablePPO, and scratch MaskablePPO.
+2. Paired survival deltas are positive in at least9 of the12 seed-task groups, and the aggregate paired delta is positive separately for each of the three training seeds.
+3. A 95% bootstrap confidence interval over the12 paired seed-task group means excludes zero. Do not treat the240 episodes as independent task samples; resample the12 paired groups to preserve task/seed clustering.
+4. No held-out task has a negative mean Reptile-minus-frozen-Reptile survival delta across all three seeds, and episode return does not regress by more than5% against frozen Reptile.
+5. The same candidate checkpoint and protocol must reproduce the direction of improvement on a fresh independent training-seed replication before any integration decision.
+
+If any condition fails, record the result as transfer/adaptation evidence only and keep the learning-to-learn gate closed. This operational criterion is deliberately stricter than a positive overall mean.
