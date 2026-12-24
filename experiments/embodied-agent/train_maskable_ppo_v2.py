@@ -198,6 +198,7 @@ def main():
     parser.add_argument("--bc-episodes-per-task", type=int, default=0)
     parser.add_argument("--bc-epochs", type=int, default=8)
     parser.add_argument("--bc-batch-size", type=int, default=512)
+    parser.add_argument("--bc-only", action="store_true", help="evaluate the BC actor before any PPO updates")
     parser.add_argument("--reward-clip-min", type=float, default=-0.1)
     parser.add_argument("--reward-clip-max", type=float, default=0.1)
     parser.add_argument("--source-v2-artifact-id", type=int, default=17694813771)
@@ -206,10 +207,12 @@ def main():
     parser.add_argument("--output", type=Path, default=Path("artifacts/ppo_v2_maskable"))
     args = parser.parse_args()
     configure_determinism()
-    if args.timesteps <= 0 or args.eval_episodes <= 0 or len(args.train_seeds) < 3 or args.n_envs <= 0:
-        raise SystemExit("positive budgets, n_envs and at least three training seeds are required")
+    if args.timesteps < 0 or (args.timesteps == 0 and not args.bc_only) or args.eval_episodes <= 0 or len(args.train_seeds) < 3 or args.n_envs <= 0:
+        raise SystemExit("valid budgets, n_envs and at least three training seeds are required")
+    if args.bc_only and args.bc_episodes_per_task <= 0:
+        raise SystemExit("--bc-only requires --bc-episodes-per-task > 0")
     rollout_size = 256 * args.n_envs
-    if args.timesteps % rollout_size:
+    if args.timesteps and args.timesteps % rollout_size:
         raise SystemExit(f"timesteps must be divisible by n_steps*n_envs={rollout_size}")
 
     if not np.isfinite(args.survival_bonus) or args.survival_bonus < 0:
@@ -284,8 +287,10 @@ def main():
             "torch_num_interop_threads": torch.get_num_interop_threads(),
             "deterministic_algorithms": torch.are_deterministic_algorithms_enabled(),
         },
-        "training_performed": True,
-        "optimizer_steps_performed": True,
+        "training_performed": not args.bc_only,
+        "ppo_training_performed": not args.bc_only,
+        "behavior_cloning_performed": args.bc_episodes_per_task > 0,
+        "optimizer_steps_performed": args.bc_episodes_per_task > 0 or args.timesteps > 0,
         "run65_checkpoints_modified": False,
         "standard_v2_checkpoints_modified": False,
         "production_or_browser_simulation_changed": False,
@@ -321,7 +326,8 @@ def main():
                 "policy_state_sha256_after_bc": policy_state_sha256(model),
             })
             del teacher_observations, teacher_actions, teacher_action_masks
-        model.learn(total_timesteps=args.timesteps)
+        if not args.bc_only:
+            model.learn(total_timesteps=args.timesteps)
         policy_sha256 = policy_state_sha256(model)
         checkpoint = args.output / f"maskable_ppo_v2_seed_{seed}"
         model.save(checkpoint)
