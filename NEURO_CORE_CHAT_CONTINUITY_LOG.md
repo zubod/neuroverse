@@ -1965,3 +1965,13 @@ PPO training seed 44:
 - Job запускается только по commit marker [ppo-v2-maskable-bc-sweep], скачивает неизменяемый BC artifact 17704559208, использует action masks и тот же held-out seed block / offset 980000, температуры 0.5/0.75/1.0. Он не выполняет обучение и не изменяет checkpoints.
 - Triggered workflow run 51487724868 queued на момент записи. Результат и артефакт пока pending; после завершения сравнить BC-модель с двумя исходными MaskablePPO replicas на одинаковых seeds и температурах.
 - Все изменения остаются в feature/core-evolution; Main, Production, Run65 и reference checkpoints не изменялись. Никакой checkpoint не promoted.
+
+## Section 196 — 2026-12-24: BC-MaskablePPO regression локализована по training seeds
+
+- Дополнительная разбивка artifact17704559208 по training seed и held-out task показала, что среднее858.56 не отражает равномерно слабую модель: seed101 даёт1,830.85 mean survival, тогда как seed202 —322.74, seed303 —422.09.
+- Seed202: все80/80 held-out episodes завершились от thirst; mean water_drunk всего15.1 на эпизод. Это проявилось на всех четырёх held-out tasks (mean survival/task:329.1,345.9,410.4,205.6).
+- Seed303: 79/80 thirst terminations, 1 max_steps; mean water_drunk16.6. Три task дают mean survival271.9,297.9,194.7; только task0 частично лучше (924.0).
+- Seed101: 31/80 max_steps и49 thirst; mean water_drunk398.7. Следовательно, проблема — не общий провал action masking (недопустимые действия отсутствуют), а резкая seed-sensitive потеря водного поведения после BC+PPO fine-tuning.
+- Action-frequency totals при T1 согласуются с collapse: доля DRINK action (index9) составляет21.8% у seed101, но4.7% у seed202 и3.9% у seed303. У strong no-BC MaskablePPO обе предыдущие реплики сохраняют более высокую долю питья на всех трёх seeds и значительно более высокое survival; на общем T1 sweep seed-level mean survival для двух no-BC replicas составлял примерно [2294,2179,1473] и [1415,1853,2467] соответственно.
+- Рабочая гипотеза для последующих контролируемых экспериментов: 8-epoch BC warm-start чрезмерно смещает actor на некоторых seeds, а последующий PPO с target_kl0.03 не всегда возвращает water-seeking competence. Это пока гипотеза, не доказанная причина. Сначала дождаться read-only temperature sweep; затем сравнить BC epochs1/2/4 против no-BC control с теми же seeds и hardware protocol, сохраняя masks и все исходные checkpoints.
+- Никаких изменений training code/checkpoints не внесено на основании этой гипотезы; активный BC temperature sweep остаётся единственной новой работой после Section195.
