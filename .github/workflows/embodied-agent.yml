@@ -4195,3 +4195,53 @@ jobs:
           path: experiments/embodied-agent/artifacts/maskable_reptile_dagger_cross_policy_audit/
           if-no-files-found: warn
           retention-days: 30
+
+
+  maskable-reptile-dagger-stochastic-audit:
+    name: Matched deterministic vs stochastic inference (Run #357)
+    if: contains(github.event.head_commit.message, '[maskable-reptile-dagger-stochastic-audit]')
+    needs: environment-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    defaults:
+      run:
+        working-directory: experiments/embodied-agent
+    steps:
+      - name: Checkout feature branch commit
+        working-directory: .
+        run: |
+          git init --object-format=sha256 "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$GITHUB_SHA"
+          git -C "$GITHUB_WORKSPACE" checkout --detach FETCH_HEAD
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: experiments/embodied-agent/requirements.txt
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4"
+          python -m pip install -r requirements.txt
+      - name: Download immutable Run #357 Reptile artifact
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 17753145193
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 51541654710
+          path: experiments/embodied-agent/artifacts/reptile_dagger_init
+      - name: Compare matched deterministic and stochastic inference
+        run: |
+          python -m py_compile diagnose_maskable_reptile_dagger_stochastic_audit.py
+          python diagnose_maskable_reptile_dagger_stochastic_audit.py --reptile-artifact-root artifacts/reptile_dagger_init --source-reptile-artifact-id 17753145193 --episodes-per-task 8 --output artifacts/maskable_reptile_dagger_stochastic_audit
+      - name: Upload inference-mode comparison
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neuro-core-maskable-reptile-dagger-stochastic-audit-${{ github.sha }}
+          path: experiments/embodied-agent/artifacts/maskable_reptile_dagger_stochastic_audit/
+          if-no-files-found: warn
+          retention-days: 30
