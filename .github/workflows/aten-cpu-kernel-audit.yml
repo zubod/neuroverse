@@ -6,6 +6,7 @@ name: NEURO CORE ATen CPU Kernel Audit
 # includes isolated softmax/log-softmax reference comparison
 # adds Tanh vectorization threshold and layout probes
 # compares one-element ATen calls with a batched vector call
+# adds libc tanhf and double tanh reference probes
 
 on:
   push:
