@@ -209,12 +209,8 @@ def main():
         "dagger_seed": dagger_seed,
         "runtime": seed_record["runtime"],
         "task_count": len(NOVEL_TASKS),
-        "evaluation_rows": sum(
-            len(method["metrics"]["survival_steps"]["episodes"])
-            for task in seed_record["held_out_task_results"]
-            for method in task["curves"].values()
-            for method in method.values()
-        ) if False else "preserved in per-method curves",
+        "evaluation_episodes_per_task_checkpoint": args.eval_episodes,
+        "evaluation_episode_details": "preserved in per-method curves",
         "output": output_file.name,
     }, ensure_ascii=False, indent=2))
 
