@@ -42,6 +42,7 @@ def next_position(env, action):
 
 
 def run_episode(model, task, eval_seed, mode):
+    rng = np.random.default_rng(int(eval_seed) + 700000003)
     env = EmbodiedSurvivalEnvV2(task_config=task, reward_config=REWARD_CONFIG)
     obs, _ = env.reset(seed=int(eval_seed))
     rng = np.random.default_rng(int(eval_seed) + 700000003)
@@ -53,16 +54,28 @@ def run_episode(model, task, eval_seed, mode):
         probs = policy_probs(model, obs, mask)
         original = int(np.argmax(probs))
         action = original
+        cycle_detected = (
+            len(positions) >= 3
+            and positions[-1] == positions[-3]
+            and positions[-2] != positions[-1]
+        )
         if mode == "stochastic":
             action = int(rng.choice(len(probs), p=probs))
-        elif mode == "cycle_escape" and len(positions) >= 3 and positions[-1] == positions[-3] and positions[-2] != positions[-1]:
+        elif mode in ("cycle_escape", "cycle_escape_sample") and cycle_detected:
             detections += 1
             blocked_return = positions[-2]
-            for candidate in np.argsort(probs)[::-1]:
-                candidate = int(candidate)
-                if mask[candidate] and (candidate >= 8 or next_position(env, candidate) != blocked_return):
-                    action = candidate
-                    break
+            candidates = [
+                int(candidate) for candidate in np.argsort(probs)[::-1]
+                if mask[int(candidate)]
+                and (int(candidate) >= 8 or next_position(env, int(candidate)) != blocked_return)
+            ]
+            if candidates:
+                if mode == "cycle_escape":
+                    action = candidates[0]
+                else:
+                    weights = np.asarray([probs[candidate] for candidate in candidates], dtype=np.float64)
+                    weights /= weights.sum()
+                    action = int(rng.choice(candidates, p=weights))
             if action != original:
                 overrides += 1
         obs, _, terminated, truncated, info = env.step(action)
@@ -117,7 +130,7 @@ def main():
             for i in range(args.episodes_per_task):
                 eval_seed = args.seed_base + train_seed * 10000 + task_index * 1000 + i
                 rows = {mode: run_episode(model, task, eval_seed, mode)
-                        for mode in ("greedy", "stochastic", "cycle_escape")}
+                        for mode in ("greedy", "stochastic", "cycle_escape", "cycle_escape_sample")}
                 report["groups"].append({
                     "training_seed": train_seed, "task_index": task_index,
                     "episode_index": i, "evaluation_seed": eval_seed, "results": rows,
@@ -139,10 +152,11 @@ def main():
             "worse_than_greedy": sum(d < 0 for d in deltas),
             "mean_paired_delta_vs_greedy": statistics.fmean(deltas),
         }
-    report["aggregate"]["cycle_escape"]["mean_overrides"] = statistics.fmean(
-        g["results"]["cycle_escape"]["overrides"] for g in groups)
-    report["aggregate"]["cycle_escape"]["mean_cycle_detections"] = statistics.fmean(
-        g["results"]["cycle_escape"]["cycle_detections"] for g in groups)
+    for mode in ("cycle_escape", "cycle_escape_sample"):
+        report["aggregate"][mode]["mean_overrides"] = statistics.fmean(
+            g["results"][mode]["overrides"] for g in groups)
+        report["aggregate"][mode]["mean_cycle_detections"] = statistics.fmean(
+            g["results"][mode]["cycle_detections"] for g in groups)
     report["aggregate"]["stochastic"]["mean_water_drunk"] = statistics.fmean(
         g["results"]["stochastic"]["water_drunk"] for g in groups)
     report["aggregate"]["greedy"]["mean_water_drunk"] = statistics.fmean(
