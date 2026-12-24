@@ -913,3 +913,15 @@ NEURO CORE будет приближаться к исходной цели не
   - Seed303: Task2 survival1869→2192 (+323); Task1 and Tasks0/3 reached/retained3000.
 - Multitask adaptation remained substantially weaker; scratch made little progress. Reptile adapted checkpoint reload verification passed for all12 task/method copies in each completed seed. Absolute timesteps were141312 for Reptile/multitask (131072 source pretraining +10240 adaptation) and10240 for scratch. Reptile optimizer state had0 entries to clear in these two checkpoints; multitask had12.
 - These two seed results are promising for Task2 adaptation but are preliminary only: seed202 is pending, the first workflow's aggregate is not complete, and the primary corrected workflow Run #416 still needs to finish all three seeds and the source-timestep/reload validation. No acceptance gate has passed, and no adapted checkpoint is promoted.
+
+
+### Section274 — продолжение: предварительная агрегированная оценка Run #413
+
+- Run #413 завершил все три seed jobs и aggregate job SUCCESS. Aggregate artifact ID17772764136, size6788 bytes, SHA-256 0bc69b581b7844313d2080a2b26158e5d36e8f1864f5cc98bf78bcd234471aef; ZIP integrity passed. Отчёт охватывает3120 evaluation episodes и12 seed-task groups.
+- На budget5120 Reptile-adapted survival против frozen Reptile: mean delta−8.67 (−0.33%), 3/12 positive groups; bootstrap CI включает ноль. Gate не пройден.
+- На budget10240: mean delta+88.73 (+3.39%), 5/12 positive groups; 95% bootstrap CI [13.8,185.4]; все три per-seed aggregate deltas положительные; ни одна задача не имеет отрицательного среднего Reptile-minus-frozen-Reptile delta; episode return не регрессировал более чем на5%.
+- При сравнении с frozen DAgger на budget10240 Reptile-adapted показал +96.46 survival (+3.69%), но только5/12 positive groups; CI положительный. Это дополнительный положительный сигнал, но прирост всё ещё ниже5% и недостаточно устойчив по seed-task groups.
+- На Task2 средний прирост Reptile-adapted к frozen Reptile на budget10240 составляет примерно+330 survival steps по трём seed groups (seed101 +501; seed202 +166; seed303 +323). Все три seed groups улучшились на этой задаче. Tasks0/3 находятся у ceiling3000, Task1 даёт небольшой прирост; поэтому общий эффект разбавлен ceiling tasks.
+- Несмотря на положительный сигнал few-shot adaptation на Task2, формальный Protocol v4 extension gate НЕ пройден: нет5% общего улучшения над frozen Reptile и нет9/12 positive groups. Результат — предварительное свидетельство адаптации в конкретной параметрической задаче, не основание для promotion.
+- Run #413 seed202 artifact ID17773072119: SHA-256 ded974e3a82bf8e79e2ac99df666d8f4d308c918aa322a2a9430150a5842ca65; all12 adapted checkpoint reload checks passed. Reptile/multitask absolute timesteps141312 = source131072 + adaptation10240; scratch10240. Аналогичные checks пройдены в seed101/303.
+- Основной corrected workflow Run #416 остаётся обязательным для окончательного подтверждения: он дополнительно проверяет source timestep baselines и все36 adapted checkpoint reloads. Run #413 aggregate — preliminary, не заменяет Run #416.
