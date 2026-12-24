@@ -1,0 +1,107 @@
+# NEURO CORE — staged roadmap from fixed survival twin to open-world learning
+
+## Status and scope
+
+This document is a research roadmap, not a claim that open-world capabilities already exist. The current EmbodiedSurvivalEnvV2 and its trained policies remain the immutable behavioral baseline. All future work starts in a separate experimental environment/version; V2, Main, Production and browser simulation remain unchanged.
+
+## 1. Current verified boundary
+
+The current V2 agent is learning within a fixed 32×32 grid-world family:
+- Two resource/entity classes: plants and a fixed water patch.
+- Fixed plant attributes: biomass, nutrition, toxicity; fixed water geometry.
+- Fixed internal needs: hunger, thirst, energy, age, toxicity tolerance.
+- Ten discrete actions: eight grid moves, eat, drink.
+- Fixed 25-dimensional observation: nearest edible plant, nearest water, local density, need values and affordance flags.
+- Fixed transition/reward rules with parameterized water location, plant count, toxicity, hunger/thirst rates and regrowth.
+
+This supports survival learning, parameter generalization and few-shot adaptation. It does not yet support discovering arbitrary new object types, new interaction classes, unknown physical laws, or an extensible world model. A fixed nearest-plant/nearest-water vector cannot represent an unbounded set of entities or relations.
+
+## 2. Non-negotiable architecture requirements
+
+1. Preserve V2 as an immutable control and compare every new environment/model against it.
+2. Keep the simulator's true rules separate from the agent's observations. Unknown properties must not leak into observations, reward shaping, action masks, helper functions or task metadata.
+3. Replace fixed entity slots with an object-centric representation: a variable set of entities, stable IDs within a world, type/feature embeddings, attributes, spatial relations, affordances and uncertainty.
+4. Use a generic interaction interface. Actions should express movement, inspection, interaction/manipulation and parameterized target selection; do not hardcode a separate action for every future object type.
+5. The agent must infer properties from observation/action/outcome sequences. No scripted rule table or hand-coded policy for each newly introduced object.
+6. Separate episodic observations, learned world knowledge, individual-lifetime experience and inherited/lineage priors. Do not transfer a deceased individual's personal memory into an already living descendant.
+7. Keep safety constraints explicit: experiments should be low-risk, bounded, reversible where possible, and account for hunger, thirst, energy and other survival costs.
+
+## 3. Staged implementation
+
+### Stage A — environment contract and object schema
+
+Create an isolated V3 prototype with:
+- Entity records: entity_id, observed type token, visible attributes, location/relations, current affordances and observation confidence.
+- Hidden simulator-only attributes and transition rules.
+- A generic action/interaction API with explicit preconditions and outcomes.
+- Deterministic seeded worlds and replayable event logs.
+- Unit tests proving hidden properties are not exposed and that V2 behavior is unchanged.
+
+Do not train a large policy until the interface and leakage tests pass.
+
+### Stage B — first unknown mechanic
+
+Introduce one new object/mechanic not present in V2. Example: a filterable resource whose raw and processed forms have different, initially unknown effects. The agent sees an unfamiliar object and observable outcomes, but not its hidden effect. It must choose bounded experiments, observe consequences, update a hypothesis and decide whether the interaction is useful.
+
+Use multiple hidden variants so memorizing one answer is insufficient. Include control worlds where the same visible object has a different hidden property.
+
+### Stage C — world-model prediction and uncertainty
+
+Add a learned predictive model that estimates:
+- Next-state changes conditional on current entities and action.
+- Resource/need consequences and delayed effects.
+- Confidence/uncertainty for unobserved interactions.
+- Prediction error and novelty relative to prior experience.
+
+Evaluate prediction on held-out states and held-out mechanic combinations. Distinguish model uncertainty from irreducible stochasticity.
+
+### Stage D — active exploration and hypothesis testing
+
+The agent should:
+- Detect a new or changed entity/mechanic.
+- Generate competing hypotheses.
+- Select a safe experiment that distinguishes them.
+- Predict outcomes before acting.
+- Compare prediction with measured outcome.
+- Update confidence and retain the evidence.
+- Reuse the discovered rule in a different location/task.
+
+Reward only useful information and successful transfer, not movement or novelty-seeking by itself.
+
+### Stage E — transfer, continual learning and lineage
+
+Test whether learned object properties and interaction skills transfer to new combinations without erasing old skills. Keep separate:
+- Personal lifetime memory.
+- Reusable learned skills/world knowledge.
+- Inherited priors or lineage-level information.
+
+Evaluate forgetting, retention across lifetimes, and the rule that control begins only with a newly born eligible descendant.
+
+## 4. Required benchmark criteria
+
+For every new mechanic, use independent seeds, held-out variants and paired controls. Record:
+- Novelty detection precision/recall and detection delay.
+- Hypothesis calibration and confidence quality.
+- Intervention quality: whether experiments distinguish competing hypotheses.
+- One-step and multi-step world-model prediction error.
+- Information gained per experiment and survival/resource cost.
+- Discovery success and number of interactions required.
+- Transfer to new locations, object combinations and task goals.
+- Skill retention and catastrophic forgetting.
+- Robustness when a known mechanic changes.
+- Reproducibility across independent training/evaluation seeds and runtime hardware.
+
+A single successful discovery episode is not enough. Report baselines, confidence intervals, failures, negative transfer and resource costs.
+
+## 5. Sequencing constraints
+
+- Finish and interpret the current novel-parameter adaptation benchmark first.
+- Do not retroactively relax its acceptance thresholds.
+- Then build Stage A as a separate environment prototype and verify interface/leakage tests.
+- Introduce one unknown mechanic at a time; only then add world-model prediction and active exploration.
+- Keep PPO/DAgger as possible action-learning components, not as the complete agent architecture.
+- Do not promote checkpoints or integrate V3 into the live site without a separate explicit decision.
+
+## Success criterion
+
+The first meaningful open-world milestone is reached only when the agent independently detects an unfamiliar mechanic, safely designs a discriminating experiment, predicts and measures its consequences, forms a calibrated reusable rule, and transfers that rule to a held-out context without hand-coded behavior for that mechanic.
