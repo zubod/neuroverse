@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        probe_slot: [a, b, c, d]
+        probe_slot: [a, b, c, d, e, f, g, h]
     steps:
       - name: Checkout SHA-256 feature branch commit
         run: |
