@@ -1983,3 +1983,10 @@ PPO training seed 44:
 - Все варианты сохраняются в отдельных artifact subdirectories; Run65 и strong standard PPO v2 reference checkpoints только скачиваются для сравнения и не изменяются. Ветвь feature/core-evolution; promotion/deployment не предусмотрены.
 - Это контролируемая проверка гипотезы о чрезмерно сильном BC warm-start, а не утверждение, что меньшее число epochs улучшит результат. Дождаться температурного sweep 8-epoch модели и всех трёх новых training reports, затем оценить seed-level survival, water actions, termination reasons, action-mask validity и checkpoint tensor hashes.
 - На момент записи temperature sweep run51487724868: environment-tests SUCCESS, evaluation job159116197924 выполняется. Новому epoch-ablation run ID ещё не присвоен; результат pending.
+
+## Section 198 — 2026-12-24: BC inference проверяется и за пределами стандартной температуры
+
+- Epoch-ablation workflow run51488047778: environment-tests SUCCESS; job159117187379 (1/2/4 BC epochs) queued. Training result pending.
+- Добавлен отдельный read-only high-temperature sweep для неизменяемого BC artifact17704559208: температуры1.25/1.5/2.0, тот же seed block/offset980000 и action masks. Workflow commit50645e5609a1fb4070f32c4cb3818e84bba41940f4b670e2ebc36ace16993cff; run51488224857 queued.
+- Стандартный BC sweep (0.5/0.75/1.0) run51487724868: evaluation job159116197924 выполняется после успешных environment tests и скачивания артефакта. Все три evaluation диапазона являются read-only и не изменяют модель.
+- Цель высоких температур — проверить, можно ли компенсировать малую вероятность DRINK у seeds202/303 повышением sampling temperature. Это диагностический тест; повышенная температура может также ухудшить action balance и survival.
