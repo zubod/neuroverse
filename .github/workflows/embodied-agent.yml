@@ -3375,3 +3375,52 @@ jobs:
             experiments/embodied-agent/artifacts/reptile_inner8192_fixed_state/
           if-no-files-found: warn
           retention-days: 30
+
+  maskable-reptile-4096-fixed-state-audit:
+    name: Reptile 8x4096 fixed-state action audit (read-only)
+    if: contains(github.event.head_commit.message, '[maskable-reptile-4096-fixed-state-audit]')
+    needs: environment-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: experiments/embodied-agent
+    steps:
+      - name: Checkout feature branch commit
+        working-directory: .
+        run: |
+          git init --object-format=sha256 "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$GITHUB_SHA"
+          git -C "$GITHUB_WORKSPACE" checkout --detach FETCH_HEAD
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: experiments/embodied-agent/requirements.txt
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4"
+          python -m pip install -r requirements.txt
+      - name: Download immutable Reptile 8x4096 artifact
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 17746259747
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 51531010057
+          path: experiments/embodied-agent/artifacts/reptile_inner4096
+      - name: Audit 8x4096 policy preferences on fixed states
+        run: |
+          python -m py_compile diagnose_maskable_reptile_v2_fixed_state.py
+          python diagnose_maskable_reptile_v2_fixed_state.py --artifact-root artifacts/reptile_inner4096 --source-artifact-id 17746259747 --label "Reptile 8x4096" --output artifacts/reptile_inner4096_fixed_state
+      - name: Upload Reptile 8x4096 fixed-state report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neuro-core-reptile-8x4096-fixed-state-audit-${{ github.sha }}
+          path: experiments/embodied-agent/artifacts/reptile_inner4096_fixed_state/
+          if-no-files-found: warn
+          retention-days: 30
