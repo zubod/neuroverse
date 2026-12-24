@@ -257,6 +257,7 @@ def main():
             "epochs": args.bc_epochs,
             "batch_size": args.bc_batch_size,
             "actor_only": True,
+            "action_mask_aware": True,
         },
         "ppo": {
             "learning_rate": 3e-4, "n_steps": 256, "batch_size": 64,
