@@ -2061,3 +2061,11 @@ PPO training seed 44:
 - Run 51500719611: CI для Node syntax и self-repair write-guard; environment-tests выполняются.
 - Первый run 51500051293 завершился FAILURE только из-за неверного пути к вложенному скачанному artifact; сам artifact 17730857030 цел и проверен. Исправление merge-multiple: true внесено в commit 63042fe280db728961ac4ea2404a73738d9c235b784f36030daa1d87f3f575c3; повторный run 51500563332 создан.
 - Main и Production не изменялись; новые модели не promoted.
+
+## Section 202 — 2026-12-24: контрольные workflow после аудита readiness
+
+- Run51500563332: Environment tests SUCCESS; исправленный matched BC epoch temperature sweep job159158493131 выполняется. Artifact download path now uses merge-multiple=true; the prior failure in run51500051293 was a path-layout error only.
+- Run51500267278: Environment tests SUCCESS, 49 tests passed; all Run65 and strong PPO v2 reference artifacts downloaded successfully. MaskablePPO action-mask-aware BC training job159157499956 remains in the training step; temperature evaluation and artifact upload are pending.
+- Run51500719611: environment-tests CI for api/agent/self-repair.js syntax and explicit main-write guard is still running through dependency installation; no conclusion yet.
+- Current verified Main branch HEAD: b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6. All current changes and workflow jobs remain on feature/core-evolution; Main and Production have not been modified.
+- Current continuity log SHA after Section201: 19edc337f8b3c1ee05bcb80fd547e62da100091598223f558ecc5796e8df5fb1. Continue polling the three runs; do not treat active training/evaluation as complete.
