@@ -5463,6 +5463,67 @@ jobs:
           retention-days: 30
 
 
+  fixed-input-cpu-gradient-audit:
+    name: Fixed-input CPU forward/backward audit (${{ matrix.probe_slot }})
+    if: contains(github.event.head_commit.message, '[cpu-fixed-input-gradient-audit]')
+    needs: environment-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        probe_slot: [a, b, c, d]
+    defaults:
+      run:
+        working-directory: experiments/embodied-agent
+    steps:
+      - name: Checkout feature branch commit
+        working-directory: .
+        run: |
+          git init --object-format=sha256 "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$GITHUB_SHA"
+          git -C "$GITHUB_WORKSPACE" checkout --detach FETCH_HEAD
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: experiments/embodied-agent/requirements.txt
+      - name: Install CPU dependencies and threadpool inspection
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4"
+          python -m pip install -r requirements.txt threadpoolctl
+      - name: Download immutable Run357 Reptile source checkpoint
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 17753145193
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 51541654710
+          path: experiments/embodied-agent/artifacts/run357
+      - name: Run fixed-input CPU forward/backward audit without training
+        env:
+          ATEN_CPU_CAPABILITY: default
+          OPENBLAS_CORETYPE: HASWELL
+          NPY_DISABLE_CPU_FEATURES: X86_V3
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+        run: |
+          python -m py_compile audit_fixed_input_cpu_gradients.py
+          python audit_fixed_input_cpu_gradients.py \
+            --checkpoint artifacts/run357/maskable_reptile_seed_101.zip \
+            --output "artifacts/fixed_input_cpu_gradient_audit/slot_${{ matrix.probe_slot }}"
+      - name: Upload fixed-input CPU gradient audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neuro-core-fixed-input-cpu-gradient-audit-${{ matrix.probe_slot }}-${{ github.sha }}
+          path: experiments/embodied-agent/artifacts/fixed_input_cpu_gradient_audit/slot_${{ matrix.probe_slot }}/
+          if-no-files-found: warn
+          retention-days: 30
+
   effective-cpu-dispatch-diagnostics:
     name: Effective CPU dispatch diagnostics (${{ matrix.probe_slot }})
     if: contains(github.event.head_commit.message, '[cpu-dispatch-effective-audit]')
