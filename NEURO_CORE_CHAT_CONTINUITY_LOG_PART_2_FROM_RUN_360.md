@@ -324,3 +324,32 @@
 - Главная рабочая гипотеза уточнена: held-out PPO adaptation может создавать brittle movement argmax в состояниях около water obstacles; маленькие сдвиги logits меняют greedy route и иногда образуют короткий цикл.
 - Следующие решения зависят от результатов #370/#374/#376. Пока не менять environment observations/reward, не запускать большой hyperparameter sweep, не продвигать checkpoint.
 - Main, Production, browser simulation and immutable source artifacts remain untouched.
+
+---
+
+## Section 258 — 2026-12-24: Run #370 подтвердил deterministic-argmax fragility
+
+### 1. Workflow и artifact
+- Run #370 / ID `51564955265`: completed SUCCESS.
+- Artifact ID `17760710013`, size 28,422 bytes, GitHub SHA-256 `9b27faa55a4b97e1dda95a9e22bb0df455bca43c84be6b7a38ebff7c36be23aa`; local SHA-256 matched; ZIP integrity test passed.
+- 96 matched groups: 3 training seeds ×4 held-out tasks ×8 new fixed evaluation seeds; each group evaluates frozen and adapted checkpoints in deterministic and stochastic masked inference.
+- No training/optimizer steps, no checkpoint writes/modifications, no promotions.
+
+### 2. Deterministic results
+- Frozen mean survival: 2972.32; adapted: 2889.66; paired adapted-minus-frozen mean −82.67 (SD 547.75; min −2844; max +2508).
+- 5/96 groups worse, 1/96 better, 90/96 equal.
+- Deterministic task0 mean paired delta −379.92, with 4 worse groups; task1 +49.25 (1 better/1 worse); tasks2 and3 had no survival changes on this new 8-seed sample.
+- The sample contains fresh eval seeds, so these numbers complement but do not replace the 240-episode Run #357 source analysis.
+
+### 3. Stochastic results
+- All 96 frozen episodes and all 96 adapted episodes reached 3000-step max_steps; no hunger/thirst deaths.
+- Paired survival delta exactly 0 in all 96 groups; catastrophic regressions: 0.
+- Adapted-minus-frozen water intake mean +75.90 units (SD 118.45); food intake mean −4.23 (SD 23.60).
+- Same fixed torch sampling seed was applied to frozen/adapted within each episode group; environment/evaluation seed was identical.
+- Interpretation: the observed catastrophic survival failures are strongly associated with deterministic argmax inference. Sampling from the same masked policy distributions broke the brittle greedy trajectories in this 96-group test. This does not prove stochastic inference is universally superior or that the underlying learned policy has been fixed; it trades deterministic repeatability for controlled stochasticity and needs broader validation.
+- Strongest immediate engineering direction: retain immutable model checkpoints and test a narrowly bounded stochastic/anti-cycle inference wrapper on independent seeds before considering any product/runtime change.
+
+### 4. Pending controls
+- Run #374 actor-only vs critic-only adaptation: still in progress at record time; artifact pending.
+- Run #376 two-cycle escape inference control: still in progress at record time; artifact pending.
+- Main, Production, browser simulation and immutable source checkpoints remain unchanged.
