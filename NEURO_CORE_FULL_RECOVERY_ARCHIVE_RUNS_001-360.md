@@ -4052,6 +4052,48 @@ NEURO CORE будет приближаться к исходной цели не
 - Рабочая ветка — `feature/core-evolution`. Main HEAD остаётся `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`; Production и browser simulation не менялись.
 - Run357 Reptile/multitask и DAgger round3 source checkpoints неизменны. DAgger round3 frozen; Reptile не продвигался; acceptance gate не менялся; V3 Stage A не запускался.
 
+
+---
+
+## Section 286 — 2026-12-24: Run #434 показал, что AVX2/Haswell/X86_V2 не устраняет расхождение Intel vs AMD
+
+### 1. Run #434 завершён успешно
+
+- Run #434 / GitHub Actions ID `51621951897`, commit `9fd5212e7245b9a746e79783f0e73383f62575a725534ac0ba78ebcd20d8f888`, завершился SUCCESS. Environment tests и все четыре adaptation matrix jobs успешны. Все четыре artifacts скачаны, ZIP integrity `testzip()=None`, JSON корректен, SHA-256 совпал с GitHub artifact digest.
+
+| Slot | CPU model | Artifact ID | Size (bytes) | SHA-256 |
+|---|---|---:|---:|---|
+| a | Intel Xeon 6975P-C | 17782917460 | 896777 | `b0faac55d5146201a21d9f3aac32de5e2dcb123e07f7f6f105e59d97ba61384b` |
+| b | AMD EPYC 9V74 80-Core | 17783481414 | 896865 | `bb91012d0f410ec8f38e668809cdeae543358b9472bb7d444a3c463efa637606` |
+| c | AMD EPYC 9V74 80-Core | 17782882065 | 896898 | `b6244afbf49c7bcc7ae41824882cb18ce2e9bb41adcc9b6079d4d472b1bbe3f5` |
+| d | AMD EPYC 9V45 96-Core | 17783152778 | 896924 | `28b35a65c02d993773ec34d169619d5ef6b4da4932e88bf3312e5f88187acf94` |
+
+### 2. CPU profile and same-runner reproducibility
+
+- Во всех четырёх reports подтверждён один профиль: ATen actual capability `AVX2`; OpenBLAS actual architecture `Haswell`; NumPy 2.4.6 baseline `X86_V2`, mask `NPY_DISABLE_CPU_FEATURES=X86_V3`; MKLDNN false; Torch/interop/OpenBLAS/OMP — по одному потоку; deterministic algorithms true.
+- Во всех четырёх runner повтор 1 и повтор 2 дали bitwise-identical policy states и точные совпадения всех evaluation metric means: `all_adapted_policy_states_exact_match=true`, `all_evaluation_metric_means_exact_match=true`.
+- Источники полностью совпали по SHA-256 во всех четырёх jobs: Run357 Reptile `52651947988577557c62bc2acbc47df83de98a800c9477e71e2bcc0621afd52b`; Run357 multitask `e7284956492bc1e3b8eb3d57018dcc345f5b85837a5af9b09839c8be998db974`; DAgger round3 policy `a7c194f11fce6998588990960c64fecd76ab224bf677570631cbfc84979fe2e5`. Источники не менялись.
+
+### 3. Межпроцессорный результат — проблема сохраняется
+
+- Три AMD runner (EPYC 9V45 и 9V74) дали идентичные Reptile policy hash `9461aac4cd45041d17246f27bf4fe64ef25f1ea0c80417f0bfcef9426d7a8920`, multitask `ced2332278c4ab00b817d0157069ee1f1c8a486a328eded7959aba82fd7b564e`, scratch `a860be660252d398069810818a335af632d80861ba676c8bb86a9b0f033d650f` и полностью одинаковые метрики.
+- Intel Xeon дал другие policy hashes: Reptile `b171a6acac3ba7d730be343bae083abd2942a1e06fed38bd9a6539fe3a3d8c14`; multitask `bb729969179d93f9d0d4fdbd84520873f89b8f682a9e23e0d36b1fcbc08baa04`; scratch `c532ac230fa9f5356b153a6dddff9831bf1515f7f00616d8a5e05f1a794dd710`.
+- Reptile survival means: budget 0 — 1283.05 на всех; 1024 — 1089.65 на всех; 5120 — AMD 1488.45 vs Intel 1514.75 (26.30); 10240 — AMD 1522.95 vs Intel 1423.05 (99.90). Episode return при 10240: AMD 15.012740 vs Intel 14.216519; water drunk 57.65 vs 61.05; final water distance 5.35 vs 6.75.
+- Multitask и scratch evaluation metrics совпали между AMD и Intel на всех четырёх budgets, хотя их финальные policy hashes различались. Frozen Reptile и Reptile при budgets 0/1024 также совпали по метрикам; divergence проявилась в Reptile adaptation после 1024 steps. Это сужает проблему до численной чувствительности Reptile inner-loop adaptation к CPU runtime, а не различий источников или environment/evaluation seeds.
+- Read-only сравнение финальных Reptile `policy.pth` Intel vs AMD показало 0 точных совпадающих элементов из 12,363 параметров; по слоям max absolute difference доходила до 0.06669, mean absolute difference до 0.00778. Это не просто различие хеша из-за упаковки ZIP или незначительный один ULP; финальные параметры заметно разошлись. Данные сравнивались после extraction, source checkpoints оставались неизменными.
+
+### 4. Следующая причинная ablation — Run #435
+
+- Добавлен отдельный job `maskable-novel-task-adaptation-default-aten-probe`, marker `[adapt-repro-default-aten]`. Он сохраняет NumPy baseline X86_V2, OpenBLAS HASWELL, один поток и MKLDNN disabled, но меняет только ATen с AVX2 на `DEFAULT`. Это изолирует гипотезу, что расхождение в Run434 вызвано именно ATen AVX2 kernels.
+- Протокол неизменен: seed101 Task2, immutable Run357 Reptile/multitask и DAgger round3 init, бюджеты 0/1024/5120/10240, 4 envs, 20 evaluation episodes, 2 repeats per runner.
+- Workflow commit `c9232c20034b3a6141a992f6ed56ccf1213b8ab67330f5e08527c6ed584120ae`; Run #435 / ID `51623403317` зарегистрирован и находится в очереди. Результатов пока нет.
+- Интерпретация: если default ATen при тех же OpenBLAS/NumPy вернёт одинаковые AMD/Intel Reptile hashes/метрики, это укажет на ATen AVX2 path; если расхождение сохранится, потребуется следующий раздельный контроль OpenBLAS или более низкоуровневый фиксированный batch/gradient audit. Не объявлять причину установленной до Run435.
+
+### 5. Защита проекта
+
+- Рабочая ветка остаётся `feature/core-evolution`; Main HEAD остаётся `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`. Production и browser simulation не менялись.
+- Все адаптированные checkpoints Run434 остаются экспериментальными artifacts; исходные Run357 Reptile/multitask и DAgger round3 checkpoints не изменялись. Reptile не продвигался, acceptance gate не менялся, DAgger round3 frozen, V3 Stage A не запускался.
+
 # E. Как формировался архив и как его продолжать
 
 ## E1. Исходная сборка (Runs #1–#360)
