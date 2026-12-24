@@ -585,3 +585,35 @@
 - Read-only branch check: Main remains unchanged at b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6. All new code, workflows, artifacts and journal updates remain on feature/core-evolution.
 - No training or optimizer steps were performed by the active validation jobs; all use immutable Run #357 checkpoints. No checkpoint saves/modifications, promotions, Main/Production or browser-simulation changes.
 - Next action when jobs finish: verify artifact digests and ZIP integrity, analyze paired episode outcomes by task and training seed, inspect worst cases and sampled-escape overrides, then record only verified findings. Do not promote or integrate a runtime inference wrapper without a separate evidence-based decision.
+
+
+---
+
+## Section 269 — 2026-12-24: Run #383 completed; 480-episode independent replication verified; sampled-escape runs #388/#389 active
+
+### 1. Run #383 artifact and integrity
+- Run #383 / ID 51575698778: completed SUCCESS. Dedicated job `Larger independent-seed inference replication (480 episodes)` / job ID 159405756425 completed successfully.
+- Evaluation used immutable Run #357 adapted checkpoints, 3 source training seeds ×4 held-out tasks ×40 fresh evaluation episodes; seed base 9,300,000; 480 episodes total.
+- Artifact ID 17765633426; GitHub digest `sha256:bb46e78626b85e387b1d728f0d478c7d4edebb785ad9e3a0a53ca8ea1c751824`. Downloaded ZIP local SHA-256 exactly matched; ZIP integrity passed. Archive contains `maskable_reptile_dagger_cycle_escape_independent.json` (535,991 bytes).
+- Run head/workflow commit: `7804e88daf9105af699c97304c586baec7eab9d57780ae55628a18e8e2c7906c`.
+
+### 2. Aggregate results (480 paired episodes)
+- Greedy argmax: mean survival 2,937.3792; 17/480 below 3,000; 4 catastrophic (<500); minimum 147.
+- Categorical masked stochastic sampling: 480/480 reached 3,000; mean 3,000; 0 failures and 0 catastrophic. Paired vs greedy: 17 better, 463 equal, 0 worse; mean gain +62.6208 steps; mean water intake 251.4729.
+- Deterministic two-cycle escape: mean survival 2,980.1375; 7/480 below 3,000; 1 catastrophic (<500); minimum 367. Paired vs greedy: 13 better, 466 equal, 1 worse; mean gain +42.7583 steps. Mean 40.504 cycle detections and 23.440 action overrides per episode.
+- Per-task stochastic sampling reached 3,000 in all 120 episodes for each of the four held-out tasks. Deterministic cycle escape retained failures: task0 2/120 below cap; task1 1/120 (the one catastrophic); task2 2/120; task3 2/120.
+- Interpretation: this second fresh-seed bank independently reproduces the stochastic inference result across 480 episodes and shows the deterministic two-cycle rule is not robust: it leaves seven failures and is worse than greedy in one paired episode. Do not treat either result as proof of zero population failure or as a model-weight repair.
+
+### 3. Experiment integrity and decision
+- Report flags: `training_performed=false`, `optimizer_steps_performed=false`, `environment_steps_performed=true`, `checkpoints_saved=false`, `checkpoints_modified=false`, `models_promoted=false`, `production_or_browser_simulation_changed=false`.
+- No checkpoint promotion, runtime integration, Main/Production or browser-simulation change. Immutable Run #357 checkpoints remain unchanged.
+
+### 4. Runs #388 and #389 — same sampled-escape validation executing in parallel
+- Run #388 / ID 51576601517 (workflow commit `1c1bc5c2d08355f719efcc6daa765d6e02cb78efc8fe4c653694a7f3856173c3`) and Run #389 / ID 51576619937 (script commit `fa654ee51da6e8a222a0c703979427ccd71516f9d35c23e38b259d55d0969993`) both contain the dedicated job `Independent cycle-triggered stochastic escape audit (240 episodes)`.
+- At the latest check, job #388 ID 159408755112 and job #389 ID 159408706201 had completed setup, dependency installation and immutable Run #357 checkpoint download; both were executing the 240-episode four-mode comparison. Neither had uploaded an artifact; no result is claimed.
+- Both compare greedy, stochastic, deterministic cycle escape and cycle-triggered stochastic escape (`cycle_escape_sample`) on fresh seeds, base 9,500,000. The sampled mode activates only after A→B→A detection, samples legal actions that do not immediately return to B weighted by policy probabilities, and uses uniform sampling if eligible weights sum to zero.
+- These are duplicate parallel validations launched by the workflow update and the adjacent script commit. Keep both isolated; do not infer efficacy from their in-progress status. Verify their final artifacts/digests and compare reports before recording conclusions.
+
+### 5. Branch isolation
+- All work remains on `feature/core-evolution`. Main remains unchanged at `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`.
+- No training/optimizer work, checkpoint saves/modifications, promotions, Production or browser-simulation changes in Runs #383, #388 or #389.
