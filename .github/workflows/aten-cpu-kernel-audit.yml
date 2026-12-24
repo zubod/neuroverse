@@ -59,6 +59,7 @@ jobs:
           python audit_aten_cpu_kernels.py
           python audit_aten_cpu_backward_kernels.py
           python audit_aten_normalization_kernels.py
+          python audit_aten_tanh_shape_dispatch.py
       - name: Upload ATen CPU kernel fingerprints
         if: always()
         uses: actions/upload-artifact@v4
