@@ -4705,7 +4705,7 @@ jobs:
 
 
   maskable-novel-task-generalization:
-    name: Zero-shot generalization on novel task configurations (1,120 episodes)
+    name: Zero-shot generalization on novel task configurations (1,440 episodes)
     if: contains(github.event.head_commit.message, '[novel-task-generalization]')
     needs: environment-tests
     runs-on: ubuntu-latest
