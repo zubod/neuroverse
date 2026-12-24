@@ -2644,3 +2644,57 @@ jobs:
           path: experiments/embodied-agent/artifacts/ppo_v2_maskable_bc_high_temperature_sweep/
           if-no-files-found: warn
           retention-days: 30
+
+  ppo-v2-maskable-bc-epoch-temperature-sweep:
+    name: Matched MaskablePPO BC epoch variants temperature sweep
+    if: contains(github.event.head_commit.message, '[ppo-v2-maskable-bc-epoch-temperature-sweep]')
+    needs: environment-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    defaults:
+      run:
+        working-directory: experiments/embodied-agent
+    steps:
+      - name: Checkout feature branch commit
+        working-directory: .
+        run: |
+          git init --object-format=sha256 "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$GITHUB_SHA"
+          git -C "$GITHUB_WORKSPACE" checkout --detach FETCH_HEAD
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: experiments/embodied-agent/requirements.txt
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4"
+          python -m pip install -r requirements.txt
+      - name: Download matched BC epoch variants
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 17730857030
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 51488047778
+          path: experiments/embodied-agent/artifacts/bc_epoch_variants
+      - name: Evaluate BC epoch variants on identical held-out seeds
+        run: |
+          set -euo pipefail
+          for epochs in 1 2 4; do
+            python diagnose_ppo_v2_inference_temperature.py --checkpoint-root "artifacts/bc_epoch_variants/ppo_v2_maskable_bc_epochs_${epochs}" --source-training-artifact-id 17730857030 --eval-episodes 20 --train-seeds 101 202 303 --temperatures 0.5 0.75 1.0 --mask-actions --eval-seed-offset 980000 --output "artifacts/ppo_v2_maskable_bc_epochs_${epochs}_temperature_sweep"
+          done
+      - name: Upload matched BC epoch temperature evaluations
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neuro-core-ppo-v2-maskable-bc-epoch-temperature-sweep-${{ github.sha }}
+          path: |
+            experiments/embodied-agent/artifacts/ppo_v2_maskable_bc_epochs_1_temperature_sweep/
+            experiments/embodied-agent/artifacts/ppo_v2_maskable_bc_epochs_2_temperature_sweep/
+            experiments/embodied-agent/artifacts/ppo_v2_maskable_bc_epochs_4_temperature_sweep/
+          if-no-files-found: warn
+          retention-days: 30
