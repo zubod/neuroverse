@@ -2111,3 +2111,18 @@ PPO training seed 44:
 - Code commit: `770e628384ba62306030b61ca5a328e4cc1600d1984d21db138bba509d7694e2`. Workflow commit/trigger: `1c5eadd7c8a87c3d486732bbc4a6bf7f3088afd2eedc728dbcb95e6e88daa321`. Новый workflow Run51502393120; environment-tests job159163917739 ещё выполняется на момент записи. BC-only job должен запускаться только после успешных tests; его результат pending.
 - Матched read-only BC epoch sweep Run51500563332 / job159158493131 всё ещё выполняет evaluation для epochs1/2/4 и температур0.5/0.75/1.0; artifact отсутствует, результат pending.
 - Эти изменения диагностические; никаких checkpoints не promoted. Все изменения только на feature/core-evolution; Main и Production не изменялись.
+
+
+## Section 206 — 2026-12-24: точное paired сравнение BC и no-BC MaskablePPO
+
+- Повторно агрегирован неизменённый paired no-BC temperature artifact17705443921 (две независимые MaskablePPO replicas) и новый BC+PPO artifact17734460181. Сравнение использует одинаковые held-out task configurations, evaluation seed block offset980000, 20 episodes/task, температуры0.5/0.75/1.0.
+- Mean survival (шагов) по всем seed-task группам:
+  - T0.5: no-BC replica1=1,679.8; replica2=2,371.9; action-mask-aware BC+PPO=274.4.
+  - T0.75: no-BC replica1=2,113.0; replica2=2,416.2; BC+PPO=220.5.
+  - T1.0: no-BC replica1=1,982.1; replica2=1,911.9; BC+PPO=203.7.
+- Mean water drunk:
+  - T0.5: no-BC replicas=932.2 / 1,314.5; BC+PPO=41.6.
+  - T0.75: no-BC=688.5 / 746.9; BC+PPO=12.6.
+  - T1.0: no-BC=352.3 / 313.3; BC+PPO=8.4.
+- BC+PPO уступает обеим независимым no-BC replicas на каждой температуре и демонстрирует резкое снижение drinking behavior. Это paired held-out evidence; action masks остаются корректными, но legality сама по себе не даёт эффективной стратегии. BC warm-start отклонён как текущая стратегия обучения, checkpoints остаются экспериментальными.
+- Источники и протоколы read-only; ни один checkpoint не изменён и не promoted. Матched epochs1/2/4 sweep и BC-only pre-PPO probe остаются отдельными pending проверками.
