@@ -1,4 +1,5 @@
 name: NEURO CORE ATen CPU Kernel Audit
+# isolated diagnostic rerun after package-index correction
 
 on:
   push:
