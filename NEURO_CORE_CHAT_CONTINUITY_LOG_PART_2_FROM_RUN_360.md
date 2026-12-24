@@ -1527,3 +1527,99 @@ NEURO CORE будет приближаться к исходной цели не
 - Работа продолжалась только в `feature/core-evolution`. Main HEAD остаётся `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`; Production и browser simulation не менялись.
 - Использован только immutable Run357 Reptile source. Audit read-only: optimizer steps=0, environment steps=0, training=false, checkpoint_modified=false.
 - Reptile не продвигался; DAgger round3 остаётся frozen; acceptance gate не менялся; V3 Stage A не запускался.
+
+---
+
+## Section 290 — 2026-12-24: ATen build/runtime audit и synthetic forward/backward reproduction
+
+### 1. Исправление инфраструктуры и Run #4
+
+- Первая версия установки зависимостей завершилась инфраструктурной ошибкой: `threadpoolctl` искался только в PyTorch CPU index. Исправлено разделением установки: PyTorch CPU wheel из официального CPU index, NumPy и threadpoolctl — из обычного package index.
+- Отдельный workflow `.github/workflows/aten-cpu-kernel-audit.yml` отделён от большого embodied-agent workflow, чтобы результаты диагностики были видны как самостоятельные jobs.
+- Run #4 / ID `51648468353`, commit `0586ef59f7d9d25b92be7e003a48e04bdbbff88f0ddc32de0d6217fb48201f6b`, conclusion SUCCESS; 4/4 matrix jobs SUCCESS.
+- Четыре ZIP проверены независимо: SHA-256 совпал с GitHub digest, `zipfile.testzip()=None`, JSON и NPZ читаются.
+- CPU: AMD EPYC 7763, Intel Xeon 6975P-C, Intel Xeon Platinum 8573C, AMD EPYC 9V45. Runtime: PyTorch `2.16.0+cpu`, NumPy `2.4.6`, ATen CPU capability DEFAULT, один Torch/OpenMP/MKL thread, MKLDNN выключен в runtime.
+- Все 9 зафиксированных операций побитно совпали между всеми четырьмя runner: `mm`, `matmul`, `addmm`, Linear 25→64, MM/Linear 64→64 и scalar-reference slice. Max delta по всем парам и массивам = 0. Этот тест отдельно не включал backward и не воспроизводил policy loss graph.
+
+| Slot | Artifact ID | Size | SHA-256 |
+|---|---:|---:|---|
+| a | 17793497134 | 103937 | `cfb39cc1b5d058ac422dcd2673c11f0c106b4a8256f44e3ae490177fbc46bf8b` |
+| b | 17793003297 | 103993 | `d9e8c1e4a643acbf7fdfe5f374632676d2c645efbaa3493fd2129f5066c313b3` |
+| c | 17793407260 | 104048 | `d1c9632faf14f09a14e48d224cba571a18354e4332c26ef3674b290165638cb2` |
+| d | 17793810860 | 104045 | `415967805d620d27c7c18f04bda20a7558ad165a304c245a2f3edd8398626312` |
+
+### 2. Run #6 — синтетический forward/backward
+
+- Run #6 / ID `51648807321`, commit `2d3670a3792d6c6cae28210c6e6d69dc4cdf002f3b863734cc0612e08a647b56`, conclusion SUCCESS; 4/4 jobs SUCCESS.
+- Синтетическая policy/value сеть повторяет структуру 25→64→64 с Tanh, action head 64→10 и value head 64→1. Веса и batch созданы детерминированной целочисленной арифметикой; checkpoint не загружался.
+- Все 28 сохранённых forward/loss/backward массивов побитно совпали на четырёх runner. Однако все четыре runner оказались AMD (EPYC 9V45/9V74/7763); это проверка повторяемости внутри AMD, не межвендорный тест.
+
+| Slot | Artifact ID | Size | SHA-256 |
+|---|---:|---:|---|
+| a | 17793309774 | 307278 | `733ee415b6787545e7cc4477eda02b69be5f8ff0c902e4415f299a6fa0858c10` |
+| b | 17794356077 | 307264 | `4442598e80b0c9ab109ad0fb65edecc46d1d059f5d804f8b23bf140fd2372f13` |
+| c | 17794235798 | 307190 | `0456db4a7fc4fa3bf54e6919ccd4b2fbc8bffeb1623d83ccee2837fdbe5d1120` |
+| d | 17792729414 | 307280 | `25081bed541c77220dfebb12f1cda542ca8298ea25fb41674b03e5a1fccabc64` |
+
+### 3. Run #7 — межвендорное расхождение подтверждено на синтетической сети
+
+- Run #7 / ID `51649065267`, commit `bbf2b77f5bfd40606cb745f3badb5e88ee6b969c7969e358a5e838c8edd2208c`, conclusion SUCCESS; 8/8 jobs SUCCESS.
+- CPU matrix: 6 AMD runner (EPYC 9V45/9V74/7763) и 2 Intel runner (Xeon 6975P-C, Xeon Platinum 8573C). Все artifacts проверены по GitHub digest, локальному SHA-256 и ZIP integrity; JSON/NPZ читаются.
+- Все 28 массивов совпали побитно внутри AMD-группы; все 28 совпали внутри Intel-группы. Между AMD и Intel расхождение воспроизвелось на синтетической сети: logits отличаются в 979/1280 элементов, max delta 1.4305115e-6; policy/value gradients отличаются, max delta до 5.96e-8 для value-head bias.
+- Это подтверждает, что расхождение не требует конкретного checkpoint: оно возникает и на фиксированных синтетических параметрах при одном PyTorch build/runtime. На этом этапе first divergent tensor был hidden activation после первой Tanh, но pre-activation ещё не сохранялись.
+
+### 4. Run #9 — первая локализация divergence по pre-activation
+
+- Run #9 / ID `51649351176`, commit `f1a47f49db15ee18e0ae32281c74d4f6b05f8b3ce541535f09c10eaab2793ea6`, conclusion SUCCESS; 8/8 jobs SUCCESS.
+- Matrix: 6 AMD и 2 Intel; 33 массива на runner. Все 8 ZIP прошли SHA-256/digest и ZIP integrity; JSON/NPZ читаются.
+- Впервые сохранены linear pre-activations отдельно от Tanh. `policy_linear_1` и `value_linear_1` побитно одинаковы между AMD и Intel. Первые различия появляются после `torch.tanh`: policy hidden-1 отличается в 120/8192 значений, value hidden-1 — в 113/8192; max absolute delta 5.9604645e-8.
+- Дальнейшие linear outputs, logits, losses и gradients наследуют это малое различие. Это локализует начало расхождения в activation path первой Tanh, а не в первом GEMM. Конкретный внутренний kernel пока не доказан.
+
+| Slot | CPU | Artifact ID | Size | SHA-256 |
+|---|---|---:|---:|---|
+| a | AMD EPYC 9V45 | 17793763403 | 429607 | `e2beac8290c190425eb0e5e994c2d46545c1954c119410ae87668031262fd1c3` |
+| b | AMD EPYC 9V74 | 17793811567 | 429588 | `a09723231197fb2d7904fc62c78385610a47f8508f3147c84b7e5ae13f387160` |
+| c | AMD EPYC 9V74 | 17792319720 | 429520 | `c742e2046ac7c7a64638b6ab5162835527120db1a891b80a40e7e56fae261992` |
+| d | AMD EPYC 9V45 | 17793668830 | 429607 | `bcbee8f067cf3d6315b8ded46e1626174f93686962f9c36388fea3d75d987e50` |
+| e | AMD EPYC 9V45 | 17793732193 | 429605 | `25ea0571e55575421bfc8dece5950e17cfd0aeaaa8b57cb3685c039e46940b17` |
+| f | Intel Xeon 6975P-C | 17794097644 | 429527 | `8463355d422bcf2aeb04d0828daba1b5f5668e7c186fc2ad8bd925fea35742d8` |
+| g | Intel Xeon 6975P-C | 17794305680 | 429518 | `ed1b2cb919a5627fb1a22f9a0e8eeed466a534952582ce191a9a31f7920a5e7b` |
+| h | AMD EPYC 9V45 | 17793363225 | 429605 | `344ee0745d76f8256d6b8b933d9b3e6806f9c89073305b6e5bcab6c3206818f5` |
+
+### 5. Run #11 — Tanh cross-check against independent references
+
+- Run #11 / ID `51649620414`, commit `15b9f4655e4ec5c3d37c9fa74d1a64c8e494ec7265d275616f8ecd2ab90304ce`, conclusion SUCCESS; 8/8 jobs SUCCESS.
+- Matrix: 6 AMD и 2 Intel; all 8 ZIP artifacts validated against GitHub SHA-256 digest and local SHA-256, `zipfile.testzip()=None`, JSON/NPZ parse successful.
+- Cross-vendor `torch.tanh` outputs differ, but both independent references — NumPy `tanh` and scalar Python `math.tanh` — are bitwise identical across AMD/Intel for the same pre-activation inputs. NumPy and scalar reference arrays also match each other exactly. For policy hidden-1, Torch Tanh differs in 120/8192 values; for value hidden-1, 113/8192; max delta 5.9604645e-8.
+- Within each vendor, results remain bitwise stable. This strongly points to PyTorch/ATen Tanh implementation or its CPU-specific vector math path, rather than matrix multiplication or the scalar math reference. It is not yet proof of the exact source file/kernel.
+- All runner reports use PyTorch `2.16.0+cpu`, NumPy `2.4.6`, ATen capability DEFAULT, and identical `torch.__config__.show()` SHA-256 `2fa81cae9d5b91288bac79f6b339f9d76adad3e94ad30fb459e6dee02a656ccb`; `parallel_info` SHA-256 `04c9637035c058156ed52be602b1e48f4ba41628c0f932fcc7c075b1cd96dc75`.
+
+| Slot | CPU | Artifact ID | Size | SHA-256 |
+|---|---|---:|---:|---|
+| a | AMD EPYC 9V74 | 17793048387 | 481705 | `5de84628dd84131f3527744182cfbbaff5bc61151f14f711bd8e9c448f703907` |
+| b | AMD EPYC 7763 | 17792614308 | 481636 | `b1b4c2b38ae78eb883eb4d13a376c9daa4c3ff64a0bd937f02164312bc8c3c5c` |
+| c | Intel Xeon 6973P-C | 17794315941 | 490746 | `8499ad6b9f303cd8cf1c6993b36fbdeb2bf60a6ffd0ba38ef0323ae19011c623` |
+| d | AMD EPYC 9V45 | 17794312361 | 481722 | `403bc4ec5cb1cc386c8a00aeddce2c0676ff344856e5ca4b55b1cd58d3a694e3` |
+| e | AMD EPYC 9V74 | 17794575676 | 481708 | `1f3bb0e053f1005f483d636c96804eb749018f49dba92d332b813d1cf5d3cb58` |
+| f | AMD EPYC 7763 | 17793448467 | 481635 | `a370f7cc1ed4885ffdaf64c12f1fff9074d4e3155538db7cacc1fd59206defdc` |
+| g | AMD EPYC 7763 | 17793584577 | 481708 | `a8dac09a2c4c790867821f8cfeef1a369b36c412875271481418d4313dc9d9c1` |
+| h | Intel Xeon 6975P-C | 17792674058 | 490809 | `d6d6b6d9723c03752c6be411d323bbacfeeebda242363a4023c8830fdbc0fbc2` |
+
+### 6. Уточнение к Section 289: OpenBLAS не был Torch GEMM backend в этом audit build
+
+- Section 289 корректно зафиксировал, что смена `OPENBLAS_CORETYPE` не меняла проверенные outputs Run #439/#440, но прежнее предположение, что это изолировало Torch GEMM backend, было слишком сильным.
+- `torch.__config__.show()` в текущем audit build явно сообщает `BLAS_INFO=mkl`, `USE_MKL=ON`, oneAPI MKL 2026.2; `torch.__config__.parallel_info()` сообщает MKL и OpenMP, каждый в один поток. `threadpool_info()` дополнительно видит NumPy OpenBLAS 0.3.31. Это разные runtime stacks: OpenBLAS относится к NumPy, а PyTorch wheel собран с MKL.
+- Поэтому изменение `OPENBLAS_CORETYPE` в прежнем тесте не являлось контролируемым переключением Torch GEMM backend. Предыдущий отрицательный вывод по OpenBLAS нужно ограничить: env ablation не менял Torch результаты, но сам по себе не локализовал backend PyTorch. Новый тест отдельно показывает, что первые linear pre-activations совпадают, а divergence появляется после ATen Tanh.
+
+### 7. Следующий безопасный шаг
+
+1. Исследовать ATen Tanh CPU implementation и dispatch: сравнить supported CPU capability settings, версии PyTorch и отдельные unary ops на одинаковых pre-activation inputs.
+2. Проверить, совпадает ли Tanh divergence при изменении размеров/выравнивания batch и при одиночном tensor element vs batched vector path.
+3. Только после локализации тестировать portable differentiable replacement; NumPy/scalar references сейчас только диагностические и не являются готовой заменой для autograd.
+4. Не менять acceptance gate, training recipe, checkpoint или promotion path до решения проблемы reproducibility.
+
+### 8. Защита проекта
+
+- Все изменения — только в `feature/core-evolution`. Main, Production, browser simulation и original checkpoints не менялись.
+- Все перечисленные аудиты read-only: optimizer steps=0, environment steps=0, training=false, checkpoint_loaded=false, checkpoint_modified=false.
+- Reptile не продвигался; DAgger round3 frozen; acceptance gate не менялся; V3 Stage A не запускался.
