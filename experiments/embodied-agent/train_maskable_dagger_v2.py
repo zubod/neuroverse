@@ -229,6 +229,14 @@ def main():
             model, all_obs, all_actions, args.bc_epochs, args.bc_batch_size,
             int(seed) + 700_000, action_masks=all_masks,
         )
+        initial_checkpoint = args.output / f"maskable_dagger_seed_{seed}_initial_bc"
+        model.save(initial_checkpoint)
+        initial_policy_hash = policy_state_sha256(model)
+        initial_steps = int(model.num_timesteps)
+        initial_reloaded = type(model).load(str(initial_checkpoint), device="cpu")
+        if int(initial_reloaded.num_timesteps) != initial_steps or policy_state_sha256(initial_reloaded) != initial_policy_hash:
+            raise RuntimeError(f"initial BC checkpoint reload mismatch for seed {seed}")
+        del initial_reloaded
         initial_task_results, cached_teacher_results = evaluate_stage(
             model, args.eval_episodes, int(seed), 0
         )
@@ -236,7 +244,9 @@ def main():
             "initial_bc": {
                 "bc_metrics": bc_metrics,
                 "dataset_samples": int(len(all_actions)),
-                "policy_state_sha256": policy_state_sha256(model),
+                "checkpoint": initial_checkpoint.name + ".zip",
+                "checkpoint_reload_verified": True,
+                "policy_state_sha256": initial_policy_hash,
                 "held_out_task_results": initial_task_results,
             }
         }
@@ -248,9 +258,15 @@ def main():
                 args.dagger_episodes_per_task,
                 seed_offset=int(seed) * 1_000_000 + round_index * 100_000,
             )
+            collection["dataset_sha256"] = hashlib.sha256(
+                dagger_obs.tobytes() + dagger_actions.tobytes() + dagger_masks.tobytes()
+            ).hexdigest()
             all_obs = np.concatenate((all_obs, dagger_obs), axis=0)
             all_actions = np.concatenate((all_actions, dagger_actions), axis=0)
             all_masks = np.concatenate((all_masks, dagger_masks), axis=0)
+            accumulated_dataset_sha256 = hashlib.sha256(
+                all_obs.tobytes() + all_actions.tobytes() + all_masks.tobytes()
+            ).hexdigest()
             bc_metrics = behavior_clone_policy(
                 model, all_obs, all_actions, args.bc_epochs, args.bc_batch_size,
                 int(seed) + 700_000 + round_index,
@@ -269,6 +285,7 @@ def main():
                 "new_learner_state_collection": collection,
                 "dataset_samples": int(len(all_actions)),
                 "new_dagger_samples": int(len(dagger_actions)),
+                "accumulated_dataset_sha256": accumulated_dataset_sha256,
                 "policy_state_sha256": state_hash,
                 "checkpoint_reload_verified": True,
                 "held_out_task_results": evaluate_stage(
