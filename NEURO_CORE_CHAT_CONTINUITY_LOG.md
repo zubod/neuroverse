@@ -2026,3 +2026,38 @@ PPO training seed 44:
 - Новый controlled training workflow добавлен commit0dd153b04a1b9d1b5dec41cc3dafd1b302f457b02b83be533e4e449d1e2fb1b3, run51500267278 queued: mask-aware BC warm-start 2 epochs, same 3 seeds / 131,072 PPO steps / strong MaskablePPO config; immediately followed by matched read-only temperature sweep T0.5/0.75/1.0 on eval offset980000. Run pending; не считать обучение или тест завершённым.
 - Дополнительно добавлен matched temperature sweep для старых 1/2/4 epoch variants (commit ac6f103a0981cb72c46c7969d6d23fd9997b2fa06c144d273ef89347db68d250, run51500051293). Environment tests SUCCESS; evaluation job159156747351 выполняется. Это позволит отделить training epoch effect от inference-temperature effect.
 - Main, Production, Run65 и все reference checkpoints не изменялись; ни один BC checkpoint не promoted.
+
+## Section 201 — 2026-12-24: аудит фактической готовности NEURO CORE и защитный барьер self-repair
+
+### Проверенные компоненты текущего веб-runtime
+- index.html содержит единый видимый запуск CORE (до 3 циклов), паузу, краткую/полную выгрузку диагностики, локальную память браузера, панель самооценки, мастерскую и защищённую сессию владельца.
+- Локальный текстовый runtime использует готовую модель Qwen2.5-0.5B-Instruct: WebLLM q4f16/WebGPU и CPU/WASM fallback через Transformers.js/ONNX и OPFS. Это локальный inference готовой внешней модели, а не собственная обученная языковая модель NEURO CORE.
+- Самооценка сравнивает прогноз и результат; при ошибке CORE генерирует ограниченный patch-кандидат и отправляет его на серверную структурную/синтаксическую проверку. Текущий frontend self-repair вызывает POST только с action=validate; автоматическая публикация кандидата в main в обычном цикле не выполняется. Code Lab отдельно сохраняет ограниченный модуль в branch agent/self-improvement после тестов.
+- В runtime остаются известные риски: WebLLM Object disposed / WebGPU recovery, зависимость первого запуска от скачивания модели, а память и результаты сохраняются локально в браузере, не в едином серверном хранилище.
+
+### Проверенные архитектурные разрывы
+- Браузерная экосистема в index.html и Python embodied-agent benchmark — две отдельные среды. PPO/MaskablePPO checkpoint-ы пока не управляют персонажем в браузере.
+- Browser ecoTick() сначала исполняет scripted survival priority (жажда/голод), а только затем вызывает ecoCorePolicy(); следовательно, CORE не контролирует весь поток действий персонажа.
+- Browser ecoRespawnCore() при смерти немедленно создаёт нового core-персонажа, используя ДНК текущих живых существ или мутацию умершего. Родители/происхождение рождения не записываются как полноценное lineage graph, нет ожидания пост-смертного рождения потомка и выбора только среди новых потомков. Это противоречит утверждённому lineage design из Section 92.
+- Эти gaps зафиксированы, но не изменены: Section 92 и текущая дорожная карта требуют сначала пройти learning-to-learn acceptance gate, и только потом разрабатывать прототип одной жизни и многопоколенную симуляцию.
+- В Python benchmark есть PPO/MaskablePPO offline training и held-out evaluation, но нет online RL цикла в браузерном runtime. Reptile/transfer пока не подтвердили надёжное learning-to-learn. N1/SFT языковая модель сохранена в отдельном архиве и не является текущим активным планом.
+
+### Дополнительная защита self-repair
+- В api/agent/self-repair.js обнаружен неиспользуемый frontend-ом, но потенциально опасный default POST путь: любое action, кроме restore/validate, трактовалось как применение patch и могло записать main/index.html.
+- Добавлен fail-closed allow-list: сервер принимает только validate или явно запрошенный restore; неявное/автоматическое применение patch к main отклоняется. Ручной restore остаётся доступен только отдельным подтверждаемым UI действием владельца.
+- Commit 608a178ef290c16eccf6bff7842f0e4dbf0d8263d0775b27f6975af946629e0a. В environment-tests добавлена проверка Node syntax и наличия write-guard; commit be74fa2698e3f04c01d7e7080cf0c8aa8270e6781e8f16d372122e2d67b8b4fc, run51500719611 pending на момент записи.
+
+### Грубая оценка зрелости (не release certification)
+- Инструментальная/экспериментальная основа: хорошо проработана — среда, seed-based runs, контрольные задачи, action masks, диагностика, tensor hashes, артефакты и CI.
+- Исследовательский survival-policy prototype: сильный прогресс; лучшие MaskablePPO реплики дают примерно 2.1–2.4k шагов из 3,000 на matched held-out sweep и ноль недопустимых действий, но результат seed-sensitive и не доказывает перенос навыков между жизнями.
+- Полноценное самообучение/learning-to-learn: acceptance gate НЕ пройден.
+- Lineage, выбор новорождённого потомка, родительское обучение и культурный архив: утверждены как архитектура, но не реализованы.
+- Интеграция обученной политики с browser runtime: не выполнена.
+- Поэтому ориентировочная готовность исследовательского прототипа оценивается около 60–65%, а готовность всей целевой автономной системы — около 30–35%. Это инженерная оценка по перечисленным слоям, не измеренная метрика и не утверждение о production-ready состоянии.
+
+### Pending runs на момент записи
+- Run 51500267278 / job 159157499956: environment-tests SUCCESS (49 tests passed, включая проверку mask-aware BC); обучение MaskablePPO с action-mask-aware BC (2 epochs) выполняется, после него в том же job запланирован matched temperature sweep.
+- Run 51500563332: повтор matched temperature sweep BC epochs 1/2/4 после исправления пути скачанного artifact; environment-tests ещё выполняются.
+- Run 51500719611: CI для Node syntax и self-repair write-guard; environment-tests выполняются.
+- Первый run 51500051293 завершился FAILURE только из-за неверного пути к вложенному скачанному artifact; сам artifact 17730857030 цел и проверен. Исправление merge-multiple: true внесено в commit 63042fe280db728961ac4ea2404a73738d9c235b784f36030daa1d87f3f575c3; повторный run 51500563332 создан.
+- Main и Production не изменялись; новые модели не promoted.
