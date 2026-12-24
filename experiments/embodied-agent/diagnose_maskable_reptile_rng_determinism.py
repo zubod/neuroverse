@@ -116,6 +116,7 @@ def run_episode(model, task, eval_seed, mode):
             "observation": sha(np.asarray(obs, dtype=np.float32).tobytes()),
             "mask": sha(mask.tobytes()),
             "probabilities": sha(np.asarray(probs, dtype=np.float64).tobytes()),
+            "probability_values": [float(value) for value in probs],
             "environment_state": stable_json_hash(env_state),
             "action": int(action),
             "original_action": int(original),
@@ -205,6 +206,7 @@ def main():
             **target,
             "checkpoint": str(checkpoint.name),
             "repeats": compact,
+            "reference_trace": repeats[0]["trace"],
             "repeat_comparisons": comparisons,
             "repeat_exact_match": all(x is None for x in comparisons),
         })
