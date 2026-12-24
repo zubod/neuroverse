@@ -353,3 +353,14 @@
 - Run #374 actor-only vs critic-only adaptation: still in progress at record time; artifact pending.
 - Run #376 two-cycle escape inference control: still in progress at record time; artifact pending.
 - Main, Production, browser simulation and immutable source checkpoints remain unchanged.
+
+---
+
+## Section 259 — 2026-12-24: exact-seed stochastic regression check queued
+
+- Added `diagnose_maskable_reptile_dagger_regression_stochastic_audit.py` to re-run all 12 original Run #357 regression episode seeds under deterministic and stochastic masked inference.
+- Unlike Run #370's 96 fresh matched groups, this diagnostic directly tests the original episode seeds that produced source-verified survival changes. Deterministic runs must reproduce the source episode metrics/action counts before stochastic comparisons are interpreted.
+- Script commit: `896ad0b76647003577f4931cc53bd68f3376ea674c9285a525859b2bdb15a982`.
+- Workflow commit: `6396bc5e8c5d26233b96a29389dfe2afd5e36192d41fc12516940d64e160a8db`; Run #378 ID `51566760252`, queued/in progress at record time; environment tests were still running, artifact pending.
+- Run #374 actor-only/critic-only adaptation and Run #376 two-cycle escape inference remain in progress; no artifacts yet.
+- No checkpoint, model, environment, Main, Production or browser-simulation changes.
