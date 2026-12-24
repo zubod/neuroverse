@@ -245,3 +245,41 @@
 - 3 training seeds ×4 held-out tasks ×8 common evaluation seeds =96 matched groups; в каждом группе frozen/adapted сравниваются в deterministic и stochastic masked inference (384 episodes).
 - Только inference/environment steps; no training, optimizer steps, checkpoint writes, promotions or Production changes.
 - На момент записи Environment tests ещё выполнялись; artifact не опубликован.
+
+---
+
+## Section 256 — 2026-12-24: matched-state cross-policy audit выявил изменение navigation preference
+
+### 1. Run #368 завершён
+- Workflow run #368: ID `51564817261`, completed SUCCESS.
+- Artifact ID `17759881724`, GitHub SHA-256 `09bf48aff43dfdc2036ed27cf0486d193a04060884c5d062b734960517d95875`; локальный SHA-256 совпал, ZIP integrity test passed.
+- В отчёте 12 paired episodes; все frozen/adapted replays совпали с source metrics, termination reason и action counts: `all_replays_match_source=true`.
+- На каждом состоянии из обоих trajectory traces вычислены distributions обеих политик с одинаковыми observations и action masks. Это отделяет policy preference от различий occupancy/state distribution.
+
+### 2. Aggregate matched-state findings
+- На 34,433 состояниях frozen trajectories argmax frozen/adapted различался в 18.31% состояний; mean total-variation distance между distributions 0.1627.
+- На 21,471 состояниях adapted trajectories argmax различался в 19.20%; mean total-variation distance 0.1633.
+- На adapted trajectories mean fraction состояний, где argmax движения сокращает Manhattan distance до ближайшей water cell:
+  - frozen policy на тех же состояниях: 0.419;
+  - adapted policy: 0.285.
+- Для held-out task2 (5 changed episode pairs) этот показатель: frozen 0.447 против adapted 0.251; для единственного task1 pair: 0.332 против 0.247.
+- Mean P(DRINK) на adapted trajectories не исчезает (frozen 0.0447, adapted 0.0524), но в критических состояниях питьё не legal, пока агент не подойдёт к воде. Поэтому главное различие находится в movement/action selection, не в вероятности самого drink action.
+- Это cross-evaluation observational evidence по выбранным 12 regression episodes, не population-wide causal estimate.
+
+### 3. Подробный severe episode seed303/task2/eval2003040
+- На общем состоянии перед step14:
+  - frozen distribution: P(action6)=0.380, P(action3)=0.077 → argmax action6;
+  - adapted distribution: P(action3)=0.289, P(action6)=0.275 → argmax action3.
+- Малое смещение distribution меняет deterministic argmax. После этого adapted policy входит в цикл:
+  - [6,26] → [7,27] → [6,26] → [7,27] …
+  - в этих позициях ближайшая вода остаётся на Manhattan distance 3;
+  - питьё недоступно, поскольку v2 требует distance ≤1.
+- На тех же adapted trajectory states frozen policy сокращала water distance argmax-действием в 50.0% movement decisions, adapted policy — только в 10.7%.
+- Средний argmax margin на этом коротком adapted trajectory: frozen 0.281, adapted 0.242; в некоторых циклических состояниях top probabilities практически равны, что делает deterministic argmax чувствительным к небольшим параметрическим сдвигам.
+- Вывод для данного эпизода: PPO adaptation сдвинула movement logits достаточно, чтобы поменять локальный greedy маршрут и вызвать deterministic limit cycle вокруг water obstacle. Это сильнее и точнее, чем гипотеза «агент забыл пить».
+
+### 4. Следующий шаг
+- Дождаться Run #370 deterministic/stochastic matched inference. Он проверит, является ли failure специфичным для deterministic argmax или сохраняется при выборке из той же masked policy distribution.
+- Если stochastic inference существенно снижает catastrophic loop rate, это подтвердит узкую причину — brittle argmax/navigation — но не будет считаться исправлением модели или доказательством улучшения generalization.
+- Следующая training ablation должна сравнивать frozen/adapted на navigation-specific metric и catastrophic loop rate, с заранее зафиксированным acceptance gate; не менять reward/environment до этого.
+- Checkpoints immutable; no promotion, Production or browser-simulation changes.
