@@ -4094,6 +4094,49 @@ NEURO CORE будет приближаться к исходной цели не
 - Рабочая ветка остаётся `feature/core-evolution`; Main HEAD остаётся `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`. Production и browser simulation не менялись.
 - Все адаптированные checkpoints Run434 остаются экспериментальными artifacts; исходные Run357 Reptile/multitask и DAgger round3 checkpoints не изменялись. Reptile не продвигался, acceptance gate не менялся, DAgger round3 frozen, V3 Stage A не запускался.
 
+
+---
+
+## Section 287 — 2026-12-24: Run #435 показал, что ATen DEFAULT возвращает прежнюю межCPU-сходимость; AVX2 path признан главным подозреваемым
+
+### 1. Run #435 завершён успешно
+
+- Run #435 / GitHub Actions ID `51623403317`, commit `c9232c20034b3a6141a992f6ed56ccf1213b8ab67330f5e08527c6ed584120ae`, завершился SUCCESS. Environment tests и все четыре adaptation jobs успешны. Все artifacts скачаны, ZIP integrity `testzip()=None`, JSON корректен, SHA-256 совпал с GitHub artifact digest.
+
+| Slot | CPU model | Artifact ID | Size (bytes) | SHA-256 |
+|---|---|---:|---:|---|
+| a | AMD EPYC 7763 64-Core | 17783921860 | 896551 | `1db0a9686e2d538d3ef233f1f6ed2f63363f1c1997f9a215d11ed834272466f6` |
+| b | AMD EPYC 9V45 96-Core | 17782614776 | 896558 | `9d5d12c0944bcb856516cd5dedafc050be23e087c91c749eb4da6c8c0603ba86` |
+| c | Intel Xeon Platinum 8573C | 17783384744 | 896416 | `9296d43b95a1a0720e30e3dc5b3615f21bb72009586ee825534db6ece1737b67` |
+| d | AMD EPYC 7763 64-Core | 17783547077 | 896555 | `253e306e3c565768a533daeb99944111ea5df219f3a8dda6c66fb3818e60498a` |
+
+### 2. Подтверждённый default-ATen профиль
+
+- Во всех четырёх reports: `ATEN_CPU_CAPABILITY=default`, фактический Torch CPU capability `DEFAULT`; OpenBLAS runtime architecture `Haswell`; NumPy 2.4.6 baseline X86_V2 с `NPY_DISABLE_CPU_FEATURES=X86_V3`; MKLDNN false; Torch/interop/OpenBLAS/OMP — по одному потоку.
+- Во всех четырёх runner повторы 1 и 2 bitwise-identical по policy states и evaluation means: `all_adapted_policy_states_exact_match=true`, `all_evaluation_metric_means_exact_match=true`.
+- Три AMD runner (EPYC 9V45 и два EPYC 7763) дали одинаковые policy hashes: Reptile `e01f130d29cc44b742db79d8e4b776cc78a76fa03dacb460f12fd43f4742f7d5`; multitask `f427fb071033014ff7e2ca026fc6062a442ab2bc37d41b2aa06c38e9d81f23df`; scratch `9e21a1a028b945671c0bcbb5a8b78e239d60dac9cbc075239e57a4b33c9f002f`.
+- Intel Xeon Platinum 8573C дал другие hashes: Reptile `696812e8187e369706a77c5e91e79a06106d7328b9d176e6a765b3194c209367`; multitask `584f9ed8c2388e639b53626f3a6f010a436b76ed4862168ae892f18ff3826fe6`; scratch `e8a18c86e48841a66e2be875db30e6471399c7c6081d379bafcc2947c01c2aa7`.
+
+### 3. Сравнение метрик и вывод о ATen
+
+- Reptile survival: budget0 — 1283.05 на всех; 1024 — 1089.65 на всех; 5120 — AMD 1309.85 vs Intel 1578.65 (delta 268.80); 10240 — AMD 1625.25 vs Intel 1632.10 (delta 6.85). Это точно воспроизводит метрики Run427: теперь при NumPy X86_V2 и OpenBLAS HASWELL, а не при прежней неэффективной NumPy mask и OpenBLAS Katmai.
+- Multitask и scratch evaluation metrics совпали между AMD и Intel на всех budgets; Reptile divergence появляется после 1024 steps, а к 10240 survival снова почти сходится. Финальные policy hashes при этом остаются различными.
+- Сопоставление EPYC 9V45 между Run434 (ATen AVX2) и Run435 (ATen DEFAULT), при тех же OpenBLAS HASWELL и NumPy X86_V2: survival Reptile 10240 изменился с 1522.95 на 1625.25; policy hash изменился с `9461aac4...` на `e01f130d...`. Read-only сравнение финальных Reptile weights показало 0 точных совпадающих элементов из 12,363; max absolute delta 0.03891, mean absolute delta 0.00499. Следовательно, forced ATen AVX2 path существенно меняет adaptation trajectory даже на одном и том же CPU model.
+- Предварительный причинный вывод: `ATEN_CPU_CAPABILITY=avx2` — главный подозреваемый для Run434 divergence. ATen DEFAULT возвращает AMD к прежнему Run427 profile и к близкой финальной Reptile метрике с Intel. Это сильная корреляция и контролируемая ablation, но не доказательство единственной причины: Intel/AMD final hashes всё ещё не совпадают, а budget5120 survival различается. Строгая межCPU bitwise reproducibility не достигнута.
+- Практический профиль для дальнейших экспериментальных прогонов: ATen DEFAULT + OpenBLAS HASWELL + NumPy X86_V2 mask + MKLDNN false + один поток. Не применять forced AVX2 для Reptile adaptation, пока не выяснен его эффект. Это настройка дальнейших экспериментов, не изменение acceptance gate.
+
+### 4. Следующий read-only/diagnostic этап
+
+1. Добавить в отдельный diagnostics-only trace контроль policy hashes и tensor-delta summaries после каждого adaptation budget (0/1024/5120/10240), чтобы локализовать первую точку межCPU расхождения. Не менять обучение или исходные checkpoints; сохранять trace отдельно.
+2. Выполнить fixed-input CPU forward/backward gradient audit на идентичной начальной Reptile policy для AMD EPYC и Intel Xeon при ATen DEFAULT, OpenBLAS HASWELL, NumPy X86_V2, MKLDNN false, один поток. Проверить logits, loss, gradients и optimizer update; synthetic audit трактовать только как локализацию kernel-level difference, не как замену adaptation replay.
+3. Если divergence появляется только во время environment rollout, сравнить serialized rollout buffers/observations/actions; если уже в фиксированном forward/backward batch — изолировать Torch CPU kernels и проверить portable scalar path.
+4. Не менять acceptance gate и не считать CPU reproducibility resolved по совпадению только финального survival mean. Не продвигать Reptile и не запускать V3 Stage A.
+
+### 5. Защита проекта
+
+- Рабочая ветка остаётся `feature/core-evolution`; Main HEAD остаётся `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`. Production и browser simulation не менялись.
+- Run435 использовал те же immutable Run357 Reptile/multitask и DAgger round3 sources; все source hashes совпали с Run434. Адаптированные checkpoints — только artifacts. DAgger round3 frozen; Reptile не продвигался; acceptance gate не менялся; V3 Stage A не запускался.
+
 # E. Как формировался архив и как его продолжать
 
 ## E1. Исходная сборка (Runs #1–#360)
