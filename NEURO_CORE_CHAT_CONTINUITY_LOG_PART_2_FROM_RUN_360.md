@@ -1285,3 +1285,40 @@ NEURO CORE будет приближаться к исходной цели не
 
 - Рабочая ветка остаётся `feature/core-evolution`. Main HEAD остаётся `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`; Production и browser simulation не менялись.
 - Исходные Run357 Reptile/multitask и DAgger round3 checkpoints не изменялись. Reptile не продвигался, acceptance gate не менялся, DAgger round3 остаётся frozen; V3 Stage A не запускался.
+
+
+---
+
+## Section 284 — 2026-12-24: Run #432 подтвердил NumPy baseline X86_V2 на четырёх CPU runner
+
+### 1. Завершение и артефакты
+
+- Run #432 / GitHub Actions ID `51620745980`, commit `a22a8e544f44c9823493b250c51e5dd778e985c8816b9dcfa06aafa65dad50d7`, завершился SUCCESS. Environment tests job `159555678125` и четыре diagnostics jobs завершились SUCCESS: c `159556456365`, d `159556456370`, a `159556456372`, b `159556456404`.
+- Все четыре artifacts скачаны и проверены: `testzip()=None`, JSON корректно разобран, локальный SHA-256 совпал с GitHub digest.
+
+| Slot / CPU model | Artifact ID | Size (bytes) | SHA-256 |
+|---|---:|---:|---|
+| a — AMD EPYC 7763 64-Core | 17782820697 | 1830 | `81615b96d0fc708ae4c02186e7f6f5c06f410b86fd6f3b787edae1659ccff461` |
+| b — AMD EPYC 9V45 96-Core | 17782232479 | 1840 | `2bae9e459c2ada45fea2ddad510f3fa1e1eadee7cf7a7ebddee145d44380b990` |
+| c — AMD EPYC 7763 64-Core | 17782587887 | 1834 | `7ec11a431228db89b0fc6ac8fedfbade0cace662818a2a3ab0b5f050711a8751` |
+| d — Intel Xeon 6973P-C | 17782262434 | 1832 | `8873500cd368e82543d9ed824ab20e0f88f21793e5a9a26fe4cbb2aa965ab857` |
+
+### 2. NumPy mask подтверждена
+
+- Во всех четырёх artifacts зафиксировано `NPY_DISABLE_CPU_FEATURES=X86_V3`, NumPy 2.4.6, baseline `X86_V2`, compiled targets `X86_V3/X86_V4/AVX512_ICL/AVX512_SPR`.
+- `numpy.lib.introspect.opt_func_info()` показал `current=baseline(X86_V2)` для всех sampled signatures float32/float64 операций add, subtract, multiply, divide, absolute, sqrt, maximum и minimum на всех четырёх runner. Поле `available` по-прежнему перечисляет более быстрые собранные targets, но они больше не выбраны. Import warnings отсутствуют.
+- Это первый подтверждённый общий NumPy dispatch path для двух AMD EPYC моделей и Intel Xeon 6973P-C. Исправление эффективно: отключение X86_V3 также исключило successor targets X86_V4 и AVX512 variants.
+- OpenBLAS runtime API всё ещё возвращает `Katmai` при `OPENBLAS_CORETYPE=CORE2` на всех четырёх runner; ATen — `DEFAULT`. Следовательно, NumPy path теперь унифицирован, но OpenBLAS target пока не приведён к целевому Haswell, а ATen ещё не переведён в AVX2 для следующего комбинированного профиля.
+- Run432 был diagnostics-only: не загружал checkpoints, не выполнял PPO/optimizer/environment steps, не менял Main, Production или browser simulation.
+
+### 3. Следующий контролируемый runtime probe — Run #433
+
+- Workflow обновлён адресно: effective diagnostics job теперь задаёт `ATEN_CPU_CAPABILITY=avx2`, `OPENBLAS_CORETYPE=HASWELL`, `NPY_DISABLE_CPU_FEATURES=X86_V3`, один поток и MKLDNN остаётся выключенным/неиспользуемым диагностическим probe.
+- Commit: `959f0074d8ee89cda4f6b09ae1ec204e08f239c6eaa9cafbf68bce8644581e46`.
+- Run #433 / ID `51621209255` запущен; Environment tests job `159557224104` находится в процессе. Четыре diagnostics artifacts ещё не появились. Никаких PPO jobs этим marker не запускается.
+- Цель Run433 — одновременно подтвердить NumPy baseline X86_V2, фактический ATen AVX2 capability и реальный OpenBLAS runtime core HASWELL через runtime API. Только после проверки всех четырёх artifacts запускать controlled adaptation replay с тем же самым набором controls.
+
+### 4. Защита проекта
+
+- Рабочая ветка остаётся `feature/core-evolution`; Main HEAD остаётся `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`. Production и browser simulation не менялись.
+- Source checkpoints Run357 Reptile/multitask и DAgger round3 неизменны. Reptile не продвигался; acceptance gate не менялся; DAgger round3 остаётся frozen; V3 Stage A не запускался.
