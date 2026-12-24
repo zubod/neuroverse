@@ -73,7 +73,11 @@ def run_episode(model, task, eval_seed, mode):
                     action = candidates[0]
                 else:
                     weights = np.asarray([probs[candidate] for candidate in candidates], dtype=np.float64)
-                    weights /= weights.sum()
+                    weight_sum = float(weights.sum())
+                    if weight_sum > 0.0:
+                        weights /= weight_sum
+                    else:
+                        weights.fill(1.0 / len(candidates))
                     action = int(rng.choice(candidates, p=weights))
             if action != original:
                 overrides += 1
