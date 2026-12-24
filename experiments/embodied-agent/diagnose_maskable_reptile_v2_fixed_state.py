@@ -141,3 +141,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+# Read-only artifact locator is recursive to tolerate Actions extraction layouts.
