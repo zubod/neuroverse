@@ -4365,6 +4365,62 @@ NEURO CORE будет приближаться к исходной цели не
 - optimizer steps=0; environment steps=0; training=false; checkpoint_loaded=false; checkpoint_modified=false.
 - Reptile not promoted; DAgger round3 remains frozen; acceptance gate unchanged; V3 Stage A not started.
 
+---
+
+## Section 292 — 2026-12-24: isolated ATen softmax/log-softmax/reduction audit
+
+### 1. Run #20 — fixed-input normalization matrix
+
+- Run #20 / ID `51651154050`, commit `f9b21b005356195f418f7b614497a2bf770b9ec9b45aad8364cc9e177a571810`, conclusion SUCCESS; 16/16 jobs SUCCESS.
+- 8 DEFAULT + 8 AVX2 runners. Все 16 ZIP содержат три аудита (build/forward, synthetic backward, isolated normalization), проверены по GitHub digest и локальному SHA-256; `zipfile.testzip()=None`, JSON/NPZ читаются.
+- CPU: DEFAULT — 7 AMD + 1 Intel Xeon Platinum 8370C; AVX2 — 8 AMD. PyTorch `2.16.0+cpu`, NumPy `2.4.6`, один thread, MKLDNN выключен в runtime.
+- Normalization test использует фиксированный tensor logits 128×10, созданный целочисленной арифметикой независимо от сети и checkpoint. Сохраняются native `torch.log_softmax`, `torch.softmax`, shifted exp/sum, manual Torch decomposition, NumPy и scalar Python references, entropy.
+
+### 2. Подтверждённые результаты
+
+- Внутри DEFAULT-группы все AMD runner дали побитно одинаковые normalization arrays. Внутри AVX2-группы все AMD runner также побитно одинаковы.
+- На одинаковом CPU model переключение DEFAULT↔AVX2 меняет native normalization outputs даже при идентичном fixed logits:
+  - EPYC 9V74: `torch_log_softmax` — 188/1280 различий, max 2.3841858e-7; `torch_softmax` — 675/1280, max 5.9604645e-8; entropy — 62/128, max 4.7683716e-7.
+  - Та же картина с теми же counts/max на EPYC 7763 и EPYC 9V45.
+  - Значит capability mode влияет на native log-softmax/softmax/reduction независимо от Tanh и GEMM.
+- При одном и том же DEFAULT режиме Intel Xeon Platinum 8370C и AMD outputs native `torch_log_softmax`, `torch_softmax` и entropy совпали побитно на fixed logits. Manual decomposition `max → exp → sum → log` отличается в `torch_manual_log_softmax`, что указывает на различие составных unary/reduction ops, а не native log-softmax output.
+- NumPy и scalar Python reference arrays совпадают побитно между runner и dispatch modes. ATen outputs от них отличаются на малые величины:
+  - DEFAULT: log-softmax 250/1280 элементов, max 2.3841858e-7; softmax 640/1280, max 5.9604645e-8; entropy 68/128, max 4.7683716e-7.
+  - AVX2: log-softmax 161/1280, max 2.3841858e-7; softmax 594/1280, max 2.9802322e-8; entropy 16/128, max 2.3841858e-7.
+- Эти результаты уточняют Section 291: межвендорная первая разница в policy graph начинается на Tanh; normalization dispatch mode — отдельный источник битовых различий в последующих операциях даже при неизменных logits. В DEFAULT fixed-input normalization native output между единственным Intel runner и AMD совпал, поэтому не следует автоматически приписывать весь предыдущий cross-vendor delta softmax.
+
+| Capability | Slot | CPU | Artifact ID | Size | SHA-256 |
+|---|---|---|---:|---:|---|
+| default | a | AMD EPYC 7763 | 17795575285 | 493323 | `7196ff26644ab6abebe55b41291c32a6b2f5585b0fa9710df4c613af9e5c8931` |
+| default | b | AMD EPYC 7763 | 17795380272 | 493323 | `5edf7fd28004cd33f7337c8759088772cf7a476245a9fb1d18de49f54131c06e` |
+| default | c | AMD EPYC 9V74 | 17794298043 | 493394 | `1688c93a20f48f6d18d01c7f095a9c32d76b00a4e7199cd6a2ce35bd5f44918a` |
+| default | d | Intel Xeon Platinum 8370C | 17794577362 | 502368 | `7ebadafb985c037bda1b760359712353192776ae7fc0c8042af436f179f31f28` |
+| default | e | AMD EPYC 7763 | 17794012831 | 493323 | `9f7ca60dd07601ba83616e5c01253a74e3cd0f87bd60812f7a0d0065daa85cf2` |
+| default | f | AMD EPYC 9V74 | 17793883906 | 493394 | `630e40d138a2bb77eab44891943a380176abe11c782e5d7a5a169ec8182f8f37` |
+| default | g | AMD EPYC 9V45 | 17794003746 | 493413 | `4de7f04dee3bff76cd554a166b10338f5744e7ea8af768eb84e990c5bf4e4b44` |
+| default | h | AMD EPYC 7763 | 17795160441 | 493324 | `76b9b8925224c321dd71d5efe2fedd470d19dd799d6152e2e35899a7ddb2bc2d` |
+| avx2 | a | AMD EPYC 9V74 | 17794258355 | 493140 | `39569d34ab020d7b204f5fb46dcb8c5bafb36096c86fa0b32945f5e0a832b34f` |
+| avx2 | b | AMD EPYC 7763 | 17795130459 | 493072 | `a3fde6693da0d668e7e9e998c6cdffaeacb5844a29c2db922ec7ef339537b962` |
+| avx2 | c | AMD EPYC 7763 | 17794247307 | 493071 | `672a5abd411739d09c7bfb8d704050873673d7a634cbf8a89521b23541cce881` |
+| avx2 | d | AMD EPYC 7763 | 17793604641 | 493071 | `8cb2441ce19639ceecde43fed1b924216b1144943759556b9c3026103b83cf0f` |
+| avx2 | e | AMD EPYC 9V74 | 17794711433 | 493143 | `84e11d5aa9cbd2b610bbc8916350fe682452bc3553da76f26caf19f79c0fd44f` |
+| avx2 | f | AMD EPYC 9V45 | 17795061860 | 493157 | `e68e5a7d6d3bcb1c94c2100a8f63259be2104be99c6cb5fd62718111af794429` |
+| avx2 | g | AMD EPYC 9V74 | 17795390558 | 493143 | `d5a50bee62dc5a871729d9e80b9dfbd166c449c22a2f8c00945e3d855a166252` |
+| avx2 | h | AMD EPYC 7763 | 17794444096 | 493072 | `852cec0f48d58738dd0ddd90ed98d3c4d01f72327419cdd1f40c74098302739d` |
+
+### 3. Следующий безопасный шаг
+
+1. Разделить native `log_softmax`, `softmax`, entropy reduction и backward kernels в отдельных фиксированных тестах; проверить row widths, alignment и batch sizes, включая размер 1.
+2. Сравнить DEFAULT/AVX2 на одном CPU и AMD/Intel при одинаковом capability; отдельно учитывать native op и ручную decomposition.
+3. Исследовать PyTorch 2.16 CPU vector math implementation (включая SLEEF/Vec paths) для Tanh, exp и log. Источник kernel ещё не подтверждён экспериментом, поэтому пока не менять training code.
+4. Не вводить NumPy/scalar reference в autograd path без отдельного проверяемого differentiable implementation и benchmark.
+
+### 4. Safeguards
+
+- Все изменения только на `feature/core-evolution`; Main, Production, browser simulation и original checkpoints не менялись.
+- optimizer steps=0; environment steps=0; training=false; checkpoint_loaded=false; checkpoint_modified=false.
+- Reptile not promoted; DAgger round3 frozen; acceptance gate unchanged; V3 Stage A not started.
+
 # E. Как формировался архив и как его продолжать
 
 ## E1. Исходная сборка (Runs #1–#360)
