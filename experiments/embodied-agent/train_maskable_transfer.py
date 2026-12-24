@@ -177,11 +177,11 @@ def aggregate(seed_results):
         for method in methods:
             result[key][method] = {}
             for metric in metrics:
+                curve_key = "0" if method == "frozen_meta_policy" else key
                 values = [
-                    task["curves"][method][key]["metrics"][metric]["mean"]
+                    task["curves"][method][curve_key]["metrics"][metric]["mean"]
                     for seed in seed_results
                     for task in seed["held_out_task_results"]
-                    if key in seed["held_out_task_results"][0]["curves"].get(method, {})
                 ]
                 result[key][method][metric] = {
                     "mean_across_seed_task_groups": statistics.fmean(values),
