@@ -5585,6 +5585,56 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+  aten-cpu-kernel-fingerprint-audit:
+    name: ATen CPU kernel/build fingerprint audit (${{ matrix.probe_slot }})
+    if: contains(github.event.head_commit.message, '[cpu-aten-kernel-audit]')
+    needs: environment-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        probe_slot: [a, b, c, d]
+    defaults:
+      run:
+        working-directory: experiments/embodied-agent
+    steps:
+      - name: Checkout feature branch commit
+        working-directory: .
+        run: |
+          git init --object-format=sha256 "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$GITHUB_SHA"
+          git -C "$GITHUB_WORKSPACE" checkout --detach FETCH_HEAD
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install CPU diagnostic dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4" numpy threadpoolctl
+      - name: Capture ATen/PyTorch CPU kernel fingerprints without training
+        env:
+          ATEN_CPU_CAPABILITY: default
+          OPENBLAS_CORETYPE: HASWELL
+          NPY_DISABLE_CPU_FEATURES: X86_V3
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+          MKL_NUM_THREADS: "1"
+          ATEN_KERNEL_AUDIT_OUTPUT: artifacts/aten_cpu_kernel_audit/slot_${{ matrix.probe_slot }}
+        run: |
+          python -m py_compile audit_aten_cpu_kernels.py
+          python audit_aten_cpu_kernels.py
+      - name: Upload ATen CPU kernel fingerprints
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neuro-core-aten-cpu-kernel-audit-${{ matrix.probe_slot }}-${{ github.sha }}
+          path: experiments/embodied-agent/artifacts/aten_cpu_kernel_audit/slot_${{ matrix.probe_slot }}/
+          if-no-files-found: warn
+          retention-days: 30
+
   effective-cpu-dispatch-diagnostics:
     name: Effective CPU dispatch diagnostics (${{ matrix.probe_slot }})
     if: contains(github.event.head_commit.message, '[cpu-dispatch-effective-audit]')
