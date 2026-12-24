@@ -2158,3 +2158,20 @@ PPO training seed 44:
 ### Pending BC-only diagnosis
 - Run51502393120 / job159164470732 remains in progress at evaluation step; environment tests succeeded. No artifact yet, so the BC-only survival and fixed-state preference conclusions remain pending.
 - Main/Production, Run65 and all reference checkpoints remain untouched; all new code and experiments are isolated to `feature/core-evolution`.
+
+
+## Section 209 — 2026-12-24: BC-only probe локализовал регрессию до PPO fine-tuning
+
+- Run51502393120 завершился SUCCESS; environment-tests и job159164470732 успешны. BC-only artifact ID17734538423, размер457,882 bytes, SHA-256 `5f569a9cb1af0fa52032f911af70687e91938d287940a943924fdf94cb0a3ed6`. Архив скачан, локальный SHA совпал с GitHub digest; в архиве три MaskablePPO checkpoints, per-seed JSON и summary.
+- На каждом seed обучен actor-only action-mask-aware BC: 96,000 teacher samples, 2 epochs, batch512. Cross-entropy снизился примерно2.00→0.40, teacher-action accuracy составила 0.8998–0.9102 (mean0.9048). BC optimizer updates выполнялись, но PPO training не выполнялся: `timesteps_per_seed=0`, `ppo_training_performed=false`, фактический `actual_timesteps=0` для всех checkpoint.
+- Held-out evaluation на 4 задачах ×20 эпизодов ×3 seeds:
+  - BC-only deterministic mean survival=266.88 steps; mean water drunk=6.49.
+  - BC-only stochastic mean survival=148.15; mean water drunk=0.70.
+  - 230/240 deterministic episodes завершились от thirst; 240/240 stochastic episodes завершились от thirst.
+  - Observation-only teacher на тех же задачах и seed sets достиг 3,000/3,000 шагов во всех 240 эпизодах.
+- Следовательно, деградация возникает уже на BC этапе, до любых PPO updates. PPO fine-tuning не является первичной причиной наблюдавшегося collapse. Высокая aggregate teacher accuracy на training dataset не отражает качество closed-loop survival на held-out задачах. Action masks обеспечивают legality, но не достаточное стратегическое качество.
+- В teacher dataset заметен сильный дисбаланс классов направлений: наиболее частое движение action6 около39k примеров, тогда как некоторые направления имеют лишь десятки/сотни примеров. Это кандидат на причину directional/generalization failure, но не доказанный единственный механизм.
+- BC warm-start окончательно отклонён как текущая стратегия; checkpoints остаются исследовательскими и не интегрируются. Следующий диагностический шаг — фиксированные geometry-valid state probes с exact action masks, затем рассмотреть DAgger/learner-state relabeling и/или сбалансированное обучение вместо простого повторения BC epochs.
+- Fixed-state audit workflow Run с marker `[maskable-bc-policy-audit]` добавлен и ожидает выполнения; он скачивает неизменённый BC-only artifact и проверяет teacher-action agreement, drink/eat conditioning, entropy и action probabilities на 192 фиксированных состояниях.
+- Отдельный action-masked v2 transfer benchmark добавлен, но первый запуск Run51503721532 использует раннюю версию с несовпадающим числом сред при transfer. Исправленная версия теперь фиксирует 4 envs и для meta-training, и для adaptation, что согласуется с rollout budgets 1,024/5,120/10,240. Исправленный повтор ожидает CI/запуска по marker `[maskable-transfer]`; старый run не использовать как acceptance evidence.
+- Main/Production, Run65 и reference checkpoints не изменялись. Все изменения — только `feature/core-evolution`.
