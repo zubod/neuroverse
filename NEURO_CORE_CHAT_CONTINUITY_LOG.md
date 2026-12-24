@@ -1990,3 +1990,11 @@ PPO training seed 44:
 - Добавлен отдельный read-only high-temperature sweep для неизменяемого BC artifact17704559208: температуры1.25/1.5/2.0, тот же seed block/offset980000 и action masks. Workflow commit50645e5609a1fb4070f32c4cb3818e84bba41940f4b670e2ebc36ace16993cff; run51488224857 queued.
 - Стандартный BC sweep (0.5/0.75/1.0) run51487724868: evaluation job159116197924 выполняется после успешных environment tests и скачивания артефакта. Все три evaluation диапазона являются read-only и не изменяют модель.
 - Цель высоких температур — проверить, можно ли компенсировать малую вероятность DRINK у seeds202/303 повышением sampling temperature. Это диагностический тест; повышенная температура может также ухудшить action balance и survival.
+
+## Section 199 — 2026-12-24: статус автономной сессии перед ожиданием
+
+- Read-only BC temperature sweep run51487724868 / job159116197924: dependency installation and artifact download completed successfully; evaluation step still in progress. No artifact/result available yet.
+- BC epoch ablation run51488047778 / job159117187379: setup and dependency installation completed; downloading immutable Run65 comparison artifact. Training variants1/2/4 epochs have not yet started.
+- BC high-temperature sweep run51488224857 / environment-tests job159117235782: in progress; install dependencies is active. Evaluation job will run after tests pass.
+- All three workflows are attached to feature/core-evolution and use immutable artifact IDs. No Main/Production/Run65/checkpoint changes; no model promotion.
+- Results remain pending and must be polled in the next session. Continue from Sections193–199; do not restart already-running jobs or ask the user to repeat project context.
