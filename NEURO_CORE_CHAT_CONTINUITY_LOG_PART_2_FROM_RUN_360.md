@@ -483,3 +483,37 @@
 - Environment-tests job completed SUCCESS. The dedicated independent-seed audit job completed checkout, Python setup, CPU dependency installation and immutable Run #357 checkpoint artifact download successfully.
 - The 240-episode, three-mode evaluation (greedy, stochastic masked sampling, two-cycle escape) was actively running at the latest status check. No result artifact had been uploaded yet; therefore no independent-seed efficacy conclusion is recorded.
 - Source checkpoints remain immutable. No training, optimizer steps, checkpoint saves/modifications, promotions, Main/Production or browser-simulation changes were performed by this audit.
+
+
+---
+
+## Section 264 — 2026-12-24: Run #382 independent-seed inference audit completed (240 new episodes)
+
+### 1. Run and artifact integrity
+- Run #382 / ID `51570661141`: completed SUCCESS; dedicated job `159389297955` completed all steps successfully, including the 240-episode evaluation and artifact upload.
+- Audit commit: `f7087b97e4704eced0dda2f55ddf6d9d149ada953476d1f127b4e88fd20c0b1f`.
+- Script: `experiments/embodied-agent/diagnose_maskable_reptile_dagger_cycle_escape_independent_audit.py`; blob SHA-256 Git object: `823677651ec38c9c2a1321450610a92e880edbaec515fdee0ed997a915c154f8`.
+- Artifact ID `17761694616`; ZIP SHA-256 `c0cc3ff4702ccccb56a9a203c14101df5f1cb54c4cf1f3a76a73ae7c2624c15c`, exactly matching GitHub's published digest. ZIP integrity test passed. One JSON report, 269,539 bytes.
+- 240 independent evaluation episodes: 3 source training seeds (101/202/303) ×4 held-out tasks ×20 new evaluation seeds; evaluation seed base 9,100,000. Each immutable Run #357 adapted checkpoint was tested under greedy argmax, categorical masked stochastic sampling and bounded two-cycle escape.
+
+### 2. Aggregate survival results
+- Greedy: mean survival 2935.8583; 9/240 episodes below 3000; 2 below 500; minimum 159.
+- Stochastic masked sampling: mean 3000; 240/240 reached max_steps; 0 below 3000; 0 catastrophic; minimum 3000.
+- Two-cycle escape: mean 2988.25; 239/240 reached max_steps; 1 below 3000 (one thirst death at 180); 1 catastrophic; minimum 180.
+- Paired vs greedy: stochastic +64.1417 mean survival steps (9 better, 231 equal, 0 worse); cycle escape +52.3917 (8 better, 232 equal, 0 worse).
+- Paired bootstrap percentile 95% interval for mean survival gain vs greedy: stochastic [+24.20, +113.13] steps; cycle escape [+18.39, +94.93] steps. Wilson 95% interval for failure rate: greedy 1.99%–6.97%; stochastic 0%–1.58%; cycle escape 0.074%–2.32%.
+- Stochastic masked sampling improved every greedy failure: all 9 greedy failures reached 3000. Cycle escape rescued 8/9; it did not rescue seed 202 / task 3 / evaluation seed 11123012 (180 steps, thirst death), although it detected 55 cycles and overrode 34 actions in that episode. Stochastic sampling reached 3000 on this exact same episode.
+- By task, stochastic reached 3000 in all 60 episodes for each task. Cycle escape reached 3000 in tasks 0,1,2, but task3 retained the single 180-step failure. The failure is therefore not a general across-task collapse but a concrete counterexample to treating the current two-cycle guard as sufficient.
+
+### 3. Interpretation and limits
+- This independent-seed result strengthens the inference-level evidence for categorical masked stochastic action selection: 240/240 episodes reached the 3000-step cap, including all 9 episodes where greedy argmax died early.
+- The current two-cycle escape rule is materially better than greedy on this bank but is not fully robust: one failure persisted despite repeated cycle detection and many overrides. It must not be described as a complete fix.
+- The comparison is paired on identical checkpoint/task/evaluation seeds. Stochastic sampling uses a per-episode NumPy RNG seeded from the evaluation seed; this is reproducible for a fixed seed but is not deterministic argmax behavior.
+- Sample limits: 240 episodes across 3 source training seeds and 4 held-out tasks; the observed zero-failure stochastic sample does not prove a zero population failure rate (Wilson upper 95% bound ~1.58%). The results are inference-only and do not change learned checkpoint weights.
+- Audit flags explicitly confirm: `training_performed=false`, `optimizer_steps_performed=false`, `environment_steps_performed=true`, `checkpoints_saved=false`, `checkpoints_modified=false`, `models_promoted=false`, `production_or_browser_simulation_changed=false`.
+
+### 4. Decision and next work
+- Do not promote checkpoints or alter Main/Production/browser simulation.
+- Do not accept the present two-cycle guard as the default safety wrapper; it failed one independent episode.
+- Next validation: run a second, larger independent-seed bank (new seed range) comparing greedy, stochastic masked sampling and cycle escape, while capturing the full trace of the remaining cycle-escape failure. Inspect sampling-seed sensitivity and per-task/per-training-seed behavior before any runtime integration decision.
+- Keep source Run #357 checkpoints immutable. All further work remains on `feature/core-evolution`.
