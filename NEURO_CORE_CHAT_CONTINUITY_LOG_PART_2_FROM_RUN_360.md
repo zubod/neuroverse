@@ -945,3 +945,49 @@ NEURO CORE будет приближаться к исходной цели не
 - Interpretation: V2 is a useful reliable survival/parameter-generalization baseline, but it cannot represent arbitrary new entity types, generic unknown interactions or an unbounded relational world model. Current zero-shot/few-shot results must not be described as open-world discovery.
 - Added experiments/embodied-agent/OPEN_WORLD_WORLD_MODEL_ROADMAP.md (commit fab436006f47aba2c7f9f64a65df85bead306cd028065e177e8c768e6026f9b2). It defines a staged V3 path: object-centric entity schema and generic interactions; one hidden new mechanic; predictive world model and uncertainty; active safe hypothesis testing; transfer/continual learning and lifetime/lineage separation.
 - This is a documentation-only roadmap. No environment, policy, checkpoint, Main, Production or browser simulation was changed. Sequence constraint: complete the current adaptation benchmark first, then begin Stage A as a separate prototype with hidden-property leakage tests; preserve V2 as immutable baseline.
+
+
+---
+
+## Section 276 — 2026-12-24: Run #416 завершён; окончательная оценка novel-task few-shot adaptation и аудит аппаратной воспроизводимости
+
+### 1. Завершение workflow и артефакты
+
+- GitHub Actions Run #416: ID \`51595840687\`, conclusion SUCCESS, head commit \`65036bd3878ba55aa0c98ae0d9b4a1e83bb5ca566e6c5de9bead48a46ec0b1c8\`; workflow \`.github/workflows/embodied-agent.yml\`.
+- Environment tests SUCCESS; все три seed jobs SUCCESS:
+  - seed101 job \`159472908735\`, artifact \`17773367607\`, size1,906,887 bytes, SHA-256 \`377d653304e7541ced23a5cc334272075e4200af53f2a1e09c625c1832828e6e\`.
+  - seed202 job \`159472908686\`, artifact \`17772458221\`, size1,908,578 bytes, SHA-256 \`bfa1e41f3569735ceee67c18ea7d4ca9e30b7daba3be3e7f1e2b633c22986e3d\`.
+  - seed303 job \`159472908693\`, artifact \`17773023607\`, size1,907,616 bytes, SHA-256 \`da95d7af1d33765571ef1ec467e82a3191fb7e98f82a8da83b1cf8a2e890ed1d\`.
+  - aggregate artifact \`17773192392\`, size7,103 bytes, SHA-256 \`479954ed3cc1a2b55aa7a3593e35578511f31f1c0041504b498b52f69d0f3194\`.
+- Все четыре ZIP скачаны и прошли \`zipfile.testzip()\`; JSON внутри aggregate и seed101 разобран без ошибок. Хеши локально скачанных ZIP совпали с GitHub artifact digests.
+- Aggregate включает3 training seeds ×4 held-out novel tasks, adaptation budgets0/1024/5120/10240, 4 adaptation environments, deterministic evaluation, 20 evaluation episodes per task/checkpoint, 12 paired seed-task groups и3,120 evaluation episodes. Planned adaptation interactions:122,880 на seed, 368,640 на все три seed.
+- В aggregate проверено36/36 adapted checkpoint reloads: 12 Reptile, 12 multitask, 12 scratch. Для24 pretrained checkpoints source timesteps131,072 + adaptation10,240 = absolute141,312; для12 scratch checkpoints0 +10,240 =10,240. Все \`reload_verified=true\`.
+- Runtime по всем seed: Python3.11.18, NumPy2.4.6, Torch2.16.0+cpu, Gymnasium1.4.0, Stable-Baselines3/sb3-contrib2.9.2, threads1/interop1, deterministic algorithms=true, MKLDNN enabled и deterministic. CPU: seed101 AMD EPYC7763; seed202 AMD EPYC9V45; seed303 Intel Xeon6975P-C.
+- Отчёт явно подтверждает: source_checkpoints_modified=false, production_or_browser_simulation_changed=false, main_modified=false. Checkpoint promotion/integration не выполнялись; integration_authorized=false.
+
+### 2. Итоговые метрики — окончательный corrected Run #416
+
+- Reptile frozen baseline mean survival2620.37; Reptile adapted при10240 interactions —2687.34; paired delta+66.97 steps, +2.56%. По12 seed-task groups:5 positive,7 equal,0 negative; 95% bootstrap CI[13.83,132.21]. Per-seed aggregate deltas: seed101 +73.28, seed202 +46.84, seed303 +80.80.
+- Сравнение Reptile adapted с frozen DAgger round3: DAgger mean2612.64; Reptile adapted2687.34; delta+74.70 steps, +2.86%;5/12 positive groups,7 ties; 95% bootstrap CI[19.30,141.49]. Per-seed deltas: +79.60/+35.85/+108.65.
+- На budget5120 Reptile adaptation дала mean delta−17.51 steps против frozen Reptile;3/12 positive,5 equal,4 negative; bootstrap CI[−107.45,+57.82] включает ноль.
+- На budget10240 formal checks: gain≥5% vs all required comparators=false; positive paired delta≥9/12 groups=false; positive aggregate delta for each training seed=true; bootstrap CI excludes zero=true; no task has negative mean Reptile-minus-frozen-Reptile delta=true; episode return not more than5% below frozen Reptile=true. Итог \`formal_provisional_pass=false\`, fresh independent training-seed replication required, integration unauthorized.
+- Средний Task2 delta Reptile adapted vs frozen Reptile при10240 составляет+243 survival steps; Tasks0/3 остаются у ceiling3000. Это task-specific parameter adaptation signal, но общий эффект2.56% и только5/12 положительных групп не достигают заранее заданного acceptance gate.
+- Multitask baseline остаётся намного слабее Reptile/DAgger в survival; adaptation multitask не закрыла разрыв. Scratch также не конкурирует с pretrained policies. Никакого научного успеха нельзя выводить только из workflow SUCCESS.
+
+### 3. Важное уточнение: Run #413 и аппаратная чувствительность
+
+- Run #413 aggregate ранее показал preliminary Reptile improvement+88.73 (+3.39%) vs frozen Reptile; это было предварительное свидетельство до завершения corrected Run #416. Окончательный corrected aggregate #416 даёт+66.97 (+2.56%) и имеет приоритет для текущего вывода. Старую запись Section274 не удалять: она отражает реально полученный ранний результат.
+- Сравнение seed101 artifacts #413 и #416 обнаружило существенную зависимость adaptation trajectory от CPU модели при одинаковых версиях библиотек и включённых deterministic flags:
+  - Run #413 seed101 на AMD EPYC9V45: Task2 Reptile adapted @10240 mean survival1784.05 против frozen1283.05, delta+501.00.
+  - Run #416 seed101 на AMD EPYC7763: Task2 adapted1522.95 против того же frozen1283.05, delta+239.90.
+  - Разница adapted результата между CPU−261.10 survival steps. Другие видимые task curves seed101 совпадают или практически совпадают; divergence локализована в Task2 adaptation.
+- Для seed202 ранее проверены одинаковые survival curves и policy-state/ZIP hashes между двумя AMD CPU моделями (EPYC9V74 и EPYC9V45). Для seed303 Run #413 и #416 на одном Intel Xeon6975P-C дают одинаковые survival curves на всех четырёх задачах и четырёх adaptation budgets. Следовательно, cross-CPU variation не универсальна, но seed101 демонстрирует, что \`deterministic_algorithms=true\` само по себе не гарантирует идентичную PPO adaptation trajectory между разными CPU моделями.
+- Не списывать расхождение на случайность и не считать его доказанным дефектом модели. Следующий read-only/controlled шаг: воспроизвести seed101 Task2 adaptation на фиксированном CPU/runtime либо выполнить несколько повторов на двух CPU, сравнить policy-state hashes, optimizer/update traces и rollout curves. В будущих benchmark фиксировать CPU model и MKLDNN/runtime flags как часть экспериментального протокола.
+
+### 4. Обновлённое решение и точка продолжения
+
+1. Run #416 — окончательный corrected result для текущего Protocol v4 extension; acceptance gate НЕ пройден. Reptile checkpoint не продвигать, integration не выполнять.
+2. Сохранить DAgger round3 как сильную frozen reference policy; не заменять baseline на основании небольшого среднего прироста Reptile.
+3. Следующий ближайший шаг — исследовать hardware-sensitive seed101 Task2 adaptation divergence с фиксированным runtime/CPU, не менять acceptance thresholds и не смешивать разные hardware runs в один без отдельной стратификации.
+4. После этого продолжать план Section275: отдельный V3 Stage A prototype (object-centric entities, generic interaction API, hidden-property leakage tests), сохраняя V2 immutable baseline. Не начинать с одновременного внедрения всех open-world механик.
+5. Рабочая ветка остаётся \`feature/core-evolution\`; Main HEAD на момент этой записи \`b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6\`. Run #416 и последующие документы не меняли Main, Production или browser simulation.
