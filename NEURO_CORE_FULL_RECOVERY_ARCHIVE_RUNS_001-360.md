@@ -1,6 +1,6 @@
-# NEURO CORE — единый архив восстановления истории Runs #1–#360
+# NEURO CORE — единый архив восстановления истории Runs #1–#416 (актуально на 2026-12-24)
 
-> Назначение: автономная точка восстановления проекта в новом чате. Этот файл объединяет полный текст прежнего журнала непрерывности (включая все исторические разделы и подтверждённые результаты) с паспортом восстановления GitHub Actions Runs #1–#360, перечнем проверок, ключевыми методами обучения, текущими выводами и точкой продолжения.
+> Назначение: единая автономная точка восстановления проекта в новом чате. Содержит полный исторический журнал до Run #360, паспорт восстановления Runs #1–#360, а также полную проверенную часть 2 с продолжением до Section 276 / Run #416. Историческое имя файла _001-360 сохранено ради стабильности существующей ссылки; содержимое расширено до Run #416. Часть 2 остаётся оперативным журналом, а этот файл — объединённым снимком для восстановления.
 >
 > Источник истины: ниже без сокращений включён полный текст NEURO_CORE_CHAT_CONTINUITY_LOG.md, прочитанный из feature/core-evolution непосредственно перед созданием архива.
 >
@@ -2680,3 +2680,1041 @@ PPO training seed 44:
 5. Для любого нового эксперимента записывать гипотезу, baseline, конфигурацию, seeds, planned/actual interactions, run ID, artifact ID, digest, held-out metrics, per-seed deltas, acceptance decision и ограничения.
 6. Не считать SUCCESS доказательством научного успеха. Не продвигать модель без прохождения acceptance gate.
 7. После подтверждённой работы дописывать новый датированный Section в этот документ и при необходимости синхронизировать основной журнал непрерывности.
+
+
+---
+
+# D. Полная история после Run #360 — актуальный снимок части 2
+
+> Ниже без выборочного пересказа включён полный текст файла NEURO_CORE_CHAT_CONTINUITY_LOG_PART_2_FROM_RUN_360.md, перечитанный из feature/core-evolution после завершения Run #416 и записи Section 276. Это сохраняет переходные решения, все промежуточные диагностические результаты, отрицательные выводы, run/artifact/commit IDs и текущую точку продолжения. Оперативным источником истины для новых событий остаётся отдельный файл части 2; при следующем обновлении архива его полный актуальный текст нужно включить сюда новым снимком.
+
+# NEURO CORE — журнал непрерывности чата, часть 2 (начиная с Run #360)
+
+> **Обязательный рабочий журнал проекта NEURO CORE.** Начиная с этой записи все новые подтверждённые результаты, решения пользователя, изменения кода, эксперименты, GitHub Actions runs, artifacts, метрики, ошибки, исправления и следующие шаги вносятся прежде всего в этот файл. Не прекращать ведение журнала и не переносить новые записи обратно в часть 1 без отдельной необходимости.
+>
+> **Диапазон:** часть 2 начинается с Run #360 включительно. Run #360 намеренно повторён из части 1 как переходная контрольная точка, чтобы история не имела разрыва. Далее продолжается с Runs #361, #362 и всеми последующими.
+>
+> **Предыдущая часть и полный архив восстановления:** [NEURO_CORE_FULL_RECOVERY_ARCHIVE_RUNS_001-360.md](NEURO_CORE_FULL_RECOVERY_ARCHIVE_RUNS_001-360.md). В нём сохранён полный исторический журнал до Section 249 и результаты восстановления Runs #1–#360. Для восстановления истории до Run #360 использовать именно этот архив; для продолжения после этой точки — текущую часть 2.
+>
+> **Репозиторий:** zubod/neuroverse. **Рабочая ветка:** feature/core-evolution.
+>
+> **Неизменяемые границы:** не изменять main, Production, активную браузерную симуляцию и не продвигать checkpoint без отдельного разрешения пользователя. Обычные безопасные и обратимые исследования выполнять в feature/core-evolution. Не объявлять эксперимент успешным только по статусу GitHub Actions SUCCESS.
+>
+> **Правила достоверности:** записывать только подтверждённые факты. Разделять подготовку, запуск, завершение, проверку artifact digest и анализ. Для каждого существенного запуска фиксировать номер и ID run, commit SHA, конфигурацию, seeds, planned/actual interactions, artifact ID, SHA-256, метрики, paired/per-seed результаты, вывод и acceptance decision. Не выдавать реконструкцию за дословную историю и не придумывать отсутствующие данные.
+>
+> **Правило непрерывности:** перед каждой существенной работой перечитать последние записи этого журнала и при необходимости сверить состояние GitHub. После завершения значимого этапа немедленно добавить новый датированный Section. При переходе в новый чат пользователь может дать ссылку на часть 1 и часть 2; часть 2 является главным текущим журналом.
+
+---
+
+## Section 250 — 2026-12-24: переходная запись Run #360 и принятие части 2 как основного журнала
+
+### 1. Контрольная точка Run #360
+- GitHub Actions Run #360: ID `51544137630`, commit `22dc06caeea90b23993a8e8f626b2942e2f31b23c072567f3d5c5937e1d7f866`.
+- Artifact ID: `17751188325`.
+- Эксперимент: Reptile first-order outer update, `meta_step_size=0.5`, 16 outer iterations ×4 tasks ×2048 inner PPO steps, seeds 101/202/303, random task sampling.
+- На 10,240 adaptation steps: Reptile frozen survival 145.55; adapted 147.63; paired mean delta +2.083 steps, population SD 12.364, только 4/12 held-out seed-task groups положительны.
+- Per-seed mean deltas: seed101 +8.35, seed202 −0.388, seed303 −1.712. Scratch 145.63; multi-task adapted 569.37.
+- Вывод: слабый и нестабильный эффект; epsilon 0.5 не проходит acceptance gate надёжной адаптации.
+- Подробная исходная запись: часть 1, Section 247.
+
+### 2. Run #357 — DAgger-initialized Reptile
+- GitHub Actions Run #357: ID `51541654710`; artifact ID `17753145193`; source DAgger artifact ID `17748137441`.
+- Конфигурация: 16 outer iterations ×4 tasks ×2048 inner PPO steps, balanced task schedule, seeds 101/202/303; Reptile seeds сопоставлены с DAgger seeds 404/505/606; 131,072 planned interactions на seed.
+- Все 32 meta-training tasks посещены ровно дважды на seed (64 visits/seed); mapping и source policy-state hashes совпали.
+- Survival: frozen DAgger 2998.14; frozen Reptile 2993.47; Reptile adapted @10240 — 2939.46. Paired adapted-minus-frozen delta −54.008, 0/12 групп положительны.
+- Вывод: Reptile outer loop и последующая PPO adaptation ухудшили сильный DAgger prior. Checkpoint не продвигать.
+
+### 3. Read-only fixed-state audit — Run #362
+- Новый audit script: `experiments/embodied-agent/diagnose_maskable_reptile_dagger_init_fixed_state.py`; commit `e9e03dedb860114acb46fa70c95e003c625ac7324814f1d0d93317001ad1df0f`.
+- Workflow job добавлен commit `864ae82fd06326bab15e7a8244532484bc4196b8c923d130040453ee6241644f`.
+- Run #361 ID `51555725447` — SUCCESS, только environment-tests; audit job не был запущен из-за момента добавления trigger marker.
+- Run #362 ID `51555748676` — SUCCESS, environment-tests и fixed-state audit.
+- Audit artifact ID `17755881109`, SHA-256 `4fbee5488b9762695723f81c8d28f620032297f2f44184658890bc444272b2d3`.
+- Проверено 45 checkpoint groups и 192 общих probes с точными action masks; source mapping Reptile101→DAgger404, 202→505, 303→606 и hashes совпали.
+- Отчёт подтвердил read-only характер: training=false, optimizer_steps=false, environment_steps=false, checkpoints_modified=false, checkpoints_saved=false, models_promoted=false, production_or_browser_simulation_changed=false.
+- Thirst contrast (P(DRINK | high thirst, legal) − P(DRINK | low thirst, legal)): DAgger frozen 0.346363; Reptile frozen 0.343648; Reptile adapted 0.331849; multi-task adapted 0.360662; scratch adapted 0.001002.
+- Per-seed Reptile adapted contrast: seed101 0.29274 vs frozen 0.28702; seed202 0.31247 vs frozen 0.31310; seed303 0.39034 vs frozen 0.43082.
+- Hunger conditioning: DAgger frozen 0.639788; Reptile frozen 0.641446; Reptile adapted 0.649657. При high thirst и запрещённом drink P(DRINK)=0 у всех моделей.
+- Вывод: DAgger prior переносится в frozen Reptile checkpoint, но полезный прирост conditioning после Reptile adaptation не подтверждён; thirst contrast слегка ухудшается.
+
+### 4. Сводка workflow после Run #362
+- Учтено 362 runs: 280 success, 26 failure, 56 cancelled.
+- В предыдущем полном аудите проверено 130 artifact ZIP; все прошли ZIP integrity test, 447 JSON-файлов успешно разобраны.
+- Причины инфраструктурных/диагностических сбоев отделять от научных результатов. Подробности и исторический контекст — в части 1 и полном архиве восстановления.
+
+### 5. Git-состояние и защита
+- Репозиторий: `zubod/neuroverse`; рабочая ветка: `feature/core-evolution`.
+- Последний подтверждённый код/workflow commit на контрольной точке: `864ae82fd06326bab15e7a8244532484bc4196b8c923d130040453ee6241644f`.
+- Main HEAD на момент аудита: `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`.
+- Main, Production и браузерная симуляция не изменялись. Checkpoint promotion не выполнялся.
+
+### 6. Текущая задача на момент начала части 2
+**Не запускать новый крупный epsilon sweep или training эксперимент до причинного анализа Reptile degradation.**
+
+Следующий исследовательский шаг:
+1. Сопоставить DAgger round3 policy parameters/state с Reptile outer-update parameters и post-adaptation PPO parameters.
+2. Измерить task-specific parameter deltas и action-preference deltas на сопоставимых состояниях.
+3. Определить, какие именно обновления или задачи разрушают urgency/thirst conditioning и survival prior.
+4. Сформулировать узкий controlled ablation с заранее заданными baseline, seeds, метриками и acceptance gate.
+5. Все диагностические сравнения по возможности проводить read-only, не изменяя исходные checkpoint artifacts.
+
+### 7. Обязательное продолжение журнала
+Следующая новая запись должна быть **Section 251**. Все новые подтверждённые результаты с этого момента записывать в этот файл: `NEURO_CORE_CHAT_CONTINUITY_LOG_PART_2_FROM_RUN_360.md`. Не ограничиваться сообщением в чате — важные решения и результаты обязательно фиксировать здесь.
+
+---
+
+## Section 251 — 2026-12-24: параметрический аудит Run #357 и запуск точного task-level replay
+
+### 1. Неизменённые исходные artifacts и проверка целостности
+- Reptile Run #357: run ID `51541654710`, artifact ID `17753145193`, size 6,758,687 bytes, GitHub SHA-256 `e6d2ad24f5eec0ffef0746aef467416320b5db9885524cff3f996771429c6968`.
+- DAgger source: run ID `51531010057`, artifact ID `17748137441`, size 2,144,858 bytes, GitHub SHA-256 `be43e6a627fb9a9353169724f27ea9d3a73c67d3246b8569e921891c45f7a5a2`.
+- Оба ZIP скачаны и проверены локально: `zipfile.testzip() == None`; локальные SHA-256 совпали с GitHub artifact digests.
+- Подтверждено по исходному Reptile summary: Run #357 использовал `meta_step_size=0.1`, 16 outer iterations ×4 tasks ×2048 inner steps, 4 vector envs, balanced permutation cycles; это не Run #360 с epsilon 0.5.
+- Policy checkpoint содержит 12 float32 tensors: actor и critic MLP (два слоя по 64), 10-action head и value head; observation dimension 25.
+
+### 2. Сравнение исходных DAgger и frozen Reptile policy weights
+Прямое сравнение `policy.pth` из immutable DAgger round-3 и Reptile frozen checkpoints, без SB3 переобучения:
+- Actor relative L2 parameter delta по seed 101/202/303: 0.001523 / 0.001505 / 0.002151 (примерно 0.15–0.22%).
+- Critic relative L2 delta: 0.022940 / 0.019744 / 0.027629 (примерно 1.97–2.76%).
+- Полная policy relative L2 delta: 0.00848 / 0.00757 / 0.01086.
+- Значит, Reptile outer loop изменил value representation заметнее, чем actor, сохранив большую часть управляющей policy. Это согласуется с fixed-state результатом: DAgger thirst contrast 0.346363 против Reptile frozen 0.343648 (разница −0.002716).
+
+### 3. Сравнение Reptile frozen с post-adaptation PPO checkpoints
+По 12 held-out adapted checkpoints:
+- Actor relative L2 delta от frozen Reptile: 0.0073–0.0190.
+- Critic relative L2 delta: 0.0325–0.0615.
+- То есть PPO adaptation сдвигает critic существенно сильнее actor; actor всё же меняется в несколько раз больше, чем во время Reptile outer loop.
+- В action head наблюдаются изменения как drink-row, так и movement rows; однозначно приписывать всю деградацию thirst-conditioned поведению нельзя.
+
+### 4. Поведенческие изменения по четырём held-out task groups
+На общей fixed-state bank из 192 состояний, с точными action masks, сопоставлены frozen Reptile и каждый adapted checkpoint:
+- В целом thirst contrast: frozen 0.343648 → adapted 0.331849 (−0.011799).
+- High-thirst legal drink probability: 0.645298 → 0.647119 (+0.001821).
+- Low-thirst legal drink probability: 0.301650 → 0.315270 (+0.013619).
+- Следовательно, падение contrast связано главным образом с ростом вероятности питья при низкой жажде, а не с общим исчезновением реакции на высокую жажду.
+- Task 0: средняя paired survival delta −94.53 steps, но фактически весь эффект вызван seed101 (−283.6; seed202/303 0). Thirst contrast delta −0.01625.
+- Task 1: survival delta −20.13, только seed202 −60.4; contrast delta −0.00873.
+- Task 2 (thirst_rate 0.70, plant_count 110, toxicity_max 0.9): survival delta −101.37, seed101 −159.7 и seed303 −144.4, seed202 0; при этом thirst contrast не падает, а растёт на +0.00642.
+- Task 3 с теми же high-need условиями: survival delta 0 на всех трёх seeds, но thirst contrast падает на −0.02863.
+- Вывод: деградация survival не объясняется одним thirst-conditioning эффектом. Есть выраженная seed×task неоднородность; task 2 теряет survival без потери thirst contrast, task 3 теряет contrast без потери survival. Нужно искать также изменения movement/food choices, trajectory distribution и critic/advantage effects.
+- В фиксированных probes адаптация сдвигает вероятности нескольких movement action IDs; направление этих сдвигов различается по held-out task. До привязки action IDs к геометрическим направлениям не делать более сильных утверждений.
+
+### 5. Проверка optimizer reset
+- Исходный код `train_maskable_reptile_v2.py` вызывает `clear_optimizer_state(reptile)` и `clear_optimizer_state(multitask)` перед adaptation.
+- `clear_optimizer_state` очищает Adam state и возвращает число записей до очистки.
+- В Run #357 `reptile_optimizer_state_entries_cleared=0` означает, что у загруженного Reptile checkpoint optimizer state уже пуст: финальный Reptile model создаётся заново и получает только meta policy parameters. Это не свидетельство пропущенного reset.
+- Для multitask checkpoint до очистки было 12 optimizer-state entries. Гипотеза о переносе устаревших Adam moments из Reptile inner loop не подтверждается.
+
+### 6. Следующий причинный диагностический эксперимент
+Добавлен точный детерминированный replay Run #357, который:
+- повторяет те же DAgger initializations, balanced task schedule, seeds, task seeds, 16×4×2048 PPO inner updates и Reptile outer updates;
+- сравнивает hash каждого task-adapted policy и каждого outer meta-state с immutable Run #357 summary;
+- фиксирует per-task actor/critic parameter deltas, drink action-head deltas и fixed-probe action-preference deltas до/после каждого task update;
+- не сохраняет и не изменяет checkpoint files, не продвигает модели и не затрагивает Production/браузерную симуляцию.
+- Новый скрипт: `experiments/embodied-agent/diagnose_maskable_reptile_dagger_inner_audit.py`.
+- Script commit: `3a334532da1ac4159b56b03639e6e03390a371634989c04294b916b8f8bc13c4`.
+- Workflow job marker: `[maskable-reptile-dagger-inner-audit]`; workflow commit: `03f932d393351fd9477e15005f88310bd2e6072a86193e98b54f854a2b59b6f2`.
+- Run #363: ID `51561629300`, script-only commit, status in progress at time of record.
+- Run #364: ID `51561679399`, workflow commit with diagnostic job, status in progress; Environment tests job `159358204619` in progress. На момент записи диагностический job ещё не был показан как начатый.
+- Replay budget: 393,216 environment interactions total (131,072 per seed). Это in-memory PPO replay с optimizer/environment steps, но `checkpoints_saved=false`; это не read-only inference. Acceptance: causal task-level interpretation разрешена только если task hashes и meta hashes полностью совпадут с Run #357. При несовпадении replay считать недетерминированным/несопоставимым и не делать причинных выводов.
+
+---
+
+## Section 252 — 2026-12-24: episode-level evidence and paired trajectory audit
+
+### 1. Episode-level re-analysis of immutable Run #357 report
+- Source: verified Reptile artifact `17753145193`; all 12 held-out seed×task groups were checked by comparing frozen and 10,240-step adapted `episodes_detail` on their paired evaluation seeds.
+- Survival changed in 12 episode pairs across 4/12 groups:
+  - seed101/task0: episodes 5, 6, 9, 11, 15, 19;
+  - seed101/task2: episodes 0, 12, 14, 15;
+  - seed202/task1: episode 15;
+  - seed303/task2: episode 0.
+- Most concrete anomaly: seed303/task2/episode0 — frozen Reptile survived 3000 steps and consumed 151 water +150 food; adapted Reptile died of thirst at step 112 with zero water and zero food. The adapted action counts contained only movement IDs 0–7 and no eat (8) or drink (9).
+- Other large matched regressions:
+  - seed101/task0/episode9: frozen 3000 steps, 162 water/156 food; adapted 403 steps, 21 water/15 food.
+  - seed101/task2/episode0: frozen 3000 steps, 217 water/183 food; adapted 1730 steps, 94 water/101 food.
+  - seed202/task1/episode15: frozen 3000 steps, 122 water/115 food; adapted 1792 steps, 76 water/54 food, termination by hunger.
+- These are paired source-report facts, not yet independently replay-verified. They suggest a trajectory/resource-acquisition failure mode that fixed-state action-preference tests alone do not reveal. Do not yet attribute it to a specific movement direction or PPO update.
+
+### 2. New read-only paired trajectory diagnostic
+- Script: `experiments/embodied-agent/diagnose_maskable_reptile_dagger_trajectory_audit.py`.
+- Replays only episode pairs whose survival changed, using the exact deterministic `MaskablePPO.predict(..., action_masks=...)` evaluation path and the original evaluation seeds.
+- Records per-step positions, needs, distances to water/plant, legal actions, chosen action, movement vector, reward and action-success signal; summarizes first eat/drink action, opportunities to drink, path revisits and terminal metrics.
+- Replays frozen and adapted immutable checkpoints; no training or optimizer steps, no checkpoint writes/modifications, no promotions and no Production/browser-simulation changes.
+- Script commit: `76931a80f36b9cef69cd19abd9b8f3125ef8630c616cf557ffe28a462d22074a`.
+- Workflow job marker: `[maskable-reptile-dagger-trajectory-audit]`; workflow commit: `d9a3d029f8c7bc098b1b26d2a2420fc59734c224df4c188d911ad9e8414e25ce`.
+- Run #365: ID `51562227096`, script-only commit; workflow completed SUCCESS (environment-tests only because trajectory job was added in the next commit).
+- Run #366: ID `51562256048`, workflow commit with trajectory job; status in progress at time of record, Environment tests job still in progress.
+- Exactness gate: only interpret the trajectories if each frozen/adapted episode replay reproduces the source episode metrics and action counts. If replay does not match, investigate evaluation nondeterminism before causal claims.
+
+### 3. Other diagnostic workflow state
+- Run #364: ID `51561679399`, exact task-level DAgger-initialized Reptile replay workflow commit; environment-tests completed SUCCESS. The run remained in progress at the time of this record; the wrapper exposes only the first page of jobs, so the appended diagnostic job's final state was not yet confirmed.
+- Run #363: ID `51561629300`, script-only commit; completed SUCCESS (environment-tests only; diagnostic job had not yet been added to that commit).
+- Run #366 and #364 remain pending for artifact-backed analysis. No scientific acceptance or checkpoint promotion has occurred.
+
+---
+
+## Section 253 — 2026-12-24: статус диагностических workflow после Section 252
+- Run #364 / ID `51561679399`: workflow всё ещё `in_progress`; Environment tests job завершён SUCCESS. Artifact list пока пуст. Это точный task-level replay (393,216 PPO/environment interactions in-memory, no checkpoints saved).
+- Run #366 / ID `51562256048`: workflow всё ещё `in_progress`; Environment tests job завершён SUCCESS. Artifact list пока пуст. Это paired trajectory inference replay для 12 survival-changing episode pairs.
+- Оба workflow не завершены; научные выводы по ним не добавлять до получения artifacts и проверки hash/episode replay gates.
+- Последний подтверждённый код/workflow остаётся только в `feature/core-evolution`; Main, Production и браузерная симуляция не изменялись. Checkpoint promotion не выполнялся.
+
+---
+
+## Section 254 — 2026-12-24: точное воспроизведение Run #357 и проверка парных траекторий завершены
+
+### 1. Run #364 — exact inner-loop replay
+- Workflow run #364: ID `51561679399`, completed SUCCESS.
+- Artifact ID `17758675711`, GitHub SHA-256 `419e728e08ae9fbdf008b1758c83c63eac5e27027337a61ee8deaf090609ec7a`; локальный SHA-256 совпал, ZIP integrity test passed.
+- Точный replay Run #357: 16 outer iterations ×4 tasks ×2048 PPO inner steps, 4 envs, seeds 101/202/303, всего 393,216 environment interactions.
+- **Все хеши совпали:** 192/192 task-adapted policy hashes и 48/48 outer meta-policy hashes. Все 3 seed replay exact. Это подтверждает, что воспроизведены те же inner PPO updates и Reptile outer states; task-level telemetry можно сопоставлять с Run #357.
+- По 192 task updates среднее относительное изменение actor L2 = 0.003978 (0.398%), critic L2 = 0.017787 (1.779%). Среднее изменение fixed-probe thirst contrast близко к нулю: −0.000119, но есть task-specific отрицательные вклады.
+- Самые отрицательные средние thirst-contrast изменения (по 6 посещениям каждой task index, три seeds × два визита):
+  - task 22: −0.003246; high-thirst drink P +0.000939, low-thirst +0.004184; actor delta 0.006649, critic 0.029785.
+  - task 29: −0.002624; high +0.000155, low +0.002779.
+  - task 30: −0.002424; high +0.000129, low +0.002553.
+  - task 23: −0.002525; high +0.000233, low +0.002758.
+  - task 5: −0.001913; task 7: −0.001755.
+- Негативные thirst-contrast task updates чаще увеличивают low-thirst drink probability, а не уменьшают high-thirst response. Эффекты малы и не складываются однонаправленно: суммарный mean по всем 192 updates почти нулевой. Это не доказывает, что какой-то конкретный meta-training task вызвал held-out regression.
+- Вывод: Reptile inner/outer training pipeline Run #357 полностью воспроизводим; крупное поведенческое ухудшение не объясняется единичным ошибочным/недетерминированным training replay. Требуется исследовать held-out PPO adaptation и траекторный argmax.
+
+### 2. Run #366 — exact paired trajectory replay
+- Workflow run #366: ID `51562256048`, completed SUCCESS.
+- Artifact ID `17758641276`, GitHub SHA-256 `b6f63cdcac7f91143c575c32f93926b1cb63d94be7da595b7d0de5f5dd1122d9`; локальный SHA-256 совпал, ZIP integrity test passed.
+- Все 12 paired episode replays (frozen + adapted) точно совпали с immutable Run #357 episode metrics, termination reason и action counts: 12/12 matched; report `all_episode_replays_match_source=true`.
+- Самый тяжёлый случай seed303 / held-out task2 / evaluation seed 2003040:
+  - frozen: 3000 steps, 151 water, 150 food;
+  - adapted: 112 steps, thirst termination, 0 water, 0 food.
+  - Первое расхождение action sequence — step 14: frozen выбрал action 6, adapted action 3 на одном и том же состоянии.
+  - Frozen позднее достигал позиции [7,25], Manhattan distance 1 от ближайшей water cell [7,24], после чего питьё становилось допустимым.
+  - Adapted после раннего отклонения застрял в двухпозиционном цикле [6,26] ↔ [7,27] на большей части оставшейся траектории; ближайшая вода оставалась на расстоянии 2–3. Он ни разу не получил legal drink action, поэтому отсутствие питья — не отказ выбрать action 9, а неспособность добраться до соседней клетки воды.
+- Environment v2 подтверждает: `can_drink = (water_distance <= 1)`; питьё маскируется как незаконное, пока агент не достигнет соседней клетки. Движение в шесть клеток самого водоёма запрещено.
+- Это подтверждённый failure mode: небольшое изменение actor decision на общей траектории может направить deterministic argmax в локальный цикл около препятствия-водоёма, и затем агент не получает возможности пить. Это объясняет конкретный тяжёлый эпизод, но не автоматически все 12 regressions.
+- В 12 парах первое action divergence происходило между шагами 0 и 20; во всех случаях состояние до первого расхождения было общим. Это делает cross-policy evaluation на одинаковых состояниях следующим корректным диагностическим шагом.
+
+### 3. Следующие read-only эксперименты
+- Добавлен `diagnose_maskable_reptile_dagger_cross_policy_audit.py`: на каждом состоянии из 12 подтверждённых траекторий вычисляет frozen и adapted action distributions на одном и том же observation/action mask; измеряет argmax, margins, вероятности, выбор движения относительно воды/еды и разницу policy preference vs state occupancy.
+- Script commit: `c000d9ab4d9a3d5cfaaf31cb4aab55fb830be97b57e0dd02500af047ccaa512e`.
+- Workflow commit: `32f4e18d8e1b9f28ab0374cc1cfea1060342ffd0a33b0a5ebbc41953ed108d57`; Run #368 ID `51564817261`, queued/in progress at record time; artifact ещё не опубликован.
+- Добавлен `diagnose_maskable_reptile_dagger_stochastic_audit.py`: matched frozen/adapted deterministic vs stochastic inference, 3 training seeds ×4 held-out tasks ×8 common evaluation seeds = 96 matched groups / 384 episodes. No training or optimizer steps.
+- Script commit: `799ba5c4fb9be81f9dab12b850ae5a3e58265cca1dfc829f2fbe8ea628c513de`.
+- Workflow commit: `ebd90a290bd9997ec0c24f4fd3187a22c2f1db263b8b71660e9d1b92fa4f50e3`; Run #370 ID `51564955265`, environment-tests in progress at record time; artifact ещё не опубликован.
+- Ни один checkpoint не изменён/не сохранён/не promoted. Production и browser simulation не менялись.
+
+---
+
+## Section 255 — 2026-12-24: локализация нестабильности по adaptation budget
+
+### 1. Повторный разбор исходного Run #357 summary по всем 240 paired evaluation episodes
+- Использован immutable Reptile artifact `17753145193`; ZIP ранее прошёл SHA-256 и ZIP integrity checks.
+- Для каждого из 3 training seeds ×4 held-out tasks ×20 evaluation seeds сопоставлены frozen и adapted survival на бюджетах 1024, 5120, 10240.
+- 1024: 5/240 episode outcomes изменились; 3 хуже / 2 лучше; mean paired survival delta −21.654; 1 catastrophic regression (<500 steps против frozen 3000): seed303/task2/eval 2003040 → 180 steps.
+- 5120: 15/240 изменились; 14 хуже / 1 лучше; mean delta −119.150; 5 catastrophic regressions:
+  - seed202/task0/eval1902011 → 198 steps;
+  - seed303/task2/eval2003043 →112;
+  - eval2003048 →157;
+  - eval2003051 →116;
+  - eval2003054 →110.
+- 10240: 12/240 изменились; 10 хуже /2 лучше; mean delta −54.008; 2 catastrophic regressions:
+  - seed101/task0/eval1801009 →403;
+  - seed303/task2/eval2003040 →112.
+- Важный факт: для seed303/task2/eval2003040 одна и та же frozen baseline 3000 steps, а адаптированные checkpoint versions дают 180 steps при 1024, 3000 при 5120 и 112 при 10240. Для других eval seeds catastrophic loops появляются на 5120 и исчезают на 10240.
+- Следовательно, regression не является монотонным «чем больше PPO updates, тем хуже». Малые изменения checkpoint способны включать/выключать детерминированные локальные циклы на конкретных траекториях. Нужно исследовать action distribution/argmax margin и stochastic robustness, а не только mean survival.
+- Эти counts — exploratory episode-level breakdown по тем же 240 evaluation seeds, а не независимая статистическая репликация.
+
+### 2. Run #368 — matched-state cross-policy audit
+- Script commit `c000d9ab4d9a3d5cfaaf31cb4aab55fb830be97b57e0dd02500af047ccaa512e`.
+- Workflow commit `32f4e18d8e1b9f28ab0374cc1cfea1060342ffd0a33b0a5ebbc41953ed108d57`; run ID `51564817261`.
+- Цель: оценить frozen и adapted distributions на каждом идентичном observation/action-mask из 12 source-verified trajectory pairs; измерить action probabilities, top-1 margin, action preference и направление движения относительно ближайшей воды/еды.
+- Environment tests SUCCESS; cross-policy artifact ещё не опубликован на момент записи; workflow оставался in progress.
+
+### 3. Run #370 — deterministic vs stochastic inference audit
+- Script commit `799ba5c4fb9be81f9dab12b850ae5a3e58265cca1dfc829f2fbe8ea628c513de`.
+- Workflow commit `ebd90a290bd9997ec0c24f4fd3187a22c2f1db263b8b71660e9d1b92fa4f50e3`; run ID `51564955265`.
+- 3 training seeds ×4 held-out tasks ×8 common evaluation seeds =96 matched groups; в каждом группе frozen/adapted сравниваются в deterministic и stochastic masked inference (384 episodes).
+- Только inference/environment steps; no training, optimizer steps, checkpoint writes, promotions or Production changes.
+- На момент записи Environment tests ещё выполнялись; artifact не опубликован.
+
+---
+
+## Section 256 — 2026-12-24: matched-state cross-policy audit выявил изменение navigation preference
+
+### 1. Run #368 завершён
+- Workflow run #368: ID `51564817261`, completed SUCCESS.
+- Artifact ID `17759881724`, GitHub SHA-256 `09bf48aff43dfdc2036ed27cf0486d193a04060884c5d062b734960517d95875`; локальный SHA-256 совпал, ZIP integrity test passed.
+- В отчёте 12 paired episodes; все frozen/adapted replays совпали с source metrics, termination reason и action counts: `all_replays_match_source=true`.
+- На каждом состоянии из обоих trajectory traces вычислены distributions обеих политик с одинаковыми observations и action masks. Это отделяет policy preference от различий occupancy/state distribution.
+
+### 2. Aggregate matched-state findings
+- На 34,433 состояниях frozen trajectories argmax frozen/adapted различался в 18.31% состояний; mean total-variation distance между distributions 0.1627.
+- На 21,471 состояниях adapted trajectories argmax различался в 19.20%; mean total-variation distance 0.1633.
+- На adapted trajectories mean fraction состояний, где argmax движения сокращает Manhattan distance до ближайшей water cell:
+  - frozen policy на тех же состояниях: 0.419;
+  - adapted policy: 0.285.
+- Для held-out task2 (5 changed episode pairs) этот показатель: frozen 0.447 против adapted 0.251; для единственного task1 pair: 0.332 против 0.247.
+- Mean P(DRINK) на adapted trajectories не исчезает (frozen 0.0447, adapted 0.0524), но в критических состояниях питьё не legal, пока агент не подойдёт к воде. Поэтому главное различие находится в movement/action selection, не в вероятности самого drink action.
+- Это cross-evaluation observational evidence по выбранным 12 regression episodes, не population-wide causal estimate.
+
+### 3. Подробный severe episode seed303/task2/eval2003040
+- На общем состоянии перед step14:
+  - frozen distribution: P(action6)=0.380, P(action3)=0.077 → argmax action6;
+  - adapted distribution: P(action3)=0.289, P(action6)=0.275 → argmax action3.
+- Малое смещение distribution меняет deterministic argmax. После этого adapted policy входит в цикл:
+  - [6,26] → [7,27] → [6,26] → [7,27] …
+  - в этих позициях ближайшая вода остаётся на Manhattan distance 3;
+  - питьё недоступно, поскольку v2 требует distance ≤1.
+- На тех же adapted trajectory states frozen policy сокращала water distance argmax-действием в 50.0% movement decisions, adapted policy — только в 10.7%.
+- Средний argmax margin на этом коротком adapted trajectory: frozen 0.281, adapted 0.242; в некоторых циклических состояниях top probabilities практически равны, что делает deterministic argmax чувствительным к небольшим параметрическим сдвигам.
+- Вывод для данного эпизода: PPO adaptation сдвинула movement logits достаточно, чтобы поменять локальный greedy маршрут и вызвать deterministic limit cycle вокруг water obstacle. Это сильнее и точнее, чем гипотеза «агент забыл пить».
+
+### 4. Следующий шаг
+- Дождаться Run #370 deterministic/stochastic matched inference. Он проверит, является ли failure специфичным для deterministic argmax или сохраняется при выборке из той же masked policy distribution.
+- Если stochastic inference существенно снижает catastrophic loop rate, это подтвердит узкую причину — brittle argmax/navigation — но не будет считаться исправлением модели или доказательством улучшения generalization.
+- Следующая training ablation должна сравнивать frozen/adapted на navigation-specific metric и catastrophic loop rate, с заранее зафиксированным acceptance gate; не менять reward/environment до этого.
+- Checkpoints immutable; no promotion, Production or browser-simulation changes.
+
+---
+
+## Section 257 — 2026-12-24: следующий диагностический пакет — inference robustness и actor/critic causal controls
+
+### 1. Run #368 завершён
+- Workflow #368 / ID `51564817261`: completed SUCCESS; artifact #17759881724 SHA-256 `09bf48aff43dfdc2036ed27cf0486d193a04060884c5d062b734960517d95875`.
+- Local ZIP SHA matched GitHub digest; ZIP integrity passed; all 12 vanilla replay pairs reproduced source metrics exactly.
+- Подтверждённое изменение water-navigation argmax на adapted trajectories: по 21,471 states frozen policy на тех же состояниях выбирала движение, уменьшающее расстояние до воды, в 41.9% случаев; adapted policy — в 28.5%. На пяти task2 regression episodes: 44.7% vs 25.1%.
+- На severe seed303/task2/eval2003040: first divergence step14; frozen P(action6)=0.380, adapted P(action3)=0.289 и P(action6)=0.275. Adapted затем выбирает двухпозиционный цикл. Это локальная action-distribution причина, а не недоступность питья по маске.
+- Важно: cross-policy sample состоит только из 12 уже обнаруженных regression episodes; не экстраполировать проценты на всю популяцию состояний.
+
+### 2. Run #370 — deterministic vs stochastic inference
+- Script commit `799ba5c4fb9be81f9dab12b850ae5a3e58265cca1dfc829f2fbe8ea628c513de`.
+- Workflow commit `ebd90a290bd9997ec0c24f4fd3187a22c2f1db263b8b71660e9d1b92fa4f50e3`; run ID `51564955265`.
+- Environment tests завершились SUCCESS; основной matched inference job всё ещё выполняется, artifact не опубликован на момент записи.
+- Сравнение: frozen/adapted × deterministic/stochastic, 96 matched groups / 384 episodes.
+
+### 3. Run #374 — actor-only vs critic-only adaptation controls
+- Script final commit `966394feccbe5b701280a6be76732ddee675a772e66d09dbf6874a319bc51e6b`.
+- Workflow commit `3155a95d0bd9861e1bd251ec44fa1e96b78fc1cfb1cd103d5221679f3d33d6cb`; run ID `51565870749`.
+- Сравнивает на тех же 12 seed×held-out-task groups:
+  - actor-only PPO: critic parameters frozen;
+  - critic-only PPO: actor parameters frozen;
+  - frozen и full-PPO source outcomes из Run #357.
+- Повторяет исходные adaptation seeds, budget stages 1024/5120/10240, optimizer reset, 4 envs и 20 evaluation seeds.
+- Инварианты проверяются hashes: critic обязан остаться неизменным при actor-only; actor — при critic-only.
+- 2 control variants ×12 groups ×10,240 steps =245,760 training environment interactions total. In-memory only; checkpoints not saved or modified.
+- Environment tests completed SUCCESS; control job ещё выполняется, artifact не опубликован.
+
+### 4. Run #376 — minimal cycle escape inference control
+- Script commit `e7392b900bfb94cba14f6394fb1cf2da686530bf54fe7d1e97cc112093e703b0`.
+- Workflow commit `bd2b6dcbf7c70c82b883b39d52bbecffbc8ab5b4bb35d4b827116f167ab4c87a`; run ID `51566209706`.
+- Inference-only test: после паттерна A→B→A временно исключить немедленный возврат в B, если есть другая legal action; compare vanilla vs cycle escape на всех 12 confirmed regression episodes.
+- Это диагностический control, не изменение модели/environment и не production fix. Проверяется, можно ли устранить локальные циклы без переобучения.
+- Workflow in progress at record time; artifact pending.
+
+### 5. Research interpretation
+- Главная рабочая гипотеза уточнена: held-out PPO adaptation может создавать brittle movement argmax в состояниях около water obstacles; маленькие сдвиги logits меняют greedy route и иногда образуют короткий цикл.
+- Следующие решения зависят от результатов #370/#374/#376. Пока не менять environment observations/reward, не запускать большой hyperparameter sweep, не продвигать checkpoint.
+- Main, Production, browser simulation and immutable source artifacts remain untouched.
+
+---
+
+## Section 258 — 2026-12-24: Run #370 подтвердил deterministic-argmax fragility
+
+### 1. Workflow и artifact
+- Run #370 / ID `51564955265`: completed SUCCESS.
+- Artifact ID `17760710013`, size 28,422 bytes, GitHub SHA-256 `9b27faa55a4b97e1dda95a9e22bb0df455bca43c84be6b7a38ebff7c36be23aa`; local SHA-256 matched; ZIP integrity test passed.
+- 96 matched groups: 3 training seeds ×4 held-out tasks ×8 new fixed evaluation seeds; each group evaluates frozen and adapted checkpoints in deterministic and stochastic masked inference.
+- No training/optimizer steps, no checkpoint writes/modifications, no promotions.
+
+### 2. Deterministic results
+- Frozen mean survival: 2972.32; adapted: 2889.66; paired adapted-minus-frozen mean −82.67 (SD 547.75; min −2844; max +2508).
+- 5/96 groups worse, 1/96 better, 90/96 equal.
+- Deterministic task0 mean paired delta −379.92, with 4 worse groups; task1 +49.25 (1 better/1 worse); tasks2 and3 had no survival changes on this new 8-seed sample.
+- The sample contains fresh eval seeds, so these numbers complement but do not replace the 240-episode Run #357 source analysis.
+
+### 3. Stochastic results
+- All 96 frozen episodes and all 96 adapted episodes reached 3000-step max_steps; no hunger/thirst deaths.
+- Paired survival delta exactly 0 in all 96 groups; catastrophic regressions: 0.
+- Adapted-minus-frozen water intake mean +75.90 units (SD 118.45); food intake mean −4.23 (SD 23.60).
+- Same fixed torch sampling seed was applied to frozen/adapted within each episode group; environment/evaluation seed was identical.
+- Interpretation: the observed catastrophic survival failures are strongly associated with deterministic argmax inference. Sampling from the same masked policy distributions broke the brittle greedy trajectories in this 96-group test. This does not prove stochastic inference is universally superior or that the underlying learned policy has been fixed; it trades deterministic repeatability for controlled stochasticity and needs broader validation.
+- Strongest immediate engineering direction: retain immutable model checkpoints and test a narrowly bounded stochastic/anti-cycle inference wrapper on independent seeds before considering any product/runtime change.
+
+### 4. Pending controls
+- Run #374 actor-only vs critic-only adaptation: still in progress at record time; artifact pending.
+- Run #376 two-cycle escape inference control: still in progress at record time; artifact pending.
+- Main, Production, browser simulation and immutable source checkpoints remain unchanged.
+
+---
+
+## Section 259 — 2026-12-24: exact-seed stochastic regression check queued
+
+- Added `diagnose_maskable_reptile_dagger_regression_stochastic_audit.py` to re-run all 12 original Run #357 regression episode seeds under deterministic and stochastic masked inference.
+- Unlike Run #370's 96 fresh matched groups, this diagnostic directly tests the original episode seeds that produced source-verified survival changes. Deterministic runs must reproduce the source episode metrics/action counts before stochastic comparisons are interpreted.
+- Script commit: `896ad0b76647003577f4931cc53bd68f3376ea674c9285a525859b2bdb15a982`.
+- Workflow commit: `6396bc5e8c5d26233b96a29389dfe2afd5e36192d41fc12516940d64e160a8db`; Run #378 ID `51566760252`, queued/in progress at record time; environment tests were still running, artifact pending.
+- Run #374 actor-only/critic-only adaptation and Run #376 two-cycle escape inference remain in progress; no artifacts yet.
+- No checkpoint, model, environment, Main, Production or browser-simulation changes.
+
+---
+
+## Section 260 — 2026-12-24: двухпозиционный anti-cycle inference control спас все 10 regression episodes
+
+### 1. Run #376 завершён
+- Workflow #376 / ID `51566209706`: completed SUCCESS.
+- Artifact ID `17759842529`, size 7,735 bytes, GitHub SHA-256 `e2a81025548f9df4fc11c785a4e6082fa6300265169728577c1b68fd5c0d7ff0`; local SHA-256 matched; ZIP integrity passed.
+- 12 regression pairs replayed; all vanilla frozen/adapted replays matched source exactly.
+- Rule: after observed position sequence A→B→A, if current deterministic argmax would return to B, select the next-highest-probability legal action that does not return immediately to B (unless a legal eat/drink action ranks higher).
+
+### 2. Result on the 12 known regression episodes
+- Все 10 adapted episodes, где source PPO adaptation снизила survival ниже 3000, cycle escape поднял обратно до 3000 steps.
+- Оба adapted episodes, которые уже имели 3000, остались на 3000.
+- Включая два catastrophic cases:
+  - seed101/task0/eval1801009: 403 → 3000;
+  - seed303/task2/eval2003040: 112 → 3000.
+- В severe seed303/task2 episode cycle rule made 8 action overrides after detecting repeated A↔B pattern; the agent escaped the local cycle and reached survival cap.
+- No training/optimizer steps, no checkpoint writes/modifications, no promotions. Это inference-only intervention, не изменение learned weights.
+
+### 3. Interpretation and limits
+- Это сильное подтверждение, что короткий deterministic backtracking cycle является непосредственным механизмом catastrophic failures в известных regression episodes.
+- Однако 12 episodes были выбраны именно потому, что в них уже наблюдалась regression; нельзя считать 10/10 rescue оценкой общей эффективности.
+- Возможны побочные эффекты на обычных траекториях и более сложных маршрутах. Поэтому правило не принимается как production fix до полной проверки на всех 240 исходных held-out evaluation seeds и независимых новых seeds.
+
+### 4. Следующий validation
+- Добавлен full 240-episode audit `diagnose_maskable_reptile_dagger_cycle_escape_full_audit.py`, применяющий тот же rule к каждому исходному Run #357 adapted checkpoint на всех 20 held-out evaluation seeds для каждого seed×task group.
+- Script commit: `d2de6247d89fa80ac0f5c0a6020d5c22e4873e4284e417e529d3ba2130928677`.
+- Workflow commit: `6a8f7909638a4666a4d20b1374ebd863ae4da048976e56de4d177257a8255b30`; Run #380 ID `51566998580`, queued/in progress at record time.
+- Run #374 actor-only/critic-only training control still in progress; Run #378 exact-seed stochastic regression check still in progress. No artifact yet.
+
+---
+
+## Section 261 — 2026-12-24: PPO actor/critic causal controls, exact-seed stochastic rescue и полный 240-episode anti-cycle audit
+
+### 1. Run #374 — actor-only vs critic-only adaptation controls
+
+- Workflow run #374 / ID `51565870749`: completed SUCCESS.
+- Artifact ID `17761770735`; expected GitHub SHA-256 `ffae942cf512aa8ddbcc1dbc64a58ad7585d33c09ee918c5e5a629116231afc9`.
+- Local ZIP SHA-256 совпал с GitHub digest; ZIP integrity test passed. Внутри один JSON `maskable_reptile_dagger_actor_critic_control.json`.
+- Источник immutable checkpoints: Run #357 artifact `17753145193`.
+- 3 training seeds ×4 held-out tasks =12 groups; 20 paired evaluation episodes/group; adaptation budget 10,240 steps/control/group; 245,760 training environment interactions total.
+- Все 12 actor-only и все 12 critic-only controls завершили ровно 10,240 actual training steps.
+- Проверены parameter hash invariants:
+  - actor-only: actor изменён во всех 12 groups; critic hash неизменен во всех 12; mean actor relative L2 delta 0.012810, critic delta 0.
+  - critic-only: critic изменён во всех 12; actor hash неизменен во всех 12; mean critic relative L2 delta 0.079731, actor delta 0.
+- Aggregate actor-only vs frozen:
+  - mean group survival delta −200.6625 steps; population SD 452.2309;
+  - 1 positive /4 negative /7 equal groups;
+  - 11 catastrophic episodes (<500 survival steps);
+  - task0 mean group delta −472.1333 (8 catastrophic episodes); task2 −295.9333 (3 catastrophic); task1 0; task3 −34.5833.
+- Aggregate critic-only vs frozen:
+  - survival delta exactly 0 in all 12 groups /240 episodes;
+  - 0 catastrophic episodes;
+  - episode-level survival outcomes and food/water metrics were identical to frozen baseline.
+- Interpretation: in this ablation, changing actor parameters is sufficient to produce the harmful navigation/survival regressions; critic-only adaptation, with actor weights hash-identical, does not alter policy behavior. Actor-only adaptation is not a remedy and appears worse than the source full-PPO adaptation on aggregate. This is a causal component control, not proof that all PPO regressions arise only from actor updates.
+- Report flags: training/optimizer/environment steps performed; checkpoints were not saved or modified; no model promotion; Production/browser simulation unchanged.
+
+### 2. Run #378 — exact-seed stochastic inference check
+
+- Workflow run #378 / ID `51566760252`: completed SUCCESS.
+- Artifact ID `17759793057`; expected GitHub SHA-256 `59cf50fb47f3383864797eef7d39629d66ebbd17b3281070269af55d9d6f18d1`.
+- Local ZIP SHA-256 совпал с GitHub digest; ZIP integrity test passed.
+- All 12 deterministic frozen/adapted replays matched the original Run #357 source metrics exactly (`all_deterministic_replays_match_source=true`).
+- On the same 12 exact source regression seeds:
+  - adapted deterministic mean survival 1,789.25; 10/12 below 3,000; minimum 112;
+  - adapted stochastic mean survival 3,000; 0/12 below 3,000; 0 catastrophic;
+  - frozen deterministic mean 2,869.42; 3/12 below 3,000;
+  - frozen stochastic 3,000 in all 12.
+- All 10 adapted deterministic regressions reached 3,000 under stochastic masked action sampling, including seed303/task2/eval2003040 (112 → 3,000; water intake 0 →135).
+- This confirms stochastic sampling rescues the exact known failures as well as the separate 96-group fresh-seed sample from Run #370. It remains inference-level evidence; it does not repair or change learned weights and is not yet a production decision.
+- Inference/environment steps performed; no training/optimizer steps, checkpoint saves/modifications, promotions or Production/browser-simulation changes.
+
+### 3. Run #380 — full 240-episode two-cycle escape validation
+
+- Workflow run #380 / ID `51566998580`: completed SUCCESS.
+- Artifact ID `17761397192`; expected GitHub SHA-256 `5a6ddcd8667d915af50fb2a1458244c3171ae47975131543ddd947ebf38fb696`.
+- Local ZIP SHA-256 совпал с GitHub digest; ZIP integrity test passed.
+- All 240 original held-out evaluation episodes replayed against Run #357 adapted checkpoints.
+- Source adapted survival mean 2,939.4625 (min 112); cycle-escape survival 3,000 in all 240.
+- Paired outcomes vs source adapted: 10 better, 230 equal, 0 worse; mean paired delta +60.5375 steps.
+- Both source catastrophic regressions (<500 with frozen baseline at 3,000) were rescued; cycle-escape catastrophic count 0.
+- Per task (60 episodes each): task0 +116.383 mean delta (5 better/55 equal); task1 +20.133 (1/59); task2 +105.633 (4/56); task3 0 (0/60); no worse episodes in any task.
+- Mean cycle detections 42.333 per episode; mean action overrides 24.679. The guard often detects repeats but changes the selected action only when the rule's conditions require it.
+- Interpretation: on the complete original 240-episode held-out bank, the anti-cycle rule had no survival regressions and restored every episode to the 3,000-step cap. This is strong validation on the original evaluation bank, but it is not an independent-seed replication; the next step is a separate fresh-seed comparison against both stochastic and greedy inference.
+- Inference/environment steps performed; no training/optimizer steps, checkpoint saves/modifications, promotions or Production/browser-simulation changes.
+
+### 4. Next independent-seed audit launched
+
+- Added `diagnose_maskable_reptile_dagger_cycle_escape_independent_audit.py`; commit `680b7d7296a0089ce4fd88f448b051a4ac6c3deca614cf961ac2f8d00aa829a1`.
+- Added workflow job `maskable-reptile-dagger-cycle-independent`; workflow commit `f7087b97e4704eced0dda2f55ddf6d9d149ada953476d1f127b4e88fd20c0b1f`.
+- Run #382 ID `51570661141` is the audit workflow run; Run #381 ID `51570633037` is the preceding script-commit environment-test run. Both were in progress at the time of this record.
+- Planned 240 independent evaluation episodes (3 training seeds ×4 held-out tasks ×20 new evaluation seeds, seed base 9,100,000), each evaluated using the same immutable adapted checkpoint under three inference modes: greedy argmax, categorical masked stochastic sampling, and two-cycle escape.
+- This is inference-only: no model training, optimizer steps, checkpoint writes, promotions, Production or browser-simulation changes.
+- Decision gate: do not introduce a runtime guard or promote any checkpoint until independent-seed outcomes and possible harms are inspected.
+
+### 5. Research decision
+
+- The combined evidence now localizes the known failure mechanism to actor-side deterministic action selection and brittle short movement cycles; stochastic masked inference and a simple anti-backtracking guard both rescue the known regression sets.
+- The anti-cycle guard is a promising inference wrapper, not yet accepted as a general fix. The independent-seed comparison is the next required validation.
+- Main, Production, browser simulation and immutable source checkpoints remain untouched.
+
+---
+
+## Section 262 — 2026-12-24: independent-seed audit workflow validation
+
+- Run #381 / ID `51570633037`: Environment tests completed SUCCESS, including dependency installation, all unit tests, existing script compilation, self-repair write-guard validation and Gymnasium environment checks. This run was triggered by the script commit before the workflow job was added; all experiment jobs were correctly skipped.
+- Run #382 / ID `51570661141`: Environment tests completed SUCCESS on the workflow commit; the dedicated independent-seed audit job started successfully.
+- Audit job ID `159389297955`: checkout and Python setup completed; CPU dependency installation was in progress at the time of this record. Checkpoint download and 240-episode evaluation had not yet begun.
+- No changes to Main, Production, browser simulation or source checkpoints. Await Run #382 artifact before making any inference-wrapper decision.
+
+---
+
+## Section 263 — 2026-12-24: independent-seed evaluation entered execution
+
+- Rechecked Run #382 / ID `51570661141`.
+- Environment-tests job completed SUCCESS. The dedicated independent-seed audit job completed checkout, Python setup, CPU dependency installation and immutable Run #357 checkpoint artifact download successfully.
+- The 240-episode, three-mode evaluation (greedy, stochastic masked sampling, two-cycle escape) was actively running at the latest status check. No result artifact had been uploaded yet; therefore no independent-seed efficacy conclusion is recorded.
+- Source checkpoints remain immutable. No training, optimizer steps, checkpoint saves/modifications, promotions, Main/Production or browser-simulation changes were performed by this audit.
+
+
+---
+
+## Section 264 — 2026-12-24: Run #382 independent-seed inference audit completed (240 new episodes)
+
+### 1. Run and artifact integrity
+- Run #382 / ID `51570661141`: completed SUCCESS; dedicated job `159389297955` completed all steps successfully, including the 240-episode evaluation and artifact upload.
+- Audit commit: `f7087b97e4704eced0dda2f55ddf6d9d149ada953476d1f127b4e88fd20c0b1f`.
+- Script: `experiments/embodied-agent/diagnose_maskable_reptile_dagger_cycle_escape_independent_audit.py`; blob SHA-256 Git object: `823677651ec38c9c2a1321450610a92e880edbaec515fdee0ed997a915c154f8`.
+- Artifact ID `17761694616`; ZIP SHA-256 `c0cc3ff4702ccccb56a9a203c14101df5f1cb54c4cf1f3a76a73ae7c2624c15c`, exactly matching GitHub's published digest. ZIP integrity test passed. One JSON report, 269,539 bytes.
+- 240 independent evaluation episodes: 3 source training seeds (101/202/303) ×4 held-out tasks ×20 new evaluation seeds; evaluation seed base 9,100,000. Each immutable Run #357 adapted checkpoint was tested under greedy argmax, categorical masked stochastic sampling and bounded two-cycle escape.
+
+### 2. Aggregate survival results
+- Greedy: mean survival 2935.8583; 9/240 episodes below 3000; 2 below 500; minimum 159.
+- Stochastic masked sampling: mean 3000; 240/240 reached max_steps; 0 below 3000; 0 catastrophic; minimum 3000.
+- Two-cycle escape: mean 2988.25; 239/240 reached max_steps; 1 below 3000 (one thirst death at 180); 1 catastrophic; minimum 180.
+- Paired vs greedy: stochastic +64.1417 mean survival steps (9 better, 231 equal, 0 worse); cycle escape +52.3917 (8 better, 232 equal, 0 worse).
+- Paired bootstrap percentile 95% interval for mean survival gain vs greedy: stochastic [+24.20, +113.13] steps; cycle escape [+18.39, +94.93] steps. Wilson 95% interval for failure rate: greedy 1.99%–6.97%; stochastic 0%–1.58%; cycle escape 0.074%–2.32%.
+- Cluster-bootstrap sensitivity check (resampling the 12 training-seed × held-out-task groups, 50,000 replicates) gives 95% intervals: stochastic [+24.95, +108.30] steps; cycle escape [+13.59, +96.57] steps. These cluster-aware intervals preserve the positive mean-gain conclusion while accounting for within-group episode dependence.
+- Stochastic masked sampling improved every greedy failure: all 9 greedy failures reached 3000. Cycle escape rescued 8/9; it did not rescue seed 202 / task 3 / evaluation seed 11123012 (180 steps, thirst death), although it detected 55 cycles and overrode 34 actions in that episode. Stochastic sampling reached 3000 on this exact same episode.
+- By task, stochastic reached 3000 in all 60 episodes for each task. Cycle escape reached 3000 in tasks 0,1,2, but task3 retained the single 180-step failure. The failure is therefore not a general across-task collapse but a concrete counterexample to treating the current two-cycle guard as sufficient.
+
+### 3. Interpretation and limits
+- This independent-seed result strengthens the inference-level evidence for categorical masked stochastic action selection: 240/240 episodes reached the 3000-step cap, including all 9 episodes where greedy argmax died early.
+- The current two-cycle escape rule is materially better than greedy on this bank but is not fully robust: one failure persisted despite repeated cycle detection and many overrides. It must not be described as a complete fix.
+- The comparison is paired on identical checkpoint/task/evaluation seeds. Stochastic sampling uses a per-episode NumPy RNG seeded from the evaluation seed; this is reproducible for a fixed seed but is not deterministic argmax behavior.
+- Sample limits: 240 episodes across 3 source training seeds and 4 held-out tasks; the observed zero-failure stochastic sample does not prove a zero population failure rate (Wilson upper 95% bound ~1.58%). The results are inference-only and do not change learned checkpoint weights.
+- Audit flags explicitly confirm: `training_performed=false`, `optimizer_steps_performed=false`, `environment_steps_performed=true`, `checkpoints_saved=false`, `checkpoints_modified=false`, `models_promoted=false`, `production_or_browser_simulation_changed=false`.
+
+### 4. Decision and next work
+- Do not promote checkpoints or alter Main/Production/browser simulation.
+- Do not accept the present two-cycle guard as the default safety wrapper; it failed one independent episode.
+- Next validation: run a second, larger independent-seed bank (new seed range) comparing greedy, stochastic masked sampling and cycle escape, while capturing the full trace of the remaining cycle-escape failure. Inspect sampling-seed sensitivity and per-task/per-training-seed behavior before any runtime integration decision.
+- Keep source Run #357 checkpoints immutable. All further work remains on `feature/core-evolution`.
+
+
+---
+
+## Section 265 — 2026-12-24: queued larger independent-seed replication after Run #382
+
+- Based on Run #382, added a separate workflow job named maskable-reptile-dagger-cycle-independent-replication to .github/workflows/embodied-agent.yml.
+- Workflow commit: 7804e88daf9105af699c97304c586baec7eab9d57780ae55628a18e8e2c7906c; workflow file blob SHA: 5ca66fd0035565ecc36e30a8e2b37ab13a9b8123559354ff09d2451a345eab73.
+- New Run #383 / ID 51575698778, link: https://github.com/zubod/neuroverse/actions/runs/51575698778
+- Planned 480 fresh episodes (3 source training seeds ×4 held-out tasks ×40 new evaluation seeds), seed base 9,300,000; compare greedy argmax, categorical masked stochastic sampling and bounded two-cycle escape using the same immutable Run #357 adapted checkpoints.
+- This is a second independent seed bank, separate from Run #382's seed base 9,100,000. No checkpoint training or modification is requested; the job is inference-only and uses a separate run artifact.
+- At the latest check, Run #383 was queued; no experiment result exists yet. Do not treat queueing or eventual workflow SUCCESS as evidence of model efficacy.
+- Main, Production, browser simulation and immutable Run #357 checkpoints remain unchanged.
+
+
+---
+
+## Section 266 — 2026-12-24: targeted trace audit queued for Run #382's remaining failure
+
+- Added inference-only script: experiments/embodied-agent/diagnose_maskable_reptile_dagger_cycle_failure_trace.py.
+- Script commit: 104e93b981672ef9f1245b329eda876ae20d513f460ed4a0504f515e6f609920.
+- Added workflow job maskable-reptile-dagger-cycle-failure-trace; workflow commit: 519b8b5a384ecd880d757e573490e633117c02e7d67dfaff287359ed83018631.
+- Script-commit Run #384 / ID 51575897571 completed SUCCESS; its Environment tests, unit tests, script compilation and Gymnasium checks all passed. It did not yet include the newly added trace job.
+- Workflow commit: 519b8b5a384ecd880d757e573490e633117c02e7d67dfaff287359ed83018631. Targeted trace workflow Run #385 / ID 51575924115, link: https://github.com/zubod/neuroverse/actions/runs/51575924115.
+- Target episode is the only Run #382 cycle-escape failure: source training seed 202, held-out task 3, evaluation seed 11123012. The trace compares greedy, stochastic, the exact current cycle-escape rule, and a cycle-triggered stochastic candidate-selection variant. It records per-step position, needs, water distance, legal mask, action probabilities and chosen action.
+- At the latest check, Run #385 Environment tests completed SUCCESS and the dedicated trace job was setting up Python; no trace result is claimed yet.
+- Inference-only; immutable Run #357 checkpoints, Main, Production and browser simulation remain unchanged.
+- Read-only branch check: Main remains at b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6; all new experiment and journal commits remain isolated to feature/core-evolution.
+
+
+---
+
+## Section 267 — 2026-12-24: traced Run #382's remaining failure; sampled cycle escape rescued it
+
+### 1. Run #385 trace artifact verified
+- Run #385 / ID 51575924115: completed SUCCESS, including targeted replay and artifact upload.
+- Artifact ID 17764940092; expected GitHub SHA-256 `8fd5b1dc58c5c4148ff957aec62ccdded01c25ada8ec04bf0ab6d8f1b89090e7`; local SHA-256 matched; ZIP integrity passed.
+- Trace JSON size: 5,442,074 bytes. Source immutable Run #357 artifact 17753145193; no training/optimizer steps, checkpoint writes/modifications, promotions or Production/browser-simulation changes.
+- Exact counterexample: training seed 202, held-out task 3, evaluation seed 11123012.
+
+### 2. Mechanism identified
+- Greedy argmax and the existing deterministic cycle-escape both died from thirst at step 180. Greedy visited 39 unique positions; current cycle escape visited 44, detected 55 cycles and overrode 34 actions, but still failed.
+- The current guard's deterministic next-highest legal action repeatedly changed direction locally without reliably escaping the broader route trap. Near the end it continued alternating among positions around the water area while water distance remained 3–6; the legal drink action never became available.
+- Stochastic masked sampling on the same checkpoint/task/episode seed reached 3000 steps, drank 127 times and visited 113 unique positions.
+- A targeted cycle-triggered stochastic candidate-selection variant was tested on this exact episode: only when an A→B→A repeat was detected, it sampled from legal actions that did not immediately return to B, weighted by the policy probabilities. It reached 3000 steps, drank 156 times, visited 100 unique positions, with 60 cycle detections and 39 overrides.
+- This is a targeted single-episode diagnostic, not yet a general performance claim. The result supports testing randomized escape choices rather than a fixed deterministic fallback ranking.
+
+### 3. Sampled-escape validation launched
+- Extended the independent-seed audit script with the fourth mode `cycle_escape_sample`; zero-probability candidate sets fall back to uniform sampling over allowed candidates.
+- Final script commit: `fa654ee51da6e8a222a0c703979427ccd71516f9d35c23e38b259d55d0969993`.
+- Workflow job added for 240 fresh episodes (3 source training seeds ×4 held-out tasks ×20 episodes), seed base 9,500,000, comparing greedy, stochastic, deterministic cycle escape and cycle-triggered stochastic escape.
+- Workflow commit: `1c1bc5c2d08355f719efcc6daa765d6e02cb78efc8fe4c653694a7f3856173c3`.
+- Run #388 / ID 51576601517: Environment tests completed SUCCESS; dedicated sampled-escape audit job ID 159408755112 was queued at the latest status check. No aggregate result exists yet.
+- Separately, Run #383's 480-episode fresh-seed replication (seed base 9,300,000) was still running. All jobs use immutable Run #357 checkpoints and remain inference-only.
+
+
+---
+
+## Section 268 — 2026-12-24: parallel validation jobs active; branch isolation rechecked
+
+- Run #383 / ID 51575698778: Environment tests completed SUCCESS; 480-episode fresh-seed three-mode evaluation is actively running. No result artifact yet.
+- Run #388 / ID 51576601517: Environment tests completed SUCCESS; 240-episode four-mode sampled-escape evaluation is actively running. No result artifact yet.
+- Script-only validation runs #386 and #387 both completed SUCCESS on Environment tests. Their commits were intermediate revisions of the sampled-escape diagnostic; the final sampled-escape run is #388.
+- Run #385 targeted trace completed SUCCESS and its artifact/result are recorded in Section 267.
+- Read-only branch check: Main remains unchanged at b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6. All new code, workflows, artifacts and journal updates remain on feature/core-evolution.
+- No training or optimizer steps were performed by the active validation jobs; all use immutable Run #357 checkpoints. No checkpoint saves/modifications, promotions, Main/Production or browser-simulation changes.
+- Next action when jobs finish: verify artifact digests and ZIP integrity, analyze paired episode outcomes by task and training seed, inspect worst cases and sampled-escape overrides, then record only verified findings. Do not promote or integrate a runtime inference wrapper without a separate evidence-based decision.
+
+
+---
+
+## Section 269 — 2026-12-24: Run #383 completed; 480-episode independent replication verified; sampled-escape runs #388/#389 active
+
+### 1. Run #383 artifact and integrity
+- Run #383 / ID 51575698778: completed SUCCESS. Dedicated job `Larger independent-seed inference replication (480 episodes)` / job ID 159405756425 completed successfully.
+- Evaluation used immutable Run #357 adapted checkpoints, 3 source training seeds ×4 held-out tasks ×40 fresh evaluation episodes; seed base 9,300,000; 480 episodes total.
+- Artifact ID 17765633426; GitHub digest `sha256:bb46e78626b85e387b1d728f0d478c7d4edebb785ad9e3a0a53ca8ea1c751824`. Downloaded ZIP local SHA-256 exactly matched; ZIP integrity passed. Archive contains `maskable_reptile_dagger_cycle_escape_independent.json` (535,991 bytes).
+- Run head/workflow commit: `7804e88daf9105af699c97304c586baec7eab9d57780ae55628a18e8e2c7906c`.
+
+### 2. Aggregate results (480 paired episodes)
+- Greedy argmax: mean survival 2,937.3792; 17/480 below 3,000; 4 catastrophic (<500); minimum 147.
+- Categorical masked stochastic sampling: 480/480 reached 3,000; mean 3,000; 0 failures and 0 catastrophic. Paired vs greedy: 17 better, 463 equal, 0 worse; mean gain +62.6208 steps; mean water intake 251.4729.
+- Deterministic two-cycle escape: mean survival 2,980.1375; 7/480 below 3,000; 1 catastrophic (<500); minimum 367. Paired vs greedy: 13 better, 466 equal, 1 worse; mean gain +42.7583 steps. Mean 40.504 cycle detections and 23.440 action overrides per episode.
+- Per-task stochastic sampling reached 3,000 in all 120 episodes for each of the four held-out tasks. Deterministic cycle escape retained failures: task0 2/120 below cap; task1 1/120 (the one catastrophic); task2 2/120; task3 2/120.
+- Interpretation: this second fresh-seed bank independently reproduces the stochastic inference result across 480 episodes and shows the deterministic two-cycle rule is not robust: it leaves seven failures and is worse than greedy in one paired episode. Do not treat either result as proof of zero population failure or as a model-weight repair.
+
+### 3. Experiment integrity and decision
+- Report flags: `training_performed=false`, `optimizer_steps_performed=false`, `environment_steps_performed=true`, `checkpoints_saved=false`, `checkpoints_modified=false`, `models_promoted=false`, `production_or_browser_simulation_changed=false`.
+- No checkpoint promotion, runtime integration, Main/Production or browser-simulation change. Immutable Run #357 checkpoints remain unchanged.
+
+### 4. Runs #388 and #389 — same sampled-escape validation executing in parallel
+- Run #388 / ID 51576601517 (workflow commit `1c1bc5c2d08355f719efcc6daa765d6e02cb78efc8fe4c653694a7f3856173c3`) and Run #389 / ID 51576619937 (script commit `fa654ee51da6e8a222a0c703979427ccd71516f9d35c23e38b259d55d0969993`) both contain the dedicated job `Independent cycle-triggered stochastic escape audit (240 episodes)`.
+- At the latest check, job #388 ID 159408755112 and job #389 ID 159408706201 had completed setup, dependency installation and immutable Run #357 checkpoint download; both were executing the 240-episode four-mode comparison. Neither had uploaded an artifact; no result is claimed.
+- Both compare greedy, stochastic, deterministic cycle escape and cycle-triggered stochastic escape (`cycle_escape_sample`) on fresh seeds, base 9,500,000. The sampled mode activates only after A→B→A detection, samples legal actions that do not immediately return to B weighted by policy probabilities, and uses uniform sampling if eligible weights sum to zero.
+- These are duplicate parallel validations launched by the workflow update and the adjacent script commit. Keep both isolated; do not infer efficacy from their in-progress status. Verify their final artifacts/digests and compare reports before recording conclusions.
+
+### 5. Branch isolation
+- All work remains on `feature/core-evolution`. Main remains unchanged at `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`.
+- No training/optimizer work, checkpoint saves/modifications, promotions, Production or browser-simulation changes in Runs #383, #388 or #389.
+
+ 
+---
+
+## Section 270 — 2026-12-24: Runs #388/#389 completed; sampled cycle escape did not match full stochastic inference
+
+### 1. Completion and artifact integrity
+- Run #388 / ID 51576601517: completed SUCCESS. Dedicated job ID 159408755112 completed the 240-episode four-mode comparison. Artifact ID 17767057151, size 18,147 bytes, GitHub digest and verified local SHA-256 both `25b2e49d878f45eef69c7705f6844fa290b7240ad5468134936c353268c309c4`; ZIP integrity test passed. JSON: `maskable_reptile_dagger_cycle_escape_independent.json`.
+- Run #389 / ID 51576619937: completed SUCCESS. Dedicated job ID 159408706201 completed the same 240-episode comparison. Artifact ID 17767480717, size 18,154 bytes, GitHub digest and verified local SHA-256 both `ecb53d937a0e455401a98fe01f77271047d0ea3d02380cb09c275349614b07bd`; ZIP integrity test passed. Same JSON report name/schema.
+- Both used immutable Run #357 adapted checkpoints, 3 training seeds ×4 held-out tasks ×20 fresh episodes (240 total), evaluation seed base 9,500,000. Source artifact ID 17753145193.
+
+### 2. Aggregate results — each run, 240 paired episodes
+- Greedy: mean survival 2,963.4625; 7/240 below 3,000; 1 catastrophic (<500); minimum 128.
+- Categorical masked stochastic sampling: 240/240 reached 3,000; mean 3,000; 0 below cap; 0 catastrophic; paired vs greedy: 7 better, 233 equal, 0 worse; mean gain +36.5375 steps.
+- Deterministic cycle escape: mean 2,990.0917; 2/240 below cap; 0 catastrophic; minimum 1,774; paired vs greedy: 6 better, 233 equal, 1 worse; mean gain +26.6292; mean 41.4083 cycle detections and 23.5625 overrides.
+- Cycle-triggered stochastic escape (`cycle_escape_sample`): mean 2,995.7833; 1/240 below cap; 0 catastrophic; minimum 1,988; paired vs greedy: 7 better, 233 equal, 0 worse; mean gain +32.3208; mean 39.175 cycle detections and 25.9125 overrides in #388 (25.9167 in #389 due to one telemetry-level difference).
+- The sole sampled-escape failure is identical in both reports: training seed303, task0, evaluation seed12530012; survival 1,988, thirst termination. Greedy on that same episode survived 985; plain stochastic reached 3,000. The two deterministic cycle-escape failures are also identical in both: seed202/task2/eval11522017 (1,774, hunger) and seed303/task0/eval12530012 (1,848, thirst).
+- Per-task sampled-escape failures: task0 1/60; tasks1,2,3 0/60. Plain stochastic: 0/60 failures on every task.
+
+### 3. Cross-run reproducibility qualification and script correction
+- All 240 episode keys and all four modes' survival_steps matched exactly between #388 and #389; all survival outcomes, paired deltas, and failure identities are identical.
+- Ancillary telemetry was not bitwise identical in one stochastic episode (seed303/task1/eval12531008: food/water/unique-position/water-distance counters differ) and one sampled-escape episode (seed303/task0/eval12530006: counters, cycle detections and override count differ). These differences did not alter survival. Record this as a reproducibility limitation to investigate before relying on movement/consumption counters as exact deterministic traces.
+- Script comparison: #388 script blob SHA `4c229f612d2166dc21a415654f26d61206133e964adb0d95aaa22722e23dcf71`; #389 script blob SHA `ea96e63c8b6934265215d73bb51177525f884b7a51bba2ae87042d38259de1b0`. The only functional code difference is defensive handling when eligible sampled-action weights sum to zero: #388 normalizes directly; #389 explicitly falls back to a uniform distribution. #389 is the corrected final script revision. The successful #388 report shows that this edge case did not crash the tested episode set; the fallback remains a correctness safeguard for zero-mass candidate sets.
+
+### 4. Decision
+- Full categorical masked stochastic inference remains the strongest validated inference mode across this 240-episode bank: 240/240 reached the 3,000-step cap, versus 239/240 for cycle-triggered stochastic escape and 238/240 for deterministic cycle escape.
+- Do not replace full stochastic inference with cycle-triggered sampling based on these results. The cycle-triggered method is better than greedy on this bank but strictly worse than plain stochastic; it does not eliminate the known failure.
+- Together with Run #383 (480 fresh episodes, stochastic 480/480), the current inference evidence is 720/720 cap-reaching episodes for plain stochastic across these two independent seed banks. This is empirical evidence, not proof of zero population failure and not a model-weight improvement.
+- No training or optimizer steps; environment evaluation only. Both reports confirm `checkpoints_saved=false`, `checkpoints_modified=false`, `models_promoted=false`, `production_or_browser_simulation_changed=false`.
+
+### 5. Isolation
+- Runs #388/#389 remain inference-only on immutable Run #357 checkpoints. No checkpoint promotion, runtime integration, Main/Production or browser-simulation change.
+- Main remains unchanged at `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`; all experiment and journal work remains on `feature/core-evolution`.
+- Next research step: inspect the two telemetry-level cross-run divergences and RNG/state determinism, then evaluate the plain stochastic policy over a further independent seed bank or a wider held-out task set. Do not claim cycle-triggered sampling is superior or promote any inference wrapper.
+
+
+---
+
+## Section 271 — 2026-12-24: IMPORTANT — закреплена исходная цель NEURO CORE и критерии развития агента
+
+> **СТРАТЕГИЧЕСКИЙ ЯКОРЬ / НЕ СБИВАТЬСЯ С ОСНОВНОГО ПУТИ.**
+> NEURO CORE создаётся не ради максимизации одного показателя выживания, не ради отдельной PPO-политики и не ради демонстрации успешных эпизодов. Конечная цель — автономный самообучающийся агент, способный осваивать постоянно расширяющийся и изменяющийся мир симуляции, накапливать знания и навыки, развивать собственные способы мышления и адаптироваться к новым условиям без ручного переписывания поведения под каждое нововведение.
+
+### 1. Изначальная основная цель
+
+Создать NEURO CORE как долгосрочную автономную обучающуюся систему, которая:
+- самостоятельно воспринимает состояние симуляции и исследует доступный ей мир;
+- обнаруживает неизвестные объекты, свойства, взаимодействия и изменения правил;
+- формирует и проверяет гипотезы о причинах наблюдаемых явлений;
+- осваивает новые навыки через собственные действия, эксперименты, последствия и обратную связь;
+- строит и обновляет внутреннюю модель мира, позволяющую прогнозировать результаты действий и изменений условий;
+- самостоятельно ставит цели и выбирает полезные задачи для исследования и обучения;
+- планирует последовательности действий, оценивает риск и корректирует планы по фактическим результатам;
+- сохраняет знания, переносит применимые навыки на новые задачи и улучшает собственные стратегии обучения;
+- выявляет пробелы и ошибки в своих знаниях, выбирает способы их проверки и исправления;
+- продолжает развиваться по мере расширения симуляции, а не становится бесполезным при появлении ранее неизвестной механики.
+
+Будущая симуляция может существенно расширяться: новые и изменяемые законы физики в рамках мира, материалы, предметы и их свойства, инструменты, существа, ресурсы, взаимодействия, экологические и социальные системы и другие механики. Архитектура агента должна быть рассчитана на такое развитие заранее. Нельзя строить систему, которая работает только с закрытым заранее перечисленным набором ситуаций.
+
+### 2. Основные обязательные способности агента
+
+1. **Восприятие и обнаружение изменений:** замечать новые сущности, свойства, события, правила и отклонения от известных закономерностей.
+2. **Исследование и активное обучение:** самостоятельно выбирать информативные и безопасные эксперименты, а не только выполнять заданные эпизоды.
+3. **Построение модели мира:** представлять объекты, свойства, отношения, ограничения, причинно-следственные связи и степень неопределённости знаний.
+4. **Гипотезы и проверка:** формулировать объяснения, прогнозировать результаты и проверять их в новых условиях.
+5. **Планирование и принятие решений:** выбирать действия с учётом долгосрочных последствий, ресурсов, рисков и текущих целей.
+6. **Обучение на опыте:** извлекать уроки из успехов и ошибок, обновлять навыки и проверять, действительно ли обновление улучшило поведение.
+7. **Память и перенос знаний:** сохранять обобщённые знания и полезный опыт, применять их к ранее не встречавшимся задачам.
+8. **Метаобучение / развитие способов обучения:** оценивать, чему агенту следует учиться, какие методы работают, где он ошибается и как эффективнее осваивать новое.
+9. **Самооценка и калибровка:** различать известное, неизвестное и предположительное; не выдавать неподтверждённую гипотезу за установленный факт.
+10. **Долгосрочная автономность:** самостоятельно формировать очередность задач, контролировать прогресс, восстанавливаться после ошибок и продолжать обучение в пределах заданных ограничений.
+
+### 3. Жизненный цикл и индивидуальность
+
+Сохраняется ранее принятое архитектурное решение: каждая жизнь — отдельный индивид со своей генетикой, личным опытом, навыками и возрастными этапами. После смерти агент не должен переселяться в уже существующего потомка. Он ожидает рождения нового потомка в допустимой ветви и начинает управлять только новым индивидом.
+
+При этом необходимо архитектурно разделять:
+- индивидуальную память и личный опыт конкретной жизни;
+- наследуемые предрасположенности и генетические параметры;
+- общие знания или культурно/системно передаваемые навыки, если такой механизм предусмотрен.
+
+Нельзя незаметно смешивать личные воспоминания разных индивидов или подменять передачу знаний пересадкой одной непрерывной личности.
+
+### 4. Роль существующих алгоритмов
+
+PPO, DAgger, Reptile и другие алгоритмы — инструменты и экспериментальные компоненты, а не конечная цель проекта и не сама система мышления.
+
+- Сильная DAgger round 3 frozen policy и маскированный стохастический выбор действий остаются текущей проверенной основой управления в исследованной среде.
+- PPO может оставаться исполнительным/обучаемым механизмом выбора действий внутри более широкой архитектуры.
+- Неудачные или регрессирующие эксперименты Reptile и адаптации PPO учитываются как ограничения конкретных проверенных вариантов, но не закрывают направление метаобучения навсегда.
+- Высокая выживаемость в фиксированной среде сама по себе не доказывает исследовательское обучение, понимание причинности, перенос знаний или развитие мышления.
+- Результаты inference-only запусков нельзя описывать как улучшение весов или как доказательство самообучения.
+
+### 5. Новые критерии оценки прогресса — добавить к действующему плану
+
+Начиная с последующих исследований, постепенно вводить отдельные тесты и метрики по следующим направлениям:
+
+- **Novelty / обнаружение новизны:** обнаруживает ли агент неизвестные объекты, свойства, правила и изменения среды.
+- **Autonomous exploration:** выбирает ли он собственные информативные действия и эксперименты без подсказки конкретного решения.
+- **Hypothesis quality:** формирует ли проверяемые гипотезы и насколько точно предсказывает результаты экспериментов.
+- **Causal learning:** способен ли отличать корреляцию от причинной связи и выявлять, какое изменение вызвало эффект.
+- **World-model accuracy:** насколько точно внутренняя модель предсказывает последствия действий и изменения параметров мира.
+- **Few-shot adaptation:** сколько опыта требуется для освоения новой механики; сравнивать с обучением с нуля и фиксированной базовой политикой.
+- **Transfer / generalization:** переносит ли агент знания на новые предметы, комбинации свойств, задачи и ранее не встречавшиеся условия.
+- **Continual learning:** осваивает ли новые навыки без неприемлемой потери ранее приобретённых навыков (catastrophic forgetting).
+- **Skill acquisition and retention:** какие новые навыки приобретены, насколько устойчиво они сохраняются и применяются.
+- **Planning quality:** достигает ли агент новых целей последовательностью осмысленных действий, а не только реактивным выбором следующего шага.
+- **Calibration and uncertainty:** умеет ли агент распознавать границы собственных знаний и запрашивать/проводить дополнительную проверку.
+- **Meta-learning progress:** улучшается ли способность агента быстрее и эффективнее учиться на последующих задачах.
+- **Lifetime and lineage learning:** что именно сохраняется внутри жизни, что наследуется и что передаётся между поколениями; проверять это раздельно.
+- **Robustness under world changes:** сохраняет ли агент работоспособность при добавлении, удалении или изменении физических правил, предметов и взаимодействий.
+
+Для каждого нового критерия нужны контролируемые тесты, базовые линии сравнения, новые held-out условия, повторения по независимым seed и проверяемые артефакты. Фиксировать не только успех, но и стоимость обучения, число необходимых экспериментов, ошибки, перенос, забывание и побочные регрессии. Не заявлять наличие способности на основании одного удачного примера.
+
+### 6. Важное правило приоритизации и непрерывности работ
+
+**Текущий рабочий режим НЕ отменяется и НЕ заменяется новым исследовательским планом.** Продолжать штатную работу в текущей последовательности: проверка воспроизводимости и RNG/state determinism после #388/#389, дополнительные независимые inference-проверки, исследование качества PPO/DAgger и безопасные обратимые эксперименты в установленной рабочей ветке.
+
+Новые критерии из Section 271 добавляются к плану постепенно, когда для них подготовлены корректные изолированные эксперименты. Не прерывать текущую работу ради поспешной полной перестройки архитектуры и не пытаться внедрить все компоненты одновременно.
+
+При выборе следующих задач соблюдать приоритет:
+1. Не терять и не регрессировать проверенную базовую способность агента действовать в симуляции.
+2. Постепенно перейти от оценки только выживания к проверке обучения, исследования, причинного понимания, адаптации и переноса.
+3. Строить архитектуру модульно: восприятие, модель мира, память, исследование, планирование, обучение навыкам и метаобучение должны иметь проверяемые интерфейсы.
+4. Любое заявленное улучшение подтверждать сравнением с базовой линией и независимыми тестами.
+5. Не подменять конечную цель локальными метриками, удобством реализации или очередным успешным benchmark.
+
+### 7. Защитные ограничения и достоверность записей
+
+- Все дальнейшие исследования по текущему направлению вести в feature/core-evolution.
+- Не менять main, Production, browser simulation и не продвигать checkpoints без отдельного разрешения.
+- Сохранять immutable reference checkpoints и резервные копии; не перезаписывать эталонные веса экспериментами.
+- Записывать только фактически подтверждённые результаты, точные run/artifact/commit IDs, конфигурации, seed, метрики и ограничения.
+- Отделять обучение весов от inference, улучшение поведения от улучшения модели, а технический SUCCESS workflow от научного подтверждения.
+- Если новая задача не приближает систему к самостоятельному освоению меняющегося мира, либо является лишь инфраструктурной, явно указывать её вспомогательную роль и не позволять ей вытеснить основную цель.
+
+### 8. Критерий достижения основной цели
+
+NEURO CORE будет приближаться к исходной цели не тогда, когда просто достигнет высокого процента выживания в текущей симуляции, а когда сможет самостоятельно обнаружить ранее неизвестную механику мира, спланировать безопасное исследование, вывести и проверить закономерность, сохранить знание, перенести его на новую задачу и использовать полученный опыт для более эффективного обучения в будущем — с воспроизводимыми результатами и без ручного программирования конкретного решения под каждое нововведение.
+
+**Статус записи:** это стратегическое требование и набор будущих критериев оценки, а не утверждение, что перечисленные способности уже реализованы. Текущие подтверждённые результаты и ограничения из Sections 260–270 сохраняют силу.
+
+
+---
+
+## Section 272 — 2026-12-24: повторная проверка детерминизма Runs #388/#389; подготовлен zero-shot benchmark новых конфигураций мира
+
+### 1. Повторный разбор исходных расхождений
+
+- Повторно сравнены отчёты Runs #388 и #389: 240 одинаковых ключей эпизодов; survival_steps совпадает во всех 240 эпизодах для всех четырёх режимов. Различаются только дополнительные счётчики в двух эпизодах:
+  - seed303 / task1 / eval seed12531008 / stochastic: Run #388 food84, water115, mean water distance12.0956667, unique positions128; Run #389 food86, water116, 12.4326667, 136.
+  - seed303 / task0 / eval seed12530006 / cycle_escape_sample: Run #388 food91, water217, mean water distance8.4463333, cycle detections125, overrides77, unique positions122; Run #389 food90, water229, 8.413, cycle detections126, overrides78, unique positions117.
+- Проверены Git blob SHA исходников обоих запусков: environment.py, environment_v2.py, train_maskable_transfer.py и requirements.txt совпадают побайтно. Отличается только diagnose_maskable_reptile_dagger_cycle_escape_independent_audit.py; функциональная разница — защитный fallback при нулевой сумме весов в sampled escape. Для обычного stochastic режима эта ветка не используется.
+- В обоих исходных workflow установлены одинаковые версии: Python3.11.18, NumPy2.4.6, Torch2.16.0+cpu, Gymnasium1.4.0, Stable-Baselines3 2.9.2, sb3-contrib2.9.2. Оба запускали Ubuntu26.04.1 / image ubuntu-26.04 версии 20261214.36.1. Исходный checkpoint artifact ID17753145193 один и тот же.
+- Следовательно, найденные различия не объясняются различием версий этих файлов, библиотек, checkpoint ID или итоговых survival-метрик. Причина расхождения телеметрии пока не установлена.
+
+### 2. Run #393 — повторяемость двух точных эпизодов подтверждена в контролируемых условиях
+
+- Workflow Run #393 / ID 51588503476, commit 6dd0c058900aa4464b4f55f83cf0c47e2189541cefa099c4b8c442485b675e3d: SUCCESS; Environment tests прошли.
+- Два независимых job проверили каждый исходный эпизод трижды в одном процессе, записывая SHA-256 каждого шага для observation, legal-action mask, policy probabilities, внутреннего состояния среды и выбранного действия.
+- Job Torch threads=1: job ID 159448665805; artifact ID 17768258343; размер1439 bytes; SHA-256 c49894e2951224d2c7096ab44eda19d8cdbe5d6b4f819cff72b6c2ec293b2f14; ZIP integrity passed.
+- Job Torch threads=2: job ID 159448665751; artifact ID 17769067553; размер1467 bytes; SHA-256 b61a0032c236c9b87524e5ad9400d8d4e19d4896328110b3244dd0ff1e4c5fc0; ZIP integrity passed.
+- Все три повтора каждого эпизода в каждом job дали идентичные полные trace hashes и action hashes. Результаты также совпали между двумя конфигурациями потоков и разными CPU:
+  - CPU Intel Xeon6973P-C, Torch threads1;
+  - CPU Intel Xeon Platinum8370C, Torch threads2.
+- seed12531008 / stochastic: 3000 steps, food86, water116, mean water distance12.4326667, unique positions136.
+- seed12530006 / cycle_escape_sample: 3000 steps, food90, water229, mean water distance8.413, cycle detections126, overrides78, unique positions117.
+- Оба результата точно совпадают с телеметрией Run #389 и не совпадают с двумя телеметрическими строками Run #388.
+- В этом строгом профиле использованы deterministic algorithms, Torch threads1/2, interop threads1 и отключён MKLDNN. Это подтверждает повторяемость при заданной конфигурации, но ещё не объясняет историческое расхождение Run #388. Дополнительный Run #399 / ID 51589275102 завершился SUCCESS; Environment tests и все три repeatability jobs прошли SUCCESS. Каждый режим повторил оба эпизода трижды с идентичными per-step trace hashes на своей платформе. Artifact reports:
+  - threads0/default profile: job159451168407, artifact17770076699, size1498 bytes, SHA-256 bfa91d7ffff1e7dc872d33c5796acbe0d227666a1a79b87105313a77d80c24da; ZIP integrity passed. CPU AMD EPYC7763, Torch threads2 / interop4, deterministic algorithms=false, MKLDNN=true, global RNG не reseed.
+  - threads1/strict profile: job159451168601, artifact17769747831, size1496 bytes, SHA-256 abd53231686c4e4511543ca33e3db06af52eb0090963d7684721cade9d825d3e; ZIP integrity passed. CPU Intel Xeon Platinum8573C; этот профиль дал телеметрию Run #389.
+  - threads2/strict profile: job159451168537, artifact17767969375, size1494 bytes, SHA-256 eb508e6c54af44ab5dbbb74dbbe20712e826e949d2c9c23939dd80ce28298458; ZIP integrity passed. CPU AMD EPYC9V74; этот профиль дал телеметрию Run #388.
+- В обоих strict profiles включены deterministic algorithms, interop threads1, MKLDNN отключён и global RNG reseed выполняется перед каждым повтором. Несмотря на одинаковые зависимости, checkpoint, seed и strict inference settings, Intel и AMD дают разные, но внутри каждой платформы точно повторяемые траектории. Дополнительное подтверждение: ранее Run #393 на Intel Xeon6973P-C и Xeon Platinum8370C также воспроизвёл Run #389.
+- Run #399 тем самым локализует проблему до platform-dependent численной разницы на CPU/backend path (либо связанного с ней различия вычисления policy probabilities), а не до неустойчивости environment RNG или случайного сбоя внутри одного runner. AMD воспроизводит Run #388, Intel — Run #389. Run #401 / ID 51589944657 завершился SUCCESS; Environment tests прошли SUCCESS, все три trace jobs завершились SUCCESS. Полные per-step traces и probability vectors сохранены:
+  - AMD EPYC9V45 default: job159453151585, artifact17770235595, size1253616 bytes, SHA-256 edd861c719159e149b7e330423653878cc5c1537d81f8ecf82b72c59cea4f3e2.
+  - AMD EPYC9V74 strict: job159453151665, artifact17769723428, size1253363 bytes, SHA-256 a7b644df50f5e277be9fb113e5ad7d415cfb3a200e6fe32848e0d0b7c0372c61.
+  - AMD EPYC7763 strict: job159453151715, artifact17769147946, size1253606 bytes, SHA-256 041495c86546ab174e094c9c74c246a37fd270b1bc4f721655d4ac070f3b6a66.
+  - ZIP integrity passed for all three artifacts; local SHA-256 совпал с GitHub artifact digest.
+- Все повторы точны внутри каждого runner. Между AMD EPYC9V45 и EPYC9V74 probability vectors совпали на всех 3000 шагах; между EPYC9V45 и EPYC7763 первые различия probabilities появились уже на шаге1, максимальная абсолютная разница составила 2.98e-7 для stochastic эпизода и 2.38e-7 для sampled-cycle эпизода. При этом actions и полные траектории этих двух AMD профилей остались одинаковыми на всех шагах.
+- Все три runner в Run #401 оказались AMD; поэтому прямого per-step сравнения AMD vs Intel этот run не дал. Run #403 / ID 51590610393 завершился SUCCESS; Environment tests и все 6 cross-CPU trace jobs прошли SUCCESS. Все шесть artifacts проверены: ZIP integrity passed, локальный SHA-256 совпал с GitHub digest.
+  - slot a: artifact17771005205, size1253611, SHA-256 ffe65cae23e030c0c48c241b9f7a758c4df0b15f59bbcd37356c074a80083234, CPU AMD EPYC9V74.
+  - slot b: artifact17769278941, size1253363, SHA-256 9fe54e45757919740d963280d43cedfd8fb9f7f7310134e14ef8228ceb83d5a2, CPU AMD EPYC7763.
+  - slot c: artifact17770017197, size1251836, SHA-256 66df633863f09a8b771eb8c90b47bf2bdd39f89468f1c662c89a331e98d5a10c, CPU Intel Xeon6975P-C.
+  - slot d: artifact17770162921, size1253356, SHA-256 c1f3e1afc755879003c8515a59cd1351ed7d07f286dc5260471a4bc83343ff01, CPU AMD EPYC7763.
+  - slot e: artifact17770531291, size1253356, SHA-256 8d447caf487785a2b38f8a725c6ebfe4932d58864f2d774b9d6601991f5c36be, CPU AMD EPYC7763.
+  - slot f: artifact17768828960, size1253603, SHA-256 ca6578ff61d1b5a8334d3da371f24b6f5881d64deb7eaf93286c326fd169892d, CPU AMD EPYC9V45.
+- Все шесть runner использовали один и тот же strict inference profile: Torch threads2, interop threads1, deterministic algorithms=true, MKLDNN=false, одинаковые dependencies/checkpoint/seeds. Каждый runner повторил каждый эпизод трижды с точными per-step traces.
+- Пять AMD traces воспроизвели Run #388 телеметрию; Intel Xeon6975P-C воспроизвёл Run #389 телеметрию. Survival в обоих эпизодах остался 3000.
+- Для stochastic seed12531008 первая разница policy probabilities появляется на шаге1, но первая разница выбранного действия — на шаге457: observation, legal-action mask и environment state до выбора действия идентичны; AMD выбирает action1, Intel action0. Максимальная разница вероятностей на этом шаге около2.83e-7. Общий uniform draw для categorical sampling равен0.10945906817221585; cumulative probability action0 равна0.109458789229393 на AMD и0.10945907235145569 на Intel. Одно и то же случайное число находится между этими границами и поэтому даёт разные действия. Observation впервые расходится на следующем шаге458.
+- Для cycle_escape_sample seed12530006 первая разница выбранного действия — шаг362: до выбора действия observation, mask и environment state идентичны; AMD выбирает action5, Intel action3. Разница policy probabilities на этом шаге порядка4.77e-7–5.36e-7; observation расходится на шаге363.
+- Это устанавливает причинную цепочку: platform-specific float32 inference differences в policy probabilities → пересечение границы categorical sampling → другое действие при том же состоянии и seed → иная последующая траектория и телеметрия. Environment RNG и сам rollout повторяемы внутри каждой платформы. Исторические различия Runs #388/#389 объяснены CPU/backend-dependent численной вариацией; различие не связано с изменением checkpoint или environment code.
+- Run #408 / ID 51592447278 завершился SUCCESS; Environment tests и все 6 float64 jobs прошли SUCCESS. Первый workflow attempt Run #407 выявил, что стандартный SB3 extract_features принудительно приводит Box observation к float32; исправленный diagnostic path вызывает pi_features_extractor напрямую после перевода policy weights и input tensor в float64. Это только inference probe.
+  - slot a: artifact17771630471, size1252520, SHA-256 c41653a21a65952362c9dded27721da7b56b81563b1b651d155549fa0a6f165a, AMD EPYC7763.
+  - slot b: artifact17771177248, size1252520, SHA-256 f26b495a7212643981537c4828af3d3eaa3071b778a3a55c9f65c97696f8367c, AMD EPYC7763.
+  - slot c: artifact17770213688, size1252646, SHA-256 fed2672372f943a535240cd993e6e0825489a5bd16a5e22ac0dad3547788019e, AMD EPYC9V74.
+  - slot d: artifact17771645435, size1252640, SHA-256 d3baa9a5bf95479edea3b49023c0906645dccd7e6bb4700a0bb416ea9a907beb, AMD EPYC9V74.
+  - slot e: artifact17769734808, size1252640, SHA-256 983a5bd142906e698ba97f1a73001f51ba90dcf375d8172db1322f1784fd751e, AMD EPYC9V45.
+  - slot f: artifact17770866306, size1252526, SHA-256 f506ede0fbeca35bf96c4fbec6227cc82545fc0b37b0ccf069fc18834b372142, AMD EPYC7763.
+  - Все шесть ZIP integrity checks passed; локальные SHA-256 совпали с artifact digests.
+- В float64 все шесть AMD runners получили одинаковые action и observation traces для обоих эпизодов; максимальное различие probability vectors между AMD CPU моделями не превышало6.66e-16.
+- При сравнении float64 AMD trace с Intel float32 reference из Run #403 action, observation, mask и environment-state hashes совпали на всех3000 шагах обоих эпизодов. Максимальное отличие probability values составляло1.316e-6 и1.667e-6 соответственно, но оно не изменило ни одного выбранного действия. Float64 AMD path тем самым воспроизвёл Intel float32 reference path для обоих диагностических эпизодов.
+- Float64 metrics совпали с Run #389: stochastic seed12531008 — food86/water116/unique136; cycle_escape_sample seed12530006 — food90/water229/unique117. Все достигли3000.
+- В Run #408 все шесть runners оказались AMD; Intel float64 ещё не проверен. Это promising isolated candidate, но только два диагностических эпизода и без оценки полной стоимости/скорости. Не внедрять в базовую policy; перед возможным использованием провести Intel float64 replication и более широкий paired survival/performance benchmark.
+- Probe inference-only: training=false, optimizer steps=false, checkpoints_saved=false, checkpoints_modified=false, models_promoted=false, Production/browser simulation unchanged.
+
+### 3. Новый benchmark: zero-shot generalization на конфигурациях мира, отсутствовавших в исходном task grid
+
+- Добавлен изолированный скрипт experiments/embodied-agent/diagnose_maskable_novel_task_generalization.py.
+- Сравниваются три семейства неизменяемых политик Run #357: DAgger round-3 initialization, Reptile meta-checkpoints и multitask meta-checkpoints; по три независимых training seeds. Для каждого checkpoint сравниваются greedy и masked-stochastic inference.
+- Добавлены четыре task-конфигурации, отсутствующие в исходной 32-task meta-training grid и четырёх ранее использованных held-out задачах: новые позиции воды в середине границ/внутренней области, а также комбинации plant_count, toxicity, hunger_rate и thirst_rate за пределами исходных диапазонов. Это тест параметрической генерализации в прежней механике среды, а не тест обнаружения совершенно новой физики или новых типов объектов.
+- План: 3 seeds ×3 policy families ×4 tasks ×20 evaluation seeds ×2 inference modes = 1440 episodes. Никакой адаптации или обучения в этом benchmark нет; он создаёт zero-shot baseline для последующих few-shot/continual-learning экспериментов.
+- Для DAgger initialization используется отдельный неизменяемый source artifact ID 17748137441 (Run ID 51531010057); для Reptile/multitask checkpoints — Run #357 artifact ID 17753145193 (Run ID 51541654710). Обнаружено и исправлено первоначальное предположение, что DAgger checkpoint общий: в действительности каждому из training seeds101/202/303 соответствует свой DAgger round-3 checkpoint (seeds404/505/606).
+- Run #397 / ID 51588926379 запущен с обоими source artifacts; Environment tests завершились SUCCESS, загрузка обоих immutable artifacts прошла SUCCESS, zero-shot evaluation выполняется. Итоговый artifact и метрики пока не получены.
+- Все новые файлы и workflow остаются в feature/core-evolution. Main остаётся неизменным на b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6. Checkpoints не изменялись и не продвигались; Production и browser simulation не менялись.
+
+### 4. Следующие действия
+
+1. Завершить Run #397/#402 и независимый Run #404; проверить runtime metadata, artifact digest/ZIP integrity, агрегаты, per-seed/per-task результаты и paired deltas с matched DAgger seeds.
+2. Провести отдельный inference-only ablation для cross-CPU стабильности (probability quantization / higher-precision inference) и сравнить его с исходным sampling без продвижения в базовую политику.
+3. После получения zero-shot baseline выбрать few-shot adaptation на новых конфигурациях и сравнить с frozen policy. Не объявлять параметрическую генерализацию доказательством novelty detection, причинного понимания или самостоятельного открытия новых законов мира.
+
+
+---
+
+## Section 273 — 2026-12-24: первый zero-shot benchmark на новых конфигурациях мира (Run #397)
+
+### 1. Проверенный запуск и артефакт
+
+- Run #397 / ID 51588926379, job ID159449889802: SUCCESS. Environment tests, загрузка обоих immutable source artifacts, evaluation и upload прошли SUCCESS.
+- Evaluation artifact ID17770812885; размер36874 bytes; SHA-256 2350d940a450947794fff6c5c6407a1ae483630a393124be0fead9298a0124e2; ZIP integrity passed.
+- Отчёт содержит ровно1440 episode rows: 3 training seeds (101/202/303) ×3 policy families ×4 novel tasks ×20 evaluation seeds ×2 inference modes (greedy/stochastic).
+- Сравнивались DAgger round-3 initialization, Reptile meta-checkpoints и multitask meta-checkpoints. Training/optimizer steps не выполнялись; все checkpoints только загружались и использовались для inference.
+- Этот первый run не записывал CPU runtime metadata. Отдельный независимый повтор Run #404 добавлен с runtime capture и новым evaluation seed bank.
+
+### 2. Stochastic inference — агрегаты первого seed bank
+
+- DAgger initialization: mean survival2864.64; median3000; 19/240 ниже3000; 6/240 ниже500.
+- Reptile meta: mean2821.53; median3000; 25/240 ниже3000; 7/240 ниже500.
+- Multitask meta: mean787.60; median385; 221/240 ниже3000; 142/240 ниже500.
+- DAgger по этому zero-shot benchmark — сильнейший из трёх проверенных семейств. Reptile meta не показал улучшения относительно соответствующего DAgger initialization; multitask meta продемонстрировал тяжёлый negative transfer в этих конфигурациях.
+
+### 3. Matched comparisons и разбивка по задачам
+
+- Первоначальная версия отчёта имела ошибку в ключе paired DAgger baseline: при одинаковых evaluation seeds baseline одного training seed мог перезаписать baseline другого seed. Все per-episode rows сохранены; paired deltas ниже пересчитаны независимо по ключу (training_seed, task_index, evaluation_seed). Исправление внесено в скрипт; Run #402 повторяет тот же seed bank с исправленным pairing.
+- Reptile meta vs matched DAgger stochastic: 240 paired episodes; mean delta −43.11; 13 wins, 212 ties, 15 losses; median delta0. Это не свидетельствует о положительном переносе от Reptile meta-update.
+- Multitask meta vs matched DAgger stochastic: mean delta −2077.03; 1 win, 19 ties, 220 losses.
+- Среднее stochastic survival по четырём novel tasks:
+  - Task0: DAgger3000; Reptile3000; multitask1037.08.
+  - Task1: DAgger3000; Reptile2973.42; multitask978.90.
+  - Task2: DAgger2458.55; Reptile2312.68; multitask385.53.
+  - Task3: DAgger3000; Reptile3000; multitask748.90.
+- Task2 — наиболее трудная конфигурация: water center(12,18), plant_count35, toxicity_max0.95, hunger_rate0.62, thirst_rate0.74. DAgger достиг max_steps в41/60 stochastic эпизодов; Reptile — в36/60. Остальные завершились преимущественно hunger/thirst. В этой задаче Reptile meta также слабее DAgger.
+- Multitask meta имел высокую среднюю долю unique_positions, но существенно меньше food/water intake и преимущественно завершался thirst/hunger; более широкое перемещение не превратилось в полезную адаптивную стратегию.
+
+- Run #402 / ID51590384317, corrected pairing script: SUCCESS; evaluation artifact ID17771122372; size36865 bytes; SHA-256 88a84fb0c88056b89689baee8622eef34a7eff8ad870e01296ee682290df0fe4; ZIP integrity passed. The corrected report independently confirms the matched-pair results: Reptile mean delta−43.11 (13 wins/212 ties/15 losses); multitask mean delta−2077.03 (1 win/19 ties/220 losses).
+- Run #402 and Run #397 produced identical survival and termination outcomes across all1440 episode rows. Only one ancillary telemetry row differed: DAgger seed202/task3/evaluation seed13003017/stochastic had food166 vs167, water166 vs169, and mean water distance7.7777 vs7.5117; survival remained3000 and termination remained max_steps. This is another small behavior-telemetry divergence despite unchanged survival, so CPU/runtime capture in Runs #404/#405 remains important.
+
+- Run #404 / ID51591039742 — same evaluation seed bank13,000,000 with runtime metadata: SUCCESS; job159456834672; artifact ID17770864682; size37179 bytes; SHA-256 993f3aa1546a84cb27a3d5bb1ac78546f7abd7b69dc95b8a31995564a89e4ab3; ZIP integrity passed. Runtime: Intel Xeon6973P-C, Python3.11.18, NumPy2.4.6, Torch2.16.0+cpu, Gymnasium1.4.0, SB3/sb3-contrib2.9.2, Torch threads1, interop1, deterministic algorithms=true, MKLDNN=false.
+- Run #404 reproduced all aggregate results from Runs #397/#402. Its 1440 per-episode key metrics matched Run #402 exactly; compared with Run #397, survival and termination matched in every row, with only the single ancillary telemetry difference already recorded. This confirms the first seed bank's survival conclusions on the Intel runner and supports that the DAgger > Reptile > multitask ordering is not an artifact of one specific run.
+- Run #405 remains the independent evaluation seed bank13,100,000 replication; its result is still pending.
+### 4. Интерпретация и ограничения
+
+- Это параметрическая генерализация в той же механике среды: новые позиции воды и невиданные комбинации/экстремальные значения параметров. Это не тест открытия новых типов объектов, новых законов физики, причинного понимания или активного обучения.
+- Результат ограничен четырьмя заранее выбранными конфигурациями и одним evaluation seed bank. Нельзя обобщать его на все возможные миры.
+- Вывод на текущем этапе: DAgger round-3 остаётся лучшей надёжной отправной точкой; Reptile meta пока не улучшает zero-shot перенос на этих задачах; текущий multitask meta checkpoint нельзя считать пригодной заменой без диагностики причин отрицательного переноса.
+- Никакой checkpoint не изменён/не сохранён/не продвинут. Production, browser simulation и main не менялись.
+
+- Run #405 / ID51591063842 — independent evaluation seed bank13,100,000: SUCCESS; job159456919978; artifact ID17772961057; size37396 bytes; SHA-256 7190cbf3886873b150052d7959ead6ee4fcfdaa0197d06c1d084477f5328a716; ZIP integrity passed. Runtime: Intel Xeon8573C, Python3.11.18, NumPy2.4.6, Torch2.16.0+cpu, Gymnasium1.4.0, SB3/sb3-contrib2.9.2, threads1/interop1, deterministic=true, MKLDNN=false.
+- Run #405 stochastic means: DAgger2788.80 (28/240 below cap, 5 below500); Reptile2812.29 (28 below cap, 3 below500); multitask796.60 (223 below cap, 145 below500). Multitask remains severely worse.
+- Reptile-vs-DAgger paired analysis was recomputed at the 12 seed-task group level:
+  - Bank13,000,000: mean delta−43.11; 13 wins/212 ties/15 losses at episode level; 0/12 positive seed-task group means; 95% bootstrap CI [−102.38, −5.22]; all three per-seed group means negative.
+  - Independent bank13,100,000: mean delta+23.49; 17 wins/207 ties/16 losses; only2/12 positive seed-task group means; 95% bootstrap CI [−16.57, 80.29], which includes zero; per-seed group means +71.4, −27.7, +26.8.
+  - Task2 Reptile-vs-DAgger mean delta changes sign between banks (−145.9 then +122.1); task1 remains slightly negative in bank13.1m. The apparent Reptile advantage is not robust across independent evaluation banks.
+- Conclusion after two seed banks: there is no reproducible evidence that Reptile meta initialization improves zero-shot survival over the stronger DAgger round-3 prior on these novel parameter configurations. DAgger remains the reliable reference; Reptile may have task-specific effects but has not passed the transfer criterion. The multitask checkpoint shows consistent severe negative transfer.
+
+### 5. Следующие действия
+
+1. Завершить novel-task few-shot adaptation extension, определённый в NOVEL_TASK_ADAPTATION_PROTOCOL.md. Runner использует существующий Protocol v4 implementation: 4 adaptation envs, budgets0/1024/5120/10240, optimizer-state reset, deterministic evaluation и 20 episodes на task/checkpoint.
+2. Активные workflow runs: #413 (ID51594880915), #414 (ID51594973931), #415 (ID51595808456), #416 (ID51595840687). #416 — основной исправленный запуск: seed runner записывает source pretraining steps, aggregator проверяет absolute timesteps = source steps +10240 для Reptile/multitask и10240 для scratch, а также reload_verified для всех36 adapted checkpoints. Ранние #413–#415 — параллельные предыдущие версии runner/aggregator; использовать их как диагностические дубли, а не вместо #416.
+3. После завершения сравнить Reptile adaptation с frozen Reptile, frozen/adapted multitask, scratch и frozen DAgger; применить bootstrap gate по12 seed-task groups. Даже provisional pass требует fresh independent training-seed replication; не продвигать checkpoints.
+4. После этого постепенно перейти к novelty detection, causal/world-model prediction и active exploration на новых механиках; parameter generalization и few-shot adaptation не считать самостоятельным открытием новых закономерностей.
+
+
+---
+
+## Section 274 — 2026-12-24: preliminary few-shot adaptation observations (Run #413, seeds101/303 only)
+
+- Run #413 / ID51594880915 is still running because seed202 has not completed. Seed101 and seed303 jobs completed SUCCESS and their artifacts passed ZIP integrity and local SHA-256 verification:
+  - Seed101 artifact17772119636, size1907617, SHA-256 e9d13de06704d860ce13e4154dc826941a7287a7590a328c214228719ecde512; CPU AMD EPYC9V45.
+  - Seed303 artifact17772487294, size1907597, SHA-256 bade662f4e0c237cc7b33303e5f89a41608756acc02cbc8706c099c2e8c5d576; CPU Intel Xeon6975P-C.
+- Both reports cover all four novel tasks and the complete v4 budget curve0/1024/5120/10240, deterministic evaluation, 20 episodes per task/checkpoint, four adaptation environments. Planned PPO adaptation interactions per seed:122,880.
+- Preliminary Reptile adaptation at budget10240:
+  - Seed101: Task2 survival1283→1784 (+501); Task1 2947→3000 (+53); Tasks0/3 remained at3000 ceiling.
+  - Seed303: Task2 survival1869→2192 (+323); Task1 and Tasks0/3 reached/retained3000.
+- Multitask adaptation remained substantially weaker; scratch made little progress. Reptile adapted checkpoint reload verification passed for all12 task/method copies in each completed seed. Absolute timesteps were141312 for Reptile/multitask (131072 source pretraining +10240 adaptation) and10240 for scratch. Reptile optimizer state had0 entries to clear in these two checkpoints; multitask had12.
+- These two seed results are promising for Task2 adaptation but are preliminary only: seed202 is pending, the first workflow's aggregate is not complete, and the primary corrected workflow Run #416 still needs to finish all three seeds and the source-timestep/reload validation. No acceptance gate has passed, and no adapted checkpoint is promoted.
+
+
+### Section274 — продолжение: предварительная агрегированная оценка Run #413
+
+- Run #413 завершил все три seed jobs и aggregate job SUCCESS. Aggregate artifact ID17772764136, size6788 bytes, SHA-256 0bc69b581b7844313d2080a2b26158e5d36e8f1864f5cc98bf78bcd234471aef; ZIP integrity passed. Отчёт охватывает3120 evaluation episodes и12 seed-task groups.
+- На budget5120 Reptile-adapted survival против frozen Reptile: mean delta−8.67 (−0.33%), 3/12 positive groups; bootstrap CI включает ноль. Gate не пройден.
+- На budget10240: mean delta+88.73 (+3.39%), 5/12 positive groups; 95% bootstrap CI [13.8,185.4]; все три per-seed aggregate deltas положительные; ни одна задача не имеет отрицательного среднего Reptile-minus-frozen-Reptile delta; episode return не регрессировал более чем на5%.
+- При сравнении с frozen DAgger на budget10240 Reptile-adapted показал +96.46 survival (+3.69%), но только5/12 positive groups; CI положительный. Это дополнительный положительный сигнал, но прирост всё ещё ниже5% и недостаточно устойчив по seed-task groups.
+- На Task2 средний прирост Reptile-adapted к frozen Reptile на budget10240 составляет примерно+330 survival steps по трём seed groups (seed101 +501; seed202 +166; seed303 +323). Все три seed groups улучшились на этой задаче. Tasks0/3 находятся у ceiling3000, Task1 даёт небольшой прирост; поэтому общий эффект разбавлен ceiling tasks.
+- Диагностика потолка метрики: Tasks0/3 находятся на survival ceiling3000 уже у frozen policies; Task1 также близок к ceiling. Это объясняет, почему сильный Task2 adaptation даёт лишь3.39% общего прироста. Не менять acceptance threshold постфактум. Следующий набор novelty/adaptation tasks должен включать достаточно трудные, но безопасные условия без ceiling saturation и постепенно перейти от изменения параметров к новым объектам/взаимодействиям/законам среды.
+- Поведенческая телеметрия Task2 (Run #413, все3 seed groups): при Reptile adaptation до10240 средний survival вырос на330.03 steps; food_eaten +11.45; water_drunk +58.57; final_hunger снизился на4.30, final_thirst на5.53. Это указывает на более сбалансированное получение пищи и воды, а не только на изменение итогового survival. Multitask adaptation увеличивала water intake, но food intake оставался низким; scratch policy в основном не находила воду. Это предварительное свидетельство улучшения ресурсной стратегии на Task2, не доказательство causal/world-model learning.
+- Несмотря на положительный сигнал few-shot adaptation на Task2, формальный Protocol v4 extension gate НЕ пройден: нет5% общего улучшения над frozen Reptile и нет9/12 positive groups. Результат — предварительное свидетельство адаптации в конкретной параметрической задаче, не основание для promotion.
+- Run #413 seed202 artifact ID17773072119: SHA-256 ded974e3a82bf8e79e2ac99df666d8f4d308c918aa322a2a9430150a5842ca65; all12 adapted checkpoint reload checks passed. Reptile/multitask absolute timesteps141312 = source131072 + adaptation10240; scratch10240. Аналогичные checks пройдены в seed101/303.
+- Дополнительная проверка воспроизводимости: seed202 из Run #413 (AMD EPYC9V74) и Run #416 (AMD EPYC9V45) дал одинаковые survival curves на всех четырёх задачах, а все12 adapted checkpoints (Reptile/multitask/scratch ×4 tasks) имеют полностью одинаковые policy-state SHA-256 и ZIP SHA-256 между двумя разными AMD CPU моделями. Run #416 seed202 artifact17772458221, size1908578, SHA-256 bfa1e41f3569735ceee67c18ea7d4ca9e30b7daba3be3e7f1e2b633c22986e3d; все36 checkpoint reload/timestep checks в этом seed прошли. Это сильное подтверждение детерминированности adaptation pipeline для seed202, но ещё не заменяет завершение всех трёх seed jobs.
+- Run #414 aggregate job failed only in the newly added validator: it incorrectly expected absolute model timesteps10240, while loaded Reptile/multitask checkpoints preserve their131072 pretraining counter and correctly finish at141312. The training seed jobs themselves completed; this was a validator accounting bug, not a PPO/adaptation failure. Fixed in the subsequent runner/aggregator by recording source pretraining counters and checking adaptation delta10240 separately from absolute timesteps.
+- Run #415 aggregate также воспроизвёл тот же старый validator defect (ожидание absolute10240 вместо source131072 + adaptation10240); seed jobs и адаптация завершились, ошибка только в aggregate validation. Исправленная логика source-plus-delta присутствует в Run #416.
+- Current Run #416 status: seed202 job159472908686 and seed303 job159472908693 completed SUCCESS; 24/36 adapted checkpoint reload/timestep checks passed. Seed202 artifact17772458221 (SHA-256 bfa1e41f3569735ceee67c18ea7d4ca9e30b7daba3be3e7f1e2b633c22986e3d), seed303 artifact17773023607 (SHA-256 da95d7af1d33765571ef1ec467e82a3191fb7e98f82a8da83b1cf8a2e890ed1d). Seed101 job159472908735 remains in the adaptation/evaluation step; aggregate job has not started yet.
+- Основной corrected workflow Run #416 остаётся обязательным для окончательного подтверждения: он дополнительно проверяет source timestep baselines и все36 adapted checkpoint reloads. Run #413 aggregate — preliminary, не заменяет Run #416.
+
+
+---
+
+## Section 275 — 2026-12-24: read-only architecture audit and open-world roadmap
+
+- Read-only audit of environment_v2.py (blob SHA-256 7fb22d2609b131d09ee1b54869951b7e3ea56a0b0abcf6c9f80555e41bd93b20), environment.py and test_environment_v2.py confirmed the current learning boundary:
+  - Fixed32×32 grid; two resource classes (plants and fixed water patch); plant biomass/nutrition/toxicity; hunger/thirst/energy/age/tolerance.
+  - Fixed ten-action discrete interface (8 movement + eat + drink).
+  - Fixed25-dimensional V2 observation encoding nearest edible plant, nearest water, local density, need values and affordances.
+  - Transition rules and reward are fixed; task variation changes parameters/positions, not entity classes or physical laws.
+- Interpretation: V2 is a useful reliable survival/parameter-generalization baseline, but it cannot represent arbitrary new entity types, generic unknown interactions or an unbounded relational world model. Current zero-shot/few-shot results must not be described as open-world discovery.
+- Added experiments/embodied-agent/OPEN_WORLD_WORLD_MODEL_ROADMAP.md (commit fab436006f47aba2c7f9f64a65df85bead306cd028065e177e8c768e6026f9b2). It defines a staged V3 path: object-centric entity schema and generic interactions; one hidden new mechanic; predictive world model and uncertainty; active safe hypothesis testing; transfer/continual learning and lifetime/lineage separation.
+- This is a documentation-only roadmap. No environment, policy, checkpoint, Main, Production or browser simulation was changed. Sequence constraint: complete the current adaptation benchmark first, then begin Stage A as a separate prototype with hidden-property leakage tests; preserve V2 as immutable baseline.
+
+
+---
+
+## Section 276 — 2026-12-24: Run #416 завершён; окончательная оценка novel-task few-shot adaptation и аудит аппаратной воспроизводимости
+
+### 1. Завершение workflow и артефакты
+
+- GitHub Actions Run #416: ID \`51595840687\`, conclusion SUCCESS, head commit \`65036bd3878ba55aa0c98ae0d9b4a1e83bb5ca566e6c5de9bead48a46ec0b1c8\`; workflow \`.github/workflows/embodied-agent.yml\`.
+- Environment tests SUCCESS; все три seed jobs SUCCESS:
+  - seed101 job \`159472908735\`, artifact \`17773367607\`, size1,906,887 bytes, SHA-256 \`377d653304e7541ced23a5cc334272075e4200af53f2a1e09c625c1832828e6e\`.
+  - seed202 job \`159472908686\`, artifact \`17772458221\`, size1,908,578 bytes, SHA-256 \`bfa1e41f3569735ceee67c18ea7d4ca9e30b7daba3be3e7f1e2b633c22986e3d\`.
+  - seed303 job \`159472908693\`, artifact \`17773023607\`, size1,907,616 bytes, SHA-256 \`da95d7af1d33765571ef1ec467e82a3191fb7e98f82a8da83b1cf8a2e890ed1d\`.
+  - aggregate artifact \`17773192392\`, size7,103 bytes, SHA-256 \`479954ed3cc1a2b55aa7a3593e35578511f31f1c0041504b498b52f69d0f3194\`.
+- Все четыре ZIP скачаны и прошли \`zipfile.testzip()\`; JSON внутри aggregate и seed101 разобран без ошибок. Хеши локально скачанных ZIP совпали с GitHub artifact digests.
+- Aggregate включает3 training seeds ×4 held-out novel tasks, adaptation budgets0/1024/5120/10240, 4 adaptation environments, deterministic evaluation, 20 evaluation episodes per task/checkpoint, 12 paired seed-task groups и3,120 evaluation episodes. Planned adaptation interactions:122,880 на seed, 368,640 на все три seed.
+- В aggregate проверено36/36 adapted checkpoint reloads: 12 Reptile, 12 multitask, 12 scratch. Для24 pretrained checkpoints source timesteps131,072 + adaptation10,240 = absolute141,312; для12 scratch checkpoints0 +10,240 =10,240. Все \`reload_verified=true\`.
+- Runtime по всем seed: Python3.11.18, NumPy2.4.6, Torch2.16.0+cpu, Gymnasium1.4.0, Stable-Baselines3/sb3-contrib2.9.2, threads1/interop1, deterministic algorithms=true, MKLDNN enabled и deterministic. CPU: seed101 AMD EPYC7763; seed202 AMD EPYC9V45; seed303 Intel Xeon6975P-C.
+- Отчёт явно подтверждает: source_checkpoints_modified=false, production_or_browser_simulation_changed=false, main_modified=false. Checkpoint promotion/integration не выполнялись; integration_authorized=false.
+
+### 2. Итоговые метрики — окончательный corrected Run #416
+
+- Reptile frozen baseline mean survival2620.37; Reptile adapted при10240 interactions —2687.34; paired delta+66.97 steps, +2.56%. По12 seed-task groups:5 positive,7 equal,0 negative; 95% bootstrap CI[13.83,132.21]. Per-seed aggregate deltas: seed101 +73.28, seed202 +46.84, seed303 +80.80.
+- Сравнение Reptile adapted с frozen DAgger round3: DAgger mean2612.64; Reptile adapted2687.34; delta+74.70 steps, +2.86%;5/12 positive groups,7 ties; 95% bootstrap CI[19.30,141.49]. Per-seed deltas: +79.60/+35.85/+108.65.
+- На budget5120 Reptile adaptation дала mean delta−17.51 steps против frozen Reptile;3/12 positive,5 equal,4 negative; bootstrap CI[−107.45,+57.82] включает ноль.
+- На budget10240 formal checks: gain≥5% vs all required comparators=false; positive paired delta≥9/12 groups=false; positive aggregate delta for each training seed=true; bootstrap CI excludes zero=true; no task has negative mean Reptile-minus-frozen-Reptile delta=true; episode return not more than5% below frozen Reptile=true. Итог \`formal_provisional_pass=false\`, fresh independent training-seed replication required, integration unauthorized.
+- Средний Task2 delta Reptile adapted vs frozen Reptile при10240 составляет+243 survival steps; Tasks0/3 остаются у ceiling3000. Это task-specific parameter adaptation signal, но общий эффект2.56% и только5/12 положительных групп не достигают заранее заданного acceptance gate.
+- Multitask baseline остаётся намного слабее Reptile/DAgger в survival; adaptation multitask не закрыла разрыв. Scratch также не конкурирует с pretrained policies. Никакого научного успеха нельзя выводить только из workflow SUCCESS.
+
+### 3. Важное уточнение: Run #413 и аппаратная чувствительность
+
+- Run #413 aggregate ранее показал preliminary Reptile improvement+88.73 (+3.39%) vs frozen Reptile; это было предварительное свидетельство до завершения corrected Run #416. Окончательный corrected aggregate #416 даёт+66.97 (+2.56%) и имеет приоритет для текущего вывода. Старую запись Section274 не удалять: она отражает реально полученный ранний результат.
+- Сравнение seed101 artifacts #413 и #416 обнаружило существенную зависимость adaptation trajectory от CPU модели при одинаковых версиях библиотек и включённых deterministic flags:
+  - Run #413 seed101 на AMD EPYC9V45: Task2 Reptile adapted @10240 mean survival1784.05 против frozen1283.05, delta+501.00.
+  - Run #416 seed101 на AMD EPYC7763: Task2 adapted1522.95 против того же frozen1283.05, delta+239.90.
+  - Разница adapted результата между CPU−261.10 survival steps. Другие видимые task curves seed101 совпадают или практически совпадают; divergence локализована в Task2 adaptation.
+- Для seed202 ранее проверены одинаковые survival curves и policy-state/ZIP hashes между двумя AMD CPU моделями (EPYC9V74 и EPYC9V45). Для seed303 Run #413 и #416 на одном Intel Xeon6975P-C дают одинаковые survival curves на всех четырёх задачах и четырёх adaptation budgets. Следовательно, cross-CPU variation не универсальна, но seed101 демонстрирует, что \`deterministic_algorithms=true\` само по себе не гарантирует идентичную PPO adaptation trajectory между разными CPU моделями.
+- Не списывать расхождение на случайность и не считать его доказанным дефектом модели. Следующий read-only/controlled шаг: воспроизвести seed101 Task2 adaptation на фиксированном CPU/runtime либо выполнить несколько повторов на двух CPU, сравнить policy-state hashes, optimizer/update traces и rollout curves. В будущих benchmark фиксировать CPU model и MKLDNN/runtime flags как часть экспериментального протокола.
+
+### 4. Обновлённое решение и точка продолжения
+
+1. Run #416 — окончательный corrected result для текущего Protocol v4 extension; acceptance gate НЕ пройден. Reptile checkpoint не продвигать, integration не выполнять.
+2. Сохранить DAgger round3 как сильную frozen reference policy; не заменять baseline на основании небольшого среднего прироста Reptile.
+3. Следующий ближайший шаг — исследовать hardware-sensitive seed101 Task2 adaptation divergence с фиксированным runtime/CPU, не менять acceptance thresholds и не смешивать разные hardware runs в один без отдельной стратификации.
+4. После этого продолжать план Section275: отдельный V3 Stage A prototype (object-centric entities, generic interaction API, hidden-property leakage tests), сохраняя V2 immutable baseline. Не начинать с одновременного внедрения всех open-world механик.
+5. Рабочая ветка остаётся \`feature/core-evolution\`; Main HEAD на момент этой записи \`b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6\`. Run #416 и последующие документы не меняли Main, Production или browser simulation.
+
+
+---
+
+# E. Как формировался архив и как его продолжать
+
+## E1. Исходная сборка (Runs #1–#360)
+
+1. За основу взят полный исходный журнал непрерывности проекта; его исторические разделы включены в архив без сокращения. Архивный commit исходной сборки: ab78ea7e658ca587f9ef7f82dc62587b888c53a09ed8551c0974d1729fb63888.
+2. Отдельно создан паспорт восстановления GitHub Actions Runs #1–#360: учтены статусы runs/jobs, различия success/failure/cancelled/skipped, связи run → job → artifact, ключевые конфигурации, seeds, метрики, ошибки, исправления и выводы.
+3. В рамках того аудита скачано130 доступных ZIP artifacts; все130 прошли ZIP integrity test; из них извлечено и разобрано447 JSON-файлов. Содержательные training/diagnostic/failure logs были проверены. Бинарные checkpoint weights не трактовались как текст: использовались структура ZIP, SHA-256, загрузка checkpoint и fixed-state/model audits.
+4. Повторяющиеся setup logs не переписывались построчно, если не содержали диагностически важной информации. Отсутствующие job-line logs не реконструировались и не выдумывались.
+5. В архив включены словарь используемых методов (PPO, MaskablePPO, BC, DAgger, Reptile, transfer, fixed-state audit, reward shaping, paired evaluation, acceptance gate), ключевые подтверждённые выводы и инструкция восстановления в новом чате.
+
+## E2. Что обязательно переносить в каждую новую запись
+
+- Дата и последовательный Section; точный Run number, GitHub Actions Run ID, head commit SHA, workflow/job IDs и статусы.
+- Гипотеза/цель эксперимента; baseline и контрольные варианты; метод обучения или read-only/inference-only статус.
+- Конфигурация среды и модели, версии библиотек/runtime, hardware/CPU, determinism/MKLDNN/thread flags.
+- Training/evaluation seeds, held-out tasks, adaptation budgets, planned и actual interactions/optimizer steps, число эпизодов и способ агрегации.
+- Artifact IDs, имена, размеры, GitHub digest и независимо пересчитанный SHA-256; ZIP integrity и JSON parse status.
+- Checkpoint source mapping, state hashes, reload checks, absolute timesteps и фактическая разница adaptation steps.
+- Сырые/агрегированные метрики, paired deltas, per-seed/per-task результаты, confidence/bootstrap intervals, failures и отрицательные результаты.
+- Разделение инфраструктурных ошибок, ошибок валидатора, проблем воспроизводимости и собственно научного результата.
+- Вывод с ограничениями, acceptance-gate status, факт promotion/integration или явное отсутствие такового, неизменённые защищённые ветки/системы и следующий проверяемый шаг.
+
+## E3. Правила достоверности и обновления
+
+1. Сначала обновлять оперативный журнал Part 2 после проверки результата; только затем создавать новый полный снимок Part 2 внутри этого единого архива.
+2. Историю Runs #1–#360 и первоначальные Section не переписывать задним числом. Новые факты, уточнения и исправления добавлять новыми датированными Section, явно отмечая, какой более ранний предварительный результат уточняется.
+3. Проверять artifact downloads по GitHub metadata, локальному SHA-256, ZIP integrity и JSON parsing. Не называть artifact проверенным, если проверка не выполнялась.
+4. Различать workflow SUCCESS и научное подтверждение; фиксировать отрицательные результаты и проваленные acceptance gates так же подробно, как положительные.
+5. Отменённые/superseded runs не классифицировать как научные неудачи; skipped jobs не считать проваленными; учитывать отдельно conclusion всего run и каждого существенного job.
+6. Не утверждать, что бинарные веса полностью исследованы, если были проверены только ZIP/hash/load/state summaries. Не придумывать отсутствующие логи и конфигурации.
+7. Для нового чата читать единый архив целиком, затем сверять актуальную часть 2 и GitHub branch/run/artifact state; архивный снимок может отставать от оперативного журнала.
+8. Текущая рабочая ветка — feature/core-evolution; Main, Production и browser simulation защищены. Checkpoint promotion/integration требуют отдельного разрешения.
+
