@@ -3055,3 +3055,163 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+
+  maskable-reptile-inner-4096:
+    name: Reptile inner-loop depth ablation (8 x 4096)
+    if: contains(github.event.head_commit.message, '[maskable-reptile-inner-4096]')
+    needs: environment-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    defaults:
+      run:
+        working-directory: experiments/embodied-agent
+    steps:
+      - name: Checkout feature branch commit
+        working-directory: .
+        run: |
+          git init --object-format=sha256 "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$GITHUB_SHA"
+          git -C "$GITHUB_WORKSPACE" checkout --detach FETCH_HEAD
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: experiments/embodied-agent/requirements.txt
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4"
+          python -m pip install -r requirements.txt
+      - name: Train equal-budget Reptile with longer task inner loops
+        run: |
+          python train_maskable_reptile_v2.py --outer-iterations 8 --tasks-per-iteration 4 --inner-steps 4096 --meta-step-size 0.1 --meta-envs 4 --eval-episodes 20 --train-seeds 101 202 303 --output artifacts/maskable_reptile_inner_4096
+      - name: Upload long-inner-loop Reptile reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neuro-core-maskable-reptile-inner-4096-${{ github.sha }}
+          path: experiments/embodied-agent/artifacts/maskable_reptile_inner_4096/
+          if-no-files-found: warn
+          retention-days: 30
+
+  maskable-reptile-inner-8192:
+    name: Reptile inner-loop depth ablation (4 x 8192)
+    if: contains(github.event.head_commit.message, '[maskable-reptile-inner-8192]')
+    needs: environment-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    defaults:
+      run:
+        working-directory: experiments/embodied-agent
+    steps:
+      - name: Checkout feature branch commit
+        working-directory: .
+        run: |
+          git init --object-format=sha256 "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$GITHUB_SHA"
+          git -C "$GITHUB_WORKSPACE" checkout --detach FETCH_HEAD
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: experiments/embodied-agent/requirements.txt
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4"
+          python -m pip install -r requirements.txt
+      - name: Train equal-budget Reptile with deeper task adaptation
+        run: |
+          python train_maskable_reptile_v2.py --outer-iterations 4 --tasks-per-iteration 4 --inner-steps 8192 --meta-step-size 0.1 --meta-envs 4 --eval-episodes 20 --train-seeds 101 202 303 --output artifacts/maskable_reptile_inner_8192
+      - name: Upload deeper-inner-loop Reptile reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neuro-core-maskable-reptile-inner-8192-${{ github.sha }}
+          path: experiments/embodied-agent/artifacts/maskable_reptile_inner_8192/
+          if-no-files-found: warn
+          retention-days: 30
+
+  maskable-reptile-meta-step-03:
+    name: Reptile outer-step-size ablation (epsilon 0.3)
+    if: contains(github.event.head_commit.message, '[maskable-reptile-meta-step-03]')
+    needs: environment-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    defaults:
+      run:
+        working-directory: experiments/embodied-agent
+    steps:
+      - name: Checkout feature branch commit
+        working-directory: .
+        run: |
+          git init --object-format=sha256 "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$GITHUB_SHA"
+          git -C "$GITHUB_WORKSPACE" checkout --detach FETCH_HEAD
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: experiments/embodied-agent/requirements.txt
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4"
+          python -m pip install -r requirements.txt
+      - name: Train equal-budget Reptile with larger outer step
+        run: |
+          python train_maskable_reptile_v2.py --outer-iterations 16 --tasks-per-iteration 4 --inner-steps 2048 --meta-step-size 0.3 --meta-envs 4 --eval-episodes 20 --train-seeds 101 202 303 --output artifacts/maskable_reptile_meta_step_03
+      - name: Upload outer-step-size Reptile reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neuro-core-maskable-reptile-meta-step-03-${{ github.sha }}
+          path: experiments/embodied-agent/artifacts/maskable_reptile_meta_step_03/
+          if-no-files-found: warn
+          retention-days: 30
+
+  maskable-dagger-replication:
+    name: Independent-seed DAgger replication (404/505/606)
+    if: contains(github.event.head_commit.message, '[maskable-dagger-replication]')
+    needs: environment-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    defaults:
+      run:
+        working-directory: experiments/embodied-agent
+    steps:
+      - name: Checkout feature branch commit
+        working-directory: .
+        run: |
+          git init --object-format=sha256 "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$GITHUB_SHA"
+          git -C "$GITHUB_WORKSPACE" checkout --detach FETCH_HEAD
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: experiments/embodied-agent/requirements.txt
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4"
+          python -m pip install -r requirements.txt
+      - name: Train DAgger on independent training seeds
+        run: |
+          python train_maskable_dagger_v2.py --eval-episodes 20 --train-seeds 404 505 606 --dagger-rounds 3 --dagger-episodes-per-task 4 --bc-epochs 2 --bc-batch-size 512 --output artifacts/maskable_dagger_replication
+      - name: Upload independent-seed DAgger reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neuro-core-maskable-dagger-replication-${{ github.sha }}
+          path: experiments/embodied-agent/artifacts/maskable_dagger_replication/
+          if-no-files-found: warn
+          retention-days: 30
