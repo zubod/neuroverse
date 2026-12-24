@@ -617,3 +617,37 @@
 ### 5. Branch isolation
 - All work remains on `feature/core-evolution`. Main remains unchanged at `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`.
 - No training/optimizer work, checkpoint saves/modifications, promotions, Production or browser-simulation changes in Runs #383, #388 or #389.
+
+ 
+---
+
+## Section 270 — 2026-12-24: Runs #388/#389 completed; sampled cycle escape did not match full stochastic inference
+
+### 1. Completion and artifact integrity
+- Run #388 / ID 51576601517: completed SUCCESS. Dedicated job ID 159408755112 completed the 240-episode four-mode comparison. Artifact ID 17767057151, size 18,147 bytes, GitHub digest and verified local SHA-256 both `25b2e49d878f45eef69c7705f6844fa290b7240ad5468134936c353268c309c4`; ZIP integrity test passed. JSON: `maskable_reptile_dagger_cycle_escape_independent.json`.
+- Run #389 / ID 51576619937: completed SUCCESS. Dedicated job ID 159408706201 completed the same 240-episode comparison. Artifact ID 17767480717, size 18,154 bytes, GitHub digest and verified local SHA-256 both `ecb53d937a0e455401a98fe01f77271047d0ea3d02380cb09c275349614b07bd`; ZIP integrity test passed. Same JSON report name/schema.
+- Both used immutable Run #357 adapted checkpoints, 3 training seeds ×4 held-out tasks ×20 fresh episodes (240 total), evaluation seed base 9,500,000. Source artifact ID 17753145193.
+
+### 2. Aggregate results — each run, 240 paired episodes
+- Greedy: mean survival 2,963.4625; 7/240 below 3,000; 1 catastrophic (<500); minimum 128.
+- Categorical masked stochastic sampling: 240/240 reached 3,000; mean 3,000; 0 below cap; 0 catastrophic; paired vs greedy: 7 better, 233 equal, 0 worse; mean gain +36.5375 steps.
+- Deterministic cycle escape: mean 2,990.0917; 2/240 below cap; 0 catastrophic; minimum 1,774; paired vs greedy: 6 better, 233 equal, 1 worse; mean gain +26.6292; mean 41.4083 cycle detections and 23.5625 overrides.
+- Cycle-triggered stochastic escape (`cycle_escape_sample`): mean 2,995.7833; 1/240 below cap; 0 catastrophic; minimum 1,988; paired vs greedy: 7 better, 233 equal, 0 worse; mean gain +32.3208; mean 39.175 cycle detections and 25.9125 overrides in #388 (25.9167 in #389 due to one telemetry-level difference).
+- The sole sampled-escape failure is identical in both reports: training seed303, task0, evaluation seed12530012; survival 1,988, thirst termination. Greedy on that same episode survived 985; plain stochastic reached 3,000. The two deterministic cycle-escape failures are also identical in both: seed202/task2/eval11522017 (1,774, hunger) and seed303/task0/eval12530012 (1,848, thirst).
+- Per-task sampled-escape failures: task0 1/60; tasks1,2,3 0/60. Plain stochastic: 0/60 failures on every task.
+
+### 3. Cross-run reproducibility qualification and script correction
+- All 240 episode keys and all four modes' survival_steps matched exactly between #388 and #389; all survival outcomes, paired deltas, and failure identities are identical.
+- Ancillary telemetry was not bitwise identical in one stochastic episode (seed303/task1/eval12531008: food/water/unique-position/water-distance counters differ) and one sampled-escape episode (seed303/task0/eval12530006: counters, cycle detections and override count differ). These differences did not alter survival. Record this as a reproducibility limitation to investigate before relying on movement/consumption counters as exact deterministic traces.
+- Script comparison: #388 script blob SHA `4c229f612d2166dc21a415654f26d61206133e964adb0d95aaa22722e23dcf71`; #389 script blob SHA `ea96e63c8b6934265215d73bb51177525f884b7a51bba2ae87042d38259de1b0`. The only functional code difference is defensive handling when eligible sampled-action weights sum to zero: #388 normalizes directly; #389 explicitly falls back to a uniform distribution. #389 is the corrected final script revision. The successful #388 report shows that this edge case did not crash the tested episode set; the fallback remains a correctness safeguard for zero-mass candidate sets.
+
+### 4. Decision
+- Full categorical masked stochastic inference remains the strongest validated inference mode across this 240-episode bank: 240/240 reached the 3,000-step cap, versus 239/240 for cycle-triggered stochastic escape and 238/240 for deterministic cycle escape.
+- Do not replace full stochastic inference with cycle-triggered sampling based on these results. The cycle-triggered method is better than greedy on this bank but strictly worse than plain stochastic; it does not eliminate the known failure.
+- Together with Run #383 (480 fresh episodes, stochastic 480/480), the current inference evidence is 720/720 cap-reaching episodes for plain stochastic across these two independent seed banks. This is empirical evidence, not proof of zero population failure and not a model-weight improvement.
+- No training or optimizer steps; environment evaluation only. Both reports confirm `checkpoints_saved=false`, `checkpoints_modified=false`, `models_promoted=false`, `production_or_browser_simulation_changed=false`.
+
+### 5. Isolation
+- Runs #388/#389 remain inference-only on immutable Run #357 checkpoints. No checkpoint promotion, runtime integration, Main/Production or browser-simulation change.
+- Main remains unchanged at `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`; all experiment and journal work remains on `feature/core-evolution`.
+- Next research step: inspect the two telemetry-level cross-run divergences and RNG/state determinism, then evaluate the plain stochastic policy over a further independent seed bank or a wider held-out task set. Do not claim cycle-triggered sampling is superior or promote any inference wrapper.
