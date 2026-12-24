@@ -2139,3 +2139,22 @@ PPO training seed 44:
 - Water drunk mean при BC2 epochs: T0.5=102.4, T0.75=90.1, T1.0=65.0; no-BC replicas в том же sweep показывали существенно больше воды (примерно313–1,315 в зависимости от replica/temperature). Значит, меньший BC epoch count не устраняет утрату water-seeking competence.
 - Вывод: BC warm-start не принимается как основной training strategy; no-BC MaskablePPO остаётся сильнейшей подтверждённой baseline. Дальнейшие BC experiments должны сначала изолировать BC-only качество до PPO, а не просто перебирать epochs/temperature.
 - Run51500563332 не изменял модели и не затрагивал Main/Production/Run65. BC-only pre-PPO probe Run51502393120 остаётся pending.
+
+
+## Section 208 — 2026-12-24: fixed-state MaskablePPO audit and v2 transfer benchmark added
+
+### Fixed-state action-preference diagnostic
+- Added `diagnose_maskable_ppo_v2_action_preferences.py`: 192 geometry-validated fixed-state probes spanning thirst/hunger, water/plant distances; each probe carries its exact `EmbodiedSurvivalEnvV2.action_masks()` mask and teacher action. The audit measures teacher-action agreement/probability, drink/eat conditioning, entropy, and action distribution for MaskablePPO checkpoints. It asserts zero probability for every masked action and performs inference only.
+- Added a unit test that checks all 192 teacher labels are legal and all illegal action probabilities are exactly zero. CI Run51503255411 passed; Run51503277515 also passed the workflow with the diagnostic included in Python compilation. Run51503233278 passed the initial diagnostic implementation CI.
+- This diagnostic is intended to distinguish policy preference/teacher imitation failure from trajectory distribution shift once the BC-only checkpoint artifact becomes available.
+
+### Action-masked v2 transfer/fast-adaptation benchmark
+- Added `train_maskable_transfer.py` using the 25-feature relational/affordance `EmbodiedSurvivalEnvV2`, SB3-Contrib MaskablePPO, exact action masks during training and evaluation, the existing 32 meta-training task configurations and four held-out configurations, and the strong no-BC reward/KL settings (survival bonus0.01, sum-need, reward bounds[-10,10], entropy0.005, target-KL0.03).
+- The benchmark compares frozen meta initialization, meta-initialized online adaptation, and scratch MaskablePPO adaptation at equal budgets0/1,024/5,120/10,240. It clears Adam optimizer state before adaptation, uses identical held-out evaluation seeds, resets global RNG to a paired seed before each matched meta/scratch update block, reports paired differences against both scratch and frozen policies, and verifies meta/adapted checkpoint reloads by timestep and policy tensor hash.
+- Important scope: this is a stronger action-masked transfer benchmark, not a Reptile outer-loop experiment and not by itself proof of learning-to-learn. The acceptance gate remains closed until repeated held-out adaptation improvements are demonstrated across seeds/tasks and against the frozen baseline.
+- Added tests for task-set disjointness, rollout-budget divisibility, live action-mask legality, optimizer-state reset without changing policy weights, and correct frozen-baseline aggregation. CI Run51503623348 completed SUCCESS with the test and compile steps. Later CI Run51503721532 (workflow job with the [maskable-transfer] trigger), Run51503760934 and Run51503779300 are still running/pending at the time of this log update; the benchmark run must be judged from its final artifact, not from workflow start.
+- Workflow job `ppo-v2-maskable-transfer` is gated by commit marker `[maskable-transfer]`; Run51503721532 is the first execution. It runs 3 independent seeds, 131,072 meta-training steps/seed, 8 parallel environments, 4 held-out tasks, 20 evaluation episodes/task, and uploads full checkpoints/episode reports.
+
+### Pending BC-only diagnosis
+- Run51502393120 / job159164470732 remains in progress at evaluation step; environment tests succeeded. No artifact yet, so the BC-only survival and fixed-state preference conclusions remain pending.
+- Main/Production, Run65 and all reference checkpoints remain untouched; all new code and experiments are isolated to `feature/core-evolution`.
