@@ -890,3 +890,10 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Run #628 Environment tests job `160200266324` имеет окончательный conclusion **FAILURE** (не только step failure). Все остальные 29 PPO/Reptile/MaskablePPO/training/benchmark jobs имеют conclusion SKIPPED.
 - Следовательно compile, self-repair guard и Gymnasium checker в Run #628 не выполнялись после unit-test failure; не засчитывать их как успешные.
 - Причина единственная и конкретная: устаревшее test assertion на FPR=0 при threshold 1.4; test suite 144 tests, 1 failure. Новый Run #629 проверит скорректированный acceptance.
+
+
+### Запись OJ-031 — Run #629 перешёл к установке зависимостей
+
+- Статус: **IN_PROGRESS**.
+- Job `160200984485`: setup job, checkout и Set up Python завершились SUCCESS; Install dependencies IN_PROGRESS; unit tests и дальнейшие проверки PENDING.
+- Следующая точка: ждать завершения dependency installation и unit suite в том же Run #629. Не rerun-ить.
