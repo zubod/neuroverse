@@ -175,7 +175,21 @@ class V3StageAWorld:
             action.target_entity_id,
             tuple(sorted(action.parameters.items())),
         )
-        if signature not in legal:
+        if action.action_type == "interact":
+            target = action.target_entity_id
+            interaction = action.parameters.get("interaction")
+            is_nearby = (
+                target in self._locations
+                and self._distance(self.agent_location, self._locations[target]) <= 1
+            )
+            declared = (
+                target in self._entities
+                and interaction in self._entities[target].affordances
+                and interaction != "inspect"
+            )
+            if not (is_nearby and declared):
+                raise ValueError("action is not legal in the current observation")
+        elif signature not in legal:
             raise ValueError("action is not legal in the current observation")
 
         outcome: dict[str, Any]
@@ -205,6 +219,10 @@ class V3StageAWorld:
                 "succeeded": True,
                 "target_entity_id": target,
                 "interaction": interaction,
+                "parameters": {
+                    key: value for key, value in action.parameters.items()
+                    if key != "interaction"
+                },
                 "interaction_registered": True,
             }
         else:
