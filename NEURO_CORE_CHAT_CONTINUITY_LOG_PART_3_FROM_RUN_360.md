@@ -799,3 +799,15 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Wilson intervals будут описательной оценкой биномиальной неопределённости; сценарии повторяются по seeds и не являются 42 независимыми семействами. Результаты останутся synthetic, малой выборки и не докажут универсальность. При желании можно позднее добавить scenario-stratified analysis.
 - Оценка нагрузки: 4 scenarios × 10 seeds × 3 noise × 7 thresholds × 2 methods = 1,680 trials (против 504 сейчас), при 3-step budget; допустимый небольшой CPU-only evaluator run. Training models остаётся один раз на method, noise shift фиксирован.
 - Следующий шаг: добавить helper для Wilson interval с edge-case tests (0/n, n/n, invalid counts), вывести lower/upper bounds per method/threshold/noise, увеличить CI test seeds до 10 и вывести JSON metrics. Перед запуском нового CI записать commit/run/job IDs. Не запускать PPO/training/optimizers/checkpoint promotion.
+
+
+### Запись OJ-022 — Wilson 95% intervals и 10-seed cold-start grid добавлены; CI ожидается
+
+- Статус: **код/test изменены; новый CI ещё не проверен**.
+- В `v3_stage_c_comparison.py` добавлен evaluator helper `_wilson_interval(successes, trials, z=1.96)`: Wilson score interval для binomial proportion, с проверками integer counts, исключением bool, границами `0 <= successes <= trials`, positive finite z. Helper не меняет model/predictor.
+- В cold-start report добавлены `novelty_recall_wilson_95` и `false_positive_rate_wilson_95` с lower/upper bounds per noise/threshold/method. Point estimates и event counts сохранены.
+- CI test теперь использует 10 deterministic seeds: 11, 23, 37, 53, 71, 89, 101, 131, 151, 181. Каждая комбинация имеет 40 trials (4 scenarios × 10), 20 known controls и 20 novel cases; grid остаётся 3 noise × 7 thresholds × 2 methods = 42 evaluations / 1,680 trials.
+- Добавлены assertions на границы Wilson intervals, соответствие trial counts и coverage point estimate. Добавлен отдельный test Wilson helper для 0/n, n/n, середины и invalid counts / z.
+- Изменения: comparison commit `56d6eeded205e68da5b60896dc8810ee7c3a6c6c73212b44b56ab2ccd6eb0778`; test/current code SHA `223dff0f5cd5dba3ea3966c0f05701adca49013ad3331e6f5c39585a15cbff1a`.
+- Следующий шаг: проверить push workflow для commit `223dff0f5cd5dba3ea3966c0f05701adca49013ad3331e6f5c39585a15cbff1a`; дождаться CI, проверить Wilson bounds и 10-seed metrics. Не rerun-ить Run #626.
+- Изменения только evaluator/test files в feature branch; production predictor/threshold, Stage B world, main/Production, PPO/training, optimizers и checkpoints не менялись.
