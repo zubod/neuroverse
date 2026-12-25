@@ -493,7 +493,7 @@ def main():
                     grad_np.astype(np.float64), axis=-1
                 ).astype(np.float32)
                 elementwise_contract = {}
-                for base_cap in ("DEFAULT", "AVX2"):
+                for base_cap in ("DEFAULT", "AVX2", "AVX512"):
                     no_fma_key = base_cap + "_NO_FMA"
                     if base_cap in libraries and no_fma_key in libraries:
                         fixed_soft_sum = variants_soft[no_fma_key]["softmax_backward_sum"]
@@ -701,6 +701,44 @@ def main():
             dim_parallel[str(rows)] = per_batch
         aten_parallel_report[str(dim)] = dim_parallel
     torch.set_num_threads(1)
+
+    path_reproduction_summary = None
+    if current_cap in ("AVX2", "AVX512"):
+        tail_key = current_cap + "_TAIL_FMA"
+        no_fma_key = current_cap + "_NO_FMA"
+        path_reproduction_summary = {
+            "capability": current_cap,
+            "serial_tail_fma_cases": 0,
+            "serial_tail_fma_mismatches": 0,
+            "native_either_path_cases": 0,
+            "native_either_path_mismatches": 0,
+            "tail_fma_matches_by_thread": {"1": 0, "2": 0, "4": 0},
+            "no_fma_matches_by_thread": {"1": 0, "2": 0, "4": 0},
+        }
+        for dim, rows_map in aten_parallel_report.items():
+            for rows, threads_map in rows_map.items():
+                for thread_count, results in threads_map.items():
+                    tail_matches = results[tail_key]["matches_native"]
+                    no_fma_matches = results[no_fma_key]["matches_native"]
+                    path_reproduction_summary["native_either_path_cases"] += 1
+                    path_reproduction_summary["tail_fma_matches_by_thread"][thread_count] += int(tail_matches)
+                    path_reproduction_summary["no_fma_matches_by_thread"][thread_count] += int(no_fma_matches)
+                    if tail_matches or no_fma_matches:
+                        pass
+                    else:
+                        path_reproduction_summary["native_either_path_mismatches"] += 1
+                        raise RuntimeError(
+                            f"Native {current_cap} path matched neither tail-FMA nor no-FMA helper: "
+                            f"dim={dim}, rows={rows}, threads={thread_count}"
+                        )
+                    if thread_count == "1":
+                        path_reproduction_summary["serial_tail_fma_cases"] += 1
+                        if not tail_matches:
+                            path_reproduction_summary["serial_tail_fma_mismatches"] += 1
+                            raise RuntimeError(
+                                f"Serial {current_cap} path diverged from tail-FMA helper: "
+                                f"dim={dim}, rows={rows}"
+                            )
 
     # Thread-count sweep uses identical contiguous grad/output values and
     # changes only the native ATen worker count for the backward operator.
@@ -936,7 +974,7 @@ def main():
         )
 
     report = {
-        "audit": "read-only source-faithful DEFAULT/AVX2 last-dimension softmax and log-softmax backward",
+        "audit": "read-only source-faithful DEFAULT/AVX2/AVX512 last-dimension softmax and log-softmax backward",
         "cpu_model": next((line.split(":", 1)[1].strip() for line in Path("/proc/cpuinfo").read_text().splitlines() if line.lower().startswith("model name")), platform.processor()),
         "torch_version": torch.__version__,
         "current_cpu_capability": current_cap,
@@ -952,6 +990,7 @@ def main():
         },
         "openmp_helper_thread_sweep": openmp_report,
         "aten_parallel_helper_thread_sweep": aten_parallel_report,
+        "path_reproduction_summary": path_reproduction_summary,
         "native_binary_inspection": native_binary_inspection,
         "compiler": shutil.which("g++"),
         "compile": compile_reports,
@@ -984,6 +1023,7 @@ def main():
             for batch in dim.values()
             for item in batch.values()
         ),
+        "path_reproduction_summary": path_reproduction_summary,
         "training_performed": False,
     }, sort_keys=True))
 
