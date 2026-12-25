@@ -43,11 +43,14 @@ def mapped_libraries() -> list[str]:
 
 
 def find_headers() -> tuple[Path | None, dict]:
-    roots = [Path(sys.prefix), Path("/usr/include"), Path("/opt/intel"), Path("/opt")]
+    roots = [Path(sys.prefix), Path("/usr/include"), Path("/opt/intel")]
     candidates = []
     for root in roots:
         if root.exists():
-            candidates.extend(root.glob("**/mkl_vml_defines.h"))
+            candidate = next(root.glob("**/mkl_vml_defines.h"), None)
+            if candidate is not None:
+                candidates.append(candidate)
+                break
     for header in candidates:
         version_header = header.parent / "mkl_version.h"
         if not version_header.exists():
