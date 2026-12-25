@@ -1804,3 +1804,36 @@ NEURO CORE будет приближаться к исходной цели не
 - Все изменения только на `feature/core-evolution`; Main, Production, browser simulation и original checkpoints не менялись.
 - optimizer steps=0; environment steps=0; training=false; checkpoint_loaded=false; checkpoint_modified=false.
 - Reptile not promoted; DAgger round3 frozen; acceptance gate unchanged; V3 Stage A not started.
+
+
+---
+
+## Section 294 — 2026-12-25: сверка журналов с последним NEURO CORE workflow Run #450
+
+### 1. Проверка актуального состояния GitHub Actions
+
+- Последний основной workflow **NEURO CORE Embodied Agent Run #450**: ID `51652364914`, event `push`, branch `feature/core-evolution`, commit `8f12d0577c4d28c310efe5eb379f4960fe62b3fcef223dbcd0866e1cedf6b1b4`, дата `2026-12-24T19:24:27Z`, conclusion `success`.
+- Существенная оговорка: Run #450 **не выполнял PPO/обучающий или исследовательский эксперимент**. Job `Environment tests` (ID `159661272051`) завершился SUCCESS; проверки unit tests, компиляции PPO v2 candidate scripts, self-repair write guard и Gymnasium environment checker прошли.
+- Все условно запускаемые PPO/diagnostic jobs в Run #450 имели conclusion `skipped`; это ожидаемое условное пропускание, а не научный failure.
+- Run #450 не создал artifacts (GitHub API вернул пустой список). Поэтому у него нет новых метрик, checkpoint или экспериментального результата, который можно было бы приписать Run #450.
+
+### 2. Сопоставленный исследовательский запуск на том же участке истории
+
+- Специализированный **NEURO CORE ATen CPU Kernel Audit Run #29**: ID `51652383877`, commit `c46b99c9bbc47b3a27c0a6f17180e82a1712aac62d330b3886acbb4193bd0dda`, conclusion SUCCESS; 16/16 read-only jobs SUCCESS.
+- Он выполнял CPU kernel/build fingerprint capture без обучения; 16 artifacts присутствуют в GitHub, не expired. Artifact IDs и GitHub SHA-256 перечислены в Section 293; metadata, полученные при повторной сверке, совпадают с таблицей Section 293.
+- Научный вывод Run #29 остаётся ровно тем, который зафиксирован в Section 293: на 128 фиксированных значениях Intel AVX2 отличается от libc/NumPy на одном входе index 125 (`x=0.3005637`) на 1 ULP; AMD совпадает с libc/NumPy на всех 128 значениях; batch и последовательные one-element Torch calls совпадают. Конкретный внутренний ATen kernel пока не доказан.
+- Следовательно, Run #450 подтверждает только прохождение environment/guard checks; исследовательские данные Tanh относятся к Run #29, а не к Run #450.
+
+### 3. Состояние двух журналов и ветки
+
+- Перед этой записью оперативный журнал Part 2 заканчивался Section 293; полный recovery archive также содержал снимок Part 2 по Section 293. В обоих документах отсутствовала явная сверка companion workflow Run #450.
+- На момент проверки HEAD ветки `feature/core-evolution` — `d725952be7da5d5d41790816c49b87cb7565ae1b4df9010745d301cd59822b79`; commit message: `docs(neuro-core): synchronize recovery archive through Section 293`.
+- Workflow Run #31 (ID `51652928972`) на этом HEAD завершился `skipped`; это documentation-only push, не эксперимент.
+- Section 294 добавлен как новая датированная запись; Sections 250–293 и исторические Runs #1–#360 не переписывались.
+
+### 4. Safeguards и следующая точка продолжения
+
+- Проверка была read-only до обновления документации. Run #450: artifacts отсутствуют; новых optimizer/environment training steps и checkpoint writes этим запуском не подтверждено.
+- Main, Production, browser simulation и исходные checkpoints не изменялись; promotion не выполнялся.
+- Текущий исследовательский вопрос остаётся открытым: установить конкретную реализацию/dispatch path ATen Tanh, объясняющую единичное Intel AVX2 отличие, затем проверить backward и полный fixed policy graph. До этого не менять training code и не подменять differentiable Tanh на NumPy/libm.
+- Следующий новый раздел оперативного журнала: **Section 295**. Сначала фиксировать подтверждённые результаты в Part 2, затем синхронизировать полный recovery archive новым снимком Part 2.
