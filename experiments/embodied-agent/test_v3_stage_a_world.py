@@ -64,10 +64,11 @@ class V3StageAWorldTests(unittest.TestCase):
         world = make_world()
         action = GenericAction(
             "interact", 0, target_entity_id="object-001",
-            parameters={"interaction": "filter-sample"},
+            parameters={"interaction": "filter-sample", "dose": 0.25},
         )
         result = world.step(action)
         self.assertEqual(result.outcome["interaction"], "filter-sample")
+        self.assertEqual(result.outcome["parameters"], {"dose": 0.25})
         self.assertTrue(result.outcome["interaction_registered"])
         self.assertEqual(result.observation.agent_state["interaction_count"], 1)
 
