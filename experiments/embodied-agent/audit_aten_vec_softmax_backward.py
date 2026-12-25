@@ -710,12 +710,13 @@ def main():
                 kernel_records = [
                     x for x in symbol_records
                     if "softmax_backward_lastdim_kernel_impl" in x["symbol"]
+                    and ".cold" not in x["symbol"]
                 ]
                 float_vec_records = [
                     x for x in symbol_records
                     if "map2_reduce_allIf" in x["symbol"] or "map2INf" in x["symbol"]
                 ]
-                selected_records = (kernel_records + float_vec_records)[:8]
+                selected_records = (kernel_records + float_vec_records)[:6]
                 native_binary_inspection["selected_disassembly_symbols"] = [
                     x["line"] for x in selected_records
                 ]
@@ -750,7 +751,7 @@ def main():
                             )
                         },
                         "matching_instruction_lines": instruction_lines[:160],
-                        "disassembly_excerpt": text_dis.splitlines()[:240],
+                        "disassembly_excerpt": text_dis.splitlines()[:700],
                         "stderr": dis.stderr[-1000:],
                     }
 
