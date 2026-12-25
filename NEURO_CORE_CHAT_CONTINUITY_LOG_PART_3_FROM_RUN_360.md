@@ -456,3 +456,35 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 
 - Следующая запись Part 3: **Section 341**, только после нового проверенного результата.
 - До начала эксперимента повторно проверить актуальный HEAD/workflow и текущие файлы Stage C. Не дублировать уже завершённый noise sweep; начать с узкого анализа noise estimation/calibration.
+
+
+## Section 341 — 2026-12-25: read-only audit выявил смешение measurement noise и вариативности механики в Stage C
+
+### 1. Проверенные исходники
+
+- Прочитаны текущие `v3_stage_c_transition_model.py`, `v3_stage_c_eval.py`, `v3_stage_c_comparison.py`, `v3_stage_b_filter_world.py`, `v3_stage_b_hypothesis.py` и соответствующие Stage C tests на `feature/core-evolution`.
+- Зафиксированные blob SHAs: transition model `a2299a364df58fb12ee1deda795927b630247eac74d4a7bb577b3b4c7ecbfb99`; eval `199e13792c9c021159ac35dd0e0e605bfbb7fde64bef7e6c8c6969e9bd5b2757`; comparison `e91cc1a638bbac4543d5958cd0b1ee6769fcf1de637f7c9013485621923102f0`; Stage B world `118a3529c78bf6bf47bef8420bec227cd64df39f2668b22237634f53566fec97`; Bayesian hypothesis model `c9f05461c4293896b5c30b1075b74be6b23da966d127b1932eeffd44cbdd6a6d`.
+
+### 2. Source-level findings
+
+- `OnlineTransitionModel` хранит один Welford `_RunningStats` на ключ `(action_token, visible_signature)`. В `predict()` uncertainty задаётся как `max(uncertainty_floor, sample_std)`; отдельные компоненты measurement/aleatoric variance и model/epistemic uncertainty отсутствуют.
+- `_train_model()` последовательно обучает один и тот же model на H1 и H2, добавляя Gaussian measurement noise к каждому outcome. Обе скрытые механики имеют одинаковый публичный type token и visible attributes, поэтому результаты объединяются в одну статистику.
+- Для `sample_processed` H1 и H2 имеют разные истинные эффекты (+0.20 и −0.20). Следовательно, pooled sample_std для этого видимого контекста включает как минимум два источника вариативности: различие скрытых mechanic outcomes и добавленный measurement noise. Его нельзя интерпретировать как оценку одного только sensor/measurement noise.
+- Для `sample_raw` и `process` значения H1/H2 совпадают в текущем train set; разброс там в основном связан с injected noise и численной/контекстной вариативностью. Это не даёт общей декомпозиции для всех действий.
+- `evaluate_noise_sweep()` обучает online model отдельно на каждом noise level и оценивает на том же noise level. Это проверяет matched-noise robustness, но само по себе не проверяет перенос оценки шума с одного уровня на другой или online adaptation к изменившемуся шуму.
+- Novelty decision использует `abs(error) / energy_uncertainty` и абсолютный порог. Поэтому смешение источников variance непосредственно влияет на чувствительность novelty detector; особенно для действий, у которых train mechanics расходятся.
+- Эти выводы — read-only анализ исходного кода, не новый численный benchmark и не доказательство конкретной будущей калибровочной схемы.
+
+### 3. Следующий узкий эксперимент
+
+- Сначала создать изолированный synthetic calibration probe, где одна и та же underlying transition сопровождается несколькими независимыми noisy sensor readings без повторного world action. Это даёт контролируемую оценку within-transition measurement variance, не смешивая её с различиями скрытых mechanic variants.
+- Отдельно оценить between-transition / between-mechanic residual variance после вычитания оценённой measurement component; сравнить с текущим pooled Welford sample_std.
+- Проверить режимы: constant noise, noise shift после обучения, разные noise levels и скрытые H1/H2 differences при одинаковом public signature. Не передавать hidden labels/true values learner-у; использовать их только в evaluator для раздельной разметки контрольных групп.
+- Сравнить calibration, interval coverage/width, novelty recall/false positives и false-stop cost с текущим baseline при равном interaction budget. Сохранить prior-only и Bayesian H1/H2 controls.
+- Не менять текущую Stage C модель до прохождения probe tests; не запускать PPO/training/optimizer и не продвигать checkpoints.
+
+### 4. Safeguards и статус
+
+- Аудит только read-only. Код, tests, environment, training recipe, checkpoints, Main, Production и browser simulation не менялись.
+- Training/optimizer/environment steps не выполнялись; checkpoint_modified=false.
+- Следующая точка: **Section 342** — только после реализации изолированного calibration probe и проверки его тестами/CI.
