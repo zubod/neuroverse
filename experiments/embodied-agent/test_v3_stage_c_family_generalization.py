@@ -85,27 +85,36 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
 
     def test_cold_start_threshold_sweep_measures_known_controls_and_novel_cases(self):
         report = evaluate_cold_start_novelty_sweep(
-            noise_levels=(0.005,),
-            sigma_thresholds=(1.4, 3.0),
+            noise_levels=(0.005, 0.02, 0.04),
+            sigma_thresholds=(1.25, 1.4, 1.45, 1.5, 1.6, 2.0, 3.0),
             training_noise_std=0.005,
             seeds=(11, 23, 37),
         )
+        print("STAGE_C_COLD_START_SWEEP=" + json.dumps(report["results"], sort_keys=True))
         self.assertEqual(report["predictive_prior_std"], 0.15)
         self.assertEqual(len(report["evaluation_scenario_ids"]), 4)
         self.assertFalse(report["hidden_family_labels_used_by_learner"])
         self.assertFalse(report["expected_novelty_labels_used_by_learner"])
+        for level in ("0.005", "0.02", "0.04"):
+            for threshold in ("1.25", "1.4", "1.45", "1.5", "1.6", "2.0", "3.0"):
+                for method in ("online_transition", "decomposed_online_transition"):
+                    metrics = report["results"][level][threshold][method]
+                    self.assertEqual(metrics["trial_count"], 12)
+                    self.assertEqual(metrics["known_trial_count"], 6)
+                    self.assertEqual(metrics["novel_trial_count"], 6)
+                    self.assertGreaterEqual(metrics["novelty_recall"], 0.0)
+                    self.assertLessEqual(metrics["novelty_recall"], 1.0)
+                    self.assertGreaterEqual(metrics["false_positive_rate"], 0.0)
+                    self.assertLessEqual(metrics["false_positive_rate"], 1.0)
+                    self.assertLessEqual(metrics["mean_interactions"], 3)
+                    self.assertGreaterEqual(metrics["mean_false_stop_interaction_cost"], 0.0)
         for method in ("online_transition", "decomposed_online_transition"):
             sensitive = report["results"]["0.005"]["1.4"][method]
             baseline = report["results"]["0.005"]["3.0"][method]
-            self.assertEqual(sensitive["trial_count"], 12)
-            self.assertEqual(sensitive["known_trial_count"], 6)
-            self.assertEqual(sensitive["novel_trial_count"], 6)
             self.assertAlmostEqual(sensitive["novelty_recall"], 1.0)
             self.assertAlmostEqual(sensitive["false_positive_rate"], 0.0)
             self.assertAlmostEqual(baseline["novelty_recall"], 0.0)
             self.assertAlmostEqual(baseline["false_positive_rate"], 0.0)
-            self.assertLessEqual(sensitive["mean_interactions"], 3)
-            self.assertGreaterEqual(sensitive["mean_false_stop_interaction_cost"], 0.0)
 
     def test_cold_start_threshold_sweep_rejects_invalid_thresholds(self):
         with self.assertRaises(ValueError):
@@ -114,6 +123,10 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
             evaluate_cold_start_novelty_sweep(sigma_thresholds=(1.4, 1.4))
         with self.assertRaises(ValueError):
             evaluate_cold_start_novelty_sweep(sigma_thresholds=(0.0,))
+        with self.assertRaises(ValueError):
+            evaluate_cold_start_novelty_sweep(sigma_thresholds=(True,))
+        with self.assertRaises(ValueError):
+            evaluate_cold_start_novelty_sweep(noise_levels=(True,))
 
 
 if __name__ == "__main__":
