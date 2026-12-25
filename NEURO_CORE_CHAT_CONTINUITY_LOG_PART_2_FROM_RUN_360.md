@@ -3499,3 +3499,39 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 - Сохранять два журнала: сначала оперативный Part 2, затем synchronised full recovery archive; добавлять только подтверждённые факты и явные решения.
 
 ---
+
+## Section 329 — 2026-12-25: V3 Stage A contract skeleton added; V2 remains untouched; CI validation pending
+
+### 1. Read-only inventory of V2
+
+- Reviewed environment.py, environment_v2.py and test_environment_v2.py before adding a separate prototype.
+- V1 exposes a fixed 17-dimensional observation; V2 extends it to 25 float32 values, keeps a fixed 10-action space and inherits V1 transition/reward implementation. V2 includes explicit action masks and affordance flags.
+- Existing V2 tests cover observation shape/dtype/bounds, translation invariance, nearest edible plant selection, affordance/action-mask consistency, no absolute-coordinate channels, reward reconciliation and V1/V2 transition preservation.
+- No existing V3 object-centric world prototype or Stage A contract module was found in the repository tree. V2 is therefore retained as the immutable behavioral baseline.
+
+### 2. New isolated Stage A contract files
+
+- Added experiments/embodied-agent/v3_stage_a_contract.py, commit 8b51e24f88deb519b6b3c811960ca9d9da88d298578b3181b69ffa4a1e3a2666.
+- Contract types: SimulatorEntity (trusted hidden simulator properties), ObservedEntity (explicit visible projection only), EntityRelation, WorldObservation with schema version and state version, GenericAction (move/inspect/interact/wait), ReplayEvent and canonical observation hashing.
+- Unknown type tokens and parameterized generic interactions are supported without a hardcoded action for each future object type. Observations/replay use explicit field-by-field serializers; hidden/private fields are rejected from public maps, and hidden/visible attribute name collisions are rejected.
+- Added deterministic seeded fixture builder for schema tests; it is a contract fixture, not a complete world simulator and not a trained agent.
+- Added experiments/embodied-agent/test_v3_stage_a_contract.py, commit 0ebd7deb62f5cfbd9ce14a92423d9d558935fe9521c2b8741d435216999967b9. Tests cover hidden-property leakage, public schema shape/version, unknown type tokens, generic interaction tokens, action validation/preconditions, private-field rejection, relation integrity, state-version checks, seeded fixture reproducibility and replay event serialization.
+- Tightened reserved-key validation to reject hidden_/true_/internal_/simulator_ prefixes in commit 0cdec0d08bdb2980e513de6ce9aa0be72ea222869ffb5de3df76fa831b883a22.
+- Updated .github/workflows/embodied-agent.yml to compile the new module and run the V3 contract tests as part of Environment tests, commit 07d5080824bd9d032dea2548165fc57a2b382948c1311c141f251a7fce5575b8.
+
+### 3. CI status at time of record
+
+- Latest validation-triggering commit: 0cdec0d08bdb2980e513de6ce9aa0be72ea222869ffb5de3df76fa831b883a22.
+- Main Embodied Agent Run #535, GitHub Actions ID 51776855543: Environment tests job 160066906693 was in_progress when this section was written. No SUCCESS/FAILURE or test result is claimed yet.
+- Earlier push-triggered runs #532–#534 were created on intermediate commits while files/workflow were being added. They are not substitutes for the latest Run #535 against the corrected final contract.
+- ATen CPU Kernel Audit Run #211 was queued for the same push but has no matching audit marker; it is not part of V3 Stage A validation.
+
+### 4. Safeguards and scope
+
+- No V2 environment code, reward, action space, policy, training recipe, source checkpoint or recovery checkpoint was modified.
+- No PPO/Reptile/DAgger training, optimizer step, environment training rollout or checkpoint promotion was performed for Stage A.
+- Main, Production and browser simulation remain untouched. All new code is isolated under experiments/embodied-agent on feature/core-evolution.
+- This is only the Stage A contract skeleton. A complete V3 Gymnasium environment, simulator transition rules, action executor and end-to-end replay are not yet implemented.
+- Next step: wait for latest Run #535; inspect unit-test and Gymnasium-checker results; fix any issues before implementing V3 world transitions. Do not start policy training until the interface and hidden-property leakage gates pass.
+
+---
