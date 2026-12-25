@@ -116,7 +116,6 @@ def load_variant(path: Path):
         fn.restype = None
     lib.softmax_probe.argtypes = [ptr, ptr, ptr, ptr, ctypes.c_int32, ctypes.c_int32]
     lib.logsoftmax_probe.argtypes = [ptr, ptr, ptr, ptr, ctypes.c_int32, ctypes.c_int32]
-    lib.entropy_probe.argtypes = [ptr, ptr, ptr, ctypes.c_int32, ctypes.c_int32]
     return lib
 
 
