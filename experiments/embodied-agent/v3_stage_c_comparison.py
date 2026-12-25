@@ -296,6 +296,13 @@ def evaluate_noise_sweep(
                     mean(float(trial["stopped_after_novelty"]) for trial in novel)
                     if novel else None
                 ),
+                "mean_false_stop_interaction_cost": (
+                    mean(trial["false_stop_interaction_cost"] for trial in non_novel)
+                    if non_novel else None
+                ),
+                "total_false_stop_interaction_cost": sum(
+                    trial["false_stop_interaction_cost"] for trial in non_novel
+                ),
                 "mean_absolute_prediction_error": (
                     sum(trial["absolute_error_sum"] for trial in trials) / interval_count
                     if interval_count else None
