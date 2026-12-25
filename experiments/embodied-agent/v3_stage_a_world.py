@@ -204,7 +204,7 @@ class V3StageAWorld:
             )
             declared = (
                 target in self._entities
-                and interaction in self._entities[target].affordances
+                and interaction in self._available_affordances(target)
                 and interaction != "inspect"
             )
             if not (is_nearby and declared):
