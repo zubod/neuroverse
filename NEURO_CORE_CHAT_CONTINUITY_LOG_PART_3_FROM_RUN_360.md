@@ -1053,3 +1053,13 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Action fallback vs online baseline показывает tradeoff: при noise 0.02 / threshold1.2 recall 0.60/FPR0.05 vs online 1.00/0.75; при noise0.04 / threshold1.4 recall0.45/FPR0.05 vs online0.70/0.50. При noise0.04 / threshold1.0 fallback имеет 16 FP, 12 ранних ложных остановок; online имеет 16 FP, 2 ранних остановки. Никакого production selection.
 - Следующее действие: read-only audit class `_HierarchicalShrinkageModel`, factory/dispatch и state update path, чтобы выяснить, почему strengths 1/4/8 идентичны fallback. Проверить, создаются ли вообще объекты shrinkage и применяется ли local bucket статистика; не менять production model и не повторять Run #634.
 - Все изменения остаются evaluator/test-only; main/Production, PPO/training, optimizers и checkpoints не затронуты.
+
+
+### Запись OJ-047 — причина нулевого эффекта shrinkage strength найдена в протоколе evaluator
+
+- Статус: **read-only code-path audit; причина подтверждена по текущему коду, требуется проверить детали signature/update перед новым дизайном теста**.
+- _HierarchicalShrinkageModel.predict() действительно использует prior_strength в весе local.count / (local.count + prior_strength). Прямой unit test вручную добавляет 1 и 4 local observations и проверяет изменение предсказания.
+- Но evaluate_hierarchical_shrinkage_sweep() создаёт один обученный model на method, затем передаёт deepcopy(trained) в _run_trial() для каждого scenario/seed. Внутри _run_trial() каждая trial снова получает отдельный deepcopy(trained_online). Следовательно, local updates одной trial не переходят в следующую trial.
+- В COLD_START_EVALUATION_SCENARIOS каждое действие token встречается один раз в трёхшаговой последовательности (sample_raw, process, sample_processed). Поэтому в пределах каждой trial нет повторного наблюдения той же пары (action_token, visible_signature), и local.count остаётся 0 непосредственно перед prediction каждого шага. При local.count==0 shrinkage по коду обязан выродиться в pooled prior независимо от strength. Это объясняет полное совпадение всех strength 1/4/8 с action fallback; это ограничение дизайна evaluator, а не доказанный дефект формулы.
+- Следующее действие: проверить OnlineTransitionModel._visible_signature() и update() semantics, затем спроектировать отдельный evaluator для repeated same-signature adaptation / sequential held-out episodes, который реально создаёт local evidence до следующего prediction. Не менять production predictor и не переинтерпретировать Run #634 как проверку динамического shrinkage.
+- Main/Production, Stage B world, PPO/training, optimizers и checkpoints unchanged.
