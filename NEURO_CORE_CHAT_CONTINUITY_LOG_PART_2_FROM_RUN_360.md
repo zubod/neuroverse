@@ -2661,3 +2661,64 @@ Counts below are for 128 rows. Vec-exp, softmax and log-softmax arrays have 128�
 - No training, optimizer steps, environment steps, checkpoint loads/writes, promotions or acceptance-gate changes occurred.
 - Next: test whether native softmax/log-softmax backward remains bitwise invariant when the CPU thread count changes from 1 to 2 or 4 across the same action-vector dimensions and batch sizes. Keep this read-only and synthetic.
 - Next operational journal section: **Section 308**, after the next verified result.
+
+
+---
+
+## Section 308 — 2026-12-25: AVX2 softmax-backward output depends on native thread count; standalone parallel replicas do not
+
+### 1. Native thread-count result
+
+- **ATen audit Run #106**: GitHub Actions Run ID `51728853626`, commit `d3c6ef2900d76b370087c3ae75369d60d4de7258e280afae5ada359ad593d0d2`, 16/16 jobs SUCCESS.
+- Tested native ATen softmax and log-softmax backward at thread counts 1, 2 and 4, across the same 12 dimensions and four batch sizes (1, 4, 16, 128).
+- DEFAULT-selected runners were bitwise invariant across all three thread counts for both backward operators.
+- AVX2-selected runners showed a narrowly bounded exception:
+  - Softmax backward changed between 1 thread and 2/4 threads only for dimensions 10 and 12, at batch sizes 4, 16 and 128.
+  - Log-softmax backward remained bitwise invariant across 1, 2 and 4 threads.
+  - Thread-2 and thread-4 softmax outputs were themselves bitwise identical.
+  - Across the 8 AVX2-selected runner artifacts, the two multi-thread settings produced 3,808 differing output elements in aggregate versus the one-thread output; maximum absolute difference was `7.450580596923828e-9`.
+- Every observed AVX2 thread-1 result matched the AVX2 FMA-enabled C++ helper. Every AVX2 thread-2/thread-4 result matched the AVX2 `-ffp-contract=off` helper. DEFAULT results at all thread counts matched the DEFAULT no-contraction helper.
+- This is a real native-kernel thread-count sensitivity in the tested build, not a forward softmax effect: the separate forward thread sweep in Section 304 was bitwise invariant.
+
+### 2. OpenMP and ATen parallel replicas
+
+- Added three diagnostic replicas to `audit_aten_vec_softmax_backward.py`:
+  1. a direct OpenMP parallel loop using the same ATen `Vec` operations;
+  2. a helper using the actual `at::parallel_for` template;
+  3. a source-shaped template clone of PyTorch's `_vec_host_softmax_backward_lastdim<scalar_t, false>`, including `c10::irange`, `Vectorized<opmath_type<scalar_t>>`, and the same reduction/map expressions.
+- **ATen audit Run #109** (OpenMP replica), **Run #111** (ATen `parallel_for` replica), and **Run #113** (source-shaped template clone) all completed 16/16 jobs SUCCESS. Run #113 commit: `f12f2b535b48508a4170f941e1b97d7dc04c8f63d336bb70ea4a8588d5228d71`.
+- All four standalone helper builds (DEFAULT, DEFAULT no-FMA, AVX2, AVX2 no-FMA) were bitwise invariant across helper thread counts 1, 2 and 4. The manual OpenMP helper and both `at::parallel_for` replicas did not reproduce the native thread-dependent output.
+- The source-shaped helper nevertheless reproduced the native output exactly when the corresponding contraction mode was selected:
+  - DEFAULT: DEFAULT no-FMA matched native at 1, 2 and 4 threads — 1,152/1,152 runner/case/thread comparisons.
+  - AVX2: AVX2 FMA matched native at 1 thread; AVX2 no-FMA matched native at 2 and 4 threads — 1,152/1,152 comparisons.
+- Interpretation is deliberately bounded: the difference is not reproduced by a generic OpenMP loop or a standalone copy of ATen's `parallel_for` template. The behavior appears specific to the shipped PyTorch softmax-backward kernel's compiled execution path/build context. The precise binary-level cause remains unresolved; do not claim that OpenMP itself is the cause.
+
+### 3. Artifact integrity
+
+- Run #106 and Run #113 artifacts were downloaded; all 32 ZIPs passed integrity checks and their local SHA-256 digests matched GitHub artifact metadata.
+- Run #113 artifact ID — SHA-256:
+
+- `17827650058` — `d8772ea12650a12a1eabe26902b16e6b19f64be19fad9ef2c5e3f0d4f464560a`
+- `17827565458` — `50f3cc28f6f4d0d0582c839d2878bf4f748c26811cb4dbc6eb8982f324461bb2`
+- `17827500415` — `f6f1d8982c3ffe4276df3e79a4691f87fc1664cfd00c28b277da77e51cc52118`
+- `17827495537` — `56b101bca7e0e9d34442862f643087e4720c544ef0f422f67ecd02a6df3197ae`
+- `17827410638` — `2cd4d4b1c8d1eb16a4fcf4fb53da668bb2a43285a51437b8a632cc7d468519dc`
+- `17827311022` — `2fa7af55da89b57ed8a468cce42d306db708c82f28f6bf60c88149b91e403ee9`
+- `17827187489` — `23326d6954f7416b74c0a5b470048684044b8c23b2a0093e6561daef31115d2b`
+- `17827161339` — `74913465e45b75dcc652a154d71959d87f7f950f8d1b4cb465faf114eec7877b`
+- `17827098091` — `a8aa1ca8affeb4787be17b6d45e307864dc9abb020748ac39fb1b06d690c21f5`
+- `17827032435` — `ab32c7124d3f8d795c6df84c68a924d1a08950fbab538d668f545cd99cf803ff`
+- `17826998681` — `7fa84d10a1b4211076364aecdb826999a46ac6ef92f65c180390fc37edb1bcae`
+- `17826952151` — `d1dc7b493037e9fe9dd457aee9b7d7e258d4f466c9c5d68af77da7e8b786a0be`
+- `17826949147` — `8b456277bcabf2a5aee4b14e931a1aaffc6c4b741770d85dfecb257d928f7f1f`
+- `17826613986` — `b59117f056d4338b8fd5ec34f665a212ca83ca45fdef005ac63bf7c1673bd0fa`
+- `17826378695` — `0175f5d643efcc107d62ea793b114ab3136f0bd5f5ffef6db1a7f9b81e904cf2`
+- `17826249294` — `609d379212a56ed4e06ff59f66b2857ba1bb0b0c547b8a84f83e92d68a63274b`
+
+### 4. Safeguards and next point
+
+- The Embodied Agent workflow for Run #106 and Run #113 completed Environment tests SUCCESS; all conditional PPO jobs, including the explicit PPO training job, were SKIPPED.
+- Work remains on `feature/core-evolution`; Main, Production, browser simulation and original checkpoints remain untouched.
+- No training, optimizer steps, environment steps, checkpoint loads/writes, promotions or acceptance-gate changes occurred.
+- Next: inspect the shipped `libtorch_cpu.so` symbols/disassembly and compiler/build metadata around the AVX2 last-dimension softmax-backward kernel. Determine whether the serial and parallel paths contain different generated arithmetic. Keep this diagnostic-only; do not change thread settings in the training workflow or patch the kernel.
+- Next operational journal section: **Section 309**, after the next verified result.
