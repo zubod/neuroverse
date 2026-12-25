@@ -56,6 +56,15 @@ def main() -> None:
 
     scalar_logp = []
     scalar_probs = []
+    reduction_values = [((((i * 73 + 19) % 2003) - 1001) / 10007.0) for i in range(128 * 10)]
+    reduction_input = torch.tensor(reduction_values, dtype=torch.float32).reshape(128, 10)
+    torch_sum_fixed = reduction_input.sum(dim=-1)
+    reduction_np = reduction_input.numpy().astype(np.float64)
+    numpy_sum_fixed = np.sum(reduction_np, axis=-1).astype(np.float32)
+    scalar_sum_fixed = np.asarray(
+        [sum(float(v) for v in row) for row in reduction_np], dtype=np.float32
+    )
+
     scalar_entropy = []
     for row in x:
         m = max(float(v) for v in row)
@@ -87,6 +96,10 @@ def main() -> None:
         "scalar_log_softmax_reference": torch.tensor(scalar_logp, dtype=torch.float32),
         "scalar_softmax_reference": torch.tensor(scalar_probs, dtype=torch.float32),
         "scalar_entropy_reference": torch.tensor(scalar_entropy, dtype=torch.float32),
+        "fixed_reduction_input": reduction_input,
+        "torch_sum_fixed_reduction": torch_sum_fixed,
+        "numpy_sum_fixed_reduction_reference": torch.from_numpy(numpy_sum_fixed.copy()),
+        "scalar_sum_fixed_reduction_reference": torch.from_numpy(scalar_sum_fixed.copy()),
     }
     np.savez_compressed(out / "aten_normalization_tensors.npz",
                         **{k: v.detach().cpu().contiguous().numpy() for k, v in outputs.items()})
