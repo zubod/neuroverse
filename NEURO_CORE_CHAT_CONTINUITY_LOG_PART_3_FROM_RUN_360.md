@@ -1187,3 +1187,15 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Попытка получить job logs вернула GitHub API 404 `BlobNotFound`; logs ещё не доступны. Это не свидетельствует о сбое тестов.
 - Unit tests пока не стартовали; код исправления не прошёл CI и не считается проверенным. Продолжать наблюдение того же Run #639, не создавать duplicate.
 - Изменений кода в этой записи нет. Main/Production, PPO/training, optimizers и checkpoints unchanged.
+
+
+### Запись OJ-061 — Run #639 успешно проверил исправленный evaluator
+
+- Embodied Agent Run #639, workflow ID `51821892496`, commit `e7bef8f29f2762663c890f3fed92e9c86a502f59238890accc9c2a51d0418dc3`; Environment tests job `160210547331`: **SUCCESS**.
+- Unit tests: **152 tests in 9.530s — OK**. Новая regression проверка `test_expanded_scenarios_increase_first_encounter_sample_without_cross_family_leakage` — OK.
+- Compile PPO v2 candidate scripts — SUCCESS; serverless self-repair write guard — SUCCESS; Gymnasium checker — SUCCESS.
+- 29 conditional PPO v2/Reptile/MaskablePPO/training/benchmark jobs SKIPPED по условиям workflow; обучение и checkpoint changes не выполнялись.
+- Важно: основной напечатанный `STAGE_C_HIERARCHICAL_SHRINKAGE_SWEEP` в этом run использовал default 4-scenario cold-start набор (2 known + 2 novel), 10 seeds = 40 trials per method. Это НЕ широкая 12-сценарная оценка. Расширенный 12-scenario набор проверен отдельным regression test на 3 seeds: 12 first-encounter trials (6 known/6 novel), 24 post-adaptation trials (12/12) для каждого проверяемого hierarchical метода; state reset between scenarios подтверждён.
+- Наблюдаемые default-sweep результаты показывают trade-off между prior strength, novelty recall, false positives и prediction error; универсальный победитель не установлен. Не переносить результаты default 4-scenario sweep на 12 сценариев.
+- Следующий этап: добавить отдельный широкофакторный expanded sweep с 12 scenarios, 10 seeds и явным JSON marker; evaluator-only, без изменения production predictor.
+- Main/Production, PPO/training, optimizers и checkpoints unchanged.
