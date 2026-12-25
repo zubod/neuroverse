@@ -1106,6 +1106,8 @@ def evaluate_hierarchical_shrinkage_sweep(
                         **detailed_group_metrics(family_trials),
                         "first_episode_metrics": detailed_group_metrics(family_first),
                         "later_episode_metrics": detailed_group_metrics(family_repeated),
+                        "first_encounter_metrics": detailed_group_metrics(family_first),
+                        "post_adaptation_metrics": detailed_group_metrics(family_repeated),
                     }
 
                 per_signature_mechanic_pair = (
@@ -1241,6 +1243,8 @@ def evaluate_hierarchical_shrinkage_sweep(
             else "per-scenario with fresh model state"
         ),
         "scenario_count": len(scenarios),
+        "known_scenario_count": sum(not item.expected_novelty for item in scenarios),
+        "novel_scenario_count": sum(item.expected_novelty for item in scenarios),
         "first_encounter_known_scenario_count": sum(not item.expected_novelty for item in scenarios),
         "first_encounter_novel_scenario_count": sum(item.expected_novelty for item in scenarios),
         "prior_strengths": list(strengths),
