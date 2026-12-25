@@ -159,6 +159,8 @@ def evaluate_transition_model(
     seeds=(11, 23, 37),
     noise_std: float = 0.005,
 ) -> dict:
+    if not math.isfinite(noise_std) or noise_std < 0.0:
+        raise ValueError("noise_std must be non-negative and finite")
     seed_list = tuple(seeds)
     if not seed_list:
         raise ValueError("at least one evaluation seed is required")
