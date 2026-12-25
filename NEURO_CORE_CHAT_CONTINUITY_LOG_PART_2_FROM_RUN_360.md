@@ -2887,3 +2887,41 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 - Не менять kernel, training recipe, global thread settings, acceptance gates или checkpoints на основании одной только disassembly. Сначала получить точный branch-to-thread mapping и повторяемую проверку.
 - Рабочая ветка остаётся feature/core-evolution. Main, Production, browser simulation и original checkpoints не изменялись; promotion не выполнялся. PPO/optimizer/environment training steps не подтверждены Runs #451–#501; conditional training jobs были skipped в проверенных representative runs, а Run #501 полностью проверен.
 - Следующий operational journal section: **Section 311** после следующего проверенного результата. Сначала обновлять Part 2, затем синхронизировать полный recovery archive.
+
+
+## Section 311 — 2026-12-25: точная привязка AVX2 softmax-backward FMA/no-FMA к serial и OpenMP worker paths
+
+### 1. Run #140 и проверка artifacts
+
+- Специализированный workflow NEURO CORE ATen CPU Kernel Audit Run #140: GitHub Actions ID 51741187926, conclusion SUCCESS, 16/16 ATen CPU kernel/build fingerprint jobs SUCCESS. Commit: 669574fc01fb4feaeb68830eaecba2d92c923f423a69d7031a2d507ebca05d3d.
+- Основной Embodied Agent Run #507 на том же commit: ID 51741187975, conclusion SUCCESS, 30 jobs завершены: Environment tests SUCCESS, 29 условных PPO/прочих jobs SKIPPED, failures отсутствуют. Это не training run и не научный результат.
+- Run #140 создал 16 artifacts. Для двух AVX2 runner artifacts выполнены независимое скачивание, ZIP integrity и сравнение локального SHA-256 с GitHub digest:
+  - artifact 17831775536, runner a / AVX2, 4,738,477 bytes, SHA-256 66731dd13e5f79b9b5a158614193715d7e5b979c85ca2d2628c3e9a6485d2418;
+  - artifact 17831660332, runner g / AVX2, 4,738,477 bytes, SHA-256 720d220b21d5a25ef453a775eaf9d393436f3c61f83d281cd53ab3a14de61cf0.
+- В обоих артефактах JSON parsing успешен. Binary-inspection JSON побайтно одинаков: SHA-256 002058309a20640537fd3967b861eb4b985ed6ddb3691d8adc8a177636c3a5b0. В обоих одинаковый libtorch_cpu.so SHA-256 a5c589a3f16b1784c8b340f1a94b1568da1342c88cf0badf94a07356c1f016e0. Содержимое ключевых матриц aten_parallel_helper_thread_sweep, openmp_helper_thread_sweep, shapes и списков tested dimensions/batches/thread counts также совпало полностью. Это подтверждает повторяемость на двух runner instances одного CPU/build; остальные 14 ZIP не скачивались и не объявляются независимо проверенными.
+- Аппаратная/программная конфигурация выбранных артефактов: Intel Xeon 6975P-C, PyTorch 2.16.0+cpu, ATen AVX2 capability, GCC 15.2.0. Training, optimizer steps, environment steps не выполнялись; checkpoint_loaded=false и checkpoint_modified=false.
+
+### 2. Воспроизведение переключения арифметики
+
+- Для last dimensions 10 и 12, batch sizes 4, 16 и 128, thread counts 1, 2 и 4 проверена матрица source-shaped ATen parallel helper и OpenMP helper.
+- Во всех шести сочетаниях dimension × batch при 1 thread AVX2/FMA helper совпадает с native bit-for-bit (0 differing values). При 2 и 4 threads с native bit-for-bit совпадает AVX2_NO_FMA helper (0 differing values); AVX2/FMA helper отличается. Это 18 проверенных dimension/batch/thread cases.
+- Размер максимального расхождения у неверного для данного режима helper остаётся малым, но ненулевым: dimension 10 — 9.313225746154785e-10 (batch 4), 3.725290298461914e-09 (batch 16), 7.450580596923828e-09 (batch 128); dimension 12 — 2.3283064365386963e-10, 7.450580596923828e-09 и 7.450580596923828e-09 соответственно.
+- Для каждой пары dimension/batch helper result при 2 и 4 threads совпал; переключение режима возникает между serial thread-count=1 и parallel thread-count=2/4, а не между 2 и 4.
+- Тот же полный matrix result и binary-inspection JSON воспроизведены в обоих независимо скачанных AVX2 artifacts (runner a и g).
+
+### 3. Branch-to-thread mapping в native AVX2 kernel
+
+- Проверен AVX2 symbol softmax_backward_lastdim_kernel_impl по адресу 0x736cde0 и соответствующий float32 worker symbol invoke_parallel...vec_host_softmax_backward_lastdim<float, false>...omp_fn.0 по адресу 0x7363440.
+- В float32 ветви kernel call at::in_parallel_region() расположен на 0x736d3b0. Если выполнение уже находится внутри parallel region, native kernel идёт в inline body. Если нет, управление переходит к проверке at::get_num_threads() около 0x736f428: при количестве потоков <=1 выполняется возврат в inline body; при количестве потоков >1 вызывается GOMP_parallel с worker function pointer 0x7363440.
+- Outlined worker на 0x7363440 устанавливает ParallelGuard около 0x7363513. Для dimension 10/12 после начального 8-lane AVX2 vector chunk остаётся masked tail из 2/4 элементов. В worker этот tail проходит через отдельные vmulps (0x736382b) и vaddps (0x736382f). FMA instruction worker function на 0x736371e находится в ветви для дополнительного полного vector block; при tail из 2/4 элементов эта ветвь не выбирается.
+- В inline serial path та же source-level map2_reduce_all операция с размером 10/12 идёт через masked-tail sequence: ветвь от 0x736d5a8 приходит к 0x736ed08; остаток 2/4 обрабатывается masked loads около 0x736ed2c–0x736ed31, затем управление переходит к vfmadd132ps на 0x736d614. Следовательно, для этих размеров inline path контрактирует tail multiply-add в FMA, а outlined worker path выполняет умножение и сложение раздельно.
+- Сверка с PyTorch v2.16.0 source подтверждает общий source-level маршрут: _vec_host_softmax_backward_lastdim вызывает parallel_for(0, outer_size, 0, ...), внутри которого вызывается vec::map2_reduce_all; functional_base.h инициализирует acc_vec через map_fun, затем обрабатывает vector tail через Vec::set(acc_vec, red_fun(acc_vec, data_vec), size-d). Различие обнаружено в сгенерированном native code для inline и outlined copies, а не в различной математической формуле исходника.
+- Вывод: причина thread-dependent numerical output для исследованных AVX2 float32 shapes установлена на уровне branch/codegen mapping. Параллельная dispatch path выбирает отдельно скомпилированный OpenMP worker, в котором masked tail не использует FMA; serial inline path использует FMA. OpenMP dispatch является механизмом выбора копии кода, но это не свидетельство общего недетерминированного OpenMP reduction order. FMA/no-FMA helper matches подтверждают именно соответствующие арифметические пути.
+- Уточнение к Section 309: прежняя формулировка о неустановленном branch-to-thread mapping теперь закрыта результатами Run #140. При этом доказательство относится к указанным PyTorch build, AVX2 float32 kernel и dimensions 10/12; его нельзя автоматически переносить на другие dtypes, dimensions, ISA builds или PyTorch versions.
+
+### 4. Следующий шаг и safeguards
+
+- Следующий технический шаг: провести targeted verification для соседних размеров, которые меняют размер masked tail и число полных vector blocks (например 8, 9, 15, 16, 17), с batch sizes, достаточными для фактического parallel dispatch. Проверить, где именно FMA/no-FMA path начинает/перестаёт различаться, и сопоставить результаты с теми же assembly branches.
+- Затем проверить этот механизм на других AVX2 runner artifacts и DEFAULT/AVX512 variants, не смешивая разные ISA builds. Если ветвление и numerical mapping подтверждаются, оформить компактный reusable audit assertion, а не менять PyTorch kernel.
+- Не менять kernel, training recipe, global thread settings, acceptance gates, checkpoints, main или Production. Никаких PPO/optimizer/environment training steps не выполнялось; promotion не выполнялся.
+- Текущая рабочая ветка остаётся feature/core-evolution. Следующий operational journal section — Section 312 после нового проверенного результата. Сначала обновлять Part 2, затем синхронизировать полный recovery archive.
