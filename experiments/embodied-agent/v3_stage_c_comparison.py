@@ -1598,6 +1598,30 @@ def evaluate_hierarchical_shrinkage_sweep(
                     "mean_interactions": mean(x["interactions"] for x in trials),
                     "prediction_interval_coverage": interval_hits / interval_count if interval_count else None,
                     "mean_absolute_prediction_error": sum(x["absolute_error_sum"] for x in trials) / interval_count if interval_count else None,
+                    "mean_mode_distance": (
+                        sum(x.get("mode_distance_sum", 0.0) for x in trials)
+                        / sum(x.get("mode_diagnostic_count", 0) for x in trials)
+                        if sum(x.get("mode_diagnostic_count", 0) for x in trials) else None
+                    ),
+                    "mode_diagnostic_count": sum(x.get("mode_diagnostic_count", 0) for x in trials),
+                    "prediction_prior_source_counts": {
+                        key: sum(x.get("prediction_prior_source_counts", {}).get(key, 0) for x in trials)
+                        for key in sorted({
+                            key for x in trials for key in x.get("prediction_prior_source_counts", {})
+                        })
+                    },
+                    "prediction_cluster_provenance_counts": {
+                        key: sum(x.get("prediction_cluster_provenance_counts", {}).get(key, 0) for x in trials)
+                        for key in sorted({
+                            key for x in trials for key in x.get("prediction_cluster_provenance_counts", {})
+                        })
+                    },
+                    "prediction_selected_cluster_counts": {
+                        key: sum(x.get("prediction_selected_cluster_counts", {}).get(key, 0) for x in trials)
+                        for key in sorted({
+                            key for x in trials for key in x.get("prediction_selected_cluster_counts", {})
+                        })
+                    },
                     "episodes_per_scenario": len(seed_list) * episodes_per_replication,
                     "episodes_per_replication": episodes_per_replication,
                     "replication_count": len(seed_list),
