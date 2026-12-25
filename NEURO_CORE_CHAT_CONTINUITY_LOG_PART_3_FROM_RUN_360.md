@@ -1262,3 +1262,20 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Повторная проверка workflow `51822813951`, job `160213466860`: Set up Python SUCCESS, Install dependencies SUCCESS, Unit tests IN_PROGRESS; compile, self-repair write guard, Gymnasium checker ещё PENDING.
 - Попытка получить job logs пока вернула GitHub/Azure Blob 404 `BlobNotFound`; это недоступность архива логов на текущем этапе, не свидетельство провала тестов.
 - Повторный fetch job steps подтвердил, что unit tests всё ещё IN_PROGRESS. Не создавать повторный workflow; продолжить polling этого же Run #641 и повторить получение logs после завершения шага.
+
+
+### Запись OJ-066 — Run #641 SUCCESS; аудит выявил недостаточную вариативность шести signature families
+
+- Embodied Agent Run #641, workflow ID `51822813951`, commit `514295b26ac4d986bb394e2bdfb96c3013b09cff7c0837143d13c091f6988f90`; Environment tests job `160213466860`: **SUCCESS**.
+- Unit tests: **154 tests in 24.623s — OK**. PPO v2 candidate scripts compile SUCCESS; serverless self-repair main-write guard SUCCESS; Gymnasium checker SUCCESS. 29 conditional PPO/Reptile/MaskablePPO/training/benchmark jobs SKIPPED; никаких training/optimizer/checkpoint actions не было.
+- Full marker `STAGE_C_BROAD_SIGNATURE_SEED_SWEEP=` получен. 24 scenarios × 10 episodes × 3 noise × 3 thresholds × 5 methods = **10,800 trials**; each method/cell 240 trials (120 known/120 novel), first encounter 24 (12/12), post-adaptation 216 (108/108). Six signatures, hidden family and expected novelty labels not used by learner; production predictor unchanged.
+- Equal-weight means across 9 noise/threshold cells:
+  - hierarchical strength 1: recall 0.1111, FPR 0.0500, early-stop 0.0333, MAE 0.0453; post detection 0.0802, post FPR 0.0185, post MAE 0.0383.
+  - strength 4: recall 0.1611, FPR 0.0667, early-stop 0.0444, MAE 0.0705; post detection 0.1358, post FPR 0.0370, post MAE 0.0658.
+  - strength 8: recall 0.1889, FPR 0.0833, early-stop 0.0444, MAE 0.0862; post detection 0.1667, post FPR 0.0556, post MAE 0.0830.
+  - action fallback: recall 0.1167, FPR 0.1111, early-stop 0.0667, MAE 0.0348; post detection/FPR 0.0864/0.0864, post MAE 0.0266.
+  - online: recall 0.1611, FPR 0.1389, early-stop 0.0333, MAE 0.0360; post detection/FPR 0.0741/0.0741, post MAE 0.0253.
+- **Critical audit caveat:** the six broad signatures are not six independent mechanic families in terms of hidden dynamics. Inspection of `BROAD_COLD_START_EVALUATION_SCENARIOS` lines 665–695 showed that every signature reuses exactly the same four parameter tuples: known H1 `(-0.10, +0.20, 0.05)`, known H2 `(-0.10, -0.20, 0.05)`, novel H1 `(+0.15, +0.24, 0.06)`, novel H2 `(+0.15, -0.24, 0.06)`; only appearance/surface_hint/family_id differ. Thus identical per-signature metrics are expected from cloned dynamics and fixed seed schedule. Run #641 validates repeated cold-start under six unseen visual tokens, but does **not** establish generalization across heterogeneous hidden mechanic families. Do not claim it does.
+- Next: build a corrected evaluator-only six-signature grid with known controls still matching training H1/H2, but novel transition parameters varying by signature (raw effect, processed effect, processing cost); add tests asserting novel parameter tuples are distinct and per-signature breakdown is present. Keep the same 10-seed/3-noise/3-threshold/5-method grid unless runtime becomes excessive. Do not alter production predictor or select prior strength.
+- Journal status: this entry records the correction explicitly; the previous OJ-065 wording “six distinct signatures” must be understood as visual signatures, not distinct hidden dynamics.
+- Main/Production, browser simulation, V2, PPO/training/optimizer, source/recovery checkpoints unchanged. Current branch `feature/core-evolution`.
