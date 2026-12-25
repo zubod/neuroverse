@@ -75,7 +75,11 @@ Use multiple hidden variants so memorizing one answer is insufficient. Include c
 - Numeric prediction surprise and unexpected public-affordance transitions both register as novelty. Outcome models are keyed by the action and visible entity signature; affordance transitions are additionally conditioned on current affordances. Simulator-only properties are never read.
 - Embodied Agent Run #577, GitHub Actions ID 51780918062, SUCCESS: 113 tests passed; compile checks, self-repair write guard and Gymnasium checker passed. PPO/training/benchmark jobs were SKIPPED.
 - Intermediate Runs #575/#576 exposed an ordering bug in structural-novelty accounting (the counter was checked before the novelty flag was assigned). The order was corrected; Run #577 passed the full suite including the new structural-transition test.
-- This is an empirical online predictor baseline, **not** a neural or multi-step world model. It has not yet been benchmarked on held-out variants/noise against the Bayesian hypothesis baseline.
+- Added `v3_stage_c_eval.py`: trains the one-step model on H1/H2, then evaluates 6 known/shifted/held-out scenario families across 3 seeds (18 trials) with controlled measurement noise (standard deviation 0.005). It measures pooled 95% prediction-interval coverage, numeric prediction error, affordance-transition accuracy, novelty recall, false-positive rate, safe stopping and energy cost.
+- Held-out evaluation gates passed: novelty recall 1.0 for the two strong shifted variants, false-positive rate 0.0 on known and moderate held-out variants, safe-stop rate 1.0, affordance accuracy 1.0 and pooled prediction-interval coverage 36/42 (0.857).
+- Final Embodied Agent Run #583, GitHub Actions ID 51781559960, SUCCESS: 119 tests passed; compile checks, self-repair write guard and Gymnasium checker passed. PPO/training/benchmark jobs were SKIPPED.
+- An intermediate Run #582 failed because interval coverage was averaged equally per trial instead of pooled by prediction count; the metric was corrected to weight each one-step prediction equally, and Run #583 passed.
+- This remains an empirical online one-step predictor baseline, **not** a neural or multi-step world model. The two strong shifted variants were detected; moderate held-out differences remained inside the model's uncertainty interval. Comparison with the Stage B Bayesian baseline and multi-step prediction are still outstanding.
 
 Add a learned predictive model that estimates:
 - Next-state changes conditional on current entities and action.
