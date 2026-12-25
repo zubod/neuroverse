@@ -6522,3 +6522,15 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 
 ---
 
+
+
+---
+
+## Recovery update — 2026-12-25: active journal restored through Section 340
+
+- The active operational journal is `NEURO_CORE_CHAT_CONTINUITY_LOG_PART_3_FROM_RUN_360.md`; it now contains Section 340, which records the new-chat recovery, journal roles, verified repository state, CI status and next Stage C calibration task.
+- Part 1 and Part 2 remain historical. Part 2 is closed through Section 337; do not add new operational entries there.
+- Repository branch at the recovery check: `feature/core-evolution`; HEAD before this journal-only update: `59d439d9f4b2ff2d6bc718087d9a918e34a0c07f5cdc6f4d17c8220ef18e8f55`.
+- Latest code validation: Embodied Agent Run #596 (ID `51785321230`, commit `4104d9a9ebc39f526ede31f644d43962474a10cdaf0fe5ed7e917c5656943e0e`) SUCCESS, 128 tests; Run #597 (ID `51787113200`, commit `2831fd26a91ec4f8e61911a486a2fd268d850f41a470ccc4e8c0439696be0594`) SUCCESS, Environment tests and write guard passed. Conditional PPO/training/benchmark jobs were SKIPPED in both; no optimizer/checkpoint changes.
+- Current research boundary: Stage C is an empirical one-step predictor validated only on one synthetic mechanic family. The five-level noise sweep found conservative novelty under-detection at noise std 0.02/0.04. Next: estimate measurement noise from repeated residuals, separate aleatoric noise from model uncertainty, calibrate using train/validation data, then test independent mechanic families and held-out combinations.
+- Do not interpret this archive pointer/update as a new scientific experiment or training result. Preserve the historical archive and all prior records unchanged.
