@@ -106,7 +106,10 @@ class V3StageCTransitionModelTests(unittest.TestCase):
         model = OnlineTransitionModel()
         world = make_world()
         observation = world.observation()
-        illegal = GenericAction("wait", 1)
+        illegal = GenericAction(
+            "interact", 0, target_entity_id="filter-001",
+            parameters={"interaction": "unknown"},
+        )
         with self.assertRaisesRegex(ValueError, "not legal"):
             model.predict(observation, illegal)
         action = next(
