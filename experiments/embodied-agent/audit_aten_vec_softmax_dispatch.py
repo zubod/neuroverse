@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# [cpu-aten-kernel-audit] dimension and non-contiguous layout matrix
 """Read-only source-faithful probe of PyTorch's DEFAULT and AVX2 vector softmax paths."""
 from __future__ import annotations
 
