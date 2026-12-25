@@ -232,7 +232,12 @@ def compile_variant(source: Path, output: Path, capability: str, torch_root: Pat
     include = torch_root / "include"
     api_include = include / "torch" / "csrc" / "api" / "include"
     lib = torch_root / "lib"
-    flags = ["-mavx2", "-mfma"] if capability == "AVX2" else []
+    if capability == "AVX2":
+        flags = ["-mavx2", "-mfma"]
+    elif capability == "AVX512":
+        flags = ["-mavx512f", "-mavx512cd", "-mavx512dq", "-mavx512bw", "-mavx512vl", "-mfma"]
+    else:
+        flags = []
     if no_fma_contract:
         flags.append("-ffp-contract=off")
     if openmp:
@@ -361,8 +366,14 @@ def main():
     torch.use_deterministic_algorithms(True)
 
     current_cap = torch.backends.cpu.get_cpu_capability()
+    requested_cap = os.environ.get("ATEN_CPU_CAPABILITY", "").strip().upper()
+    if requested_cap == "AVX512" and current_cap != "AVX512":
+        raise RuntimeError(
+            f"AVX-512 was requested but PyTorch selected {current_cap}; refusing an unsafe or mislabeled probe"
+        )
     torch_root = Path(torch.__file__).parent
-    dims = (2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 16, 17, 24, 32, 64)
+    # Cover tails around both AVX2 (8-wide) and AVX-512 (16-wide) float vectors.
+    dims = (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17, 23, 24, 25, 31, 32, 33, 47, 48, 49, 63, 64, 65)
     batches = (1, 4, 16, 128)
     compile_reports = {}
     arrays = {}
@@ -384,7 +395,10 @@ def main():
         cpp.write_text(CPP)
         libraries = {}
         openmp_libraries = {}
-        for capability in ("DEFAULT", "AVX2"):
+        capabilities = ["DEFAULT", "AVX2"]
+        if current_cap == "AVX512":
+            capabilities.append("AVX512")
+        for capability in capabilities:
             for no_fma_contract in (False, True):
                 suffix = "_NO_FMA" if no_fma_contract else ""
                 variant = capability + suffix
