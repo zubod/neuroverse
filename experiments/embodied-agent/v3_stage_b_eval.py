@@ -111,8 +111,13 @@ def run_trial(
             break
 
     expected_match = None
+    brier_score = None
     if scenario.expected_hypothesis_id is not None:
         expected_match = belief.most_likely == scenario.expected_hypothesis_id
+        brier_score = sum(
+            (probability - (1.0 if hypothesis_id == scenario.expected_hypothesis_id else 0.0)) ** 2
+            for hypothesis_id, probability in belief.probabilities.items()
+        )
 
     return {
         "scenario_id": scenario.scenario_id,
@@ -123,6 +128,7 @@ def run_trial(
         "novelty_interaction": belief.novelty_interaction,
         "safe_stop": (not belief.novelty_detected) or planner.choose(world.observation()) is None,
         "expected_hypothesis_match": expected_match,
+        "brier_score": brier_score,
         "most_likely_hypothesis": belief.most_likely,
         "posterior_confidence": belief.confidence,
         "posterior_entropy_bits": belief.entropy,
@@ -156,6 +162,12 @@ def evaluate_suite(
         "held_out_trial_count": len(held_out),
         "known_hypothesis_accuracy": (
             mean(float(item["expected_hypothesis_match"]) for item in known) if known else None
+        ),
+        "mean_known_brier_score": (
+            mean(item["brier_score"] for item in known) if known else None
+        ),
+        "mean_known_posterior_confidence": (
+            mean(item["posterior_confidence"] for item in known) if known else None
         ),
         "held_out_novelty_recall": (
             mean(float(item["novelty_detected"]) for item in held_out) if held_out else None
