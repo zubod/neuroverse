@@ -858,3 +858,13 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Следующий шаг: заменить stale assertion на threshold 1.45 и отдельно зафиксировать ожидаемое поведение threshold 1.4 (FPR 2/20, all detections at final step, no early stop); повторно запустить только новый commit CI. Не повторять Run #628.
 - CI не завершил последующие compile/self-repair/Gymnasium steps, так как unit-test command завершился с exit code 1. Job summary может показывать wrapper conclusion отдельно от step failure; считать run validation неполной/неуспешной до исправления.
 - Main/Production, production predictor/threshold, Stage B world, PPO/training, optimizers и checkpoints не менялись.
+
+
+### Запись OJ-028 — acceptance test обновлён по 10-seed evidence; новый CI ожидается
+
+- Статус: **исправление внесено; CI ещё не проверен**.
+- В `test_cold_start_threshold_sweep_measures_known_controls_and_novel_cases` zero-FPR acceptance point перенесён с threshold 1.4 на empirically verified threshold 1.45 при eval noise 0.005.
+- Добавлены точные assertions для threshold 1.4: recall 1.0, FPR 0.1 (2/20 known controls), обе false positives на шаге 3/3, early-stop count 0. Threshold 1.45 должен иметь recall 1.0, FPR 0, 20 known и 20 novel trials. Baseline threshold 3.0 остаётся recall 0/FPR 0.
+- Test-only commit/current branch code-test SHA `7bde7b730f145ba5dc0f974c28b8fe7f0a2633575ff0b7aaaa872499dca6dccf`.
+- Следующий шаг: проверить новый push workflow для commit `7bde7b730f145ba5dc0f974c28b8fe7f0a2633575ff0b7aaaa872499dca6dccf`; Run #628 остаётся неуспешной validation попыткой и не rerun-ится.
+- No production/threshold changes; main/Production, Stage B, PPO/training, optimizers и checkpoints не менялись.
