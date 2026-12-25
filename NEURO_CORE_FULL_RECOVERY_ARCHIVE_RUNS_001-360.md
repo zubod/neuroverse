@@ -6534,3 +6534,12 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 - Latest code validation: Embodied Agent Run #596 (ID `51785321230`, commit `4104d9a9ebc39f526ede31f644d43962474a10cdaf0fe5ed7e917c5656943e0e`) SUCCESS, 128 tests; Run #597 (ID `51787113200`, commit `2831fd26a91ec4f8e61911a486a2fd268d850f41a470ccc4e8c0439696be0594`) SUCCESS, Environment tests and write guard passed. Conditional PPO/training/benchmark jobs were SKIPPED in both; no optimizer/checkpoint changes.
 - Current research boundary: Stage C is an empirical one-step predictor validated only on one synthetic mechanic family. The five-level noise sweep found conservative novelty under-detection at noise std 0.02/0.04. Next: estimate measurement noise from repeated residuals, separate aleatoric noise from model uncertainty, calibrate using train/validation data, then test independent mechanic families and held-out combinations.
 - Do not interpret this archive pointer/update as a new scientific experiment or training result. Preserve the historical archive and all prior records unchanged.
+
+
+## Recovery update — 2026-12-25: Section 341 Stage C source-audit finding
+
+- Active Part 3 now includes Section 341, a read-only source audit of the Stage C predictor/evaluator.
+- The current model's pooled Welford sample standard deviation combines injected measurement noise with between-mechanic outcome variation for identical visible contexts (notably H1/H2 `sample_processed` outcomes); it is not a pure measurement-noise estimate.
+- The five-level sweep trains and evaluates at the same noise level, so it is matched-noise robustness evidence, not evidence of noise-shift adaptation.
+- Next bounded task: build an isolated calibration probe with repeated independent sensor readings for the same underlying transition, estimate within-transition measurement variance separately from between-transition/mechanic variance, then compare calibration and novelty costs against frozen baselines. No production/model/training/checkpoint change has been made.
+- Part 3 remains the sole active operational journal; Part 1/2 remain historical. The archive is a recovery source and pointer, not a second operational log.
