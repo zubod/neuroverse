@@ -1113,3 +1113,17 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 
 - Latest poll после OJ-052: Run #636 / job `160208101547` всё ещё IN_PROGRESS; Set up job, checkout SUCCESS; Set up Python IN_PROGRESS; все дальнейшие steps PENDING.
 - Зафиксировано отсутствие unit test execution и отсутствие CI failure. Продолжить только этот run; не повторять предыдущие acceptance runs.
+
+
+### Запись OJ-054 — Run #636 SUCCESS; persistent shrinkage adaptation metrics extracted
+
+- Run #636 ID `51821129619`, head commit `7b3fd4302791e871d93d0bd36d876e7c778c1282db4b7a4eae2a8f6a382bc23f`; Environment tests job `160208101547` completed SUCCESS. Unit suite: **151 tests in 11.348s, OK**. Compile PPO v2 candidate scripts, serverless self-repair main-write guard, Gymnasium checker all SUCCESS. 29 conditional PPO/Reptile/MaskablePPO/training/benchmark jobs SKIPPED.
+- `STAGE_C_HIERARCHICAL_SHRINKAGE_SWEEP=` extracted: 3 noise levels (0.005/0.02/0.04) × 3 thresholds (1.0/1.2/1.4) × 6 methods × 40 trials = **2,160 trials**. Each held-out scenario has 10 episodes; state persists within scenario and resets between scenarios. First encounter totals 4 trials per method/cell (2 known, 2 novel); post-adaptation totals 36 (18 known, 18 novel).
+- Strength now demonstrably affects predictions/metrics; prior Run #634 equality was caused by absence of repeated same-signature updates in isolated one-shot trials.
+- Main pattern: stronger prior strength increases shrinkage toward action-level prior and generally increases MAE. At noise .005/threshold1.0, hierarchical strength1/4/8 all have first recall1/FPR0; post novelty detection 0.111/0.111/0.278, post FPR0; post MAE 0.0308/0.0615/0.0792 respectively. Action fallback post MAE0.0103; online post MAE0.0056.
+- At noise .02/threshold1.2, strength1/4/8 first recall0.5/FPR0; post novelty detection 0/0.111/0.111; post FPR0; post MAE0.0332/0.0638/0.0815. Action fallback post MAE0.0225.
+- At noise .04/threshold1.2, hierarchical strengths1/4/8 all first recall0.5 and first FPR1.0 (small first-encounter denominator: 2 known trials); post FPR each 0.0556, post detection 0.1667/0.2222/0.2222, post MAE0.0534/0.0739/0.0900. Action fallback post FPR0.2778, MAE0.0496. Online post FPR0.2222, MAE0.0476.
+- At noise .04/threshold1.4, hierarchical strength1/4/8 post FPR0 but post novelty detection only 0.111/0.111/0.167; MAE0.0504/0.0716/0.0880. Conservative behavior trades recall for fewer false alarms.
+- Interpretation: this is evidence that persistent hierarchical shrinkage is now exercised and that strength matters, but **no strength is a general winner**. Larger strength can improve post-adaptation novelty detection in some cells while worsening MAE and sometimes false positives; first-encounter estimates are statistically weak (2 controls + 2 novel scenarios). No production selection or threshold tuning justified.
+- Next: design a larger paired-seed, per-scenario adaptation experiment with more held-out known/novel scenarios and report paired differences / uncertainty; separately inspect whether prior should influence mean, uncertainty, or both. Keep all work evaluator/test-only. Do not rerun Run #636.
+- Main/Production, PPO/training, optimizers and checkpoints unchanged.
