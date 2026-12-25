@@ -19,6 +19,8 @@ class TransitionScenario:
     processed_effect: float
     processing_cost: float
     expected_novelty: bool
+    appearance: str = "amber"
+    surface_hint: str = "rough"
 
     def __post_init__(self):
         if not isinstance(self.scenario_id, str) or not self.scenario_id.strip():
@@ -27,6 +29,10 @@ class TransitionScenario:
             value = getattr(self, field)
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
                 raise ValueError(f"{field} must be finite")
+        for field in ("appearance", "surface_hint"):
+            value = getattr(self, field)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{field} must be a non-empty string")
 
 
 TRAINING_SCENARIOS = (
@@ -49,7 +55,7 @@ def _build_world(scenario: TransitionScenario) -> V3StageBFilterWorld:
         entity_id="filter-001",
         true_type="filterable-resource",
         observed_type_token="unclassified-object",
-        visible_attributes={"appearance": "amber", "surface_hint": "rough"},
+        visible_attributes={"appearance": scenario.appearance, "surface_hint": scenario.surface_hint},
         hidden_properties={
             "raw_effect": float(scenario.raw_effect),
             "processed_effect": float(scenario.processed_effect),
@@ -75,10 +81,15 @@ def _action_for(world: V3StageBFilterWorld, token: str):
     return None
 
 
-def _train_model(noise_std: float, seed: int) -> OnlineTransitionModel:
+def _train_model(
+    noise_std: float,
+    seed: int,
+    *,
+    scenarios=TRAINING_SCENARIOS,
+) -> OnlineTransitionModel:
     model = OnlineTransitionModel()
     rng = random.Random(seed)
-    for scenario in TRAINING_SCENARIOS:
+    for scenario in scenarios:
         world = _build_world(scenario)
         for token in ("sample_raw", "process", "sample_processed"):
             before = world.observation()
