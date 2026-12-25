@@ -2090,3 +2090,71 @@ Run #50 — artifact ID and GitHub SHA-256 digest:
 - The ATen Tanh forward source path is now directly confirmed as oneMKL VML `vmsTanh` in PyTorch's HA mode. The Intel/AMD one-ULP difference is processor-specific and within the published HA bound. Do not replace the training path with NumPy/libm or alter training/acceptance/checkpoint state based on this finding.
 - Continue the separate normalization/reduction investigation (softmax, log-softmax, entropy and gradients); do not conflate its DEFAULT/AVX2 behavior with the now-isolated Tanh forward path. No portable training-path change is established or authorized by this diagnostic result.
 - Next operational journal section: **Section 300**, after the next verified diagnostic result.
+
+
+---
+
+## Section 300 — 2026-12-25: direct oneMKL VML Ln confirmed; normalization drift split into VML and CPU-capability paths
+
+### 1. Direct VML Ln audit
+
+- Added `experiments/embodied-agent/audit_aten_log_mkl_vml.py` and wired it into the ATen CPU audit workflow. It reproduces the exact fixed 128×10 normalization inputs, computes the same `exp_sum` used by the manual log-softmax path, and directly calls `vmsLn` using the matching oneMKL headers and `VML_HA | VML_FTZDAZ_OFF | VML_ERRMODE_IGNORE`.
+- Exact PyTorch `v2.16.0` source inspection:
+  - `aten/src/ATen/native/cpu/UnaryOpsKernel.cpp`: the float `log` iterator uses the VML unary-operation macro.
+  - `aten/src/ATen/cpu/vml.h`: `IMPLEMENT_VML_MKL(log, Ln)` maps the float path to `vmsLn` with the same HA/FTZDAZ/error mode used in this audit.
+  - The exported `vmsLn` symbol was found in the CPU wheel's `torch/lib/libtorch.so`; direct calls used the release-matched `mkl-include==2026.2.0` headers and the PyTorch build's oneMKL `2026.2` release.
+- **ATen audit Run #55**: GitHub Actions Run ID `51722488292`, commit `66fcfa4db97daae00868bb4e9f09cacc9c4a2419d0480b2b21209291d389681a`, 16/16 jobs SUCCESS. All 16 jobs executed the direct `vmsLn` probe successfully; all recorded `training_performed=false`, optimizer steps=0 and environment steps=0.
+- Direct `vmsLn` HA output matched `torch.log(exp_sum)` bit-for-bit on all 128 inputs in all 16 runner jobs. The manual log-softmax reconstructed with direct VML HA also matched the original `torch_manual_log_softmax` bit-for-bit on every runner.
+- The direct VML result exposes a vendor-specific path in the manual log-softmax:
+  - Five Intel jobs (Xeon 6973P-C, Xeon 6975P-C, Xeon Platinum 8573C) matched NumPy/scalar `log` on all 128 inputs.
+  - Eleven AMD jobs (EPYC 9V45, 9V74, 7763) differed from NumPy/scalar `log` at 51/128 values, maximum absolute difference `1.1920928955078125e-7`; direct VML HA still matched PyTorch exactly.
+  - On Intel, LA differed from HA/Torch at 50/128 values and EP at 26/128. On the sampled AMD inputs, LA and EP happened to match HA for all 128 values.
+- Therefore the Intel/AMD split in `torch_manual_log_softmax` is accounted for by the direct oneMKL `vmsLn` result: `exp_sum` itself was bitwise identical across the full runner matrix, while the logarithm is the first differing operation. The cross-vendor manual log-softmax arrays differed at 356/1280 elements (maximum absolute difference `2.384185791015625e-7`); there was no DEFAULT-vs-AVX2 difference in the manual log-softmax on the same CPU model.
+- This is a fixed-input, fixed-release observation, not a claim about every possible argument or processor. Intel's VML documentation describes HA as a maximum 1-ULP mode and explicitly notes processor-specific accuracy behavior; these observed one-ULP results are within that bound.
+
+### 2. Native softmax/log-softmax/reduction path isolated separately
+
+- Re-analyzed the 16 verified Run #50 normalization artifacts from Section 299. The following intermediate arrays were bitwise identical across all 16 runners: fixed logits, `torch_exp_shifted`, `torch_exp_sum`, NumPy/scalar references and `torch_manual_softmax`.
+- In contrast, native `torch_softmax`, `torch_log_softmax` and `torch_entropy` each had exactly two output hashes across the 16 runners: one shared by every DEFAULT job and one shared by every AVX2 job. The same capability split occurred on five CPU models represented in both modes:
+  - Native softmax: 675/1280 differing values between DEFAULT and AVX2, max absolute difference `5.960464477539063e-8`.
+  - Native log-softmax: 188/1280 differing values, max absolute difference `2.384185791015625e-7`.
+  - Entropy: 62/128 differing values, max absolute difference `4.76837158203125e-7`.
+- Exact source paths support this separation:
+  - `aten/src/ATen/native/cpu/SoftMaxKernel.cpp`, `_vec_softmax_lastdim`: vectorized max reduction, `Vectorized::exp`, vectorized sum reduction, reciprocal and vectorized multiply.
+  - `aten/src/ATen/native/cpu/LogSoftmaxKernelImpl.h`, `log_softmax_sum` and `serial_vec_log_softmax_lastdim_range`: vectorized map/reduce of exponentials, vectorized log, and ordered subtraction.
+- The native DEFAULT/AVX2 differences therefore belong to the custom vectorized softmax/log-softmax and entropy reduction path, not to the separate manual `torch.exp`/sum/division path. The manual log-softmax's CPU-vendor split is a different mechanism: VML Ln.
+- Current decomposition of the numerical drift:
+  1. Tanh forward: direct `vmsTanh` HA reproduces PyTorch; one-ULP vendor difference relative to libc/NumPy (Section 299).
+  2. Manual log-softmax logarithm: direct `vmsLn` HA reproduces PyTorch; one-ULP vendor-specific difference on the tested AMD inputs.
+  3. Native softmax/log-softmax/entropy: custom vectorized kernels vary by ATen CPU capability DEFAULT vs AVX2, with stable outputs within each capability group in this matrix.
+- Do not collapse these into one generic “MKL drift” explanation. The native softmax capability path and the VML unary-operation path are separate and need separate tests.
+
+### 3. Artifact verification
+
+- All 16 Run #55 artifacts were downloaded; every ZIP passed `zipfile.testzip() == None`; all locally calculated SHA-256 digests matched GitHub artifact metadata.
+- Artifact ID and GitHub SHA-256 digest:
+
+- `17824425021` — `d8a438dd5ab395da04e726344f7f8b59c9cc1fbe77ea7f52a0cc5006e7b4d20c`
+- `17824405240` — `81678868951ec8ffc24b3b951c323b6893b8eb0c6784272efee806b4959f3261`
+- `17824131315` — `b23e95b0e423169ab66f148abb5486a3a80550346ffbab3b988007687bfe8d12`
+- `17824081827` — `a06e36ea3d2d9e5a654256f078b02781c2d1db8722cbe30712267ae7c5b46498`
+- `17823836632` — `61185b03ea4a2c588d3f24a41ac79c96aee227440e161b33d166d71aefbd3712`
+- `17823742905` — `2619f970edc4d7e7018db58db2e6fdb488cb41811a2b76cc2a959cfdd8fd2ce4`
+- `17823686996` — `ef81527d4d4530f74d557cd7e8f957a2d4f9e5762d6c5e1bc436a9f31cb8fa4e`
+- `17823678051` — `ad5f714e3648453a6dce5bc6f5b24f10e365baa68a52c24964a4d0c08f10a56a`
+- `17823607083` — `a7cc7189250f6427f16504d34f0c6c4e9564e85b39c92e44f6b55d54dca68b80`
+- `17823517354` — `a656198da179d6b020c159817fa8dd4557bbbcec9c69b84b0f4fe6db355c423c`
+- `17823508232` — `f37b1a51269ba1bfe43df180384caf80ddc8c0dc5cfea92639323d0fadf0a148`
+- `17823248036` — `dc3e1328864a998da2338e1a894f399254790c591907378b8f0fb127c3f6f66a`
+- `17823239950` — `9410fa5bfb50edfafe8d3ec7e23fba62fe986d244c194f85c886fed4b328c40a`
+- `17823154386` — `11c950c3b3ac08613fea8f1fca81df73d34bb786e658fb23c179af31c65c9c37`
+- `17823063509` — `ba4b961cd7f0b71ba7e6b0964937f51771c7212022d6c0c6b754ef87cbc35c4c`
+- `17822984126` — `c861693114eb4db79cd9289ea81b083e82ea86a8379b75ac7146af47b06e6c22`
+
+### 4. Safeguards and next point
+
+- The Embodied Agent workflow for commit `8548a5dc94a7df9de04b8a2df9660969bd166c1f0cc490816a03236e751da253` completed Environment tests SUCCESS; all PPO/training jobs were SKIPPED. ATen audit Run #55 completed 16/16 SUCCESS.
+- Current branch is `feature/core-evolution`, commit `66fcfa4db97daae00868bb4e9f09cacc9c4a2419d0480b2b21209291d389681a`. Main HEAD remains `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`. Main, Production, browser simulation and original checkpoints remain untouched.
+- No training, optimizer steps, environment steps, checkpoint writes, promotions or acceptance-gate changes occurred.
+- Next: isolate the AVX2-vs-DEFAULT vectorized exp/reduction behavior in the native softmax/log-softmax and entropy kernels. Keep VML Tanh/Ln and native normalization kernels as separate causes. No training-path change is established.
+- Next operational journal section: **Section 301**, after the next verified diagnostic result.
