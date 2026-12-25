@@ -1146,3 +1146,17 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Environment tests job `160209247370`: Set up job SUCCESS, checkout SUCCESS, Set up Python IN_PROGRESS; dependency installation, unit tests, compile, self-repair guard, Gymnasium checker PENDING.
 - Unit tests ещё не запускались; no test result yet. ATen CPU Kernel Audit Run #409 ID `51821490909` is unrelated; do not infer status of embodied tests from it.
 - Следующее действие: poll same Run #638; no duplicate workflow. No main/Production/PPO/training/optimizer/checkpoint changes.
+
+
+
+### Запись OJ-057 — Run #638 выявил три ошибки в новом expanded evaluator contract
+
+- Run #638 (Actions ID `51821491039`), commit `90554153da9988f31ee95fef26a1257098eb44855d4c3c669d12fef4aee40c52`; Environment tests job `160209247370`: **FAILURE** на unit tests.
+- Установлены зависимости успешно; запущено **152 tests in 10.781s**, итог `FAILED (errors=3)`. Три ошибки:
+  1. `test_expanded_scenarios_increase_first_encounter_sample_without_cross_family_leakage`: `KeyError: 'scenario_count'` — report не возвращал ожидаемую метаинформацию.
+  2. `test_hierarchical_shrinkage_sweep_reports_controlled_metrics`: ValueError, потому что default `COLD_START_EVALUATION_SCENARIOS` намеренно содержит одну visible signature, а новый validator требовал минимум две.
+  3. `test_hierarchical_sweep_persists_state_across_episodes_but_reports_first_exposure`: та же несовместимость старого single-signature default с новым validator.
+- Read-only аудит реализации выявил дополнительную существенную ошибку: evaluator валидировал пользовательский `scenarios = tuple(evaluation_scenarios)`, но цикл запускал trials по константе `COLD_START_EVALUATION_SCENARIOS`, игнорируя переданный `EXPANDED_COLD_START_EVALUATION_SCENARIOS`. Следовательно, новый expanded test не проверял фактически переданные 12 scenarios; даже после добавления report keys нужно обязательно заменить цикл на `for scenario in scenarios`.
+- Исправление по плану: сохранить default single-signature cold-start compatibility (validator требует хотя бы одну сигнатуру; expanded test отдельно проверяет три), использовать переданный набор scenarios во всех trials, добавить в top-level report и per-method metrics корректные `scenario_count`/known/novel scenario counts. Затем rerun CI и проверить точные counts.
+- Compile/self-repair/Gymnasium steps были SKIPPED вследствие остановки unit-test step; это не отдельные failures. 29 conditional PPO/Reptile/MaskablePPO/training/benchmark jobs SKIPPED; PPO/training не запускались.
+- Изменения пока не внесены. Main/Production, PPO/training, optimizers и checkpoints unchanged.
