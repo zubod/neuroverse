@@ -89,7 +89,7 @@ class V3StageCCalibrationProbeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "at least two independent readings"):
             estimate_variance_components(((0.1,), (0.2,)))
         with self.assertRaisesRegex(ValueError, "balanced"):
-            estimate_variance_components(((0.1, 0.2), (0.2,)))
+            estimate_variance_components(((0.1, 0.2), (0.2, 0.3, 0.4)))
 
 
 if __name__ == "__main__":
