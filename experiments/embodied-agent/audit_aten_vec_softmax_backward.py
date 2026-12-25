@@ -720,7 +720,23 @@ def main():
                     x for x in symbol_records
                     if "map2_reduce_allIf" in x["symbol"] or "map2INf" in x["symbol"]
                 ]
-                selected_records = (kernel_records + float_vec_records)[:6]
+                # The OpenMP worker body is emitted as a separate outlined
+                # invoke_parallel lambda. Disassemble those symbols explicitly
+                # so its arithmetic can be compared with the inline serial body
+                # in softmax_backward_lastdim_kernel_impl.
+                parallel_lambda_records = [
+                    x for x in symbol_records
+                    if "invoke_parallel" in x["symbol"]
+                    and "vec_host_softmax_backward_lastdim" in x["symbol"]
+                    and "_omp_fn.0" in x["symbol"]
+                    and ".cold" not in x["symbol"]
+                ]
+                native_binary_inspection["parallel_lambda_symbols"] = [
+                    x["line"] for x in parallel_lambda_records
+                ]
+                selected_records = (
+                    kernel_records + parallel_lambda_records + float_vec_records
+                )[:32]
                 native_binary_inspection["selected_disassembly_symbols"] = [
                     x["line"] for x in selected_records
                 ]
