@@ -45,6 +45,14 @@ def worker():
     ])
     env.seed(SEED)
     model = make_maskable_ppo(env, SEED)
+    # Torch's seeded CPU initializer can itself vary with ATen dispatch.
+    # Replace every policy parameter from a NumPy-generated fixed tensor bank
+    # so the arithmetic comparison starts from byte-identical model weights.
+    rng = np.random.default_rng(SEED)
+    with torch.no_grad():
+        for _, parameter in sorted(model.policy.named_parameters()):
+            fixed = (rng.standard_normal(tuple(parameter.shape)).astype(np.float32) * 0.02)
+            parameter.copy_(torch.from_numpy(fixed).to(device=parameter.device))
     observations = env.reset()
     action_masks = get_action_masks(env)
     obs_tensor, _ = model.policy.obs_to_tensor(observations)
