@@ -431,7 +431,7 @@ def main():
     torch_root = Path(torch.__file__).parent
     # Cover tails around both AVX2 (8-wide) and AVX-512 (16-wide) float vectors.
     dims = (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17, 23, 24, 25, 31, 32, 33, 47, 48, 49, 63, 64, 65)
-    batches = (1, 4, 16, 128)
+    batches = (1, 2, 3, 4, 5, 8, 16, 32, 64, 128)
     compile_reports = {}
     arrays = {}
     report_shapes = {}
@@ -714,18 +714,28 @@ def main():
             "native_either_path_mismatches": 0,
             "tail_fma_matches_by_thread": {"1": 0, "2": 0, "4": 0},
             "no_fma_matches_by_thread": {"1": 0, "2": 0, "4": 0},
+            "path_classification_by_shape": {},
         }
         for dim, rows_map in aten_parallel_report.items():
+            dim_paths = path_reproduction_summary["path_classification_by_shape"].setdefault(dim, {})
             for rows, threads_map in rows_map.items():
+                row_paths = dim_paths.setdefault(rows, {})
                 for thread_count, results in threads_map.items():
                     tail_matches = results[tail_key]["matches_native"]
                     no_fma_matches = results[no_fma_key]["matches_native"]
+                    if tail_matches and no_fma_matches:
+                        path_label = "both_exact"
+                    elif tail_matches:
+                        path_label = "tail_fma_only"
+                    elif no_fma_matches:
+                        path_label = "no_fma_only"
+                    else:
+                        path_label = "unmatched"
+                    row_paths[thread_count] = path_label
                     path_reproduction_summary["native_either_path_cases"] += 1
                     path_reproduction_summary["tail_fma_matches_by_thread"][thread_count] += int(tail_matches)
                     path_reproduction_summary["no_fma_matches_by_thread"][thread_count] += int(no_fma_matches)
-                    if tail_matches or no_fma_matches:
-                        pass
-                    else:
+                    if not (tail_matches or no_fma_matches):
                         path_reproduction_summary["native_either_path_mismatches"] += 1
                         raise RuntimeError(
                             f"Native {current_cap} path matched neither tail-FMA nor no-FMA helper: "
