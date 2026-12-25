@@ -586,3 +586,23 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Файлы для чтения: `experiments/embodied-agent/v3_stage_c_eval.py`, `v3_stage_c_comparison.py`, `test_v3_stage_c_family_generalization.py`, а также соответствующий noise-sweep test.
 - Метод: только fetch/read source и тестов; никаких изменений production predictor, среды, training recipe, checkpoints или запуска training.
 - Не повторять Run #620 и его 139 unit tests: он уже завершился SUCCESS на commit `ef0358ec7c6b0badfe1aaff91ac94bcc726b6bbafe54c1c2f9f47e1a932c32ab`.
+
+
+### Запись OJ-004 — read-only source audit family evaluator завершён
+
+- Статус: **read-only audit завершён; Section 343 остаётся открытым**.
+- Проверены source blobs:
+  - `v3_stage_c_eval.py`: `290bc9bc0c273a709d04893117c6cb69aec443a2544bb67f9a238ac358837680`.
+  - `v3_stage_c_comparison.py`: `a7ff20bc93e2267d939c67641488541c4561590b116ecd817b97c9b356bd039a`.
+  - `test_v3_stage_c_family_generalization.py`: `8b6860c5988db16e15077976252e87782cec29c5a492fd69ed220a5d7535b352`.
+  - `test_v3_stage_c_noise_sweep.py`: `866a35a6645be4b50321e76f1876df43465fa6c99e46ac5e98c93e0d548badd0`.
+  - `v3_stage_c_transition_model.py`: `a2299a364df58fb12ee1deda795927b630247eac74d4a7bb577b3b4c7ecbfb99`.
+  - `v3_stage_b_filter_world.py`: `118a3529c78bf6bf47bef8420bec227cd64df39f2668b22237634f53566fec97`.
+- Data-flow audit: `family_id` и `expected_novelty` хранятся в evaluator-side `TransitionScenario`, но не передаются в `OnlineTransitionModel`. Training path передаёт модели публичные before/action/after observations и measured `energy_delta`; Stage B world формирует measured outcome с action metadata и фактическим energy delta, но не включает hidden raw/processed effects, processing cost или family label. `_visible_signature` строится из public type token и visible attributes.
+- Разделение family-a/b и held-out combinations действительно реализовано по scenario split. Family-c имеет новую пару visible attributes (`violet`, `crystalline`), отсутствующую в training; calibration lookup по ключу `(action_token, visible_signature)` не находит для неё калибровки и использует model prediction uncertainty fallback.
+- Объяснение family-c recall=0.0 подтверждено кодом: cold-start prediction = 0.0, prior std = 0.15; energy novelty требует одновременно абсолютную ошибку >0.10 и normalized surprise >3.0. Эффект +0.24/−0.24 даёт примерно 1.6 sigma, поэтому detector не срабатывает. Это пороговый cold-start blind spot, а не случайная поломка теста.
+- Ограничение тестов: report flags `hidden_family_labels_used_by_learner=false` и `heldout_combinations_used_for_training=false` возвращаются как константы, а тест в основном проверяет отсутствие скрытых ключей в итоговом JSON. Source trace подтверждает отсутствие передачи этих меток в текущем learner path, но автоматический spy/assertion на реальные аргументы learner пока отсутствует. Добавить прямой regression test на learner input boundary.
+- Найдена небольшая типовая неточность: `_run_trial(... calibrated_uncertainty_by_action)` аннотирует mapping как `dict[str, float]`, тогда фактический ключ — tuple `(action_token, visible_signature)`. На runtime не влияет, но следует исправить annotation на `dict[tuple[str, str], float] | None`.
+- Научный вывод пока ограничен: две обученные видимые семьи и одна полностью новая семья; три seeds; synthetic Gaussian noise; family-c не содержит known/non-novel control cases, поэтому её FPR и false-stop cost закономерно `null`. Не интерпретировать это как FPR=0.
+- Следующий узкий эксперимент: отдельный evaluator-only cold-start threshold sweep, где в unseen family-c будут как known-control outcomes, так и novel outcomes с тем же новым visible signature. Сравнить исходный sigma threshold 3.0 с более чувствительными значениями при неизменной predictive prior uncertainty; измерять recall, FPR, false-stop interaction cost и interval coverage. Это позволит проверить trade-off до любых production изменений. Сохранить исходные family-generalization results неизменными.
+- Дополнительно усилить тест learner input boundary через spy/mock и исправить type annotation. Всё остаётся в `feature/core-evolution`; production predictor, world, PPO/training, optimizers и checkpoints не менялись.
