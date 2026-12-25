@@ -718,3 +718,15 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Также оба predictor variants дали полностью идентичные cold-start detection metrics в этом grid; это не доказывает превосходство decomposed estimator.
 - Следующий шаг: read-only audit source для false-positive/false-stop cost semantics; определить, является ли нулевой cost ожидаемым следствием того, что novelty trigger не прекращает trial, либо ошибкой подсчёта/неполной метрикой. Затем добавить контрольные тесты на сценарий, где ложное обнаружение должно реально стоить interaction, если такая цена соответствует intended policy.
 - Section 343 остаётся открытым. Production predictor и default threshold не менять; main/Production, PPO/training, optimizers и checkpoints не трогать.
+
+
+### Запись OJ-015 — read-only аудит false-stop metric: причина нулевой стоимости установлена
+
+- Статус: **read-only аудит завершён; подготовка исправления evaluator reporting**.
+- Проверен `_run_trial()` в `v3_stage_c_comparison.py`.
+- Loop прекращает trial сразу после `novelty_detected`; итоговое поле `false_stop_interaction_cost` рассчитывается как `len(ACTION_SEQUENCE) - len(actions)` только если novelty detected на known/non-novel scenario.
+- Поэтому FPR может быть >0 при false-stop cost=0, если ложный сигнал возникает на последнем действии. Это не ошибка арифметики: текущая cost metric измеряет только число оставшихся, пропущенных взаимодействий, а не количество ложных тревог.
+- На текущем cold-start grid FPR>0 и mean_interactions близко к 3; это согласуется с ложными сигналами на последнем шаге. Но агрегированный report не раскрывает first-detection position/early-stop false-positive rate, поэтому нельзя делать вывод о точной позиции каждого случая без trial-level output.
+- Семантическая проблема отчётности: название `false_stop_interaction_cost` может ошибочно восприниматься как общая стоимость ложного сигнала. На деле это opportunity cost (unperformed interactions), и нулевое значение не означает отсутствия false positives.
+- Следующее действие: evaluator-only reporting enhancement — сохранить исходную метрику для совместимости, явно документировать её смысл, добавить `false_positive_count`, `false_positive_early_stop_count`, `false_positive_early_stop_rate`, `mean_false_positive_detection_step` и `false_positive_detection_step_counts` для known-control trials. В cold-start report добавить эти поля per method/threshold/noise. Добавить тест, который создаёт false positive на последнем действии (FPR=1, early-stop FPR=0, opportunity cost=0) и на более раннем действии (early-stop FPR>0, opportunity cost>0).
+- Не менять production predictor, detector thresholds или world. Изменения только evaluator/test files в feature branch.
