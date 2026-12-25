@@ -3317,3 +3317,37 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 - Следующий этап: расширить диагностическую матрицу на signed-zero, BF16 min-subnormal input operands, near-overflow finite boundaries и различия rounding ties; сохранять отдельные per-case bit patterns и не вводить универсальные assertions до проверки на разных CPU capabilities.
 
 ---
+
+## Section 324 — 2026-12-25: BF16 minimum-subnormal input operands — DAZ-sensitive path confirmed
+
+### 1. Workflow and source state
+
+- ATen CPU Kernel Audit Run #192, GitHub run ID `51768239099`, завершён: **SUCCESS, 24/24 jobs**. Commit `af594ed1e79e4ee1bfd442ed47321f67ea74ae56b3dfd6b4e1d23068051b4a3e` на `feature/core-evolution`.
+- Main Embodied Agent Run #529, ID `51768239403`: 1 Environment tests job SUCCESS; 29 условных PPO/training/прочих jobs SKIPPED. Обучение не запускалось.
+
+### 2. BF16 subnormal-input probe
+
+- Добавлен diagnostic-only вариант предыдущего subnormal cancellation test, в котором сами BF16 gradient operands — minimum subnormal `2^-133`, а multipliers — normal BF16 `2^-16` и `1.5 * 2^-16`. Получаются те же точные float32 products `-1.0 * 2^-149` и `+1.5 * 2^-149`, но теперь тест также чувствителен к преобразованию BF16 subnormal operands и DAZ (denormals-are-zero).
+- Четыре размещения по vector chunks × batch rows 1/128 × threads 1/2/4 дают 24 сравнения на capability runner. Assertions намеренно отсутствуют: результат фиксирует фактический путь без предположения о глобальном FTZ/DAZ режиме.
+- Представительные артефакты подтвердили идентичную картину:
+  - **AVX2**, Intel Xeon Platinum 8573C, vector width 16: native=FMA 24/24, native=no-FMA 0/24, FMA/no-FMA outputs differ 24/24.
+  - **AVX-512**, Intel Xeon 6973P-C, vector width 32: native=FMA 24/24, native=no-FMA 0/24, helpers differ 24/24.
+  - **DEFAULT**, AMD EPYC 9V74, vector width 16: native=no-FMA 24/24, native=FMA 0/24, helpers differ 24/24.
+- Для всех четырёх размещений FMA helper sum равен `0.0`, no-FMA helper sum равен минимальному положительному float32 subnormal `1.401298464324817e-45`. Это показывает, что на проверенных CPU subnormal BF16 input operands дошли до арифметики и сохранили ту же FMA/no-FMA divergence; результат не похож на сценарий, где все такие входы были бы безусловно обнулены до умножения.
+- Три representative ZIP прошли `ZipFile.testzip() == None`; локальные SHA-256 совпали с GitHub artifact digests:
+  - AVX2 artifact `17841811774`: `fed7ba665343c52cc57102970e350eecaa474e358733563e60fb8b69201334cd`.
+  - DEFAULT artifact `17842340621`: `c4d1e6167ff49d12e4c46bc4e8bc77a4b37cd23083989429248493d70f5f74c8`.
+  - AVX-512 artifact `17842160362`: `7dded02d78d4542001258bd4eb56bb183cc23af3a50b7e8bb097541a18132a36`.
+- В каждом inspected JSON report: `training_performed=false`, `optimizer_steps_performed=0`, `environment_steps_performed=0`, `checkpoint_loaded=false`, `checkpoint_modified=false`.
+
+### 3. Interpretation and limits
+
+- Теперь FMA/no-FMA divergence воспроизведена не только с BF16 normal operands, создающими float32 subnormal products (Section 323), но и с BF16 minimum-subnormal input operands. В этой сборке AVX2/AVX-512 native path совпадает с FMA helper, DEFAULT — с no-FMA helper.
+- Это подтверждает поведение на проверенных рантаймах, но не доказывает отсутствие DAZ/FTZ во всех кодовых путях, CPU или процессных состояниях. Probe намеренно диагностический, без universal pass/fail assertion, и использует ненормализованные synthetic backward inputs.
+
+### 4. Safeguards and next step
+
+- Менялся только read-only audit script и соответствующие артефакты в `feature/core-evolution`. Kernel implementation, PPO, optimizer, environment, training configuration, checkpoints, `main` и Production не изменялись; promotion не выполнялся.
+- Следующий шаг: проверить BF16 signed-zero и точные normal-range rounding ties, а затем провести короткую cross-runner consistency check для всех подтипов BF16 boundary probes. Сохранять отдельные per-case bit patterns; не расширять вывод за пределы протестированных ISA/builds.
+
+---
