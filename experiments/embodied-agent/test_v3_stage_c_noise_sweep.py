@@ -12,6 +12,7 @@ class V3StageCNoiseSweepTests(unittest.TestCase):
         )
         self.assertEqual(report["trial_count_per_method_per_noise"], 18)
         self.assertEqual(report["interaction_budget"], 3)
+        print("STAGE_C_NOISE_SWEEP=" + json.dumps(report["results"], sort_keys=True))
         self.assertEqual(report["bayesian_measurement_sigma"], 0.01)
         self.assertEqual(report["bayesian_novelty_threshold"], 0.025)
         for level in ("0.005", "0.02"):
