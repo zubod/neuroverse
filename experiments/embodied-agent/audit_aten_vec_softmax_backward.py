@@ -1063,6 +1063,9 @@ def main():
             "cases": 0,
             "mismatches": 0,
             "matches_by_thread": {"1": 0, "2": 0, "4": 0},
+            "sum_cases": 0,
+            "sum_mismatches": 0,
+            "sum_matches_by_thread": {"1": 0, "2": 0, "4": 0},
         }
         no_fma_key = current_cap + "_NO_FMA"
         for pattern in lowp_input_patterns:
@@ -1087,10 +1090,12 @@ def main():
                         native_float = lowp_bits_to_float32(native_bits, dtype_name)
                         helper_results = {}
                         helper_bits_by_variant = {}
+                        helper_sums_by_variant = {}
                         for variant in (current_cap, no_fma_key):
                             helper = run_lowp_variant(libraries[variant], dtype_name, grad_bits, output_bits)
                             helper_bits = helper["grad_input_bits"]
                             helper_bits_by_variant[variant] = helper_bits
+                            helper_sums_by_variant[variant] = helper["sum"]
                             helper_float = lowp_bits_to_float32(helper_bits, dtype_name)
                             matches = bool(np.array_equal(native_bits, helper_bits))
                             helper_results[variant] = {
@@ -1119,6 +1124,17 @@ def main():
                             lowp_fma_no_fma_agreement_summary[dtype_name]["mismatches"] += 1
                             raise RuntimeError(
                                 f"{dtype_name} FMA/no-FMA helpers diverged bitwise: "
+                                f"pattern={pattern_id}, dim={dim}, rows={rows}, threads={thread_count}"
+                            )
+                        fma_no_fma_sum_equal = bool(
+                            np.array_equal(helper_sums_by_variant[current_cap], helper_sums_by_variant[no_fma_key])
+                        )
+                        lowp_fma_no_fma_agreement_summary[dtype_name]["sum_cases"] += 1
+                        lowp_fma_no_fma_agreement_summary[dtype_name]["sum_matches_by_thread"][str(thread_count)] += int(fma_no_fma_sum_equal)
+                        if not fma_no_fma_sum_equal:
+                            lowp_fma_no_fma_agreement_summary[dtype_name]["sum_mismatches"] += 1
+                            raise RuntimeError(
+                                f"{dtype_name} FMA/no-FMA helper sums diverged: "
                                 f"pattern={pattern_id}, dim={dim}, rows={rows}, threads={thread_count}"
                             )
                         arrays[f"lowp_{dtype_name}_p{pattern_id}_native_dim{dim}_rows{rows}_threads{thread_count}"] = native_bits
@@ -1234,6 +1250,15 @@ def main():
                     x for x in symbol_records
                     if "map2_reduce_allIf" in x["symbol"] or "map2INf" in x["symbol"]
                 ]
+                lowp_vec_records = [
+                    x for x in symbol_records
+                    if "map2_reduce_all" in x["symbol"]
+                    and ("Half" in x["symbol"] or "BFloat16" in x["symbol"])
+                    and ".cold" not in x["symbol"]
+                ]
+                native_binary_inspection["lowp_vec_symbols"] = [
+                    x["line"] for x in lowp_vec_records
+                ]
                 # The OpenMP worker body is emitted as a separate outlined
                 # invoke_parallel lambda. Disassemble those symbols explicitly
                 # so its arithmetic can be compared with the inline serial body
@@ -1249,8 +1274,8 @@ def main():
                     x["line"] for x in parallel_lambda_records
                 ]
                 selected_records = (
-                    kernel_records + parallel_lambda_records + float_vec_records
-                )[:32]
+                    kernel_records + parallel_lambda_records + lowp_vec_records + float_vec_records
+                )[:48]
                 native_binary_inspection["selected_disassembly_symbols"] = [
                     x["line"] for x in selected_records
                 ]
