@@ -14,12 +14,14 @@ class V3StageCComparisonTests(unittest.TestCase):
             self.assertEqual(result["trial_count"], 18)
             self.assertEqual(len(result["trials"]), 18)
             self.assertLessEqual(result["mean_interactions"], 3)
+            self.assertGreaterEqual(result["mean_false_stop_interaction_cost"], 0.0)
 
     def test_online_model_separates_shifted_from_moderate_held_out_variants(self):
         report = evaluate_predictor_comparison(seeds=(11, 23, 37))
         online = report["methods"]["online_transition"]
         self.assertAlmostEqual(online["novelty_recall"], 1.0)
         self.assertAlmostEqual(online["false_positive_rate"], 0.0)
+        self.assertAlmostEqual(online["mean_false_stop_interaction_cost"], 0.0)
         self.assertAlmostEqual(online["safe_early_stop_rate_on_novel"], 1.0)
         self.assertGreater(online["prediction_interval_coverage"], 0.8)
         self.assertAlmostEqual(online["affordance_accuracy"], 1.0)
@@ -29,6 +31,7 @@ class V3StageCComparisonTests(unittest.TestCase):
         bayesian = report["methods"]["bayesian_h1_h2"]
         self.assertAlmostEqual(bayesian["novelty_recall"], 1.0)
         self.assertGreater(bayesian["false_positive_rate"], 0.0)
+        self.assertGreater(bayesian["mean_false_stop_interaction_cost"], 0.0)
         self.assertLess(bayesian["novelty_decision_accuracy"], 1.0)
 
     def test_prior_only_baseline_does_not_claim_to_learn_novelty(self):
@@ -37,6 +40,7 @@ class V3StageCComparisonTests(unittest.TestCase):
         self.assertAlmostEqual(prior["novelty_recall"], 0.0)
         self.assertIsNone(prior["affordance_accuracy"])
         self.assertAlmostEqual(prior["mean_interactions"], 3.0)
+        self.assertAlmostEqual(prior["mean_false_stop_interaction_cost"], 0.0)
 
     def test_report_does_not_leak_simulator_truth_and_is_reproducible(self):
         first = evaluate_predictor_comparison(seeds=(101, 202))
