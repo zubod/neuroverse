@@ -36,6 +36,7 @@ CPP = r"""
 #include <ATen/cpu/vec/vec.h>
 #include <ATen/Parallel.h>
 #include <ATen/cpu/vec/functional.h>
+#include <ATen/cpu/vec/functional_bfloat16.h>
 #include <algorithm>
 #include <c10/util/irange.h>
 #include <cstdint>
@@ -169,6 +170,42 @@ extern "C" void softmax_backward_double_tail_fma_probe(
     sum_out[r] = sum;
     at::vec::map2(
         [sum](VecD x, VecD y) { return (x - VecD(sum)) * y; },
+        grad_input_row, grad_row, output_row, dim);
+  }
+}
+
+extern "C" void softmax_backward_half_probe(
+    const at::Half* grad, const at::Half* output, float* sum_out,
+    at::Half* grad_input, int32_t rows, int32_t dim) {
+  for (int32_t r = 0; r < rows; ++r) {
+    const at::Half* grad_row = grad + r * dim;
+    const at::Half* output_row = output + r * dim;
+    at::Half* grad_input_row = grad_input + r * dim;
+    const float sum = at::vec::map2_reduce_all<at::Half>(
+        [](Vec x, Vec y) { return x * y; },
+        [](Vec x, Vec y) { return x + y; },
+        grad_row, output_row, dim);
+    sum_out[r] = sum;
+    at::vec::map2(
+        [sum](Vec x, Vec y) { return (x - Vec(sum)) * y; },
+        grad_input_row, grad_row, output_row, dim);
+  }
+}
+
+extern "C" void softmax_backward_bfloat16_probe(
+    const c10::BFloat16* grad, const c10::BFloat16* output, float* sum_out,
+    c10::BFloat16* grad_input, int32_t rows, int32_t dim) {
+  for (int32_t r = 0; r < rows; ++r) {
+    const c10::BFloat16* grad_row = grad + r * dim;
+    const c10::BFloat16* output_row = output + r * dim;
+    c10::BFloat16* grad_input_row = grad_input + r * dim;
+    const float sum = at::vec::map2_reduce_all<c10::BFloat16>(
+        [](Vec x, Vec y) { return x * y; },
+        [](Vec x, Vec y) { return x + y; },
+        grad_row, output_row, dim);
+    sum_out[r] = sum;
+    at::vec::map2(
+        [sum](Vec x, Vec y) { return (x - Vec(sum)) * y; },
         grad_input_row, grad_row, output_row, dim);
   }
 }
@@ -375,14 +412,21 @@ def load_variant(path: Path):
     for name in (
         "softmax_backward_probe", "softmax_backward_tail_fma_probe",
         "softmax_backward_double_probe", "softmax_backward_double_tail_fma_probe",
+        "softmax_backward_half_probe", "softmax_backward_bfloat16_probe",
         "logsoftmax_backward_probe", "softmax_backward_elementwise_probe",
         "logsoftmax_backward_elementwise_probe", "softmax_backward_openmp_probe",
         "softmax_backward_aten_parallel_probe", "softmax_backward_exact_parallel_probe",
     ):
         fn = getattr(lib, name)
         fn.restype = None
-        scalar_ptr = ctypes.POINTER(ctypes.c_double) if "double" in name else ptr
-        fn.argtypes = [scalar_ptr, scalar_ptr, scalar_ptr, scalar_ptr, ctypes.c_int32, ctypes.c_int32]
+        if "double" in name:
+            scalar_ptr = ctypes.POINTER(ctypes.c_double)
+            fn.argtypes = [scalar_ptr, scalar_ptr, scalar_ptr, scalar_ptr, ctypes.c_int32, ctypes.c_int32]
+        elif "half" in name or "bfloat16" in name:
+            lowp_ptr = ctypes.POINTER(ctypes.c_uint16)
+            fn.argtypes = [lowp_ptr, lowp_ptr, ptr, lowp_ptr, ctypes.c_int32, ctypes.c_int32]
+        else:
+            fn.argtypes = [ptr, ptr, ptr, ptr, ctypes.c_int32, ctypes.c_int32]
     lib.softmax_backward_openmp_probe.argtypes = [
         ptr, ptr, ptr, ptr, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32
     ]
@@ -441,6 +485,25 @@ def run_double_tail_fma_variant(lib, grad: np.ndarray, output: np.ndarray):
     lib.softmax_backward_double_tail_fma_probe(
         ptr(grad), ptr(output), ptr(sums), ptr(grad_input), rows, dim)
     return {"sum": sums, "grad_input": grad_input}
+
+
+
+def run_lowp_variant(lib, dtype_name: str, grad_bits: np.ndarray, output_bits: np.ndarray):
+    rows, dim = grad_bits.shape
+    sums = np.empty((rows,), dtype=np.float32)
+    grad_input_bits = np.empty_like(grad_bits)
+    ptr16 = lambda a: a.ctypes.data_as(ctypes.POINTER(ctypes.c_uint16))
+    ptr32 = lambda a: a.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
+    fn_name = "softmax_backward_half_probe" if dtype_name == "float16" else "softmax_backward_bfloat16_probe"
+    getattr(lib, fn_name)(
+        ptr16(grad_bits), ptr16(output_bits), ptr32(sums), ptr16(grad_input_bits), rows, dim)
+    return {"sum": sums, "grad_input_bits": grad_input_bits}
+
+
+def lowp_bits_to_float32(bits: np.ndarray, dtype_name: str) -> np.ndarray:
+    if dtype_name == "float16":
+        return bits.view(np.float16).astype(np.float32)
+    return (bits.astype(np.uint32) << 16).view(np.float32)
 
 
 
@@ -519,6 +582,7 @@ def main():
     # Cover tails around both AVX2 (8-wide) and AVX-512 (16-wide) float vectors.
     dims = (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17, 23, 24, 25, 31, 32, 33, 47, 48, 49, 63, 64, 65)
     double_dims = (1, 2, 3, 4, 5, 7, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 65)
+    lowp_dims = (1, 2, 3, 4, 5, 7, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 65)
     batches = (1, 2, 3, 4, 5, 8, 16, 32, 64, 128)
     compile_reports = {}
     arrays = {}
@@ -956,6 +1020,71 @@ def main():
                         f"dim={dim}, rows={rows}, threads={thread_count}"
                     )
 
+    lowp_parallel_report = {}
+    lowp_no_fma_summary = {}
+    for dtype_name, torch_dtype in (("float16", torch.float16), ("bfloat16", torch.bfloat16)):
+        dtype_report = {}
+        lowp_no_fma_summary[dtype_name] = {
+            "capability": current_cap,
+            "cases": 0,
+            "mismatches": 0,
+            "matches_by_thread": {"1": 0, "2": 0, "4": 0},
+        }
+        no_fma_key = current_cap + "_NO_FMA"
+        for dim in lowp_dims:
+            dim_report = {}
+            for rows in batches:
+                logits_values = np.array(
+                    [(((i * 37 + 17) % 997) - 997 // 2) / 503.0 for i in range(rows * dim)],
+                    dtype=np.float32,
+                ).reshape(rows, dim)
+                grad_values = np.array(
+                    [((((i * 53 + 29) % 991) - 495) / 997.0) for i in range(rows * dim)],
+                    dtype=np.float32,
+                ).reshape(rows, dim)
+                logits_lowp = torch.tensor(logits_values, dtype=torch_dtype)
+                grad_lowp = torch.tensor(grad_values, dtype=torch_dtype)
+                output_lowp = torch.softmax(logits_lowp, dim=-1)
+                grad_bits = grad_lowp.view(torch.uint16).numpy().copy()
+                output_bits = output_lowp.view(torch.uint16).numpy().copy()
+                per_batch = {}
+                for thread_count in thread_counts:
+                    torch.set_num_threads(thread_count)
+                    native = torch.ops.aten._softmax_backward_data(
+                        grad_lowp, output_lowp, -1, torch_dtype
+                    ).contiguous()
+                    native_bits = native.view(torch.uint16).numpy().copy()
+                    native_float = lowp_bits_to_float32(native_bits, dtype_name)
+                    helper_results = {}
+                    for variant in (current_cap, no_fma_key):
+                        helper = run_lowp_variant(libraries[variant], dtype_name, grad_bits, output_bits)
+                        helper_bits = helper["grad_input_bits"]
+                        helper_float = lowp_bits_to_float32(helper_bits, dtype_name)
+                        matches = bool(np.array_equal(native_bits, helper_bits))
+                        helper_results[variant] = {
+                            "native_vs_lowp_helper": stats(native_float, helper_float),
+                            "matches_native_bitwise": matches,
+                            "native_sha256": digest(native_bits),
+                            "helper_sha256": digest(helper_bits),
+                            "sum_sha256": digest(helper["sum"]),
+                        }
+                        arrays[f"lowp_{dtype_name}_{variant.lower()}_dim{dim}_rows{rows}_threads{thread_count}"] = helper_bits
+                    no_fma_matches = helper_results[no_fma_key]["matches_native_bitwise"]
+                    lowp_no_fma_summary[dtype_name]["cases"] += 1
+                    lowp_no_fma_summary[dtype_name]["matches_by_thread"][str(thread_count)] += int(no_fma_matches)
+                    if not no_fma_matches:
+                        lowp_no_fma_summary[dtype_name]["mismatches"] += 1
+                        raise RuntimeError(
+                            f"{dtype_name} native {current_cap} path diverged from no-FMA helper: "
+                            f"dim={dim}, rows={rows}, threads={thread_count}"
+                        )
+                    arrays[f"lowp_{dtype_name}_native_dim{dim}_rows{rows}_threads{thread_count}"] = native_bits
+                    per_batch[str(thread_count)] = helper_results
+                dim_report[str(rows)] = per_batch
+            dtype_report[str(dim)] = dim_report
+        lowp_parallel_report[dtype_name] = dtype_report
+    torch.set_num_threads(1)
+
     # Thread-count sweep uses identical contiguous grad/output values and
     # changes only the native ATen worker count for the backward operator.
     torch.set_num_threads(1)
@@ -1190,7 +1319,7 @@ def main():
         )
 
     report = {
-        "audit": "read-only source-faithful float32/float64 DEFAULT/AVX2/AVX512 last-dimension softmax and log-softmax backward",
+        "audit": "read-only source-faithful float32/float64/float16/bfloat16 DEFAULT/AVX2/AVX512 last-dimension softmax and log-softmax backward",
         "cpu_model": next((line.split(":", 1)[1].strip() for line in Path("/proc/cpuinfo").read_text().splitlines() if line.lower().startswith("model name")), platform.processor()),
         "torch_version": torch.__version__,
         "current_cpu_capability": current_cap,
@@ -1211,6 +1340,9 @@ def main():
         "double_aten_parallel_helper_thread_sweep": double_parallel_report,
         "double_path_reproduction_summary": double_path_reproduction_summary,
         "double_no_fma_summary": double_no_fma_summary,
+        "lowp_tested_last_dimensions": list(lowp_dims),
+        "lowp_aten_parallel_helper_thread_sweep": lowp_parallel_report,
+        "lowp_no_fma_summary": lowp_no_fma_summary,
         "native_binary_inspection": native_binary_inspection,
         "compiler": shutil.which("g++"),
         "compile": compile_reports,
@@ -1247,6 +1379,8 @@ def main():
         "double_tested_last_dimensions": list(double_dims),
         "double_path_reproduction_summary": double_path_reproduction_summary,
         "double_no_fma_summary": double_no_fma_summary,
+        "lowp_tested_last_dimensions": list(lowp_dims),
+        "lowp_no_fma_summary": lowp_no_fma_summary,
         "training_performed": False,
     }, sort_keys=True))
 
