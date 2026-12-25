@@ -7,13 +7,14 @@ inside the evaluator. The Bayesian baseline is deliberately restricted to H1/H2.
 from __future__ import annotations
 
 from copy import deepcopy
+from dataclasses import replace
 import math
 import random
 from statistics import mean
 
 from v3_stage_b_hypothesis import HypothesisBelief, MechanicHypothesis
 from v3_stage_c_calibration_probe import estimate_variance_components
-from v3_stage_c_transition_model import OnlineTransitionModel
+from v3_stage_c_transition_model import OneStepPrediction, OnlineTransitionModel
 from v3_stage_c_eval import (
     EVALUATION_SCENARIOS,
     TRAINING_SCENARIOS,
@@ -107,7 +108,7 @@ def _run_trial(
 ) -> dict:
     world = _build_world(scenario)
     rng = random.Random(seed)
-    online = deepcopy(trained_online) if method in ("online_transition", "decomposed_online_transition") else None
+    online = deepcopy(trained_online) if method in ("online_transition", "decomposed_online_transition", "action_fallback_transition") else None
     bayes = (
         HypothesisBelief(
             hypotheses=BAYESIAN_HYPOTHESES,
@@ -624,6 +625,179 @@ COLD_START_EVALUATION_SCENARIOS = (
     TransitionScenario("family-c-novel-H2", 0.15, -0.24, 0.06, True,
                       appearance="violet", surface_hint="crystalline", family_id="family-c"),
 )
+
+
+
+class _ActionLevelFallbackModel(OnlineTransitionModel):
+    """Evaluator-only model that backs off to pooled action-token training stats."""
+
+    def __init__(self, base_model: OnlineTransitionModel):
+        super().__init__(
+            prior_std=base_model.prior_std,
+            uncertainty_floor=base_model.uncertainty_floor,
+            novelty_sigma_threshold=base_model.novelty_sigma_threshold,
+            novelty_absolute_threshold=base_model.novelty_absolute_threshold,
+        )
+        self._outcomes = deepcopy(base_model._outcomes)
+        self._affordance_transitions = deepcopy(base_model._affordance_transitions)
+        self.observation_count = base_model.observation_count
+        self.novelty_count = base_model.novelty_count
+
+        grouped = {}
+        for (token, _signature), stats in self._outcomes.items():
+            if stats.count == 0:
+                continue
+            grouped.setdefault(token, []).append((stats.count, stats.mean, stats.m2))
+
+        self._action_fallback_stats = {}
+        for token, buckets in grouped.items():
+            count = sum(item[0] for item in buckets)
+            pooled_mean = sum(n * value for n, value, _m2 in buckets) / count
+            pooled_m2 = sum(
+                m2 + n * (value - pooled_mean) ** 2
+                for n, value, m2 in buckets
+            )
+            pooled_std = math.sqrt(max(0.0, pooled_m2 / (count - 1))) if count > 1 else 0.0
+            self._action_fallback_stats[token] = (pooled_mean, pooled_std, count)
+
+    def predict(self, observation, action):
+        prediction = super().predict(observation, action)
+        token = prediction.action_token
+        signature = self._visible_signature(observation, action)
+        local_stats = self._outcomes[(token, signature)]
+        fallback = self._action_fallback_stats.get(token)
+        if local_stats.count or fallback is None:
+            return prediction
+
+        predicted_delta, pooled_std, _count = fallback
+        current_energy = float(observation.agent_state.get("energy", 0.5))
+        predicted_energy = min(1.0, max(0.0, current_energy + predicted_delta))
+        return replace(
+            prediction,
+            predicted_energy_delta=predicted_delta,
+            energy_uncertainty=max(self.uncertainty_floor, pooled_std),
+            predicted_next_energy=predicted_energy,
+        )
+
+
+def evaluate_action_fallback_sweep(
+    *,
+    noise_levels=(0.005, 0.02, 0.04),
+    sigma_thresholds=(0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5),
+    training_noise_std: float = 0.005,
+    seeds=(11, 23, 37, 53, 71, 89, 101, 131, 151, 181),
+) -> dict:
+    """Compare signature-local cold start with evaluator-only pooled action priors."""
+    raw_levels = tuple(noise_levels)
+    if (not raw_levels or any(
+            isinstance(level, bool) or not isinstance(level, (int, float))
+            or not math.isfinite(level) or level < 0.0
+            for level in raw_levels)):
+        raise ValueError("noise_levels must be non-empty, finite and non-negative")
+    levels = tuple(float(level) for level in raw_levels)
+    raw_thresholds = tuple(sigma_thresholds)
+    if (not raw_thresholds or any(
+            isinstance(value, bool) or not isinstance(value, (int, float))
+            or not math.isfinite(value) or value <= 0.0
+            for value in raw_thresholds)):
+        raise ValueError("sigma_thresholds must be non-empty, positive and finite")
+    thresholds = tuple(float(value) for value in raw_thresholds)
+    seed_list = tuple(seeds)
+    if len(set(levels)) != len(levels) or len(set(thresholds)) != len(thresholds):
+        raise ValueError("noise levels and sigma thresholds must be unique")
+    if (isinstance(training_noise_std, bool)
+            or not isinstance(training_noise_std, (int, float))
+            or not math.isfinite(training_noise_std)
+            or training_noise_std < 0.0):
+        raise ValueError("training_noise_std must be finite and non-negative")
+    if not seed_list or any(isinstance(seed, bool) or not isinstance(seed, int) for seed in seed_list):
+        raise ValueError("at least one integer evaluation seed is required")
+    if len(set(seed_list)) != len(seed_list):
+        raise ValueError("evaluation seeds must be unique")
+
+    base_model = _train_model(
+        float(training_noise_std), seed=2991, scenarios=FAMILY_TRAINING_SCENARIOS
+    )
+    fallback_model = _ActionLevelFallbackModel(base_model)
+    results = {}
+    methods = (
+        ("online_transition", base_model),
+        ("action_fallback_transition", fallback_model),
+    )
+    for level in levels:
+        by_threshold = {}
+        for threshold in thresholds:
+            by_method = {}
+            for method, trained_model in methods:
+                model = deepcopy(trained_model)
+                model.novelty_sigma_threshold = threshold
+                trials = [
+                    _run_trial(
+                        method, scenario, seed=seed, trained_online=model,
+                        noise_std=level,
+                    )
+                    for scenario in COLD_START_EVALUATION_SCENARIOS
+                    for seed in seed_list
+                ]
+                novel = [trial for trial in trials if trial["expected_novelty"]]
+                known = [trial for trial in trials if not trial["expected_novelty"]]
+                interval_count = sum(trial["interval_count"] for trial in trials)
+                interval_hits = sum(trial["interval_hit_count"] for trial in trials)
+                by_method[method] = {
+                    "trial_count": len(trials),
+                    "known_trial_count": len(known),
+                    "novel_trial_count": len(novel),
+                    "novelty_recall": (
+                        mean(float(trial["novelty_detected"]) for trial in novel)
+                        if novel else None
+                    ),
+                    "novelty_recall_wilson_95": (
+                        _wilson_interval(
+                            sum(bool(trial["novelty_detected"]) for trial in novel), len(novel)
+                        ) if novel else None
+                    ),
+                    "false_positive_rate": (
+                        mean(float(trial["novelty_detected"]) for trial in known)
+                        if known else None
+                    ),
+                    "false_positive_rate_wilson_95": (
+                        _wilson_interval(
+                            sum(bool(trial["novelty_detected"]) for trial in known), len(known)
+                        ) if known else None
+                    ),
+                    **_summarize_false_positive_trials(known),
+                    "mean_false_stop_interaction_cost": (
+                        mean(trial["false_stop_interaction_cost"] for trial in known)
+                        if known else None
+                    ),
+                    "mean_interactions": mean(trial["interactions"] for trial in trials),
+                    "prediction_interval_coverage": (
+                        interval_hits / interval_count if interval_count else None
+                    ),
+                    "mean_95_interval_width": (
+                        sum(trial["interval_width_sum"] for trial in trials) / interval_count
+                        if interval_count else None
+                    ),
+                    "mean_absolute_prediction_error": (
+                        sum(trial["absolute_error_sum"] for trial in trials) / interval_count
+                        if interval_count else None
+                    ),
+                }
+            by_threshold[str(threshold)] = by_method
+        results[str(level)] = by_threshold
+
+    return {
+        "training_noise_std": float(training_noise_std),
+        "training_scenario_ids": [s.scenario_id for s in FAMILY_TRAINING_SCENARIOS],
+        "evaluation_scenario_ids": [s.scenario_id for s in COLD_START_EVALUATION_SCENARIOS],
+        "seed_count": len(seed_list),
+        "interaction_budget": len(ACTION_SEQUENCE),
+        "action_fallback_tokens": sorted(fallback_model._action_fallback_stats),
+        "results": results,
+        "hidden_family_labels_used_by_learner": False,
+        "expected_novelty_labels_used_by_learner": False,
+        "production_predictor_modified": False,
+    }
 
 
 def evaluate_cold_start_novelty_sweep(
