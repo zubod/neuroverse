@@ -1403,3 +1403,9 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Commits на `feature/core-evolution`: crossed evaluator and grouping `c0f78fd1fac6df47927c7cedf05cdf0deb7a18995821e9d8162c41744463e03b`; crossed-grid tests `7fc61b492b46f3338ad1ec02a09e9d5fb48454d6bb766ff1790959d857d959df`.
 - Новый Embodied Agent CI **Run #653**, workflow ID `51825441127`, head commit `7fc61b492b46f3338ad1ec02a09e9d5fb48454d6bb766ff1790959d857d959df`: **QUEUED** на момент записи. Предшествующий Run #652 workflow `51825391348` относится к промежуточному evaluator-only commit `c0f78fd1...`; acceptance проверять по Run #653 на актуальном commit. ATen audit jobs условные и не запускают PPO.
 - Следующее действие: poll Run #653, проверить новый marker `STAGE_C_CROSSED_SIGNATURE_MECHANIC_SWEEP=`, полные 155+ tests, все pair/profile counts и post-test checks. При ошибке корректировать только evaluator/tests; production predictor, Main/Production, PPO/training/optimizer и checkpoints не менять.
+
+
+### Дополнение OJ-074 — промежуточный Run #652 SUCCESS; финальный Run #653 выполняет crossed-grid tests
+
+- Run #652, workflow `51825391348`, head commit `c0f78fd1fac6df47927c7cedf05cdf0deb7a18995821e9d8162c41744463e03b`, Environment tests job `160221676763`: **SUCCESS**. Existing unit suite, compile, self-repair guard и Gymnasium checker прошли. Этот run проверял evaluator implementation до добавления crossed-grid test; его SUCCESS не заменяет acceptance нового теста.
+- Текущий Run #653, workflow `51825441127`, head commit `7fc61b492b46f3338ad1ec02a09e9d5fb48454d6bb766ff1790959d857d959df`, Environment tests job `160221835283`: **IN_PROGRESS**, unit tests выполняются. Только Run #653 подтверждает новый `STAGE_C_CROSSED_SIGNATURE_MECHANIC_SWEEP=` и pair/profile assertions.
