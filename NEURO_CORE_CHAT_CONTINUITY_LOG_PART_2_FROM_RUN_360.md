@@ -3402,3 +3402,35 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 - Следующий шаг: дождаться Run #2 и Run #530, проверить job conclusions и audit artifact; затем внести отдельную подтверждённую запись с результатом и принять решение о возврате к развитию агента.
 
 ---
+
+## Section 326 — 2026-12-25: первый runtime smoke audit выявил дефект сравнения и исправлен тестовый протокол
+
+### 1. Run #2 — результат и проверка artifact
+
+- PPO FP32 dispatch smoke audit Run #2, GitHub Actions ID 51775884772, head commit 7101a702e833c46e81a7065118c2ee444ecca95acfc9db67c5b77e2d9fc37b0d, завершился conclusion FAILURE.
+- Artifact ID 17845440075, размер 1,144 bytes, GitHub digest sha256:a2f6d4439e03fdcb11c06734ced270bd32b44bc64a29ac0b1af883bd195e2fae. ZIP скачан; локальный SHA-256 совпал с GitHub digest; zip integrity test прошёл.
+- Общий Embodied Agent Run #530, ID 51775884856, завершился SUCCESS. Это подтверждает штатный Environment tests workflow, но не отменяет отдельный failure smoke-audit Run #2.
+
+### 2. Что Run #2 фактически показал
+
+- На GitHub runner поддерживались DEFAULT и AVX2; AVX-512 был пропущен по CPU capability gate.
+- Для обоих dispatch modes фактические tensors модели, наблюдений, outputs и gradients имели только dtype torch.float32; bf16_tensor_count=0; все проверенные tensors finite.
+- Action mask и loss совпали; max absolute output delta AVX2 vs DEFAULT составил 4.76837158203125e-07; relative delta gradient L2 — 1.4755066954664719e-08.
+- Однако initial parameter hashes DEFAULT и AVX2 различались. Поэтому сравнение outputs/gradients не начиналось с побитово одинаковых весов, а acceptance flag same_initial_parameters_across_dispatch_modes=false. Итоговый status теста закономерно FAILURE.
+- Это дефект тестового протокола/инициализации, а не свидетельство BF16 use, не доказательство деградации агента и не основание менять PyTorch. Данные о малых output deltas не считать чистым cross-ISA сравнением, пока одинаковые веса не обеспечены.
+
+### 3. Исправление протокола
+
+- В audit_ppo_fp32_dispatch.py добавлено явное детерминированное заполнение каждого policy parameter из фиксированного NumPy RNG seed после создания MaskablePPO. Это устраняет зависимость стартовых весов от различий CPU-dispatch при Torch initialization.
+- Исправление commit 725464b74ef2d855311cb5550c62accf7725389cd734b816fb4d51159cdbf503 на feature/core-evolution.
+- Новый PPO FP32 dispatch smoke audit Run #3, ID 51776149528, и Embodied Agent Run #531, ID 51776149485, созданы на исправленном commit; на момент записи Run #3 queued/in_progress, итог и artifact ещё не получены.
+
+### 4. Safeguards and interpretation
+
+- Run #2 выполнял только реальный MaskablePPO policy evaluate_actions + backward; optimizer_steps=0, environment_steps=0, training=false, checkpoint_loaded=false, checkpoint_modified=false.
+- Run #530 — Environment tests SUCCESS; он не выполнял PPO training в рамках условных jobs.
+- Изменён только диагностический скрипт. Model architecture, PPO/optimizer, training recipe, checkpoints, main, Production и browser simulation не менялись.
+- До Run #3 с одинаковыми весами вывод остаётся ограниченным: source inspection и Run #2 подтверждают отсутствие BF16 tensors в проверенном runtime sample; cross-dispatch FP32 numerical comparison пока не прошёл acceptance gate.
+- Следующий шаг: дождаться Run #3, проверить все отчёты и только после успешной проверки одинаковых parameter hashes решить, можно ли завершить BF16 investigation как не относящееся к текущему FP32 PPO path.
+
+---
