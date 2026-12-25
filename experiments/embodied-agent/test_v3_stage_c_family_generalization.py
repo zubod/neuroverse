@@ -17,6 +17,7 @@ from v3_stage_c_comparison import (
     BROAD_COLD_START_EVALUATION_FAMILIES,
     CROSSED_COLD_START_SIGNATURE_MECHANIC_PAIRS,
     CROSSED_COLD_START_EVALUATION_SCENARIOS,
+    _is_observably_novel_mechanic_profile,
     STATEFUL_SIGNATURE_SWITCH_EVALUATION_SCENARIOS,
     STATEFUL_SIGNATURE_SWITCH_PHASE_BY_SCENARIO_ID,
     _wilson_interval,
@@ -501,32 +502,64 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
         })
 
         families = {}
+        hidden_profile_signatures = {}
         for scenario in scenarios:
             families.setdefault(scenario.family_id, []).append(scenario)
         self.assertEqual(len(families), 6)
         for family_id, family_scenarios in families.items():
             self.assertEqual(len(family_scenarios), 8, family_id)
+            signature = (family_scenarios[0].appearance, family_scenarios[0].surface_hint)
             self.assertEqual(len({
                 (item.appearance, item.surface_hint) for item in family_scenarios
             }), 1)
             phases = {}
             for item in family_scenarios:
-                phases.setdefault(phase_by_id[item.scenario_id], []).append(item)
+                phase = phase_by_id[item.scenario_id]
+                phases.setdefault(phase, []).append(item)
+                if phase in ("novel_a", "novel_b"):
+                    profile = (
+                        item.raw_effect, abs(item.processed_effect), item.processing_cost
+                    )
+                    hidden_profile_signatures.setdefault(profile, set()).add(signature)
             self.assertEqual(set(phases), {
                 "known_pre", "novel_a", "novel_b", "known_post",
             })
-            for phase in ("known_pre", "novel_a", "novel_b", "known_post"):
-                self.assertEqual(len(phases[phase]), 2)
-                self.assertEqual(
-                    {item.expected_novelty for item in phases[phase]},
-                    {phase in ("novel_a", "novel_b")},
-                )
             for phase in ("known_pre", "known_post"):
+                self.assertEqual(len(phases[phase]), 2)
+                self.assertEqual({item.expected_novelty for item in phases[phase]}, {False})
                 self.assertEqual(
                     {(item.raw_effect, item.processed_effect, item.processing_cost)
                      for item in phases[phase]},
                     {(-0.10, 0.20, 0.05), (-0.10, -0.20, 0.05)},
                 )
+            for phase in ("novel_a", "novel_b"):
+                self.assertEqual(len(phases[phase]), 2)
+                profiles = {
+                    (item.raw_effect, abs(item.processed_effect), item.processing_cost)
+                    for item in phases[phase]
+                }
+                self.assertEqual(len(profiles), 1)
+                profile = next(iter(profiles))
+                observable_novelty = _is_observably_novel_mechanic_profile(*profile)
+                self.assertEqual(
+                    {item.expected_novelty for item in phases[phase]},
+                    {observable_novelty},
+                )
+
+        self.assertEqual(len(hidden_profile_signatures), 6)
+        self.assertTrue(all(len(signatures) == 2 for signatures in hidden_profile_signatures.values()))
+        self.assertEqual(
+            sum(item.expected_novelty for item in scenarios), 8,
+            "Only two of six hidden-new profiles are outside known observable transition support",
+        )
+
+        expected_family_counts = {
+            family_id: (
+                sum(not item.expected_novelty for item in family_scenarios),
+                sum(item.expected_novelty for item in family_scenarios),
+            )
+            for family_id, family_scenarios in families.items()
+        }
 
         report = evaluate_hierarchical_shrinkage_sweep(
             noise_levels=(0.005, 0.04),
@@ -542,8 +575,10 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
         )
         print("STAGE_C_STATEFUL_SIGNATURE_SWITCH_SWEEP=" + json.dumps(report, sort_keys=True))
         self.assertEqual(report["scenario_count"], 48)
-        self.assertEqual(report["known_scenario_count"], 24)
-        self.assertEqual(report["novel_scenario_count"], 24)
+        self.assertEqual(report["known_scenario_count"], 40)
+        self.assertEqual(report["novel_scenario_count"], 8)
+        self.assertEqual(report["first_encounter_known_scenario_count"], 40)
+        self.assertEqual(report["first_encounter_novel_scenario_count"], 8)
         self.assertEqual(report["replication_count"], 5)
         self.assertEqual(report["episodes_per_replication"], 8)
         self.assertEqual(report["episodes_per_scenario"], 40)
@@ -555,6 +590,12 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
             "per-scenario after prior family scenarios may have updated state",
         )
 
+        phase_scenario_counts = {
+            "known_pre": (12, 0),
+            "novel_a": (8, 4),
+            "novel_b": (8, 4),
+            "known_post": (12, 0),
+        }
         for noise in ("0.005", "0.04"):
             for threshold in ("1.0", "1.4"):
                 for method in (
@@ -567,10 +608,14 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                 ):
                     metrics = report["results"][noise][threshold][method]
                     self.assertEqual(metrics["trial_count"], 1920)
-                    self.assertEqual(metrics["known_trial_count"], 960)
-                    self.assertEqual(metrics["novel_trial_count"], 960)
+                    self.assertEqual(metrics["known_trial_count"], 1600)
+                    self.assertEqual(metrics["novel_trial_count"], 320)
                     self.assertEqual(metrics["first_encounter_metrics"]["trial_count"], 240)
+                    self.assertEqual(metrics["first_encounter_metrics"]["known_trial_count"], 200)
+                    self.assertEqual(metrics["first_encounter_metrics"]["novel_trial_count"], 40)
                     self.assertEqual(metrics["post_adaptation_metrics"]["trial_count"], 1680)
+                    self.assertEqual(metrics["post_adaptation_metrics"]["known_trial_count"], 1400)
+                    self.assertEqual(metrics["post_adaptation_metrics"]["novel_trial_count"], 280)
                     self.assertEqual(len(metrics["per_scenario_family"]), 6)
                     self.assertEqual(metrics["per_signature_mechanic_pair"], {})
                     self.assertEqual(metrics["per_novel_mechanic_profile"], {})
@@ -578,36 +623,33 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                     self.assertFalse(metrics["model_state_reset_between_scenarios"])
                     self.assertTrue(metrics["model_state_reset_between_families"])
                     self.assertTrue(metrics["model_state_reset_between_replications"])
-                    for family in metrics["per_scenario_family"].values():
-                        self.assertEqual(family["trial_count"], 320)
-                        self.assertEqual(family["known_trial_count"], 160)
-                        self.assertEqual(family["novel_trial_count"], 160)
+                    for family_id, family_metrics in metrics["per_scenario_family"].items():
+                        known_scenarios, novel_scenarios = expected_family_counts[family_id]
+                        self.assertEqual(family_metrics["trial_count"], 320)
+                        self.assertEqual(family_metrics["known_trial_count"], known_scenarios * 40)
+                        self.assertEqual(family_metrics["novel_trial_count"], novel_scenarios * 40)
                     self.assertEqual(set(metrics["per_scenario_phase_metrics"]), {
                         "known_pre", "novel_a", "novel_b", "known_post",
                     })
-                    expected_known = {"known_pre", "known_post"}
                     for phase, phase_metrics in metrics["per_scenario_phase_metrics"].items():
+                        known_scenarios, novel_scenarios = phase_scenario_counts[phase]
                         self.assertEqual(phase_metrics["trial_count"], 480)
-                        if phase in expected_known:
-                            self.assertEqual(phase_metrics["known_trial_count"], 480)
-                            self.assertEqual(phase_metrics["novel_trial_count"], 0)
-                        else:
-                            self.assertEqual(phase_metrics["known_trial_count"], 0)
-                            self.assertEqual(phase_metrics["novel_trial_count"], 480)
+                        self.assertEqual(phase_metrics["known_trial_count"], known_scenarios * 40)
+                        self.assertEqual(phase_metrics["novel_trial_count"], novel_scenarios * 40)
                         episode_metrics = metrics["per_scenario_phase_episode_metrics"][phase]
                         self.assertEqual(len(episode_metrics), 8)
                         for episode in episode_metrics:
                             self.assertEqual(episode["trial_count"], 60)
-                            if phase in expected_known:
-                                self.assertEqual(episode["known_trial_count"], 60)
-                                self.assertEqual(episode["novel_trial_count"], 0)
-                            else:
-                                self.assertEqual(episode["known_trial_count"], 0)
-                                self.assertEqual(episode["novel_trial_count"], 60)
+                            self.assertEqual(episode["known_trial_count"], known_scenarios * 5)
+                            self.assertEqual(episode["novel_trial_count"], novel_scenarios * 5)
                     for replication in metrics["per_replication_metrics"]:
                         self.assertEqual(replication["trial_count"], 384)
+                        self.assertEqual(replication["known_trial_count"], 320)
+                        self.assertEqual(replication["novel_trial_count"], 64)
                     for episode in metrics["per_adaptation_episode_metrics"]:
                         self.assertEqual(episode["trial_count"], 240)
+                        self.assertEqual(episode["known_trial_count"], 200)
+                        self.assertEqual(episode["novel_trial_count"], 40)
                     self.assertLessEqual(metrics["mean_interactions"], 3)
 
         self.assertFalse(report["hidden_family_labels_used_by_learner"])
