@@ -755,7 +755,7 @@ def main():
                         branch_match = None
                         for candidate_index in range(call_index + 1, min(call_index + 8, len(dis_lines))):
                             candidate = dis_lines[candidate_index]
-                            match = re.search(r"\\b(j[a-z]+)\\s+([0-9a-f]+)\\b", candidate)
+                            match = re.search(r"\b(j[a-z]+)\s+([0-9a-f]+)\b", candidate)
                             if match:
                                 branch_index = candidate_index
                                 branch_match = match
@@ -765,8 +765,8 @@ def main():
                         target_address = int(branch_match.group(2), 16)
                         target_index = next((
                             j for j, candidate in enumerate(dis_lines)
-                            if re.match(r"\\s*([0-9a-f]+):", candidate)
-                            and int(re.match(r"\\s*([0-9a-f]+):", candidate).group(1), 16) == target_address
+                            if re.match(r"\s*([0-9a-f]+):", candidate)
+                            and int(re.match(r"\s*([0-9a-f]+):", candidate).group(1), 16) == target_address
                         ), None)
                         fallthrough_index = branch_index + 1
                         branch_target_window = (
@@ -782,9 +782,9 @@ def main():
                             "branch_mnemonic": branch_match.group(1),
                             "taken_target": f"0x{target_address:x}",
                             "fallthrough_address": (
-                                re.match(r"\\s*([0-9a-f]+):", dis_lines[fallthrough_index]).group(1)
+                                re.match(r"\s*([0-9a-f]+):", dis_lines[fallthrough_index]).group(1)
                                 if fallthrough_index < len(dis_lines)
-                                and re.match(r"\\s*([0-9a-f]+):", dis_lines[fallthrough_index])
+                                and re.match(r"\s*([0-9a-f]+):", dis_lines[fallthrough_index])
                                 else None
                             ),
                             "branch_target_window": branch_target_window,
