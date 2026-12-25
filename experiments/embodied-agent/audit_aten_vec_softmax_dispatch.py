@@ -142,7 +142,7 @@ def run_variant(lib, x: np.ndarray) -> dict:
     entropy = np.empty((rows,), dtype=np.float32)
     ptr = lambda a: a.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
     lib.softmax_probe(ptr(x), ptr(exp_out), ptr(sums), ptr(probs), rows, dim)
-    lib.logsoftmax_probe(ptr(x), ptr(sums), ptr(log_sums), ptr(logp), rows, dim)
+    lib.logsoftmax_probe(ptr(x), ptr(log_sums), ptr(log_sums), ptr(logp), rows, dim)
     lib.entropy_probe(ptr(probs), ptr(logp), ptr(entropy), rows, dim)
     return {"vec_exp": exp_out, "softmax_sum": sums, "softmax": probs,
             "logsoftmax_sum": sums.copy(), "logsum": log_sums,
