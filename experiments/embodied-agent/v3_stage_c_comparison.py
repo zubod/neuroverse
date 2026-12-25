@@ -752,19 +752,36 @@ CROSSED_COLD_START_EVALUATION_SCENARIOS = (
 )
 
 
+STATEFUL_SIGNATURE_SWITCH_MECHANIC_PROFILES = (
+    (0.08, 0.12, 0.07),
+    (0.12, 0.16, 0.08),
+    (0.16, 0.20, 0.06),
+    (0.20, 0.22, 0.09),
+    (0.24, 0.02, 0.10),
+    (-0.24, 0.25, 0.01),
+)
+
+
 def _is_observably_novel_mechanic_profile(
     raw_effect: float,
     processed_effect: float,
     processing_cost: float,
     *,
     tolerance: float = 0.10,
+    additional_profiles=(),
 ) -> bool:
-    """Compare visible outcome deltas with every mode present in training."""
+    """Compare visible deltas with training modes and already observed profiles."""
     known_modes = {
         "sample_raw": [item.raw_effect for item in FAMILY_TRAINING_SCENARIOS],
         "process": [-item.processing_cost for item in FAMILY_TRAINING_SCENARIOS],
         "sample_processed": [item.processed_effect for item in FAMILY_TRAINING_SCENARIOS],
     }
+    for known_raw, known_processed, known_cost in additional_profiles:
+        known_modes["sample_raw"].append(float(known_raw))
+        known_modes["process"].append(-float(known_cost))
+        known_modes["sample_processed"].extend((
+            float(known_processed), -float(known_processed)
+        ))
     candidate_modes = {
         "sample_raw": (float(raw_effect),),
         "process": (-float(processing_cost),),
@@ -787,12 +804,10 @@ def _build_stateful_signature_switch_scenarios():
             signature_index,
             (signature_index + 1) % len(BROAD_COLD_START_EVALUATION_FAMILIES),
         )
-        mechanic_profiles = []
-        for mechanic_index in mechanic_indices:
-            _appearance, _surface, raw, processed, cost = (
-                BROAD_COLD_START_EVALUATION_FAMILIES[mechanic_index]
-            )
-            mechanic_profiles.append((raw, processed, cost))
+        mechanic_profiles = [
+            STATEFUL_SIGNATURE_SWITCH_MECHANIC_PROFILES[index]
+            for index in mechanic_indices
+        ]
 
         family_id = f"signature-switch-{signature_index}"
         prefix = f"signature-switch-{signature_index}"
@@ -817,7 +832,10 @@ def _build_stateful_signature_switch_scenarios():
         )
         add_pair(
             "novel_b", "novel-b", *mechanic_profiles[1],
-            _is_observably_novel_mechanic_profile(*mechanic_profiles[1]),
+            _is_observably_novel_mechanic_profile(
+                *mechanic_profiles[1],
+                additional_profiles=(mechanic_profiles[0],),
+            ),
         )
         add_pair("known_post", "known-post", -0.10, 0.20, 0.05, False)
 
