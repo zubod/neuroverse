@@ -78,7 +78,8 @@ def _train_decomposed_online_model(
                 actual_delta + rng.gauss(0.0, noise_std)
                 for _ in range(repeats_per_transition)
             )
-            groups_by_action.setdefault(token, []).append(readings)
+            signature = model._visible_signature(before, action)
+            groups_by_action.setdefault((token, signature), []).append(readings)
             # One world action; repeated readings are sensor replicates only.
             model.update(
                 before, action, result.observation,
@@ -86,9 +87,9 @@ def _train_decomposed_online_model(
             )
 
     uncertainty_by_action = {}
-    for token, groups in groups_by_action.items():
+    for action_key, groups in groups_by_action.items():
         components = estimate_variance_components(groups)
-        uncertainty_by_action[token] = max(
+        uncertainty_by_action[action_key] = max(
             model.uncertainty_floor, float(components["predictive_std"])
         )
     return model, uncertainty_by_action
@@ -135,7 +136,8 @@ def _run_trial(
             predicted_delta = online_prediction.predicted_energy_delta
             uncertainty = online_prediction.energy_uncertainty
             if method == "decomposed_online_transition" and calibrated_uncertainty_by_action is not None:
-                uncertainty = calibrated_uncertainty_by_action.get(token, uncertainty)
+                calibration_key = (token, online._visible_signature(before, action))
+                uncertainty = calibrated_uncertainty_by_action.get(calibration_key, uncertainty)
         elif bayes is not None:
             predicted_delta, uncertainty = _bayesian_predictive_distribution(bayes, token)
         else:
