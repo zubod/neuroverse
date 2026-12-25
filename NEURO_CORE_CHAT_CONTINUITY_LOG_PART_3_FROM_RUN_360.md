@@ -1127,3 +1127,14 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Interpretation: this is evidence that persistent hierarchical shrinkage is now exercised and that strength matters, but **no strength is a general winner**. Larger strength can improve post-adaptation novelty detection in some cells while worsening MAE and sometimes false positives; first-encounter estimates are statistically weak (2 controls + 2 novel scenarios). No production selection or threshold tuning justified.
 - Next: design a larger paired-seed, per-scenario adaptation experiment with more held-out known/novel scenarios and report paired differences / uncertainty; separately inspect whether prior should influence mean, uncertainty, or both. Keep all work evaluator/test-only. Do not rerun Run #636.
 - Main/Production, PPO/training, optimizers and checkpoints unchanged.
+
+
+### Запись OJ-055 — расширение evaluator на 12 held-out scenarios; CI pending
+
+- По итогам Run #636 выбрано увеличить число независимых visible signatures/held-out scenario families, а не только число seeds: first-encounter выборка из четырёх scenarios (2 known/2 novel) слишком мала.
+- Добавлен `EXPANDED_COLD_START_EVALUATION_SCENARIOS`: 12 scenarios на трёх новых видимых сигнатурах (violet/crystalline, silver/fibrous, teal/porous), каждая сигнатура имеет 2 known и 2 novel outcomes. Hidden novelty/family labels остаются evaluator-only; state learner reset между scenario.
+- `evaluate_hierarchical_shrinkage_sweep()` теперь принимает optional `evaluation_scenarios`, валидирует уникальные IDs, минимум две видимые сигнатуры и наличие known/novel cases; report содержит scenario counts. Default прежний набор сохранён для совместимости.
+- Добавлен regression test, ожидающий first-encounter 12 trials (6 known/6 novel) и post-adaptation 24 trials (12/12) при 3 episodes на scenario; проверяется reset между scenarios.
+- Commits: scenario/evaluator `0bb0c2597f2e4c4236b3906043a7e1384018d70972fde2be1ec2c4ee20754823`; tests/current commit `90554153da9988f31ee95fef26a1257098eb44855d4c3c669d12fef4aee40c52`.
+- CI ещё не проверен. Следующее действие: проверить workflow для current commit, дождаться tests, затем запустить/извлечь расширенный paired experiment только после CI SUCCESS.
+- Run #636 остаётся завершённым и не повторяется. Main/Production, PPO/training, optimizers и checkpoints unchanged.
