@@ -60,10 +60,11 @@ jobs:
           MKL_NUM_THREADS: "1"
           ATEN_KERNEL_AUDIT_OUTPUT: artifacts/aten_cpu_kernel_audit/cap_${{ matrix.capability }}/slot_${{ matrix.probe_slot }}
         run: |
-          python -m py_compile audit_aten_cpu_kernels.py audit_aten_tanh_mkl_vml.py
+          python -m py_compile audit_aten_cpu_kernels.py audit_aten_tanh_mkl_vml.py audit_aten_log_mkl_vml.py
           python audit_aten_cpu_kernels.py
           python audit_aten_cpu_backward_kernels.py
           python audit_aten_normalization_kernels.py
+          python audit_aten_log_mkl_vml.py
           python audit_aten_tanh_shape_dispatch.py
           python audit_aten_tanh_mkl_vml.py
       - name: Upload ATen CPU kernel fingerprints
