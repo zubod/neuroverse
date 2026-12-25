@@ -17,6 +17,7 @@ class V3StageCNoiseSweepTests(unittest.TestCase):
             for metrics in report["results"][level].values():
                 self.assertEqual(metrics["trial_count"], 30)
                 self.assertLessEqual(metrics["mean_interactions"], 3)
+                self.assertGreaterEqual(metrics["mean_false_stop_interaction_cost"], 0.0)
 
     def test_online_model_preserves_baseline_gate_at_reference_noise(self):
         report = evaluate_noise_sweep(
@@ -26,6 +27,7 @@ class V3StageCNoiseSweepTests(unittest.TestCase):
         online = report["results"]["0.005"]["online_transition"]
         self.assertAlmostEqual(online["novelty_recall"], 1.0)
         self.assertAlmostEqual(online["false_positive_rate"], 0.0)
+        self.assertAlmostEqual(online["mean_false_stop_interaction_cost"], 0.0)
         self.assertAlmostEqual(online["affordance_accuracy"], 1.0)
 
     def test_sweep_is_reproducible_and_does_not_leak_hidden_truth(self):
