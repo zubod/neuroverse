@@ -641,3 +641,12 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Сопутствующий ATen CPU Kernel Audit Run #342 ID `51817553333` — `SKIPPED` (ожидаемо, не относится к текущему эксперименту).
 - Следующее действие: повторно запросить статус job `160196682558`; не запускать повторные тесты и не создавать ручной rerun, пока исходный Run #622 выполняется.
 - Результаты cold-start threshold sweep пока отсутствуют; Section 343 не завершён.
+
+
+### Запись OJ-008 — CI polling и временная недоступность job logs
+
+- Статус: **Run #622 всё ещё IN_PROGRESS; unit tests выполняются**.
+- Повторная проверка job `160196682558`: dependency installation завершилась SUCCESS; `Run unit tests` находится IN_PROGRESS; compile, self-repair guard и Gymnasium checker ещё PENDING.
+- Попытка получить job logs до завершения job вернула GitHub API `404 BlobNotFound`. Это означает, что log artifact ещё не доступен для скачивания на момент запроса; не является conclusion FAILURE и не доказывает ошибку тестов.
+- Повторный fetch job status подтвердил, что job остаётся IN_PROGRESS. Не запускать повторный workflow; дождаться завершения текущего.
+- Следующий шаг: снова проверить job status, затем получить логи после completion и извлечь test count + `STAGE_C_COLD_START_SWEEP=` metrics (если печать метрик будет добавлена в последующей итерации; текущие тесты пока проверяют acceptance point для threshold 1.4 и baseline 3.0 при noise 0.005).
