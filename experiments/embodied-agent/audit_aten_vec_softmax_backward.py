@@ -24,7 +24,11 @@ import torch
 CPP = r"""
 #include <ATen/cpu/vec/vec.h>
 #include <ATen/cpu/vec/functional.h>
+#include <algorithm>
 #include <cstdint>
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 
 using Vec = at::vec::Vectorized<float>;
 
@@ -81,6 +85,52 @@ extern "C" void logsoftmax_backward_elementwise_probe(
         grad_input + r * dim, grad + r * dim, output + r * dim, dim);
   }
 }
+
+extern "C" void softmax_backward_openmp_probe(
+    const float* grad, const float* output, float* sum_out,
+    float* grad_input, int32_t rows, int32_t dim, int32_t threads) {
+#ifdef _OPENMP
+  if (rows > 1 && threads > 1) {
+    omp_set_dynamic(0);
+    omp_set_num_threads(threads);
+#pragma omp parallel
+    {
+      const int64_t nthreads = omp_get_num_threads();
+      const int64_t tid = omp_get_thread_num();
+      const int64_t chunk_size = (rows + nthreads - 1) / nthreads;
+      const int64_t begin = tid * chunk_size;
+      const int64_t end = std::min<int64_t>(rows, begin + chunk_size);
+      for (int64_t r = begin; r < end; ++r) {
+        const float* grad_row = grad + r * dim;
+        const float* output_row = output + r * dim;
+        float* grad_input_row = grad_input + r * dim;
+        const float sum = at::vec::map2_reduce_all<float>(
+            [](Vec x, Vec y) { return x * y; },
+            [](Vec x, Vec y) { return x + y; },
+            grad_row, output_row, dim);
+        sum_out[r] = sum;
+        at::vec::map2(
+            [sum](Vec x, Vec y) { return (x - Vec(sum)) * y; },
+            grad_input_row, grad_row, output_row, dim);
+      }
+    }
+    return;
+  }
+#endif
+  for (int32_t r = 0; r < rows; ++r) {
+    const float* grad_row = grad + r * dim;
+    const float* output_row = output + r * dim;
+    float* grad_input_row = grad_input + r * dim;
+    const float sum = at::vec::map2_reduce_all<float>(
+        [](Vec x, Vec y) { return x * y; },
+        [](Vec x, Vec y) { return x + y; },
+        grad_row, output_row, dim);
+    sum_out[r] = sum;
+    at::vec::map2(
+        [sum](Vec x, Vec y) { return (x - Vec(sum)) * y; },
+        grad_input_row, grad_row, output_row, dim);
+  }
+}
 """
 
 
@@ -95,7 +145,7 @@ def stats(a: np.ndarray, b: np.ndarray) -> dict:
     }
 
 
-def compile_variant(source: Path, output: Path, capability: str, torch_root: Path, no_fma_contract: bool = False) -> dict:
+def compile_variant(source: Path, output: Path, capability: str, torch_root: Path, no_fma_contract: bool = False, openmp: bool = False) -> dict:
     compiler = shutil.which("g++")
     if compiler is None:
         return {"ok": False, "error": "g++ unavailable"}
@@ -105,6 +155,8 @@ def compile_variant(source: Path, output: Path, capability: str, torch_root: Pat
     flags = ["-mavx2", "-mfma"] if capability == "AVX2" else []
     if no_fma_contract:
         flags.append("-ffp-contract=off")
+    if openmp:
+        flags.append("-fopenmp")
     cmd = [
         compiler, "-shared", "-fPIC", "-O2", "-std=c++17",
         f"-DCPU_CAPABILITY={capability}", f"-DCPU_CAPABILITY_{capability}",
@@ -128,10 +180,14 @@ def load_variant(path: Path):
     for name in (
         "softmax_backward_probe", "logsoftmax_backward_probe",
         "softmax_backward_elementwise_probe", "logsoftmax_backward_elementwise_probe",
+        "softmax_backward_openmp_probe",
     ):
         fn = getattr(lib, name)
         fn.restype = None
         fn.argtypes = [ptr, ptr, ptr, ptr, ctypes.c_int32, ctypes.c_int32]
+    lib.softmax_backward_openmp_probe.argtypes = [
+        ptr, ptr, ptr, ptr, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32
+    ]
     return lib
 
 
@@ -150,6 +206,16 @@ def run_variant(lib, grad: np.ndarray, output: np.ndarray) -> dict:
         "logsoftmax_backward_sum": log_sum,
         "logsoftmax_backward": log_grad,
     }
+
+
+def run_openmp_softmax_variant(lib, grad: np.ndarray, output: np.ndarray, threads: int):
+    rows, dim = grad.shape
+    sums = np.empty((rows,), dtype=np.float32)
+    grad_input = np.empty_like(grad)
+    ptr = lambda a: a.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
+    lib.softmax_backward_openmp_probe(
+        ptr(grad), ptr(output), ptr(sums), ptr(grad_input), rows, dim, threads)
+    return {"sum": sums, "grad_input": grad_input}
 
 
 def run_elementwise_variant(lib, grad: np.ndarray, soft_output: np.ndarray,
