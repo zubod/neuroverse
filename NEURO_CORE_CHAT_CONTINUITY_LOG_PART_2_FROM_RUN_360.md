@@ -2925,3 +2925,34 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 - Затем проверить этот механизм на других AVX2 runner artifacts и DEFAULT/AVX512 variants, не смешивая разные ISA builds. Если ветвление и numerical mapping подтверждаются, оформить компактный reusable audit assertion, а не менять PyTorch kernel.
 - Не менять kernel, training recipe, global thread settings, acceptance gates, checkpoints, main или Production. Никаких PPO/optimizer/environment training steps не выполнялось; promotion не выполнялся.
 - Текущая рабочая ветка остаётся feature/core-evolution. Следующий operational journal section — Section 312 после нового проверенного результата. Сначала обновлять Part 2, затем синхронизировать полный recovery archive.
+
+## Section 312 — 2026-12-25: граничная проверка AVX2 softmax-backward для размеров 8, 9, 15, 16 и 17
+
+### 1. Workflow и воспроизводимость artifacts
+
+- Специализированный NEURO CORE ATen CPU Kernel Audit Run #143: GitHub Actions ID 51743458240, conclusion SUCCESS, все 16/16 jobs SUCCESS. Commit: bd17a4a83154d4d019c9db133dc04e607528a1caeb1f6526d721f4f9fe485ab0.
+- Основной Embodied Agent Run #508: ID 51743458260, conclusion SUCCESS. Environment tests SUCCESS; 29 PPO/training/прочих conditional jobs SKIPPED. Это не training run.
+- В Run #143 опубликовано 16 artifacts. Для независимой сверки скачаны и проверены ZIP artifacts двух AVX2 runners:
+  - runner a, artifact ID 17832292162, CPU INTEL(R) XEON(R) PLATINUM 8573C; ZIP 5,327,866 bytes, SHA256 759b47bec621eb673e2d2ca9c8686aff531acde625adaab1a2cd3f3fb88bec8e;
+  - runner b, artifact ID 17831723093, CPU AMD EPYC 7763 64-Core Processor; ZIP 5,307,809 bytes, SHA256 4e8c705e6664d1f413ebcd76148438b4d288185ff2956b6a14023d6d75c1926d.
+- Оба ZIP прошли zipfile.testzip() без ошибок. JSON audit files распарсены. Файл aten_softmax_backward_binary_inspection.json идентичен между двумя runners: SHA256 002058309a20640537fd3967b861eb4b985ed6ddb3691d8adc8a177636c3a5b0. Основные поля aten_parallel_helper_thread_sweep, openmp_helper_thread_sweep, shapes и backward_thread_count_sweep побитово/структурно идентичны; различаются только runner-specific сведения окружения и CPU.
+- В обоих artifacts: PyTorch 2.16.0+cpu, AVX2 capability, thread counts [1, 2, 4]. В проверенных диагностических JSON: training_performed=false, optimizer_steps_performed=0, environment_steps_performed=0, checkpoint_modified=false. Остальные 14 ZIP не скачивались и отдельно не проверялись.
+
+### 2. Граничная матрица FMA/no-FMA
+
+Проверка AVX2 source-faithful helper против native ATen повторена на обоих runners; результаты матрицы совпали полностью.
+
+- Размеры 8 и 16: для batch 4, 16 и 128, при 1/2/4 потоках AVX2 FMA и AVX2_NO_FMA варианты совпали с native побитово (0 differing values). Эти размеры заполняют вектор ширины 8 без masked tail: один полный AVX2 vector для 8 и два для 16.
+- Размер 9: batch 4 и 16 — оба варианта совпадают; batch 128 — при 1 потоке native совпадает с FMA, а при 2/4 потоках native совпадает с no-FMA. Переключение подтверждено 36 различающимися значениями, max abs difference 3.725290298461914e-09 для альтернативного арифметического пути.
+- Размер 15: batch 4 — оба варианта совпадают; batch 16 — переключение FMA → no-FMA при переходе от 1 к 2/4 потокам, 10 различающихся значений, max abs difference 9.313225746154785e-10; batch 128 — 202 различающихся значения, max abs difference 3.725290298461914e-09.
+- Размер 17: переключение FMA → no-FMA наблюдается уже на batch 4: 14 различающихся значений, max abs difference 1.862645149230957e-09; batch 16 — 26 значений, max 3.725290298461914e-09; batch 128 — 126 значений, max 7.450580596923828e-09.
+- В каждом переключившемся случае 2- и 4-поточные результаты совпадают с native через AVX2_NO_FMA, тогда как FMA helper даёт приведённое выше малое численное отличие. При одном потоке native совпадает с FMA helper. Это воспроизводит тот же branch-dependent arithmetic mapping, что установлен в Run #140 для размеров 10 и 12.
+- Порог фактического переключения зависит от размера работы: среди проверенных batch sizes для dim17 оно уже видно на 4, для dim15 — на 16, для dim9 — на 128. Это наблюдение ограничено данным build/runner/matrix и не является универсальной формулой dispatch threshold.
+
+### 3. Область вывода и следующий шаг
+
+- Run #143 усиливает гипотезу, что различие связано с masked-tail арифметикой в отдельно скомпилированных inline и OpenMP worker paths, а не с общим nondeterministic reduction order. Для размеров 8 и 16 без хвоста переключения нет; для размеров 9, 15, 17 с хвостом оно воспроизводится на двух разных CPU runners.
+- Вывод пока относится к float32 AVX2 helper/native path в PyTorch 2.16.0+cpu и к указанной матрице. Не переносить автоматически на другие dtype, ISA, PyTorch builds или размеры.
+- Следующий технический этап: проверить DEFAULT и доступные AVX-512 builds раздельно, затем добавить небольшой read-only regression assertion, который явно проверяет mapping serial FMA ↔ parallel no-FMA для tail dimensions и отсутствие такого расхождения для полных векторных размеров. Не менять PyTorch kernel.
+- Не менять kernel, training recipe, global thread settings, acceptance gates, checkpoints, main или Production. PPO/optimizer/environment training steps не выполнялись; promotion не выполнялся. Рабочая ветка — feature/core-evolution.
+
