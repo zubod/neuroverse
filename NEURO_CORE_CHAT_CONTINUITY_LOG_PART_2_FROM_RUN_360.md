@@ -3468,3 +3468,34 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 - При возобновлении agent work сохранять текущие подтверждённые базовые политики/checkpoints неизменными, работать на feature/core-evolution, начинать с одного узкого модуля/способности и заранее задавать baseline, held-out условия, seeds и acceptance gate. Не запускать новый крупный PPO/Reptile sweep без конкретной проверяемой гипотезы.
 
 ---
+
+## Section 328 — 2026-12-25: отделение BF16 synthetic issue от прежней FP32 cross-CPU reproducibility проблемы; следующий этап — V3 Stage A без обучения
+
+### 1. Важное уточнение границ вывода
+
+- Успешный Run #3 из Section 327 закрывает только узкий практический вопрос: в одном sample реальной MaskablePPO FP32 policy evaluate_actions + backward на одном runner DEFAULT/AVX2/AVX-512 дали одинаковые outputs и gradients при идентичных весах.
+- Это НЕ отменяет более ранние подтверждённые результаты Sections 276–310 о межCPU расхождениях FP32 PPO adaptation и отдельных ATen paths. В частности, Run #416 зафиксировал hardware-sensitive Reptile Task2 adaptation и не прошёл acceptance gate; Run #420 подтвердил точную повторяемость внутри runner, но разные policy states между CPU groups; Runs #434/#435 и fixed-input Run #439 локализовали различия в FP32 forward/backward numeric path; Sections 296–309 исследовали Tanh, Ln, softmax/log-softmax, backward reduction и thread-count effects.
+- BF16 FMA/no-FMA divergence Sections 322–324 — отдельное явление. Оно не подтверждено в текущем FP32 MaskablePPO sample и не должно использоваться как объяснение прежней FP32 hardware sensitivity.
+- Следовательно, нельзя заявлять, что полная cross-CPU determinism проблема NEURO CORE решена. Её статус остаётся documented/hardware-sensitive. Но это не повод продолжать бесконечный kernel audit или менять PyTorch без конкретного агентского blocker.
+
+### 2. Практическая политика для оставшейся FP32 hardware sensitivity
+
+- Сохранить подтверждённую базовую модель и исходные checkpoints без изменений; не продвигать Reptile, acceptance gate Run #416 не менять.
+- Для будущих adaptation/training comparisons фиксировать полный runtime fingerprint и сравнивать результаты внутри одинаковой CPU/runtime группы. Не объединять разные CPU execution paths в один aggregate без отдельной стратификации.
+- Не вводить глобальный no-FMA или другие новые low-level overrides по мотивам BF16 synthetic probes. Не продолжать полный низкоуровневый аудит, пока не появится конкретный reproducible regression в текущей работе агента.
+- Run #3 оставить как узкий smoke evidence, а не как замену fixed-input batch/optimizer-update audits из Sections 288–310.
+
+### 3. Возврат к развитию автономного агента — Stage A
+
+- По Section 276 novel-parameter adaptation Protocol v4 benchmark завершён и интерпретирован: corrected Run #416 не прошёл заранее заданный acceptance gate; DAgger round3 остаётся frozen reference, Reptile checkpoint не продвигается.
+- По OPEN_WORLD_WORLD_MODEL_ROADMAP.md следующий архитектурный этап — Stage A: отдельный V3 prototype с object-centric entity schema, generic interaction/action API, hidden simulator-only properties, deterministic seeded worlds, replayable event logs и leakage tests.
+- Начать Stage A без обучения большой policy: сначала контракт сущностей/наблюдений/действий, тесты, доказывающие отсутствие утечки скрытых свойств в observations/rewards/action masks/helper metadata, и подтверждение, что V2 и его поведение не изменились.
+- V3 держать в новых отдельных файлах/модулях и отдельной версии environment; V2, текущие checkpoints, Main, Production и browser simulation остаются immutable. После прохождения интерфейсных/leakage tests можно добавлять один unknown mechanic; только затем — world-model prediction и active exploration.
+- Это позволяет продолжить основную цель NEURO CORE, не выдавая unresolved FP32 hardware sensitivity за решённую и не блокируя архитектурную работу из-за BF16 synthetic edge cases.
+
+### 4. Следующий шаг
+
+- Следующая рабочая задача: read-only inventory текущего environment V2 API/tests и подготовка минимального V3 Stage A contract/schema с точными acceptance tests; после этого — отдельный implementation commit на feature/core-evolution. Не запускать training/PPO/Reptile sweep на этом этапе.
+- Сохранять два журнала: сначала оперативный Part 2, затем synchronised full recovery archive; добавлять только подтверждённые факты и явные решения.
+
+---
