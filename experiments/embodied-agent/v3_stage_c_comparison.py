@@ -108,7 +108,7 @@ def _run_trial(
 ) -> dict:
     world = _build_world(scenario)
     rng = random.Random(seed)
-    online = deepcopy(trained_online) if method in ("online_transition", "decomposed_online_transition", "action_fallback_transition") else None
+    online = deepcopy(trained_online) if method in ("online_transition", "decomposed_online_transition", "action_fallback_transition", "hierarchical_shrinkage_transition") else None
     bayes = (
         HypothesisBelief(
             hypotheses=BAYESIAN_HYPOTHESES,
@@ -678,6 +678,134 @@ class _ActionLevelFallbackModel(OnlineTransitionModel):
             energy_uncertainty=max(self.uncertainty_floor, pooled_std),
             predicted_next_energy=predicted_energy,
         )
+
+
+
+class _HierarchicalShrinkageModel(_ActionLevelFallbackModel):
+    """Evaluator-only blend of local signature evidence and pooled action prior."""
+
+    def __init__(self, base_model: OnlineTransitionModel, *, prior_strength: float = 4.0):
+        if (isinstance(prior_strength, bool)
+                or not isinstance(prior_strength, (int, float))
+                or not math.isfinite(prior_strength) or prior_strength <= 0.0):
+            raise ValueError("prior_strength must be positive and finite")
+        super().__init__(base_model)
+        self.prior_strength = float(prior_strength)
+
+    def predict(self, observation, action):
+        prediction = super(_ActionLevelFallbackModel, self).predict(observation, action)
+        token = prediction.action_token
+        signature = self._visible_signature(observation, action)
+        local = self._outcomes[(token, signature)]
+        prior = self._action_fallback_stats.get(token)
+        if prior is None:
+            return prediction
+
+        prior_mean, prior_std, _prior_count = prior
+        if local.count == 0:
+            local_mean = prior_mean
+            local_std = max(self.uncertainty_floor, prior_std)
+            local_weight = 0.0
+        else:
+            local_mean = local.mean
+            local_std = max(self.uncertainty_floor, local.sample_std)
+            local_weight = local.count / (local.count + self.prior_strength)
+
+        prior_weight = 1.0 - local_weight
+        blended_mean = local_weight * local_mean + prior_weight * prior_mean
+        blended_variance = (
+            local_weight * (local_std ** 2 + (local_mean - blended_mean) ** 2)
+            + prior_weight * (prior_std ** 2 + (prior_mean - blended_mean) ** 2)
+        )
+        uncertainty = max(self.uncertainty_floor, math.sqrt(max(0.0, blended_variance)))
+        current_energy = float(observation.agent_state.get("energy", 0.5))
+        predicted_energy = min(1.0, max(0.0, current_energy + blended_mean))
+        return replace(
+            prediction,
+            predicted_energy_delta=blended_mean,
+            energy_uncertainty=uncertainty,
+            predicted_next_energy=predicted_energy,
+        )
+
+
+def evaluate_hierarchical_shrinkage_sweep(
+    *,
+    noise_levels=(0.005, 0.02, 0.04),
+    sigma_thresholds=(0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5),
+    prior_strengths=(1.0, 2.0, 4.0, 8.0),
+    training_noise_std: float = 0.005,
+    seeds=(11, 23, 37, 53, 71, 89, 101, 131, 151, 181),
+) -> dict:
+    """Compare local-only, pooled, and shrinkage priors on held-out signatures."""
+    levels = tuple(float(v) for v in noise_levels)
+    thresholds = tuple(float(v) for v in sigma_thresholds)
+    strengths = tuple(float(v) for v in prior_strengths)
+    seed_list = tuple(seeds)
+    if (not levels or any(not math.isfinite(v) or v < 0 for v in levels)
+            or len(set(levels)) != len(levels)):
+        raise ValueError("noise_levels must be unique, finite and non-negative")
+    if (not thresholds or any(not math.isfinite(v) or v <= 0 for v in thresholds)
+            or len(set(thresholds)) != len(thresholds)):
+        raise ValueError("sigma_thresholds must be unique, positive and finite")
+    if (not strengths or any(not math.isfinite(v) or v <= 0 for v in strengths)
+            or len(set(strengths)) != len(strengths)):
+        raise ValueError("prior_strengths must be unique, positive and finite")
+    if (isinstance(training_noise_std, bool)
+            or not isinstance(training_noise_std, (int, float))
+            or not math.isfinite(training_noise_std) or training_noise_std < 0):
+        raise ValueError("training_noise_std must be finite and non-negative")
+    if (not seed_list or any(isinstance(v, bool) or not isinstance(v, int) for v in seed_list)
+            or len(set(seed_list)) != len(seed_list)):
+        raise ValueError("seeds must be unique integers")
+
+    base = _train_model(float(training_noise_std), seed=2991, scenarios=FAMILY_TRAINING_SCENARIOS)
+    methods = [("online_transition", base), ("action_fallback_transition", _ActionLevelFallbackModel(base))]
+    for strength in strengths:
+        methods.append((f"hierarchical_shrinkage_{strength:g}", _HierarchicalShrinkageModel(base, prior_strength=strength)))
+
+    results = {}
+    for level in levels:
+        by_threshold = {}
+        for threshold in thresholds:
+            by_method = {}
+            for method, trained in methods:
+                model = deepcopy(trained)
+                model.novelty_sigma_threshold = threshold
+                trials = [
+                    _run_trial(method if method in ("online_transition", "action_fallback_transition") else "hierarchical_shrinkage_transition",
+                               scenario, seed=seed, trained_online=model, noise_std=level)
+                    for scenario in COLD_START_EVALUATION_SCENARIOS for seed in seed_list
+                ]
+                known = [trial for trial in trials if not trial["expected_novelty"]]
+                novel = [trial for trial in trials if trial["expected_novelty"]]
+                interval_count = sum(trial["interval_count"] for trial in trials)
+                interval_hits = sum(trial["interval_hit_count"] for trial in trials)
+                by_method[method] = {
+                    "trial_count": len(trials),
+                    "known_trial_count": len(known),
+                    "novel_trial_count": len(novel),
+                    "novelty_recall": mean(float(x["novelty_detected"]) for x in novel) if novel else None,
+                    "novelty_recall_wilson_95": _wilson_interval(sum(bool(x["novelty_detected"]) for x in novel), len(novel)) if novel else None,
+                    "false_positive_rate": mean(float(x["novelty_detected"]) for x in known) if known else None,
+                    "false_positive_rate_wilson_95": _wilson_interval(sum(bool(x["novelty_detected"]) for x in known), len(known)) if known else None,
+                    **_summarize_false_positive_trials(known),
+                    "mean_false_stop_interaction_cost": mean(x["false_stop_interaction_cost"] for x in known) if known else None,
+                    "mean_interactions": mean(x["interactions"] for x in trials),
+                    "prediction_interval_coverage": interval_hits / interval_count if interval_count else None,
+                    "mean_absolute_prediction_error": sum(x["absolute_error_sum"] for x in trials) / interval_count if interval_count else None,
+                }
+            by_threshold[str(threshold)] = by_method
+        results[str(level)] = by_threshold
+
+    return {
+        "training_noise_std": float(training_noise_std),
+        "seed_count": len(seed_list),
+        "prior_strengths": list(strengths),
+        "results": results,
+        "hidden_family_labels_used_by_learner": False,
+        "expected_novelty_labels_used_by_learner": False,
+        "production_predictor_modified": False,
+    }
 
 
 def evaluate_action_fallback_sweep(
