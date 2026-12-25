@@ -1609,3 +1609,10 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Test-only correction committed: 683f060378911759a98194d6b6a346035f6823a072a80e46b287706a99f55adc. Removed the invalid assertion that non-multimodal methods must expose mode_diagnostic_count; multimodal methods still must expose mode distance and provenance/source diagnostics. No evaluator or production predictor logic changed in this correction.
 - CI for corrected test commit has not yet been confirmed at the time of this entry. The previous failed run's sweep metrics are valid as generated evaluator output but are not an acceptance pass because the unit suite failed. Wait for fresh Embodied Agent CI on commit 683f060... and verify all unit tests plus rerun marker before closing this investigation.
 - No PPO/training/optimizer/checkpoint actions; no Main/Production, recovery checkpoint or production predictor changes.
+
+
+### Запись OJ-089 — corrected-test acceptance CI launched
+
+- После test-only fix commit 683f060378911759a98194d6b6a346035f6823a072a80e46b287706a99f55adc автоматически создан новый Embodied Agent workflow **Run ID 51835076025**; Environment tests job **160252561706**. При проверке job был IN_PROGRESS (setup Python ещё выполнялся; unit tests ещё не начались).
+- ATen CPU Kernel Audit Run ID 51835075805 завершился SKIPPED, ожидаемо и не относится к acceptance.
+- Continuity log OJ-088 сохранён и повторно прочитан; его commit d44003a373ca8c3e078733d009d72c39960272bf093bba82e4c67958a4e111cc не запускал дополнительный workflow. Следующий шаг — проверить Run 51835076025, unit tests и свежий sweep marker.
