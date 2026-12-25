@@ -21,6 +21,7 @@ class TransitionScenario:
     expected_novelty: bool
     appearance: str = "amber"
     surface_hint: str = "rough"
+    family_id: str = "family-a"
 
     def __post_init__(self):
         if not isinstance(self.scenario_id, str) or not self.scenario_id.strip():
@@ -29,7 +30,7 @@ class TransitionScenario:
             value = getattr(self, field)
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
                 raise ValueError(f"{field} must be finite")
-        for field in ("appearance", "surface_hint"):
+        for field in ("appearance", "surface_hint", "family_id"):
             value = getattr(self, field)
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"{field} must be a non-empty string")
