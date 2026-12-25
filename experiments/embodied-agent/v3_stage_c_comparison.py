@@ -799,8 +799,8 @@ def evaluate_hierarchical_shrinkage_sweep(
     if (not scenarios or any(not isinstance(item, TransitionScenario) for item in scenarios)
             or len({item.scenario_id for item in scenarios}) != len(scenarios)):
         raise ValueError("evaluation_scenarios must contain unique TransitionScenario values")
-    if len({(item.appearance, item.surface_hint) for item in scenarios}) < 2:
-        raise ValueError("evaluation_scenarios must cover at least two visible signatures")
+    if not {(item.appearance, item.surface_hint) for item in scenarios}:
+        raise ValueError("evaluation_scenarios must include at least one visible signature")
     if not any(not item.expected_novelty for item in scenarios) or not any(item.expected_novelty for item in scenarios):
         raise ValueError("evaluation_scenarios must include known and novel outcomes")
 
@@ -819,7 +819,7 @@ def evaluate_hierarchical_shrinkage_sweep(
                 template.novelty_sigma_threshold = threshold
                 trial_method = method if method in ("online_transition", "action_fallback_transition") else "hierarchical_shrinkage_transition"
                 trials = []
-                for scenario in COLD_START_EVALUATION_SCENARIOS:
+                for scenario in scenarios:
                     # Keep adaptation local to this scenario; do not pool state across
                     # distinct hidden mechanics that happen to share a visible signature.
                     scenario_model = deepcopy(template)
@@ -866,6 +866,9 @@ def evaluate_hierarchical_shrinkage_sweep(
                     }
 
                 by_method[method] = {
+                    "scenario_count": len(scenarios),
+                    "known_scenario_count": sum(not item.expected_novelty for item in scenarios),
+                    "novel_scenario_count": sum(item.expected_novelty for item in scenarios),
                     "trial_count": len(trials),
                     "known_trial_count": len(known),
                     "novel_trial_count": len(novel),
@@ -890,6 +893,9 @@ def evaluate_hierarchical_shrinkage_sweep(
     return {
         "training_noise_std": float(training_noise_std),
         "seed_count": len(seed_list),
+        "scenario_count": len(scenarios),
+        "first_encounter_known_scenario_count": sum(not item.expected_novelty for item in scenarios),
+        "first_encounter_novel_scenario_count": sum(item.expected_novelty for item in scenarios),
         "prior_strengths": list(strengths),
         "episodes_per_scenario": len(seed_list),
         "results": results,
