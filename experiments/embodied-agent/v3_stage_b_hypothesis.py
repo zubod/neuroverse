@@ -69,7 +69,8 @@ class HypothesisBelief:
         self,
         hypotheses=DEFAULT_FILTER_HYPOTHESES,
         *,
-        measurement_sigma: float = 0.015,
+        measurement_sigma: float = 0.01,
+        novelty_threshold: float = 0.025,
     ) -> None:
         self.hypotheses = tuple(hypotheses)
         if not self.hypotheses:
@@ -79,7 +80,13 @@ class HypothesisBelief:
             raise ValueError("hypothesis IDs must be unique")
         if not math.isfinite(measurement_sigma) or measurement_sigma <= 0.0:
             raise ValueError("measurement_sigma must be positive and finite")
+        if not math.isfinite(novelty_threshold) or novelty_threshold <= 0.0:
+            raise ValueError("novelty_threshold must be positive and finite")
         self.measurement_sigma = float(measurement_sigma)
+        self.novelty_threshold = float(novelty_threshold)
+        self.novelty_detected = False
+        self.last_prediction_error: float | None = None
+        self.novelty_interaction: str | None = None
         self._weights = {item.hypothesis_id: 1.0 / len(self.hypotheses) for item in self.hypotheses}
 
     @property
@@ -118,11 +125,21 @@ class HypothesisBelief:
         observed = measured_outcome.get("energy_delta")
         if isinstance(observed, bool) or not isinstance(observed, (int, float)) or not math.isfinite(observed):
             raise ValueError("measured_outcome.energy_delta must be finite")
+        predictions = [
+            self._prediction(hypothesis, interaction)
+            for hypothesis in self.hypotheses
+        ]
+        prediction_error = min(abs(float(observed) - prediction) for prediction in predictions)
+        self.last_prediction_error = prediction_error
+        if prediction_error > self.novelty_threshold:
+            # Do not force an unfamiliar outcome into the nearest known hypothesis.
+            self.novelty_detected = True
+            self.novelty_interaction = interaction
+            return
         sigma = self.measurement_sigma
         log_weights = []
-        for hypothesis in self.hypotheses:
+        for hypothesis, prediction in zip(self.hypotheses, predictions):
             prior = self._weights[hypothesis.hypothesis_id]
-            prediction = self._prediction(hypothesis, interaction)
             log_likelihood = -0.5 * ((float(observed) - prediction) / sigma) ** 2
             log_weights.append((hypothesis.hypothesis_id, math.log(max(prior, 1e-300)) + log_likelihood))
         max_log = max(value for _, value in log_weights)
@@ -207,6 +224,8 @@ class ExperimentPlanner:
     def choose(self, observation: WorldObservation) -> GenericAction | None:
         if not isinstance(observation, WorldObservation):
             raise TypeError("observation must be WorldObservation")
+        if self.belief.novelty_detected:
+            return None
         candidates = [
             action for action in observation.legal_actions
             if action.action_type == "interact"
