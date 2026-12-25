@@ -3726,3 +3726,35 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 - Continue on feature/core-evolution only. V2, checkpoints, Main, Production and browser simulation remain unchanged.
 
 ---
+
+## Section 336 — 2026-12-25: Stage C held-out one-step transition evaluation passed
+
+### 1. Evaluation design
+
+- Added experiments/embodied-agent/v3_stage_c_eval.py. The empirical transition model is trained online on two known variants (H1/H2), then evaluated on H1/H2, two shifted variants (H3/H4) and two moderate held-out variants.
+- Evaluation uses 3 independent seeds per scenario (18 trials total) and controlled Gaussian measurement noise with standard deviation 0.005.
+- Before each action, the model predicts energy delta/uncertainty and next public affordances; after action, the harness compares noisy measured outcome and observed affordance transition. Held-out trial outputs omit hidden simulator parameters.
+- Metrics include pooled 95% prediction-interval coverage, absolute prediction error, affordance accuracy, novelty recall, false-positive rate, safe-stop rate, energy cost and experiment count.
+
+### 2. Verified results
+
+- Strong shifted variants H3/H4: novelty detected at the first raw sample in all 6 trials; no follow-up experiments were executed after the surprise.
+- Known plus moderate held-out variants: false-positive rate 0.0. Moderate shifts remained within the model's wider uncertainty interval and were not incorrectly labeled as strong novelty.
+- Safe-stop rate: 1.0; public affordance transition accuracy: 1.0.
+- Pooled prediction-interval coverage: 36/42 = 0.857. Coverage is pooled over individual predictions, not averaged equally by episode.
+- Embodied Agent Run #583 (ID 51781559960), head commit eb230f23d7b27a4ce6964fc18d2d99fbdc73b07a9f9ead54b09f9853a009aac3, SUCCESS. 119 tests passed; compile checks, self-repair write guard and Gymnasium checker passed.
+- Run #583 PPO/training/benchmark jobs were SKIPPED. No policy training, optimizer steps or checkpoint changes occurred.
+
+### 3. Evaluation corrections and limits
+
+- Run #582 initially failed because prediction-interval coverage was averaged equally per trial. That underweighted longer episodes and yielded 0.667. The evaluator now pools individual interval hits/counts; Run #583 passed with 0.857 coverage.
+- This is still a small synthetic benchmark: two training variants, two strong shifted variants, two moderate held-out variants and one controlled noise level. It does not establish broad world-model generalization.
+- The online predictor is empirical and one-step. It is not a neural model and does not yet predict multi-step world trajectories, arbitrary object interactions or delayed causal effects.
+
+### 4. Next step
+
+- Compare the Stage C predictor against the Stage B Bayesian hypothesis model and a prior-only baseline on the same held-out scenarios. Measure which model gives better error/calibration/novelty trade-offs at equal interaction cost.
+- Then extend to multi-step prediction and delayed outcomes while preserving explicit uncertainty and replayability. Only after a stable held-out advantage should a compact learned/neural predictor be considered.
+- Keep all work on feature/core-evolution. V2, checkpoints, Main, Production and browser simulation remain unchanged.
+
+---
