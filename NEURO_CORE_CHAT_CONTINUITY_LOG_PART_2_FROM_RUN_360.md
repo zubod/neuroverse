@@ -2319,3 +2319,93 @@ Counts below are for 128 rows; softmax/log-softmax/Vec-exp arrays have `128 × d
 - No training, optimizer steps, environment steps, checkpoint loads/writes, promotions or acceptance-gate changes occurred.
 - Next: add dimensions around the remaining gaps (especially 6, 11–12, 15–17, 24 and 48) and compare contiguous versus strided layouts. Continue to keep all changes in the diagnostic-only path.
 - Next operational journal section: **Section 303**, after the next verified diagnostic result.
+
+
+---
+
+## Section 303 — 2026-12-25: expanded softmax shape sweep and strided-layout normalization
+
+### 1. Audit design and source-level interpretation
+
+- Extended `experiments/embodied-agent/audit_aten_vec_softmax_dispatch.py` from 11 to 18 last-dimension sizes:
+  `2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17, 24, 32, 48, 64`.
+- For each shape, the same deterministic logical 128×dim input was tested in four memory layouts:
+  1. contiguous;
+  2. row-padded (row stride = dim + 3);
+  3. transposed storage (logical strides = 1, 128);
+  4. column-strided (logical strides = 2×dim, 2).
+- Source inspection of PyTorch v2.16.0 `aten/src/ATen/native/SoftMax.cpp` confirms both `softmax_cpu_out` and `log_softmax_cpu_out` call `input.contiguous()` before selecting the last-dimension kernel. Therefore a non-contiguous input is first copied to contiguous storage; the last-dimension vector kernel does not directly consume the original strided input. This is the expected source behavior the layout audit checks.
+- The C++ DEFAULT/AVX2 helpers still compile the exact `Vectorized<float>` operations used by the last-dimension kernels. Each runner also compares the selected helper against native PyTorch output.
+
+### 2. Run result and coverage
+
+- **ATen audit Run #79**: GitHub Actions Run ID `51725696620`, workflow commit `fa6c375d817a0524dec8429a7dc2a05438b270a421f7174c31cf68e17a706fab`; all 16/16 jobs SUCCESS.
+- The 16 jobs cover DEFAULT and AVX2 variants across six CPU models: AMD EPYC 7763, AMD EPYC 9V74, Intel Xeon 6975P-C, Intel Xeon Platinum 8573C, Intel Xeon Platinum 8370C and Intel Xeon 6973P-C.
+- Every runner compiled both DEFAULT and AVX2 C++ variants. For every tested dimension, the C++ helper corresponding to the runner's selected CPU capability reproduced native `torch.softmax` and `torch.log_softmax` bit-for-bit.
+- All 16 runners reported the exact same DEFAULT-vs-AVX2 differing-element counts for all 18 dimensions. There was no runner-specific variation in this fixed-input matrix.
+
+### 3. DEFAULT-vs-AVX2 differing element counts
+
+Counts below are for 128 rows. Vec-exp, softmax and log-softmax arrays have 128×dim elements; reduction and log-sum arrays have 128 elements.
+
+| Last dimension | Vec exp | Softmax sum | Log-softmax sum | Log(sum) | Softmax output | Log-softmax output |
+|---:|---:|---:|---:|---:|---:|---:|
+| 2 | 21 | 0 | 0 | 0 | 21 | 0 |
+| 3 | 27 | 12 | 12 | 12 | 27 | 24 |
+| 4 | 31 | 0 | 0 | 0 | 31 | 0 |
+| 5 | 24 | 0 | 0 | 0 | 0 | 0 |
+| 6 | 25 | 0 | 0 | 0 | 25 | 0 |
+| 7 | 29 | 0 | 0 | 0 | 0 | 0 |
+| 8 | 23 | 30 | 30 | 18 | 235 | 96 |
+| 9 | 53 | 62 | 62 | 66 | 505 | 279 |
+| 10 | 22 | 104 | 104 | 48 | 675 | 188 |
+| 11 | 20 | 106 | 106 | 17 | 301 | 96 |
+| 12 | 47 | 105 | 105 | 14 | 1199 | 120 |
+| 15 | 48 | 100 | 100 | 78 | 1205 | 984 |
+| 16 | 48 | 65 | 65 | 56 | 754 | 705 |
+| 17 | 53 | 37 | 37 | 18 | 560 | 238 |
+| 24 | 57 | 40 | 40 | 22 | 879 | 453 |
+| 32 | 76 | 74 | 74 | 12 | 1388 | 273 |
+| 48 | 302 | 60 | 60 | 24 | 2675 | 807 |
+| 64 | 615 | 90 | 90 | 17 | 3678 | 686 |
+
+- The new gap dimensions show that drift is not controlled by one vector-width threshold. For example, dim 6 has 25 differing exponential intermediates and 25 differing softmax outputs but identical sums and log-softmax outputs; dim 11 has differences in all reduction stages and 301/1408 softmax outputs; dim 12 has 1199/1536 softmax outputs differing, while log-softmax differs at only 120/1536 values.
+- The differing values do not imply a large numerical error; the exact counts measure bitwise inequality. The output differences remain in the low floating-point range observed in prior shape sweeps. The main finding is the shape-dependent propagation/cancellation of the different DEFAULT and AVX2 vector math/reduction paths.
+
+### 4. Strided-layout results
+
+- Across all 18 dimensions × four layouts × 16 runners:
+  - Every non-contiguous input layout produced softmax output bitwise identical to the contiguous-input result.
+  - Every non-contiguous input layout produced log-softmax output bitwise identical to the contiguous-input result.
+  - There were zero layout mismatches and zero selected-capability C++-versus-native-PyTorch mismatches.
+- This matches the source-level `input.contiguous()` call in `SoftMax.cpp`: the layout affects the input copy, but after normalization the same contiguous last-dimension kernel receives the same logical float32 values. This conclusion is specific to the tested float32 API paths and shapes.
+
+### 5. Artifact integrity
+
+- All 16 Run #79 artifacts were downloaded. Every ZIP passed `zipfile.testzip() == None`; all 16 local SHA-256 digests matched GitHub artifact metadata.
+- Artifact ID — SHA-256:
+
+- `17825785066` — `a82a5d2ed5f59a058604e27f66a1205f435f68df25de36b8928f7e36cd471147`
+- `17825760143` — `7ee94e0421e85ddcaff507f6e33f248c96ddf0a42aa3e2e7eb304c651e42c22a`
+- `17825650820` — `8cc2f2f2f36faadf05bec37038b552ece833e94908934a9e31e1005b39e85900`
+- `17825570691` — `b26794dc0ea86fd64f036875aa32f33656810872700c4154c2ec21738dbb6125`
+- `17825570687` — `66f9931f42933eeb764b0453e193f7717cb45ceac4097983cc11e90755354b47`
+- `17825541097` — `e2bd017395050761c1a7e09bc65f5db7a42b501d8a3819649abe391bea081c99`
+- `17825541089` — `2e8bc647537ee955583a6bcdf5f034e1c4b0ceb741ed8f8ead85d63cc7518dd7`
+- `17825470353` — `83d19220d8b3af45acc2d3d5b5478f819a63bde104ec16b2b2cfdeebee4c4775`
+- `17825275918` — `eb8378a46fb7467f0be8738646c25574de03fb42774496a79b453dfb4bf8d6bc`
+- `17825261489` — `c071f873c244a3c7e63df8a9220c06edb32d267a8524d6243fdf6df6f9e723d6`
+- `17825240952` — `9fe9b5ee2a07bf352923af23cc3371cae48c78a53c104a82576072362b9362a7`
+- `17825177691` — `b05d7be3a01aec0712abf6bd21ee876ce9bdfec32da42e74f4aeb7708765ff92`
+- `17825067676` — `f033f03853df200373d014b6fe02968243775054a80a46f4b99a12f4cf1c60ad`
+- `17824794514` — `7ece85021e5239bfdc24d8fecfe18e0c0e3be1b48a97d505ea661fd5fb89de55`
+- `17824784624` — `5577dabaa87b910757f16c34f355e472f6223dc0bd307d0f0fab27fab9c5a36e`
+- `17824658583` — `7e762ec2298d86cb3da04347700e8c86c0c0749b2523ee38999b2a7ab7e578cc`
+
+### 6. Safeguards and next point
+
+- The Embodied Agent workflow for this diagnostic update completed Environment tests SUCCESS; all conditional PPO jobs, including the explicit PPO training job, were SKIPPED.
+- Current working branch is `feature/core-evolution`, HEAD `920f8e612f698ac8eaed9c38064ae249e5c1964acd22f362c5d5b272cdbe0ed6`. Main HEAD remains `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`. Production, browser simulation and original checkpoints remain untouched.
+- No training, optimizer steps, environment steps, checkpoint loads/writes, promotions or acceptance-gate changes occurred.
+- Next: investigate whether the DEFAULT/AVX2 difference persists for action-vector dimensions under batch sizes representative of the policy's inference path (including one-row and small-batch inputs). Keep this read-only and separate from any training or acceptance decision.
+- Next operational journal section: **Section 304**, after the next verified result.
