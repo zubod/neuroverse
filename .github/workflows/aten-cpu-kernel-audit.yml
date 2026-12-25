@@ -72,7 +72,7 @@ jobs:
               if ! grep -qw "${required_flag}" <<< "${cpu_flags}"; then
                 echo "::notice::AVX-512 probe skipped; CPU lacks ${required_flag}"
                 mkdir -p "${ATEN_KERNEL_AUDIT_OUTPUT}"
-                printf '{"audit":"read-only AVX-512 capability gate","status":"skipped","reason":"CPU lacks %s","training_performed":false}\\n' "${required_flag}" > "${ATEN_KERNEL_AUDIT_OUTPUT}/avx512_skipped.json"
+                printf '{"audit":"read-only AVX-512 capability gate","status":"skipped","reason":"CPU lacks %s","training_performed":false}\n' "${required_flag}" > "${ATEN_KERNEL_AUDIT_OUTPUT}/avx512_skipped.json"
                 exit 0
               fi
             done
