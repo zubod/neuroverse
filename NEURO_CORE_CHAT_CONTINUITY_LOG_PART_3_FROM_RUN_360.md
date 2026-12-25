@@ -904,3 +904,22 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Статус: **IN_PROGRESS**.
 - Job `160200984485`: setup, checkout, Python setup и dependency installation SUCCESS; `Run unit tests` IN_PROGRESS; compile, self-repair guard и Gymnasium checker ещё PENDING.
 - Следующий шаг: получить итог unit suite и JSON cold-start metrics из этого же job после завершения; не создавать duplicate run.
+
+
+### Запись OJ-033 — Run #629 SUCCESS; 10-seed Wilson robustness grid подтверждён
+
+- Статус: **CI SUCCESS; 144 tests прошли; Wilson grid извлечён и проверен**.
+- Run #629 ID `51818901717`, commit `7bde7b730f145ba5dc0f974c28b8fe7f0a2633575ff0b7aaaa872499dca6dccf`. Environment tests job `160200984485`: SUCCESS; 144 tests за 5.354 s. Python compile, serverless self-repair main-write guard, Gymnasium checker — SUCCESS.
+- Все 29 conditional PPO/Reptile/MaskablePPO/training/benchmark jobs, включая explicit PPO training, завершились SKIPPED. Ни PPO training, ни optimizer updates, ни checkpoint changes не выполнялись.
+- Полный cold-start grid выполнен: 3 eval noise × 7 thresholds × 2 methods × 40 trials = 1,680 trials; 20 known controls + 20 novel cases на комбинацию. Wilson 95% intervals для recall/FPR записаны в JSON. Оба methods дали идентичные detection counts/recall/FPR во всех 42 комбинациях; преимущества decomposed variant по cold-start novelty detection не установлено.
+- Подтверждённые point estimates (оба methods одинаковы):
+  - noise 0.005: threshold 1.25 recall 1.00/FPR 0.95; 1.4 recall 1.00/FPR 0.10; 1.45 и 1.5 recall 1.00/FPR 0; 1.6 recall 0.50/FPR 0; 2.0–3.0 recall 0/FPR 0.
+  - noise 0.02: threshold 1.25 recall 0.95/FPR 0.65; 1.4 recall 0.85/FPR 0.40; 1.45 recall 0.75/FPR 0.30; 1.5 recall 0.70/FPR 0.25; 1.6 recall 0.50/FPR 0.10; 2.0–3.0 recall 0/FPR 0.
+  - noise 0.04: threshold 1.25 recall 0.75/FPR 0.50; 1.4 recall 0.70/FPR 0.50; 1.45 recall 0.65/FPR 0.45; 1.5 recall 0.55/FPR 0.35; 1.6 recall 0.50/FPR 0.25; 2.0 recall 0.15/FPR 0.05; 3.0 recall 0/FPR 0.
+- At noise 0.005 / threshold 1.45: 20/20 novel detections, 0/20 false positives; Wilson 95% recall CI [0.839, 1.000], FPR CI [0.000, 0.161]. Это empirical operating point only for this synthetic family/noise/seed set; zero observed false positives does not prove true FPR=0.
+- At noise 0.005 / threshold 1.4: 20/20 novel recall but 2/20 false positives (FPR 0.10, Wilson CI [0.028, 0.301]); both false alarms occurred at step 3/3, early-stop count=0. Across the entire grid all false positives occurred only at the final action; false-positive early-stop count/rate remained zero.
+- At noise 0.02/0.04 no tested threshold achieves both high recall and low FPR. Raising threshold suppresses false positives but loses novelty recall sharply. This confirms measurement-noise shift sensitivity and no single global threshold for all three noise regimes.
+- Wilson intervals are binomial intervals over repeated scenario-seed trials; the same four synthetic scenarios recur across seeds, so they are not 40 independent mechanic families. Treat intervals as descriptive, not universal/generalization proof.
+- Run #628 stale assertion was corrected, not an algorithm failure: 10-seed evidence changed low-noise zero-FPR threshold from 1.4 to 1.45. Run #629 confirms the updated test.
+- Section 343 remains open for next gate: address cold-start blind spot on wholly unseen family-c (recall 0 in earlier 3-seed family test), inspect whether the novelty detector can distinguish "unknown visible signature" from "known signature with shifted outcome" without leaking hidden labels; design evaluator-only prior/uncertainty adaptation experiments with controls and held-out families. Keep production predictor and threshold unchanged.
+- Work only on `feature/core-evolution`; Main/Production, Stage B world, PPO/training, optimizers and checkpoints unchanged.
