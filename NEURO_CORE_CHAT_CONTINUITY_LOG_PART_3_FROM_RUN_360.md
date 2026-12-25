@@ -1138,3 +1138,11 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Commits: scenario/evaluator `0bb0c2597f2e4c4236b3906043a7e1384018d70972fde2be1ec2c4ee20754823`; tests/current commit `90554153da9988f31ee95fef26a1257098eb44855d4c3c669d12fef4aee40c52`.
 - CI ещё не проверен. Следующее действие: проверить workflow для current commit, дождаться tests, затем запустить/извлечь расширенный paired experiment только после CI SUCCESS.
 - Run #636 остаётся завершённым и не повторяется. Main/Production, PPO/training, optimizers и checkpoints unchanged.
+
+
+### Запись OJ-056 — Run #638 запущен; CI на Python setup
+
+- Embodied Agent Run #638, Actions ID `51821491039`, current commit `90554153da9988f31ee95fef26a1257098eb44855d4c3c669d12fef4aee40c52`.
+- Environment tests job `160209247370`: Set up job SUCCESS, checkout SUCCESS, Set up Python IN_PROGRESS; dependency installation, unit tests, compile, self-repair guard, Gymnasium checker PENDING.
+- Unit tests ещё не запускались; no test result yet. ATen CPU Kernel Audit Run #409 ID `51821490909` is unrelated; do not infer status of embodied tests from it.
+- Следующее действие: poll same Run #638; no duplicate workflow. No main/Production/PPO/training/optimizer/checkpoint changes.
