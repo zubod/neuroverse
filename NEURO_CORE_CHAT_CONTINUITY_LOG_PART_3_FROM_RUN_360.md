@@ -683,3 +683,11 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Environment tests job ID `160197583892`: job IN_PROGRESS; setup job и checkout SHA-256 feature branch SUCCESS; Set up Python IN_PROGRESS; dependency install, unit tests, compile, self-repair guard, Gymnasium checker ещё PENDING.
 - ATen CPU Kernel Audit Run #348 ID `51817834847` завершился SKIPPED (не относится к текущему Stage C experiment).
 - Следующее действие: дождаться job `160197583892`, затем извлечь test count и `STAGE_C_COLD_START_SWEEP=` из job logs. Не rerun-ить workflow.
+
+
+### Запись OJ-012 — Run #624 ожидает завершения Set up Python
+
+- Статус: **IN_PROGRESS; новых результатов тестов пока нет**.
+- Несколько read-only polls job `160197583892` подтвердили одинаковое состояние: Set up job SUCCESS, checkout SUCCESS, Set up Python IN_PROGRESS; dependency installation и все тестовые/compile/guard/checker steps PENDING.
+- Это задержка на setup/runner stage; unit tests ещё не стартовали. Не объявлять failure и не запускать дубликат.
+- Следующий шаг: продолжить наблюдение за тем же Run #624 и получить логи после завершения job.
