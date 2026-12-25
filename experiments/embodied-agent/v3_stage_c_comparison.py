@@ -74,6 +74,8 @@ def _run_trial(
 
     errors = []
     interval_hits = []
+    interval_widths = []
+    absolute_errors = []
     affordance_hits = []
     actions = []
     energy_cost = 0.0
@@ -101,6 +103,8 @@ def _run_trial(
         measured = dict(result.outcome)
         measured["energy_delta"] = noisy_delta
         errors.append(abs(noisy_delta - predicted_delta))
+        absolute_errors.append(abs(noisy_delta - predicted_delta))
+        interval_widths.append(2.0 * 1.96 * uncertainty)
         interval_hits.append(
             abs(noisy_delta - predicted_delta) <= 1.96 * uncertainty
         )
@@ -134,6 +138,8 @@ def _run_trial(
         "mean_absolute_prediction_error": mean(errors) if errors else 0.0,
         "interval_hit_count": sum(interval_hits),
         "interval_count": len(interval_hits),
+        "absolute_error_sum": sum(absolute_errors),
+        "interval_width_sum": sum(interval_widths),
         "actual_energy_cost": energy_cost,
         "affordance_hits": sum(affordance_hits),
         "affordance_count": len(affordance_hits),
@@ -173,6 +179,7 @@ def evaluate_predictor_comparison(
         interval_hits = sum(trial["interval_hit_count"] for trial in trials)
         affordance_count = sum(trial["affordance_count"] for trial in trials)
         affordance_hits = sum(trial["affordance_hits"] for trial in trials)
+        absolute_error_count = sum(trial["interval_count"] for trial in trials)
         results[method] = {
             "trial_count": len(trials),
             "novelty_recall": (
@@ -191,11 +198,16 @@ def evaluate_predictor_comparison(
                 mean(float(trial["stopped_after_novelty"]) for trial in novel)
                 if novel else None
             ),
-            "mean_absolute_prediction_error": mean(
-                trial["mean_absolute_prediction_error"] for trial in trials
+            "mean_absolute_prediction_error": (
+                sum(trial["absolute_error_sum"] for trial in trials) / absolute_error_count
+                if absolute_error_count else None
             ),
             "prediction_interval_coverage": (
                 interval_hits / interval_count if interval_count else None
+            ),
+            "mean_95_interval_width": (
+                sum(trial["interval_width_sum"] for trial in trials) / interval_count
+                if interval_count else None
             ),
             "affordance_accuracy": (
                 affordance_hits / affordance_count if affordance_count else None
