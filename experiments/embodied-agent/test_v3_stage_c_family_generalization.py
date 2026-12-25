@@ -17,6 +17,8 @@ from v3_stage_c_comparison import (
     BROAD_COLD_START_EVALUATION_FAMILIES,
     CROSSED_COLD_START_SIGNATURE_MECHANIC_PAIRS,
     CROSSED_COLD_START_EVALUATION_SCENARIOS,
+    STATEFUL_SIGNATURE_SWITCH_EVALUATION_SCENARIOS,
+    STATEFUL_SIGNATURE_SWITCH_PHASE_BY_SCENARIO_ID,
     _wilson_interval,
     _ActionLevelFallbackModel,
     _HierarchicalShrinkageModel,
@@ -488,6 +490,126 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                  for scenario in novel},
                 {(raw, processed, cost)},
             )
+
+    def test_stateful_signature_switch_tracks_second_mechanic_and_known_return(self):
+        scenarios = STATEFUL_SIGNATURE_SWITCH_EVALUATION_SCENARIOS
+        phase_by_id = STATEFUL_SIGNATURE_SWITCH_PHASE_BY_SCENARIO_ID
+        self.assertEqual(len(scenarios), 48)
+        self.assertEqual(len(phase_by_id), 48)
+        self.assertEqual(set(phase_by_id.values()), {
+            "known_pre", "novel_a", "novel_b", "known_post",
+        })
+
+        families = {}
+        for scenario in scenarios:
+            families.setdefault(scenario.family_id, []).append(scenario)
+        self.assertEqual(len(families), 6)
+        for family_id, family_scenarios in families.items():
+            self.assertEqual(len(family_scenarios), 8, family_id)
+            self.assertEqual(len({
+                (item.appearance, item.surface_hint) for item in family_scenarios
+            }), 1)
+            phases = {}
+            for item in family_scenarios:
+                phases.setdefault(phase_by_id[item.scenario_id], []).append(item)
+            self.assertEqual(set(phases), {
+                "known_pre", "novel_a", "novel_b", "known_post",
+            })
+            for phase in ("known_pre", "novel_a", "novel_b", "known_post"):
+                self.assertEqual(len(phases[phase]), 2)
+                self.assertEqual(
+                    {item.expected_novelty for item in phases[phase]},
+                    {phase in ("novel_a", "novel_b")},
+                )
+            for phase in ("known_pre", "known_post"):
+                self.assertEqual(
+                    {(item.raw_effect, item.processed_effect, item.processing_cost)
+                     for item in phases[phase]},
+                    {(-0.10, 0.20, 0.05), (-0.10, -0.20, 0.05)},
+                )
+
+        report = evaluate_hierarchical_shrinkage_sweep(
+            noise_levels=(0.005, 0.04),
+            sigma_thresholds=(1.0, 1.4),
+            prior_strengths=(1.0, 4.0, 8.0),
+            training_noise_std=0.005,
+            seeds=(11, 23, 37, 53, 71),
+            evaluation_scenarios=scenarios,
+            episodes_per_replication=8,
+            persist_state_within_family=True,
+            scenario_phase_by_id=phase_by_id,
+        )
+        print("STAGE_C_STATEFUL_SIGNATURE_SWITCH_SWEEP=" + json.dumps(report, sort_keys=True))
+        self.assertEqual(report["scenario_count"], 48)
+        self.assertEqual(report["known_scenario_count"], 24)
+        self.assertEqual(report["novel_scenario_count"], 24)
+        self.assertEqual(report["replication_count"], 5)
+        self.assertEqual(report["episodes_per_replication"], 8)
+        self.assertEqual(report["episodes_per_scenario"], 40)
+        self.assertTrue(report["persist_state_within_family"])
+        self.assertEqual(report["scenario_phase_count"], 4)
+        self.assertEqual(
+            report["first_encounter_scope"],
+            "per-scenario after prior family scenarios may have updated state",
+        )
+
+        for noise in ("0.005", "0.04"):
+            for threshold in ("1.0", "1.4"):
+                for method in (
+                    "online_transition",
+                    "action_fallback_transition",
+                    "hierarchical_shrinkage_1",
+                    "hierarchical_shrinkage_4",
+                    "hierarchical_shrinkage_8",
+                ):
+                    metrics = report["results"][noise][threshold][method]
+                    self.assertEqual(metrics["trial_count"], 1920)
+                    self.assertEqual(metrics["known_trial_count"], 960)
+                    self.assertEqual(metrics["novel_trial_count"], 960)
+                    self.assertEqual(metrics["first_encounter_metrics"]["trial_count"], 240)
+                    self.assertEqual(metrics["post_adaptation_metrics"]["trial_count"], 1680)
+                    self.assertEqual(len(metrics["per_scenario_family"]), 6)
+                    self.assertEqual(metrics["per_signature_mechanic_pair"], {})
+                    self.assertEqual(metrics["per_novel_mechanic_profile"], {})
+                    self.assertTrue(metrics["model_state_persisted_across_scenarios_within_family"])
+                    self.assertFalse(metrics["model_state_reset_between_scenarios"])
+                    self.assertTrue(metrics["model_state_reset_between_families"])
+                    self.assertTrue(metrics["model_state_reset_between_replications"])
+                    for family in metrics["per_scenario_family"].values():
+                        self.assertEqual(family["trial_count"], 320)
+                        self.assertEqual(family["known_trial_count"], 160)
+                        self.assertEqual(family["novel_trial_count"], 160)
+                    self.assertEqual(set(metrics["per_scenario_phase_metrics"]), {
+                        "known_pre", "novel_a", "novel_b", "known_post",
+                    })
+                    expected_known = {"known_pre", "known_post"}
+                    for phase, phase_metrics in metrics["per_scenario_phase_metrics"].items():
+                        self.assertEqual(phase_metrics["trial_count"], 480)
+                        if phase in expected_known:
+                            self.assertEqual(phase_metrics["known_trial_count"], 480)
+                            self.assertEqual(phase_metrics["novel_trial_count"], 0)
+                        else:
+                            self.assertEqual(phase_metrics["known_trial_count"], 0)
+                            self.assertEqual(phase_metrics["novel_trial_count"], 480)
+                        episode_metrics = metrics["per_scenario_phase_episode_metrics"][phase]
+                        self.assertEqual(len(episode_metrics), 8)
+                        for episode in episode_metrics:
+                            self.assertEqual(episode["trial_count"], 60)
+                            if phase in expected_known:
+                                self.assertEqual(episode["known_trial_count"], 60)
+                                self.assertEqual(episode["novel_trial_count"], 0)
+                            else:
+                                self.assertEqual(episode["known_trial_count"], 0)
+                                self.assertEqual(episode["novel_trial_count"], 60)
+                    for replication in metrics["per_replication_metrics"]:
+                        self.assertEqual(replication["trial_count"], 384)
+                    for episode in metrics["per_adaptation_episode_metrics"]:
+                        self.assertEqual(episode["trial_count"], 240)
+                    self.assertLessEqual(metrics["mean_interactions"], 3)
+
+        self.assertFalse(report["hidden_family_labels_used_by_learner"])
+        self.assertFalse(report["expected_novelty_labels_used_by_learner"])
+        self.assertFalse(report["production_predictor_modified"])
 
     def test_crossed_signature_mechanics_grid_reports_pair_and_profile_metrics(self):
         scenarios = CROSSED_COLD_START_EVALUATION_SCENARIOS
