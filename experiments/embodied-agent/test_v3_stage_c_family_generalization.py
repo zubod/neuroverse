@@ -1,11 +1,15 @@
 """Independent-family and held-out-combination checks for Stage C."""
 import json
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from v3_stage_c_comparison import (
     evaluate_cold_start_novelty_sweep,
     evaluate_family_generalization,
+    _run_trial,
+    _summarize_false_positive_trials,
+    COLD_START_EVALUATION_SCENARIOS,
 )
 from v3_stage_c_transition_model import OnlineTransitionModel
 
@@ -108,6 +112,18 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                     self.assertLessEqual(metrics["false_positive_rate"], 1.0)
                     self.assertLessEqual(metrics["mean_interactions"], 3)
                     self.assertGreaterEqual(metrics["mean_false_stop_interaction_cost"], 0.0)
+                    self.assertEqual(
+                        metrics["false_positive_count"],
+                        round(metrics["false_positive_rate"] * metrics["known_trial_count"]),
+                    )
+                    self.assertEqual(
+                        sum(metrics["false_positive_detection_step_counts"].values()),
+                        metrics["false_positive_count"],
+                    )
+                    self.assertLessEqual(
+                        metrics["false_positive_early_stop_count"],
+                        metrics["false_positive_count"],
+                    )
         for method in ("online_transition", "decomposed_online_transition"):
             sensitive = report["results"]["0.005"]["1.4"][method]
             baseline = report["results"]["0.005"]["3.0"][method]
@@ -115,6 +131,65 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
             self.assertAlmostEqual(sensitive["false_positive_rate"], 0.0)
             self.assertAlmostEqual(baseline["novelty_recall"], 0.0)
             self.assertAlmostEqual(baseline["false_positive_rate"], 0.0)
+
+    def test_false_alarm_count_is_separate_from_early_stop_opportunity_cost(self):
+        class FakeWorld:
+            def __init__(self):
+                self.step_count = 0
+
+            def observation(self):
+                return {"step": self.step_count}
+
+            def step(self, action):
+                self.step_count += 1
+                return SimpleNamespace(
+                    observation={"step": self.step_count},
+                    outcome={"energy_delta": 0.0},
+                )
+
+        class FakePredictor:
+            def __init__(self, detection_step):
+                self.detection_step = detection_step
+
+            def predict(self, before, action):
+                return SimpleNamespace(
+                    predicted_energy_delta=0.0,
+                    energy_uncertainty=0.1,
+                )
+
+            def update(self, before, action, after, measured):
+                return {
+                    "affordance_prediction_error": None,
+                    "novelty_detected": after["step"] >= self.detection_step,
+                }
+
+        known = COLD_START_EVALUATION_SCENARIOS[0]
+        with patch("v3_stage_c_comparison._build_world", side_effect=lambda scenario: FakeWorld()):
+            with patch("v3_stage_c_comparison._action_for", side_effect=lambda world, token: token):
+                final_alarm = _run_trial(
+                    "online_transition", known, seed=7,
+                    trained_online=FakePredictor(3), noise_std=0.0,
+                )
+                early_alarm = _run_trial(
+                    "online_transition", known, seed=7,
+                    trained_online=FakePredictor(1), noise_std=0.0,
+                )
+
+        self.assertTrue(final_alarm["novelty_detected"])
+        self.assertEqual(final_alarm["novelty_detection_step"], 3)
+        self.assertFalse(final_alarm["stopped_after_novelty"])
+        self.assertEqual(final_alarm["false_stop_interaction_cost"], 0)
+        self.assertTrue(early_alarm["novelty_detected"])
+        self.assertEqual(early_alarm["novelty_detection_step"], 1)
+        self.assertTrue(early_alarm["stopped_after_novelty"])
+        self.assertEqual(early_alarm["false_stop_interaction_cost"], 2)
+
+        summary = _summarize_false_positive_trials([final_alarm, early_alarm])
+        self.assertEqual(summary["false_positive_count"], 2)
+        self.assertEqual(summary["false_positive_early_stop_count"], 1)
+        self.assertAlmostEqual(summary["false_positive_early_stop_rate"], 0.5)
+        self.assertAlmostEqual(summary["mean_false_positive_detection_step"], 2.0)
+        self.assertEqual(summary["false_positive_detection_step_counts"], {"1": 1, "3": 1})
 
     def test_cold_start_threshold_sweep_rejects_invalid_thresholds(self):
         with self.assertRaises(ValueError):
