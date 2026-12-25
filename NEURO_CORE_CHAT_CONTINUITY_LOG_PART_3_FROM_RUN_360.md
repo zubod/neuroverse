@@ -1012,3 +1012,11 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Статус: **IN_PROGRESS**.
 - Environment tests job ID `160204229039`: setup job и checkout SHA-256 feature branch SUCCESS; Set up Python IN_PROGRESS; dependency installation, unit tests, compile, self-repair guard и Gymnasium checker PENDING.
 - Unit tests ещё не запускались. Продолжать наблюдение того же job, не создавать duplicate workflow.
+
+
+### Запись OJ-043 — Run #634 наблюдается без продвижения; logs endpoint пока недоступен
+
+- Статус: **IN_PROGRESS; unit tests ещё не начались**.
+- Environment tests job `160204229039`: setup job и checkout SUCCESS; Set up Python остаётся IN_PROGRESS; dependency installation и все проверки PENDING. Повторные запросы steps/jobs показывают то же состояние.
+- Запрос job logs вернул GitHub API 404 `BlobNotFound` (логи ещё не опубликованы/не доступны); это не свидетельство тестовой ошибки.
+- Повторный запуск не выполнялся. Следующее действие: повторно проверить Run #634/job `160204229039`; при завершении получить итог и JSON `STAGE_C_HIERARCHICAL_SHRINKAGE_SWEEP=`. Если setup зависнет/runner завершится без logs, расследовать CI runner/setup отдельно, не объявлять код тестированным.
