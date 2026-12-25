@@ -167,6 +167,13 @@ class V3StageAContractTests(unittest.TestCase):
                 measured_outcome={"hidden_effect": "beneficial"},
                 observation_sha256=observation_sha256(observation),
             )
+        with self.assertRaises(ValueError):
+            ReplayEvent(
+                sequence=0, state_version_before=0, state_version_after=1,
+                action=GenericAction("wait", 0),
+                measured_outcome={"details": {"hidden_effect": "beneficial"}},
+                observation_sha256=observation_sha256(observation),
+            )
 
 
 if __name__ == "__main__":
