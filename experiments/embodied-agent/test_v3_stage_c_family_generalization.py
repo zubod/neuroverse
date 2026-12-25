@@ -12,6 +12,7 @@ from v3_stage_c_comparison import (
     _run_trial,
     _summarize_false_positive_trials,
     COLD_START_EVALUATION_SCENARIOS,
+    EXPANDED_COLD_START_EVALUATION_SCENARIOS,
     _wilson_interval,
     _ActionLevelFallbackModel,
     _HierarchicalShrinkageModel,
@@ -365,6 +366,29 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                 noise_levels=(0.005,), sigma_thresholds=(1.0,),
                 prior_strengths=(1.0,), seeds=(11,),
             )
+
+    def test_expanded_scenarios_increase_first_encounter_sample_without_cross_family_leakage(self):
+        report = evaluate_hierarchical_shrinkage_sweep(
+            noise_levels=(0.005,),
+            sigma_thresholds=(1.0,),
+            prior_strengths=(1.0, 4.0),
+            training_noise_std=0.005,
+            seeds=(11, 23, 37),
+            evaluation_scenarios=EXPANDED_COLD_START_EVALUATION_SCENARIOS,
+        )
+        self.assertEqual(report["scenario_count"], 12)
+        self.assertEqual(report["first_encounter_known_scenario_count"], 6)
+        self.assertEqual(report["first_encounter_novel_scenario_count"], 6)
+        for method in ("hierarchical_shrinkage_1", "hierarchical_shrinkage_4"):
+            metrics = report["results"]["0.005"]["1.0"][method]
+            self.assertEqual(metrics["scenario_count"], 12)
+            self.assertEqual(metrics["first_encounter_metrics"]["trial_count"], 12)
+            self.assertEqual(metrics["first_encounter_metrics"]["known_trial_count"], 6)
+            self.assertEqual(metrics["first_encounter_metrics"]["novel_trial_count"], 6)
+            self.assertEqual(metrics["post_adaptation_metrics"]["trial_count"], 24)
+            self.assertEqual(metrics["post_adaptation_metrics"]["known_trial_count"], 12)
+            self.assertEqual(metrics["post_adaptation_metrics"]["novel_trial_count"], 12)
+            self.assertTrue(metrics["model_state_reset_between_scenarios"])
 
     def test_run_trial_can_reuse_online_model_state_across_episodes(self):
         class FakeWorld:
