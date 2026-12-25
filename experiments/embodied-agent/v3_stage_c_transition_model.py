@@ -70,7 +70,7 @@ class OnlineTransitionModel:
         self.novelty_absolute_threshold = float(novelty_absolute_threshold)
         self._outcomes: dict[tuple[str, str], _RunningStats] = defaultdict(_RunningStats)
         self._affordance_transitions: dict[
-            tuple[str, tuple[str, ...]], dict[tuple[str, ...], int]
+            tuple[str, str, tuple[str, ...]], dict[tuple[str, ...], int]
         ] = defaultdict(lambda: defaultdict(int))
         self.observation_count = 0
         self.novelty_count = 0
@@ -134,7 +134,7 @@ class OnlineTransitionModel:
         predicted_energy = min(1.0, max(0.0, current_energy + predicted_delta))
 
         current_affordances = self._current_affordances(observation, action)
-        transition_key = (token, current_affordances)
+        transition_key = (token, signature, current_affordances)
         outcomes = self._affordance_transitions.get(transition_key, {})
         if outcomes:
             predicted_affordances, count = max(
@@ -197,7 +197,7 @@ class OnlineTransitionModel:
         after_affordances = (
             tuple(sorted(after_entity.affordances)) if after_entity is not None else ()
         )
-        self._affordance_transitions[(token, before_affordances)][after_affordances] += 1
+        self._affordance_transitions[(token, signature, before_affordances)][after_affordances] += 1
         self.observation_count += 1
         if novelty:
             self.novelty_count += 1
