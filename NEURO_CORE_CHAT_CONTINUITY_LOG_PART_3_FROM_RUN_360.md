@@ -1616,3 +1616,24 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - После test-only fix commit 683f060378911759a98194d6b6a346035f6823a072a80e46b287706a99f55adc автоматически создан новый Embodied Agent workflow **Run ID 51835076025**; Environment tests job **160252561706**. При проверке job был IN_PROGRESS (setup Python ещё выполнялся; unit tests ещё не начались).
 - ATen CPU Kernel Audit Run ID 51835075805 завершился SKIPPED, ожидаемо и не относится к acceptance.
 - Continuity log OJ-088 сохранён и повторно прочитан; его commit d44003a373ca8c3e078733d009d72c39960272bf093bba82e4c67958a4e111cc не запускал дополнительный workflow. Следующий шаг — проверить Run 51835076025, unit tests и свежий sweep marker.
+
+
+### Запись OJ-090 — Run 51835076025 выявил отсутствующую агрегацию multimodal diagnostics; исправление отправлено, CI pending
+
+- Проверен Embodied Agent Run ID 51835076025, Environment tests job 160252561706 на commit 683f060378911759a98194d6b6a346035f6823a072a80e46b287706a99f55adc: FAILURE. Unit suite выполнил 158 тестов; 157 OK, 1 ERROR. Ошибка в том же тесте stateful signature switch, line 740: KeyError `mode_diagnostic_count`, теперь уже только для multimodal methods.
+- Повторный аудит evaluator объяснил причину: `detailed_group_metrics()` формировал mode diagnostics, provenance и source counts в breakdowns (phase/family/signature/replication/episode), но верхний aggregate `by_method[method]` использовал только базовые метрики и не экспортировал эти поля. Тест корректно ожидал diagnostics на aggregate уровне; предыдущее test-only исправление не устранило контрактное несоответствие.
+- Evaluator-only fix внесён в `experiments/embodied-agent/v3_stage_c_comparison.py`: aggregate method metrics теперь включают `mean_mode_distance`, `mode_diagnostic_count`, `prediction_prior_source_counts`, `prediction_cluster_provenance_counts` и `prediction_selected_cluster_counts`, рассчитанные по всем trials. Не менялись алгоритм прогноза, novelty decisions, обучение или production predictor.
+- Fix commit: `022ae1811f35e4bf8deb29bc5ca719e269e089f4a2737b3aef61651daaa78fd9`.
+- Новый acceptance workflow автоматически запущен: Embodied Agent Run ID **51836868777** (Run #669), первоначальный статус QUEUED; ATen CPU Kernel Audit Run ID 51836868775 — SKIPPED, ожидаемо.
+- Предыдущий Run 51835076025 всё же выдал полный stateful sweep marker: 48 scenarios × 5 replications × 8 episodes × 2 noise × 2 thresholds × 8 methods = **61,440 trials**; 1,920 trials на method/noise/threshold cell. hidden_family_labels_used_by_learner=false; expected_novelty_labels_used_by_learner=false; production_predictor_modified=false.
+- Equal-weight means across four noise/threshold cells из marker (до исправления вывода diagnostics):
+  - multimodal_transition: FPR 0.011875, recall 0.253906, MAE 0.113944.
+  - multimodal_nearest_prediction: FPR 0.011875, recall 0.253906, MAE 0.117631.
+  - multimodal_provenance_transition: FPR 0.011875, recall 0.253906, MAE 0.113944.
+  - hierarchical_shrinkage_1: FPR 0.475625, recall 0.620313, MAE 0.109852.
+  - hierarchical_shrinkage_4: FPR 0.459063, recall 0.644531, MAE 0.113201.
+  - hierarchical_shrinkage_8: FPR 0.435938, recall 0.658594, MAE 0.114987.
+  - online_transition: FPR 0.492031, recall 0.616406, MAE 0.108634.
+  - action_fallback_transition: FPR 0.485000, recall 0.617188, MAE 0.108330.
+- Эти результаты — evaluator output, но Run 51835076025 не является acceptance pass из-за ошибки unit test. Они подтверждают прежний precision/recall trade-off: multimodal baseline снижает FPR примерно до 1.2%, но recall остаётся около 25.4%; nearest/provenance ablations не изменили decision rates.
+- Следующий шаг: дождаться Run 51836868777, проверить все unit tests и свежий sweep marker, включая новые aggregate diagnostic counts и provenance/source breakdowns. PPO/training/optimizer/checkpoint jobs не запускать; Main/Production, recovery checkpoints и production predictor не изменялись.
