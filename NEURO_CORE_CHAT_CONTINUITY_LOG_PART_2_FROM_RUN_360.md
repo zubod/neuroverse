@@ -3003,3 +3003,37 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 - Не менять ATen/PyTorch kernel, training recipe, optimizer, environment, global thread defaults, acceptance gates, checkpoints, main или Production. Все изменения — только read-only audit workflow/scripts в feature/core-evolution.
 - Во всех новых AVX-512 artifacts: training_performed=false, optimizer_steps_performed=0, environment_steps_performed=0, checkpoint_modified=false. Promotion не выполнялся.
 
+## Section 314 — 2026-12-25: mixed-tail FMA helper, exact path reproduction и regression assertion
+
+### 1. Исправление диагностического harness после Run #152
+
+- ATen CPU Kernel Audit Run #152: GitHub Actions ID 51747189961, итог FAILURE в 15/24 jobs. Ошибка была в Python-обвязке нового helper, не в PyTorch kernel и не в C++ компиляции: tail-FMA arrays были вычислены в предыдущем OpenMP sweep для последней формы (128,65), а затем повторно использованы в следующем цикле для других форм. Первый stats() вызов обнаружил shape mismatch (1,2) против (128,65).
+- Логи подтверждают, что C++ tail-FMA function скомпилировалась и исполнилась; падение произошло при сравнении массивов неверных размеров. DEFAULT jobs и AVX-512 CPU-gate jobs завершились штатно.
+- Исправление: вычислять tail-FMA helper внутри того же dim×batch цикла, в котором сравнивается native output. Commit с исправлением: 2a0ca72274a801d20fb9159bf10a624d58a1873aed8d26c02a186d9a4bf9777e. Run #152 не является численным опровержением; это harness scoping bug, исправленный до следующей успешной проверки.
+- Основной Embodied Agent Run #511 (ID 51747190022): Environment tests SUCCESS; 29 conditional PPO/training jobs SKIPPED.
+
+### 2. Run #153: подтверждение смешанного helper
+
+- ATen CPU Kernel Audit Run #153: ID 51747412996, SUCCESS, 24/24 jobs; все 24 artifacts опубликованы.
+- В 7 поддерживаемых AVX-512 artifacts и 3 выбранных AVX2 artifacts результаты tail-FMA helper воспроизвелись одинаково. AVX-512 artifacts также совпали по binary inspection и backward/OpenMP matrices.
+- Проверены 26 last dimensions: 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17, 23, 24, 25, 31, 32, 33, 47, 48, 49, 63, 64, 65; batch sizes 1, 4, 16, 128; threads 1, 2, 4.
+
+### 3. Run #154: автоматическая регрессионная проверка
+
+- ATen CPU Kernel Audit Run #154: ID 51748001532, SUCCESS, 24/24 jobs, 24 artifacts. Основной Embodied Agent Run #513 (ID 51748001561): Environment tests SUCCESS; все 29 conditional PPO/training/прочих jobs SKIPPED.
+- В Run #154 скачаны и проверены 8 AVX2 artifacts и 4 AVX-512 artifacts. Все 12 ZIP прошли zipfile.testzip() без CRC errors. Матрицы backward/OpenMP совпали внутри каждой capability-группы.
+- Representative AVX2 artifact 17832639170 (Intel Xeon 6973P-C): 16,508,819 bytes, SHA256 253b78b10dfe0accc38bdafc0cfbd00e62b8505ae2cc6b9fc098d8e35b624e9b. Второй AVX2 artifact 17834011164 (Intel Xeon Platinum 8573C): SHA256 75d586f9926fd3f19273199e5477149eb155be18b8d8ef7d216f084c9c4840b6.
+- Representative AVX-512 artifact 17833940856 (AMD EPYC 9V74): 22,261,448 bytes, SHA256 7b521d67ffedc4edecbfc6a618df437c33ebf23b90be9f54c4da41223af21433. Второй AVX-512 artifact 17833397372 (Intel Xeon Platinum 8370C): SHA256 8e3915fd064619012aa7490bd9296662b44ee538de1ec7655a8f4bb7dec65946.
+- AVX2: serial_tail_fma_cases=104, serial_tail_fma_mismatches=0; native_either_path_cases=312, native_either_path_mismatches=0. tail-FMA matches native по thread counts {1:104, 2:71, 4:71}; no-FMA matches {1:67, 2:100, 4:100}.
+- AVX-512: serial_tail_fma_cases=104, serial_tail_fma_mismatches=0; native_either_path_cases=312, native_either_path_mismatches=0. tail-FMA matches native {1:104, 2:79, 4:79}; no-FMA matches {1:76, 2:101, 4:101}.
+- Следовательно, во всех 8 AVX2 и 4 AVX-512 artifacts однопоточный native result точно воспроизводится mixed-tail helper; каждый native result при 1/2/4 threads точно воспроизводится либо tail-FMA, либо no-FMA helper. В проверенной матрице нет ни одного случая, где оба helper варианта не совпали бы с native.
+- Четыре из восьми AVX-512 slots Run #154 корректно пропущены CPU gate. Проверенный skip artifact 17834350555 содержит status=skipped, reason="CPU lacks avx512f". Остальные четыре AVX-512 jobs выполнили тесты.
+- В audit script добавлены явные assertions: при 1 thread tail-FMA helper обязан совпасть с native; для каждого dim×batch×thread native обязан совпасть хотя бы с одним из tail-FMA/no-FMA helpers. В JSON записывается path_reproduction_summary с числами cases/mismatches и числом совпадений по каждому thread count. Assertions прошли на всех 8 AVX2 и 4 AVX-512 artifacts.
+- Основной результат: source-faithful serial model — no-FMA в полных vector loop + explicit AVX2/AVX-512 FMA только на masked tail; worker/parallel path воспроизводится no-FMA helper. Это теперь проверяется автоматически, а не только анализируется вручную.
+
+### 4. Safeguards и следующий шаг
+
+- Изменения находятся только в feature/core-evolution: audit workflow и read-only диагностические scripts. ATen/PyTorch kernel, PPO, optimizer, environment, training recipe, global thread settings, checkpoints, main и Production не изменялись.
+- В artifacts: training_performed=false, optimizer_steps_performed=0, environment_steps_performed=0, checkpoint_modified=false. Promotion не выполнялся.
+- Следующий этап: расширить batch-size sweep вокруг наблюдаемого переключения serial/OpenMP path (добавить промежуточные размеры batch) и сохранить path classification по dim×batch×thread. После этого рассмотреть отдельную dtype-матрицу float64/float16/bfloat16, не переносить float32 выводы на другие dtype без проверки.
+
