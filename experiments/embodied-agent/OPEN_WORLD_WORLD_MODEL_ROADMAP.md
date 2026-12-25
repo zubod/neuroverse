@@ -79,7 +79,9 @@ Use multiple hidden variants so memorizing one answer is insufficient. Include c
 - Held-out evaluation gates passed: novelty recall 1.0 for the two strong shifted variants, false-positive rate 0.0 on known and moderate held-out variants, safe-stop rate 1.0, affordance accuracy 1.0 and pooled prediction-interval coverage 36/42 (0.857).
 - Final Embodied Agent Run #583, GitHub Actions ID 51781559960, SUCCESS: 119 tests passed; compile checks, self-repair write guard and Gymnasium checker passed. PPO/training/benchmark jobs were SKIPPED.
 - An intermediate Run #582 failed because interval coverage was averaged equally per trial instead of pooled by prediction count; the metric was corrected to weight each one-step prediction equally, and Run #583 passed.
-- This remains an empirical online one-step predictor baseline, **not** a neural or multi-step world model. The two strong shifted variants were detected; moderate held-out differences remained inside the model's uncertainty interval. Comparison with the Stage B Bayesian baseline and multi-step prediction are still outstanding.
+- This remains an empirical online one-step predictor baseline, **not** a neural or multi-step world model. The two strong shifted variants were detected; moderate held-out differences remained inside the model's uncertainty interval.
+- Matched comparison completed in Embodied Agent Run #589 (ID 51784276227), SUCCESS: 124 tests. Across 18 trials per method, online transition / Bayesian H1-H2 / prior-only pooled MAE was 0.08234 / 0.08341 / 0.10658; 95% interval coverage was 0.857 / 0.750 / 1.000, with mean interval widths 0.4607 / 0.2256 / 0.5880. Novelty recall was 1.0 / 1.0 / 0.0 and false-positive rate 0.0 / 0.5 / 0.0. Online affordance accuracy was 1.0. The MAE advantage over Bayesian is small and not statistically established; the main observed advantage is the balanced novelty/affordance behavior, at the cost of wider intervals.
+- All PPO/training/benchmark jobs were SKIPPED; no optimizer or checkpoint changes occurred.
 
 Add a learned predictive model that estimates:
 - Next-state changes conditional on current entities and action.
@@ -139,3 +141,8 @@ A single successful discovery episode is not enough. Report baselines, confidenc
 ## Success criterion
 
 The first meaningful open-world milestone is reached only when the agent independently detects an unfamiliar mechanic, safely designs a discriminating experiment, predicts and measures its consequences, forms a calibrated reusable rule, and transfers that rule to a held-out context without hand-coded behavior for that mechanic.
+
+### Matched predictor comparison and calibration follow-up
+
+- The matched comparison harness is `v3_stage_c_comparison.py`; controls are a fixed prior-only predictor and a Bayesian H1/H2 candidate model. It uses identical scenarios, seeds, noise and a three-interaction cap, and reports pooled prediction error/coverage plus interval width so calibration is not judged from coverage alone.
+- Current evidence supports the online model for novelty discrimination and public affordance prediction, but not a decisive scalar-MAE advantage. Its intervals are wider than the Bayesian baseline. The next acceptance step is a noise-level and mechanic-family sweep with independent seeds, followed by uncertainty-calibration improvements before multi-step or neural modeling.
