@@ -935,3 +935,16 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Сравнить current signature-local predictor против action-level fallback на тех же 4 family-c scenarios, fixed train noise=0.005, eval noise 0.005/0.02/0.04, 10 paired seeds, thresholds около 0.9–1.5. Метрики: recall/FPR + Wilson CI, early false stops, interactions, MAE, interval coverage. Это исследует перенос статистики между видимыми сигнатурами; не меняет production model, thresholds или world.
 - Риск/ограничение: pooled action-level variance может объединять реальные разные механики и стать слишком широкой; fallback может уменьшить false positives ценой пропуска novelty. Нужно сравнить фактические метрики, не предполагать успех.
 - Следующий шаг: реализовать изолированный evaluator class/function и тесты в feature branch, затем CI. Не запускать PPO/training/optimizers/checkpoint promotion; Main/Production и Stage B world остаются нетронутыми.
+
+
+### Запись OJ-035 — evaluator-only action-level fallback sweep добавлен; CI ожидается
+
+- Статус: **код/test изменены; CI ещё не проверен**.
+- В `v3_stage_c_comparison.py` добавлен evaluator-only `_ActionLevelFallbackModel`: при отсутствии local `(action_token, visible_signature)` observations predictor временно использует pooled action-token training mean/sample std, агрегированные из per-signature Welford count/mean/M2. При появлении local observations снова используется local model. Это реализовано как отдельный подкласс/копия; production `OnlineTransitionModel` не изменён.
+- Pooled variance корректно объединяет within-bucket M2 и between-bucket mean offsets; fallback не использует scenario.family_id, hidden simulator values или expected novelty labels.
+- Добавлена `evaluate_action_fallback_sweep()`: current signature-local baseline vs pooled action fallback; 4 family-c cold-start scenarios, train noise 0.005, eval noise 0.005/0.02/0.04, 10 paired seeds, thresholds 0.9–1.5 (7 levels), 40 trials per noise/threshold/method, Wilson 95% recall/FPR intervals, false-stop and interaction/coverage/MAE metrics.
+- `_run_trial()` расширен так, чтобы evaluator method `action_fallback_transition` использовал predictor/update loop, не меняя environment/action sequence.
+- Tests: проверка pooled public action tokens, fallback prediction на новой visible signature, report flags/no hidden-label leakage, 10-seed trial counts/intervals, detection-step aggregation, duplicate-seed rejection. JSON output tag: `STAGE_C_ACTION_FALLBACK_SWEEP=`.
+- Commits: comparison implementation `d9f0a1c48f4a325e0b3a668d6dc76712bfef5be2af954618fbd534417343e649`; tests `ad0b23896ce45bd2c9eaf22c38d773d49debee83b9a522fc785a77205797fb4a`; final comparison cleanup/current code-test SHA `03384409d2dc536442f902521cf2a98dd7665e706e44c64dfd0257d8b89de781`.
+- Следующий шаг: проверить push workflow для commit `03384409d2dc536442f902521cf2a98dd7665e706e44c64dfd0257d8b89de781`, дождаться CI и извлечь action-fallback metrics. Не rerun-ить Run #629.
+- Only evaluator/test files changed; production predictor/threshold, Stage B world, main/Production, PPO/training, optimizers and checkpoints unchanged.
