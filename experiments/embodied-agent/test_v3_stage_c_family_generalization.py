@@ -13,6 +13,7 @@ from v3_stage_c_comparison import (
     _summarize_false_positive_trials,
     COLD_START_EVALUATION_SCENARIOS,
     EXPANDED_COLD_START_EVALUATION_SCENARIOS,
+    BROAD_COLD_START_EVALUATION_SCENARIOS,
     _wilson_interval,
     _ActionLevelFallbackModel,
     _HierarchicalShrinkageModel,
