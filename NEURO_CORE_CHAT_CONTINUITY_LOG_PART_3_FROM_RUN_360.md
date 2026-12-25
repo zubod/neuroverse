@@ -743,3 +743,11 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Изменения: comparison commit `4aa5f8d212e0fa5bf767175628a2cc4b6615ec586d833bab3dcf81eac0a849bc`; test commit/current code-test SHA `8ba58dd541c03949091940b292fa63edaa18231c2664d3853748a2dbbc39f259`.
 - Следующий шаг: проверить push workflow для commit `8ba58dd541c03949091940b292fa63edaa18231c2664d3853748a2dbbc39f259`; дождаться CI, проверить новую строку метрик и подтвердить false-positive accounting. Не повторять Run #624.
 - Только evaluator/test files в feature branch; production predictor, Stage B world, main/Production, PPO/training, optimizers и checkpoints не менялись.
+
+
+### Запись OJ-017 — Run #626 создан для false-positive accounting regression
+
+- Статус: **QUEUED**.
+- Embodied Agent Run #626, GitHub Actions ID `51818265755`, commit `8ba58dd541c03949091940b292fa63edaa18231c2664d3853748a2dbbc39f259`.
+- ATen CPU Kernel Audit Run #356 ID `51818265610` завершился SKIPPED (не относится к текущему evaluator check).
+- Следующее действие: запросить jobs Run #626, дождаться Environment tests, извлечь unit logs и новые `STAGE_C_COLD_START_SWEEP=` / family metrics. Не rerun-ить.
