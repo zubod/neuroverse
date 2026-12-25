@@ -60,12 +60,13 @@ def _train_decomposed_online_model(
     seed: int,
     *,
     repeats_per_transition: int = 12,
+    scenarios=TRAINING_SCENARIOS,
 ):
     """Train an evaluator-only variant using repeated sensor reads per single action."""
     model = OnlineTransitionModel()
     rng = random.Random(seed)
     groups_by_action = {}
-    for scenario in TRAINING_SCENARIOS:
+    for scenario in scenarios:
         world = _build_world(scenario)
         for token in ACTION_SEQUENCE:
             before = world.observation()
