@@ -662,17 +662,22 @@ EXPANDED_COLD_START_EVALUATION_SCENARIOS = tuple(
 )
 
 
+BROAD_COLD_START_EVALUATION_FAMILIES = (
+    # appearance, surface, novel raw effect, novel processed magnitude, processing cost
+    ("violet", "crystalline", 0.08, 0.12, 0.07),
+    ("silver", "fibrous", 0.12, 0.16, 0.08),
+    ("teal", "porous", 0.16, 0.24, 0.06),
+    ("copper", "striated", 0.20, 0.28, 0.09),
+    ("obsidian", "layered", 0.24, 0.14, 0.10),
+    ("ivory", "veined", 0.28, 0.30, 0.04),
+)
+
 BROAD_COLD_START_EVALUATION_SCENARIOS = tuple(
     scenario
-    for family_index, (appearance, surface_hint) in enumerate((
-        ("violet", "crystalline"),
-        ("silver", "fibrous"),
-        ("teal", "porous"),
-        ("copper", "striated"),
-        ("obsidian", "layered"),
-        ("ivory", "veined"),
-    ))
+    for family_index, (appearance, surface_hint, novel_raw, novel_processed, novel_cost)
+    in enumerate(BROAD_COLD_START_EVALUATION_FAMILIES)
     for scenario in (
+        # Known controls remain exactly aligned with the two training transitions.
         TransitionScenario(
             f"broad-{family_index}-known-H1", -0.10, 0.20, 0.05, False,
             appearance=appearance, surface_hint=surface_hint,
@@ -683,13 +688,14 @@ BROAD_COLD_START_EVALUATION_SCENARIOS = tuple(
             appearance=appearance, surface_hint=surface_hint,
             family_id=f"broad-family-{family_index}",
         ),
+        # Novel outcomes differ across visible signatures in all three hidden parameters.
         TransitionScenario(
-            f"broad-{family_index}-novel-H1", 0.15, 0.24, 0.06, True,
+            f"broad-{family_index}-novel-H1", novel_raw, novel_processed, novel_cost, True,
             appearance=appearance, surface_hint=surface_hint,
             family_id=f"broad-family-{family_index}",
         ),
         TransitionScenario(
-            f"broad-{family_index}-novel-H2", 0.15, -0.24, 0.06, True,
+            f"broad-{family_index}-novel-H2", novel_raw, -novel_processed, novel_cost, True,
             appearance=appearance, surface_hint=surface_hint,
             family_id=f"broad-family-{family_index}",
         ),
