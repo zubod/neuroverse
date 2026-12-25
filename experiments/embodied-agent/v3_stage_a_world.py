@@ -53,6 +53,9 @@ class V3StageAWorld:
         self._entities = {entity.entity_id: entity for entity in entity_list}
         if len(self._entities) != len(entity_list):
             raise ValueError("entity IDs must be unique")
+        self._initial_entities = entity_list
+        self._initial_agent_location = self.agent_location
+        self._initial_energy = self.energy
         self._locations = {
             entity.entity_id: self._validate_location(
                 (round(entity.location[0]), round(entity.location[1]))
@@ -200,6 +203,27 @@ class V3StageAWorld:
 
     def replay_log(self) -> list[dict[str, Any]]:
         return [event.to_dict() for event in self._events]
+
+    def replay(self) -> "V3StageAWorld":
+        """Re-execute the recorded public actions from the immutable initial state."""
+        replayed = V3StageAWorld(
+            world_id=self.world_id,
+            entities=self._initial_entities,
+            agent_location=self._initial_agent_location,
+            grid_size=self.grid_size,
+            initial_energy=self._initial_energy,
+        )
+        for event in self._events:
+            replayed.step(event.action)
+        return replayed
+
+    def verify_replay(self) -> bool:
+        """Return true only when action replay reproduces every recorded event."""
+        replayed = self.replay()
+        return (
+            replayed.replay_log() == self.replay_log()
+            and replayed.observation().to_dict() == self.observation().to_dict()
+        )
 
     def snapshot(self) -> dict[str, Any]:
         """Public snapshot only; simulator-only properties are intentionally omitted."""
