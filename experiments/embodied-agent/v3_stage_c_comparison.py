@@ -12,6 +12,7 @@ import random
 from statistics import mean
 
 from v3_stage_b_hypothesis import HypothesisBelief, MechanicHypothesis
+from v3_stage_c_calibration_probe import estimate_variance_components
 from v3_stage_c_eval import (
     EVALUATION_SCENARIOS,
     TransitionScenario,
@@ -52,6 +53,45 @@ def _bayesian_predictive_distribution(belief: HypothesisBelief, interaction: str
     return prediction, uncertainty
 
 
+def _train_decomposed_online_model(
+    noise_std: float,
+    seed: int,
+    *,
+    repeats_per_transition: int = 12,
+):
+    """Train an evaluator-only variant using repeated sensor reads per single action."""
+    model = OnlineTransitionModel()
+    rng = random.Random(seed)
+    groups_by_action = {}
+    for scenario in TRAINING_SCENARIOS:
+        world = _build_world(scenario)
+        for token in ACTION_SEQUENCE:
+            before = world.observation()
+            action = _action_for(world, token)
+            if action is None:
+                break
+            result = world.step(action)
+            actual_delta = float(result.outcome["energy_delta"])
+            readings = tuple(
+                actual_delta + rng.gauss(0.0, noise_std)
+                for _ in range(repeats_per_transition)
+            )
+            groups_by_action.setdefault(token, []).append(readings)
+            # One world action; repeated readings are sensor replicates only.
+            model.update(
+                before, action, result.observation,
+                {"energy_delta": mean(readings)},
+            )
+
+    uncertainty_by_action = {}
+    for token, groups in groups_by_action.items():
+        components = estimate_variance_components(groups)
+        uncertainty_by_action[token] = max(
+            model.uncertainty_floor, float(components["predictive_std"])
+        )
+    return model, uncertainty_by_action
+
+
 def _run_trial(
     method: str,
     scenario: TransitionScenario,
@@ -59,10 +99,11 @@ def _run_trial(
     seed: int,
     trained_online,
     noise_std: float,
+    calibrated_uncertainty_by_action: dict[str, float] | None = None,
 ) -> dict:
     world = _build_world(scenario)
     rng = random.Random(seed)
-    online = deepcopy(trained_online) if method == "online_transition" else None
+    online = deepcopy(trained_online) if method in ("online_transition", "decomposed_online_transition") else None
     bayes = (
         HypothesisBelief(
             hypotheses=BAYESIAN_HYPOTHESES,
@@ -91,6 +132,8 @@ def _run_trial(
         if online_prediction is not None:
             predicted_delta = online_prediction.predicted_energy_delta
             uncertainty = online_prediction.energy_uncertainty
+            if method == "decomposed_online_transition" and calibrated_uncertainty_by_action is not None:
+                uncertainty = calibrated_uncertainty_by_action.get(token, uncertainty)
         elif bayes is not None:
             predicted_delta, uncertainty = _bayesian_predictive_distribution(bayes, token)
         else:
@@ -115,7 +158,15 @@ def _run_trial(
             update = online.update(before, action, result.observation, measured)
             if update["affordance_prediction_error"] is not None:
                 affordance_hits.append(not update["affordance_prediction_error"])
-            novelty_detected = bool(update["novelty_detected"])
+            if method == "decomposed_online_transition":
+                energy_error = noisy_delta - predicted_delta
+                energy_novelty = (
+                    abs(energy_error) > online.novelty_absolute_threshold
+                    and abs(energy_error) / max(uncertainty, 1e-9) > online.novelty_sigma_threshold
+                )
+                novelty_detected = energy_novelty or update["affordance_prediction_error"] is True
+            else:
+                novelty_detected = bool(update["novelty_detected"])
         elif bayes is not None:
             bayes.update(action, measured)
             novelty_detected = bool(bayes.novelty_detected)
@@ -160,7 +211,8 @@ def evaluate_predictor_comparison(
         raise ValueError("at least one integer evaluation seed is required")
 
     trained_online = _train_model(noise_std, seed=991)
-    methods = ("prior_only", "bayesian_h1_h2", "online_transition")
+    trained_decomposed, calibrated_uncertainty = _train_decomposed_online_model(noise_std, seed=992)
+    methods = ("prior_only", "bayesian_h1_h2", "online_transition", "decomposed_online_transition")
     results = {}
     for method in methods:
         trials = [
@@ -168,8 +220,11 @@ def evaluate_predictor_comparison(
                 method,
                 scenario,
                 seed=seed,
-                trained_online=trained_online,
+                trained_online=(
+                    trained_decomposed if method == "decomposed_online_transition" else trained_online
+                ),
                 noise_std=noise_std,
+                calibrated_uncertainty_by_action=calibrated_uncertainty,
             )
             for scenario in EVALUATION_SCENARIOS
             for seed in seed_list
@@ -230,6 +285,8 @@ def evaluate_predictor_comparison(
         "noise_std": noise_std,
         "interaction_budget": len(ACTION_SEQUENCE),
         "training_scenarios": ["train-H1", "train-H2"],
+        "calibration_repeats_per_transition": 12,
+        "decomposed_uncertainty_components": ["measurement_noise", "between_transition_variation"],
         "bayesian_candidate_set": ["H1", "H2"],
         "methods": results,
     }
@@ -255,10 +312,11 @@ def evaluate_noise_sweep(
     if not seed_list or any(not isinstance(seed, int) for seed in seed_list):
         raise ValueError("at least one integer evaluation seed is required")
 
-    methods = ("prior_only", "bayesian_h1_h2", "online_transition")
+    methods = ("prior_only", "bayesian_h1_h2", "online_transition", "decomposed_online_transition")
     results = {}
     for level in levels:
         trained_online = _train_model(level, seed=991)
+        trained_decomposed, calibrated_uncertainty = _train_decomposed_online_model(level, seed=992)
         per_method = {}
         for method in methods:
             trials = [
@@ -266,8 +324,11 @@ def evaluate_noise_sweep(
                     method,
                     scenario,
                     seed=seed,
-                    trained_online=trained_online,
+                    trained_online=(
+                        trained_decomposed if method == "decomposed_online_transition" else trained_online
+                    ),
                     noise_std=level,
+                    calibrated_uncertainty_by_action=calibrated_uncertainty,
                 )
                 for scenario in EVALUATION_SCENARIOS
                 for seed in seed_list
@@ -329,6 +390,8 @@ def evaluate_noise_sweep(
         "trial_count_per_method_per_noise": len(EVALUATION_SCENARIOS) * len(seed_list),
         "interaction_budget": len(ACTION_SEQUENCE),
         "training_scenarios": ["train-H1", "train-H2"],
+        "calibration_repeats_per_transition": 12,
+        "decomposed_uncertainty_components": ["measurement_noise", "between_transition_variation"],
         "bayesian_measurement_sigma": 0.01,
         "bayesian_novelty_threshold": 0.025,
         "results": results,
