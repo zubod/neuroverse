@@ -145,4 +145,13 @@ The first meaningful open-world milestone is reached only when the agent indepen
 ### Matched predictor comparison and calibration follow-up
 
 - The matched comparison harness is `v3_stage_c_comparison.py`; controls are a fixed prior-only predictor and a Bayesian H1/H2 candidate model. It uses identical scenarios, seeds, noise and a three-interaction cap, and reports pooled prediction error/coverage plus interval width so calibration is not judged from coverage alone.
-- Current evidence supports the online model for novelty discrimination and public affordance prediction, but not a decisive scalar-MAE advantage. Its intervals are wider than the Bayesian baseline. The next acceptance step is a noise-level and mechanic-family sweep with independent seeds, followed by uncertainty-calibration improvements before multi-step or neural modeling.
+- Current evidence supports the online model for novelty discrimination and public affordance prediction, but not a decisive scalar-MAE advantage. Its intervals are wider than the Bayesian baseline.
+- The five-level noise sweep is complete in Run #596 (30 trials per method per noise level, five seeds × six scenarios). Online novelty recall was 1.0 at noise 0.0025/0.005/0.01, 0.60 at 0.02 and 0.20 at 0.04; false-positive rate stayed 0.0, affordance accuracy stayed 1.0, and pooled 95% interval coverage ranged 0.814–0.872. Under high measurement noise the model becomes conservative and misses true novelty.
+- Next: estimate measurement noise from repeated residuals, separate aleatoric noise from model uncertainty, and calibrate novelty thresholds using training/validation data only. Then validate on independent mechanic families and held-out combinations before considering multi-step/neural modeling.
+
+
+### Expanded Stage C noise sweep — Run #596
+
+- Embodied Agent Run #596 (GitHub Actions ID 51785321230; head `4104d9a9ebc39f526ede31f644d43962474a10cdaf0fe5ed7e917c5656943e0e`) SUCCESS: 128 tests; compile, self-repair write guard and Gymnasium checker passed. All PPO/training/benchmark jobs SKIPPED.
+- Five noise levels × six scenarios × five seeds = 30 trials per method per level; three methods compared under a three-interaction cap. Online novelty recall: 1.00, 1.00, 1.00, 0.60, 0.20 for noise std 0.0025, 0.005, 0.01, 0.02, 0.04; false-positive rate 0.0 at every level; affordance accuracy 1.0 at every level. MAE: 0.08078, 0.08228, 0.08528, 0.09378, 0.11025. Coverage: 0.857, 0.857, 0.857, 0.872, 0.814.
+- Bayesian H1/H2 retained novelty recall 1.0 but false-positive rate rose to 1.0 at noise 0.04 because its fixed sigma/threshold were not retuned. Prior-only had zero novelty recall. This is a one-family synthetic robustness result, not generalization evidence.
