@@ -13,6 +13,7 @@ name: NEURO CORE ATen CPU Kernel Audit
 # adds fixed-input generic and entropy-shaped ATen sum probes for entropy-path decomposition
 # expands source-faithful Vec softmax audit across last-dimension sizes
 # maps remaining dimensions and non-contiguous input layouts
+# adds action-vector batch-size and native CPU thread-count sweeps
 # corrects the C++ helper binding after narrowing it to softmax/log-softmax
 
 on:
