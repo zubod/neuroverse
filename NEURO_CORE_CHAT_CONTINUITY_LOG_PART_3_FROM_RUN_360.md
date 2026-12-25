@@ -1509,3 +1509,18 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Commits: observable-support labeling helper and builder `3ead6644df6bf99a82e54c5c9e830763459c935530fa0132825b6ddfdcde9744`; updated tests `1bed40ab2afa91701f1f3c8a9db075adc0f489eaaa1086c45e016cb57a5fbaf5`.
 - Новый Embodied Agent CI **Run #661**, workflow ID `51829419493`, head commit `1bed40ab2afa91701f1f3c8a9db075adc0f489eaaa1086c45e016cb57a5fbaf5`: **QUEUED** на момент записи. Run #660 проверяет промежуточный helper commit; acceptance по #661.
 - Следующее действие: poll #661, проверить `STAGE_C_STATEFUL_SIGNATURE_SWITCH_SWEEP=`, observable known/novel counts, phase metrics и сравнение single-mean vs multimodal. No production changes.
+
+
+### Запись OJ-082 — Run #661 SUCCESS; observable-label comparison confirms multimodal FPR benefit, second-mode probe needs stronger separation
+
+- Embodied Agent Run #661, workflow ID `51829419493`, head commit `1bed40ab2afa91701f1f3c8a9db075adc0f489eaaa1086c45e016cb57a5fbaf5`, Environment tests job `160234552396`: **SUCCESS**.
+- Unit suite: **157 tests in 117.887s — OK**. Observable novelty labels and all phase/family/replication/episode arithmetic passed; compile, self-repair main-write guard and Gymnasium checker SUCCESS.
+- Confirmed grid: **46,080 trials**, 48 scenarios, 40 observable-known / 8 observable-novel, 5 replications, 8 episodes, 2 noise ×2 thresholds ×6 methods. Learner received neither hidden family nor expected novelty labels; production predictor unchanged.
+- Single-mean baselines still confuse in-support modes with novelty:
+  - hierarchical strength 8 overall recall/FPR/MAE **0.6258/0.4225/0.1171**; known_pre FPR **0.3250**, novel_A recall/FPR **0.7891/0.6133**, novel_B **0.4625/0.3156**, known_post FPR **0.4641**.
+  - strengths 1/4 show the same pattern (overall FPR **0.4583/0.4428**).
+- Multi-modal baseline: overall recall/FPR/MAE **0.0516/0.0125/0.1174**; known_pre FPR **0.0125**, novel_A recall/FPR **0.0781/0.0219**, novel_B **0.0250/0.0219**, known_post FPR **0.0000**. It preserves known modes far better and largely avoids false alarms on in-support profiles.
+- However, novel_B's current M4/M5 pair is not sufficiently separated after the first profile: M4 raw +0.24 and M5 raw +0.24 are identical; M5 processed +0.25 is only 0.05 from known +0.20. Thus M5 may be covered by the already learned M4/raw mode plus the known processed mode. Marking it unconditionally novel in phase B overstates observable novelty. This explains the low multimodal novel_B recall and must be fixed in the scenario design/labels rather than tuning the model against an unobservable distinction.
+- Next evaluator-only iteration: use sequence-aware observable support (training modes plus profile A already experienced) and a stronger distinct profile B. Preserve M0–M3 as known-like; define M4 as `(raw +0.24, processed +0.02, cost 0.10)` and M5 as `(raw -0.24, processed +0.25, cost 0.01)`. M4 differs from training and profile M3 on processed outcome; M5 differs strongly from M4 and training on raw/processed outcomes. Then both phase-A and phase-B can contain genuinely out-of-support profiles, while labels for B account for profile A already observed. No production changes.
+- Run #660 source-only interim commit failed one stale test assertion because the test still expected hidden-family labels (24 novel) before the synchronized test update; Run #661 on final test commit passed. This was an intermediate test-contract mismatch.
+- No PPO/training/optimizer/checkpoint actions; conditional jobs SKIPPED as expected; Main/Production/recovery unchanged.
