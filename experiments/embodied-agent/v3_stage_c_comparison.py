@@ -298,6 +298,7 @@ def evaluate_noise_sweep(
     *,
     noise_levels=(0.0025, 0.005, 0.01, 0.02, 0.04),
     seeds=(11, 23, 37, 53, 71),
+    training_noise_std: float | None = None,
 ) -> dict:
     """Stress-test predictor trade-offs over measurement noise and independent seeds.
 
@@ -311,14 +312,22 @@ def evaluate_noise_sweep(
         raise ValueError("noise_levels must be non-empty, finite and non-negative")
     if len(set(levels)) != len(levels):
         raise ValueError("noise_levels must be unique")
+    if training_noise_std is not None and (
+        isinstance(training_noise_std, bool)
+        or not isinstance(training_noise_std, (int, float))
+        or not math.isfinite(training_noise_std)
+        or training_noise_std < 0.0
+    ):
+        raise ValueError("training_noise_std must be finite and non-negative")
     if not seed_list or any(not isinstance(seed, int) for seed in seed_list):
         raise ValueError("at least one integer evaluation seed is required")
 
     methods = ("prior_only", "bayesian_h1_h2", "online_transition", "decomposed_online_transition")
     results = {}
     for level in levels:
-        trained_online = _train_model(level, seed=991)
-        trained_decomposed, calibrated_uncertainty = _train_decomposed_online_model(level, seed=992)
+        train_noise = level if training_noise_std is None else float(training_noise_std)
+        trained_online = _train_model(train_noise, seed=991)
+        trained_decomposed, calibrated_uncertainty = _train_decomposed_online_model(train_noise, seed=992)
         per_method = {}
         for method in methods:
             trials = [
@@ -387,6 +396,8 @@ def evaluate_noise_sweep(
 
     return {
         "noise_levels": list(levels),
+        "training_noise_mode": "matched" if training_noise_std is None else "fixed",
+        "training_noise_std": training_noise_std,
         "seed_count": len(seed_list),
         "scenario_count": len(EVALUATION_SCENARIOS),
         "trial_count_per_method_per_noise": len(EVALUATION_SCENARIOS) * len(seed_list),
