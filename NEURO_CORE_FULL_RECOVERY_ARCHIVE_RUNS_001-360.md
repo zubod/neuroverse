@@ -6252,6 +6252,43 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 
 ---
 
+## Section 331 — 2026-12-25: V3 Stage A deterministic world executor, seeded fixtures and replay verified
+
+### 1. Stage A implementation
+
+- Added experiments/embodied-agent/v3_stage_a_world.py. It is an isolated V3 prototype; V1/V2 and browser simulation are not imported for state transitions or modified.
+- The world executor supports versioned move/inspect/interact/wait actions, grid-boundary checks, nearby-target preconditions, affordance-based interaction legality, public observation projection and measured public outcomes.
+- Generic interactions accept parameterized scalar inputs while keeping a generic action type; new mechanic affordances do not require a new action enum per object.
+- Added deterministic from_seed fixture construction (currently 32×32 contract fixture worlds), event-log recording, canonical pre-action observation hashes, replay() and verify_replay().
+- Replay outcomes support nested JSON-compatible public data. Recursive validation rejects reserved hidden_/true_/internal_/simulator_ keys at any depth. SimulatorEntity.hidden_properties and true_type remain simulator-only and are not serialized into observations, snapshots or replay logs.
+- Added/expanded test_v3_stage_a_world.py and test_v3_stage_a_contract.py for visible/hidden separation, nested private-field rejection, movement and stale-action rejection, inspection, parameterized generic interactions, illegal affordances, deterministic seeded worlds and replay equivalence.
+
+### 2. CI findings and verified result
+
+- Intermediate Embodied Agent Run #539 (ID 51777978397) failed in 2 world tests because ReplayEvent initially restricted measured_outcome to scalar values while inspection correctly returned a nested visible_attributes mapping. This was a real test failure, not hidden-state leakage.
+- Fixed the boundary by adding recursive JSON-value validation for measured outcomes, preserving scalar-only validation for observation/agent attribute maps and rejecting reserved private keys recursively.
+- Embodied Agent Run #540 (ID 51778011000) SUCCESS: 78 tests, compile checks, self-repair write guard and Gymnasium checker passed.
+- Embodied Agent Run #542 (ID 51778125542) SUCCESS: replay verification test passed; 78 tests; Gymnasium checker passed.
+- Embodied Agent Run #543 (ID 51778219327) SUCCESS: nested hidden-key rejection test passed; 78 tests.
+- Embodied Agent Run #545 (ID 51778264961) SUCCESS: deterministic seeded-world factory test passed; 79 tests; compile, write-guard and Gymnasium checks passed.
+- Final parameterized-interaction validation: Embodied Agent Run #547 (ID 51778355463), head commit 6b5c51d4301d508047179aee6cd156b08835d9e3d816411265c1f023b1b75f6c, SUCCESS. 79 tests passed; compile checks, self-repair write guard and Gymnasium checker passed.
+- Run #547 conditional PPO/training/benchmark jobs were all SKIPPED. No training, optimizer steps, environment training rollouts or checkpoint changes occurred.
+
+### 3. Stage A completion boundary
+
+- Verified: object-centric observation contract, simulator/observation separation, generic versioned actions, affordance/precondition checks, deterministic seeded contract worlds, public event logs, nested-safe serialization and deterministic replay verification.
+- Not yet implemented: full ecology/resource dynamics, hidden-mechanic transition rules, unknown-mechanic experiment protocol, learned world model, active hypothesis selection, V3 policy or training. Do not describe the current prototype as an open-world agent yet.
+- V2, V2 policies/checkpoints, Main, Production and browser simulation remain unchanged. All work remains on feature/core-evolution.
+
+### 4. Next stage — Stage B
+
+- Begin one isolated unknown-mechanic experiment, following OPEN_WORLD_WORLD_MODEL_ROADMAP.md: filterable resource with raw/processed outcomes and multiple hidden variants plus matched controls sharing the same visible appearance.
+- Keep true effect and processing cost simulator-only. Agent-facing outcomes should expose only measured consequences; no labels or helper metadata may reveal the hidden rule.
+- Define bounded experiments, explicit preconditions and survival/resource costs; test whether observations distinguish variants and whether the same visible object can yield different outcomes across control worlds.
+- Keep this environment separate from V2 and the generic Stage A contract. First implement simulator and leakage/control tests; only after those pass add hypothesis-learning logic. Do not train PPO or promote checkpoints at this stage.
+
+---
+
 # E. Как формировался архив и как его продолжать
 
 ## E1. Исходная сборка (Runs #1–#360); оперативная Part 2 snapshot synchronised through Section 330
