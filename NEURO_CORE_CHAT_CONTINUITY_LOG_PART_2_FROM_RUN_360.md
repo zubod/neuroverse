@@ -3097,3 +3097,33 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 - Следующий шаг: добавить explicit regression assertion, что float64 native всегда совпадает с no-FMA helper на всей матрице, затем перейти к отдельным float16 и bfloat16 helper paths с их opmath/vector-width semantics.
 - Все изменения — только read-only audit scripts/workflow в feature/core-evolution. Kernel, PPO, optimizer, environment, training recipe, global thread settings, checkpoints, main и Production не изменялись. training_performed=false, optimizer_steps_performed=0, environment_steps_performed=0, checkpoint_modified=false.
 
+## Section 317 — 2026-12-25: float64 no-FMA regression assertion passed
+
+### 1. Run #166 failure and repair
+
+- ATen CPU Kernel Audit Run #166: GitHub Actions ID 51750480508, FAILURE in 23/24 jobs. All failures were the same Python NameError: double_no_fma_key was not defined. The intended assignment had accidentally been placed on the same comment line by a literal escaped newline, so it was commented out.
+- This was a script assembly/line-break defect, not a C++ compile issue or numerical mismatch. The C++ float64 helpers compiled; artifacts were uploaded.
+- Corrected by writing an actual newline before the assignment. Fix commit: d5ad24f0817c69eee63fcfc4d99737bab6cc50e15aa9e042d2e0148f09c8084a.
+
+### 2. Run #167: assertion and full workflow success
+
+- ATen CPU Kernel Audit Run #167: ID 51750920453, SUCCESS, 24/24 jobs. One AVX-512 slot was skipped by the CPU feature gate; all 23 executing jobs succeeded.
+- Main Embodied Agent Run #520: ID 51750920546, Environment tests SUCCESS; all 29 conditional PPO/training/other jobs SKIPPED.
+- Added double_no_fma_summary assertion: every float64 native output across all tested dimensions, batches and thread counts must match the no-FMA helper bitwise. Any mismatch now fails the audit with dimension, rows and thread count.
+- Verified report dimensions: 17 dimensions × 10 batch sizes × 3 thread counts = 510 comparisons per runner. In all sampled capability artifacts: cases=510, mismatches=0, matches_by_thread={1:170, 2:170, 4:170}.
+- AVX2 sample artifact 17834714104 (AMD EPYC 9V45): 29,746,796 bytes, SHA256 7ce7237a7bbcaad15bcea1b294feed8c6ea22afac0aa98a540bd45f423c683c7.
+- AVX-512 sample artifact 17834513065 (AMD EPYC 9V45): 40,612,807 bytes, SHA256 ceaab259e483d83322222d7bbbfe495aeffbf3c0cfe9fef21ef590a3b1eeee1f.
+- DEFAULT sample artifact 17833759518 (AMD EPYC 9V74): 29,182,934 bytes, SHA256 6367905f74f48f0aaa0e2e5cfaa85fddab5a061ec22ac9d4598a8dacc02cf210.
+- AVX2 and AVX-512 double_path_reproduction_summary additionally shows no-FMA matching all 170 cases at each thread count. Tail-FMA helper differs in 31/170 AVX2 cases and 47/170 AVX-512 cases at each thread count. DEFAULT_NO_FMA also matches native; this confirms the float64 path is no-FMA in the tested build, unlike the float32 serial tail behavior.
+
+### 3. Low-precision preparation (not yet a repository result)
+
+- Read PyTorch v2.16.0 functional_bfloat16.h: Half/BFloat16 map2_reduce_all uses Vectorized<scalar_t> loads, converts to two Vectorized<float> accumulators, and handles a possible partial second float-vector tail separately. This differs structurally from float32/double and requires its own helper.
+- A local, non-repository C++ compile check succeeded for source-faithful Half and BFloat16 map2_reduce_all helpers. On the local PyTorch 2.10 AVX-512 build, the no-FMA helper matched native Half and BFloat16 outputs bitwise in 255 tested cases per dtype. This is preliminary only; it is not evidence for the repository's PyTorch 2.16 build.
+- Next: add Half/BFloat16 helpers with raw 16-bit input/output handling and explicit no-FMA comparisons, then verify on the repository's PyTorch 2.16 runner matrix before recording any conclusion.
+
+### 4. Safeguards
+
+- Only read-only audit scripts/workflow changed in feature/core-evolution. No ATen/PyTorch kernel, PPO, optimizer, environment, training recipe, global thread settings, checkpoints, main or Production changes.
+- training_performed=false, optimizer_steps_performed=0, environment_steps_performed=0, checkpoint_modified=false. No promotion.
+
