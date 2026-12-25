@@ -9,6 +9,7 @@ class V3StageCComparisonTests(unittest.TestCase):
         report = evaluate_predictor_comparison(seeds=(11, 23, 37), noise_std=0.005)
         self.assertEqual(report["trial_count_per_method"], 18)
         self.assertEqual(report["interaction_budget"], 3)
+        print("STAGE_C_COMPARISON_METRICS=" + json.dumps({name: {key: value for key, value in metrics.items() if key != "trials"} for name, metrics in report["methods"].items()}, sort_keys=True))
         for result in report["methods"].values():
             self.assertEqual(result["trial_count"], 18)
             self.assertEqual(len(result["trials"]), 18)
