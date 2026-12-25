@@ -819,3 +819,11 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Embodied Agent Run #628, GitHub Actions ID `51818675538`, head commit `223dff0f5cd5dba3ea3966c0f05701adca49013ad3331e6f5c39585a15cbff1a`.
 - Сопутствующий ATen CPU Kernel Audit Run #364 ID `51818675505` завершился SKIPPED (не относится к текущему эксперименту).
 - Следующее действие: проверить jobs Run #628, дождаться Environment tests, извлечь test count и `STAGE_C_COLD_START_SWEEP=` JSON с Wilson bounds. Не rerun-ить.
+
+
+### Запись OJ-024 — Run #628 Environment tests на setup stage
+
+- Статус: **IN_PROGRESS**.
+- Environment tests job ID `160200266324`: setup job и checkout SHA-256 feature branch SUCCESS; Set up Python IN_PROGRESS; dependency install, unit tests, compile, self-repair guard и Gymnasium checker ещё PENDING.
+- Unit tests ещё не запускались. Не считать Wilson/10-seed эксперимент проверенным и не создавать duplicate workflow.
+- Resume: наблюдать тот же Run #628 / job `160200266324`; после completion извлечь unit logs и Wilson bounds.
