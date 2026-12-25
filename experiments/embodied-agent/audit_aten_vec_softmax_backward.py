@@ -305,8 +305,43 @@ def main():
                 arrays[f"{key}_softmax_backward_sum_float64_reference"] = soft_sum_reference
                 arrays[f"{key}_logsoftmax_backward_sum_float64_reference"] = log_sum_reference
                 arrays[f"{key}_native_softmax_backward"] = native_soft_grad
+                arrays[f"{key}_native_softmax_backward"] = native_soft_grad
                 arrays[f"{key}_native_logsoftmax_backward"] = native_log_grad
+
+                # Call the same low-level ATen backward operators with independently
+                # strided grad/output tensors; the CPU wrapper should make each contiguous.
+                per_shape_layouts = {}
+                for layout_name, (grad_stride_fn, output_stride_fn) in layout_specs.items():
+                    grad_view = make_strided_copy(grad, grad_stride_fn(dim, rows))
+                    soft_output_view = make_strided_copy(
+                        torch.from_numpy(soft_output), output_stride_fn(dim, rows))
+                    log_output_view = make_strided_copy(
+                        torch.from_numpy(log_output), output_stride_fn(dim, rows))
+                    soft_layout_grad = torch.ops.aten._softmax_backward_data(
+                        grad_view, soft_output_view, -1, torch.float32)
+                    log_layout_grad = torch.ops.aten._log_softmax_backward_data(
+                        grad_view, log_output_view, -1, torch.float32)
+                    soft_layout_np = soft_layout_grad.contiguous().numpy().copy()
+                    log_layout_np = log_layout_grad.contiguous().numpy().copy()
+                    per_shape_layouts[layout_name] = {
+                        "grad_strides": list(grad_view.stride()),
+                        "softmax_output_strides": list(soft_output_view.stride()),
+                        "logsoftmax_output_strides": list(log_output_view.stride()),
+                        "grad_is_contiguous": bool(grad_view.is_contiguous()),
+                        "output_is_contiguous": bool(soft_output_view.is_contiguous()),
+                        "softmax_backward_vs_contiguous": stats(soft_layout_np, native_soft_grad),
+                        "logsoftmax_backward_vs_contiguous": stats(log_layout_np, native_log_grad),
+                        "softmax_backward_matches_contiguous": bool(
+                            np.array_equal(soft_layout_np, native_soft_grad)),
+                        "logsoftmax_backward_matches_contiguous": bool(
+                            np.array_equal(log_layout_np, native_log_grad)),
+                    }
+                    arrays[f"{key}_{layout_name}_softmax_backward"] = soft_layout_np
+                    arrays[f"{key}_{layout_name}_logsoftmax_backward"] = log_layout_np
+                layout_report.setdefault(str(dim), {})[str(rows)] = per_shape_layouts
+
                 dim_report[str(rows)] = {
+
                     "shape": [rows, dim],
                     "selected_capability": current_cap,
                     "comparisons": cap_results,
@@ -314,38 +349,6 @@ def main():
                     "default_vs_avx2": cross,
                 }
             report_shapes[str(dim)] = dim_report
-
-            # Call the same low-level ATen backward operators with independently
-            # strided grad/output tensors; the CPU wrapper should make each contiguous.
-            per_shape_layouts = {}
-            for layout_name, (grad_stride_fn, output_stride_fn) in layout_specs.items():
-                grad_view = make_strided_copy(grad, grad_stride_fn(dim, rows))
-                soft_output_view = make_strided_copy(
-                    torch.from_numpy(soft_output), output_stride_fn(dim, rows))
-                log_output_view = make_strided_copy(
-                    torch.from_numpy(log_output), output_stride_fn(dim, rows))
-                soft_layout_grad = torch.ops.aten._softmax_backward_data(
-                    grad_view, soft_output_view, -1, torch.float32)
-                log_layout_grad = torch.ops.aten._log_softmax_backward_data(
-                    grad_view, log_output_view, -1, torch.float32)
-                soft_layout_np = soft_layout_grad.contiguous().numpy().copy()
-                log_layout_np = log_layout_grad.contiguous().numpy().copy()
-                per_shape_layouts[layout_name] = {
-                    "grad_strides": list(grad_view.stride()),
-                    "softmax_output_strides": list(soft_output_view.stride()),
-                    "logsoftmax_output_strides": list(log_output_view.stride()),
-                    "grad_is_contiguous": bool(grad_view.is_contiguous()),
-                    "output_is_contiguous": bool(soft_output_view.is_contiguous()),
-                    "softmax_backward_vs_contiguous": stats(soft_layout_np, native_soft_grad),
-                    "logsoftmax_backward_vs_contiguous": stats(log_layout_np, native_log_grad),
-                    "softmax_backward_matches_contiguous": bool(
-                        np.array_equal(soft_layout_np, native_soft_grad)),
-                    "logsoftmax_backward_matches_contiguous": bool(
-                        np.array_equal(log_layout_np, native_log_grad)),
-                }
-                arrays[f"dim{dim}_rows{rows}_{layout_name}_softmax_backward"] = soft_layout_np
-                arrays[f"dim{dim}_rows{rows}_{layout_name}_logsoftmax_backward"] = log_layout_np
-            layout_report.setdefault(str(dim), {})[str(rows)] = per_shape_layouts
 
     np.savez_compressed(out / "aten_vec_softmax_backward_tensors.npz", **arrays)
     report = {
