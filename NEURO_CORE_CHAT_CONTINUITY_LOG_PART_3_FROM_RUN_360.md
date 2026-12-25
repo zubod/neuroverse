@@ -963,3 +963,10 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Статус: **IN_PROGRESS**.
 - Environment tests job ID `160202642127`: setup job и checkout SHA-256 feature branch SUCCESS; Set up Python IN_PROGRESS; dependency installation, unit tests, compile, self-repair guard и Gymnasium checker ещё PENDING.
 - Unit tests ещё не запускались. Следующая точка: наблюдать этот же job, затем получить metrics/logs. Не создавать повторный workflow.
+
+
+### Запись OJ-038 — Run #632 перешёл к установке зависимостей
+
+- Статус: **IN_PROGRESS**.
+- Job `160202642127`: setup, checkout и Set up Python SUCCESS; Install dependencies IN_PROGRESS; unit tests и последующие проверки PENDING.
+- Продолжать наблюдение того же Run #632; не rerun-ить и не считать эксперимент завершённым.
