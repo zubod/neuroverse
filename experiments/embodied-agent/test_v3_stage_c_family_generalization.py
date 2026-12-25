@@ -532,19 +532,33 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                      for item in phases[phase]},
                     {(-0.10, 0.20, 0.05), (-0.10, -0.20, 0.05)},
                 )
-            for phase in ("novel_a", "novel_b"):
-                self.assertEqual(len(phases[phase]), 2)
-                profiles = {
-                    (item.raw_effect, abs(item.processed_effect), item.processing_cost)
-                    for item in phases[phase]
-                }
-                self.assertEqual(len(profiles), 1)
-                profile = next(iter(profiles))
-                observable_novelty = _is_observably_novel_mechanic_profile(*profile)
-                self.assertEqual(
-                    {item.expected_novelty for item in phases[phase]},
-                    {observable_novelty},
-                )
+            self.assertEqual(len(phases["novel_a"]), 2)
+            profile_a_values = {
+                (item.raw_effect, abs(item.processed_effect), item.processing_cost)
+                for item in phases["novel_a"]
+            }
+            self.assertEqual(len(profile_a_values), 1)
+            profile_a = next(iter(profile_a_values))
+            observable_novelty_a = _is_observably_novel_mechanic_profile(*profile_a)
+            self.assertEqual(
+                {item.expected_novelty for item in phases["novel_a"]},
+                {observable_novelty_a},
+            )
+
+            self.assertEqual(len(phases["novel_b"]), 2)
+            profile_b_values = {
+                (item.raw_effect, abs(item.processed_effect), item.processing_cost)
+                for item in phases["novel_b"]
+            }
+            self.assertEqual(len(profile_b_values), 1)
+            profile_b = next(iter(profile_b_values))
+            observable_novelty_b = _is_observably_novel_mechanic_profile(
+                *profile_b, additional_profiles=(profile_a,)
+            )
+            self.assertEqual(
+                {item.expected_novelty for item in phases["novel_b"]},
+                {observable_novelty_b},
+            )
 
         self.assertEqual(len(hidden_profile_signatures), 6)
         self.assertTrue(all(len(signatures) == 2 for signatures in hidden_profile_signatures.values()))
