@@ -425,3 +425,34 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 
 ---
 
+
+
+## Section 340 — 2026-12-25: восстановление логики в новом чате и сверка актуального состояния
+
+### 1. Восстановление журналов и правил ведения
+
+- В новом чате повторно найдены и прочитаны оба документа в репозитории `zubod/neuroverse`, ветка `feature/core-evolution`: активный `NEURO_CORE_CHAT_CONTINUITY_LOG_PART_3_FROM_RUN_360.md` и единый исторический `NEURO_CORE_FULL_RECOVERY_ARCHIVE_RUNS_001-360.md`.
+- Подтверждено, что существует три оперативных журнала; Part 3 является единственным активным, Part 1 и Part 2 — исторические. Part 2 закрыт на Section 337. Новые оперативные записи в Part 1/2 не добавлять.
+- Восстановленное правило: Part 3 — последовательная оперативная история; recovery archive — полный исторический источник/паспорт восстановления с указателем на активный Part 3. Не переписывать и не «исправлять задним числом» историю. Записывать только проверенные факты; подготовку/запуск/незавершённый workflow не выдавать за результат.
+- Перед существенной работой перечитывать Part 3, при необходимости соответствующие части recovery archive и roadmap; проверять branch/HEAD, workflow conclusion, существенные jobs и artifacts. Успешный CI не означает, что PPO/training выполнялся; SKIPPED jobs не являются провалом.
+- Сохранены прежние ограничения: все изменения только в `feature/core-evolution`; не менять `main`, Production, browser simulation, V2, исходные/recovery checkpoints и не выполнять training/optimizer updates или checkpoint promotion без отдельного основания и разрешения. Допускаются безопасные обратимые изменения, read-only аудиты и тесты. Не возобновлять глубокое BF16 CPU FMA/no-FMA расследование без воспроизводимой связи с регрессией агента.
+
+### 2. Сверка Git и CI на момент восстановления
+
+- Проверена ветка `feature/core-evolution`. Текущий HEAD на момент восстановления: `59d439d9f4b2ff2d6bc718087d9a918e34a0c07f5cdc6f4d17c8220ef18e8f55`, commit subject: `Record Part 3 journal handoff and recovery checkpoint`, timestamp 2026-12-25T12:45:38Z.
+- Последний подтверждённый кодовый acceptance anchor остаётся Embodied Agent Run #596, GitHub Actions ID `51785321230`, commit `4104d9a9ebc39f526ede31f644d43962474a10cdaf0fe5ed7e917c5656943e0e`, SUCCESS: 128 tests; compile checks, serverless self-repair write guard и Gymnasium checker прошли. Все PPO/training/benchmark jobs SKIPPED; optimizer steps и checkpoint changes отсутствовали.
+- После него Embodied Agent Run #597, GitHub Actions ID `51787113200`, commit `2831fd26a91ec4f8e61911a486a2fd268d850f41a470ccc4e8c0439696be0594`, SUCCESS. Environment tests job `160099705504` прошёл полностью: unit tests, compile checks, self-repair write guard и Gymnasium checker SUCCESS. Все условные PPO/training/benchmark jobs, включая явный PPO training job, SKIPPED. Run #597 не является новым обучающим экспериментом и не меняет acceptance anchor/метрики.
+- Последний HEAD `59d439d...` — запись/контрольная точка журналов; push-triggered ATen CPU Kernel Audit Run #305 (ID `51787205839`) завершился SKIPPED. Это ожидаемо и не является неудачей научного эксперимента.
+- Roadmap прочитан. Текущая исследовательская точка остаётся Stage C: улучшить оценку измерительного шума и калибровку неопределённости; отделить aleatoric/measurement noise от model uncertainty; затем проверить независимые mechanic families и held-out combinations.
+
+### 3. Подтверждённая научная точка и следующий шаг
+
+- Последний содержательный результат Stage C — Section 338 / Run #596: на одной синтетической mechanic family online one-step predictor сохранял novelty recall 1.0 при noise std 0.0025/0.005/0.01, затем recall снижался до 0.60 при 0.02 и 0.20 при 0.04; false-positive rate оставался 0, affordance accuracy — 1.0. Это указывает на консервативные false negatives при высоком measurement noise, а не на ложные тревоги.
+- Обобщение на независимые mechanic families, long-horizon prediction или реальные embodied environments не доказано. Predictor остаётся эмпирической одношаговой моделью; neural/multi-step world model и автономная языковая модель не обучались.
+- Следующий конкретный шаг: read-only/изолированно исследовать оценивание measurement noise по повторным residuals, разделение aleatoric и epistemic/model uncertainty и калибровку novelty threshold только на train/validation data. Затем добавить независимые mechanic families, paired seeds и held-out combinations с сохранением prior-only и Bayesian H1/H2 controls. PPO/training и multi-step/neural expansion не запускать до прохождения acceptance gates.
+- Восстановление логики само по себе не изменяло код среды, модели, checkpoints, training recipe, Main, Production или browser simulation; training_performed=false, optimizer_steps_performed=0, checkpoint_modified=false.
+
+### 4. Следующая точка продолжения
+
+- Следующая запись Part 3: **Section 341**, только после нового проверенного результата.
+- До начала эксперимента повторно проверить актуальный HEAD/workflow и текущие файлы Stage C. Не дублировать уже завершённый noise sweep; начать с узкого анализа noise estimation/calibration.
