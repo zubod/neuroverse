@@ -543,7 +543,8 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
         ]
         self.assertTrue(all(cluster.provenance for cluster in all_prior_clusters))
         self.assertTrue(all(
-            isinstance(source, str) and "/" in source
+            isinstance(source, str)
+            and set(json.loads(source)) == {"type_token", "visible_attributes"}
             for cluster in all_prior_clusters for source in cluster.provenance
         ))
 
