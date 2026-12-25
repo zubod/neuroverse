@@ -767,3 +767,23 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Последний job poll для `160198987149` повторно подтвердил: setup job SUCCESS, checkout SUCCESS, Set up Python IN_PROGRESS, dependency install и остальные проверки PENDING.
 - Unit tests ещё не стартовали; CI logs до завершения не запрашивать как итоговые. Состояние не является failure.
 - Resume: проверить Run #626 / job `160198987149`; после завершения извлечь test count, новую `STAGE_C_COLD_START_SWEEP=` и `STAGE_C_FAMILY_GENERALIZATION=` строки, сверить false-positive count / early-stop count / detection step histogram с FPR.
+
+
+### Запись OJ-020 — Run #626 SUCCESS; false-positive accounting подтверждён
+
+- Статус: **CI SUCCESS; regression тесты прошли; полные метрики извлечены**.
+- Run #626 ID `51818265755`, head commit `8ba58dd541c03949091940b292fa63edaa18231c2664d3853748a2dbbc39f259`. Environment tests job `160198987149`: SUCCESS; **143 tests** за 5.458 s; Python compile SUCCESS; self-repair main-write guard SUCCESS; Gymnasium checker SUCCESS.
+- Regression `test_false_alarm_count_is_separate_from_early_stop_opportunity_cost` прошёл. В тесте ложный сигнал на шаге 3/3 даёт false-positive event, но не early stop и opportunity cost=0; ложный сигнал на шаге 1/3 даёт early stop и cost=2. Aggregation counts и detection-step histogram совпали.
+- Все 29 conditional PPO/Reptile/MaskablePPO/training/benchmark jobs, включая explicit PPO training, завершились SKIPPED. Ни PPO training, ни optimizer updates, ни checkpoint changes не выполнялись.
+- Новые cold-start metrics подтвердили, что **все false positives во всём noise × threshold grid случались только на шаге 3 (последнее действие)**: `false_positive_early_stop_count=0`, `false_positive_early_stop_rate=0` при каждом threshold/noise/method. Значит прежняя нулевая opportunity cost корректна для этих данных; это не скрытая ранняя остановка. Новые поля сделали это явным.
+- Corrected cold-start summary (оба methods дали идентичные counts/recall/FPR):
+  - noise 0.005: threshold 1.25 recall 1.0/FPR 1.0; 1.4–1.5 recall 1.0/FPR 0; 1.6 recall 0.5/FPR 0; 2.0–3.0 recall 0/FPR 0.
+  - noise 0.02: threshold 1.25 recall 1.0/FPR 0.667; 1.4 recall 1.0/FPR 0.333; 1.45 recall 0.833/FPR 0.333; 1.5 recall 0.667/FPR 0.167; 1.6 recall 0.5/FPR 0; 2.0–3.0 recall 0/FPR 0.
+  - noise 0.04: threshold 1.25 recall 0.833/FPR 0.5; 1.4 recall 0.667/FPR 0.5; 1.45 recall 0.667/FPR 0.333; 1.5 recall 0.667/FPR 0.333; 1.6 recall 0.5/FPR 0.167; 2.0–3.0 recall 0/FPR 0.
+- На уровне текущего synthetic cold-start setup нет единого sigma threshold, который обеспечивает одновременно высокий recall и нулевой FPR на всех noise levels. FPR — это ложный detection event; early-stop FPR здесь 0, так как события были на последнем шаге. Не смешивать эти две метрики.
+- Family-generalization output: family-a/b при noise 0.005 recall 1.0/FPR 0, но interval coverage только 0.857 (9 trials/family); family-b recall 0.667 при noise 0.02; family-a/b recall 0.667 при noise 0.04. Unseen family-c recall 0 при всех noise levels, 6 trials/level; FPR undefined/null (no known controls), affordance accuracy null. Это остаётся синтетическим ограниченным свидетельством, не реальным переносом.
+- Online и decomposed variants в cold-start detection дали одинаковые показатели на всех 42 комбинациях; преимущества decomposed variant по detection не установлено. Predictor intervals в cold-start grid width около 0.588; noise 0.04 coverage ~0.969–0.972, noise 0.005/0.02 coverage 1.0.
+- Коррекция предыдущей интерпретации: ранее zero cost могло выглядеть как неучтённые false positives; Run #626 trial-level detection step подтвердил, что в этом grid все ложные срабатывания действительно были на финальном действии. Regression test также отдельно гарантирует, что раннее ложное срабатывание получает положительную opportunity cost.
+- Следующий исследовательский шаг: не подбирать threshold под эти 3 seeds. Провести evaluator-only paired-seed robustness расширение (например 10–20 deterministic seeds) для cold-start grid, добавить confidence intervals/counts и сохранить fixed train noise=0.005 с eval noise 0.005/0.02/0.04. Проверить held-out семейства/комбинации отдельно; family-c recall=0 требует выяснить, является ли это фундаментальным prior cold-start blind spot. Сначала read-only review стоимости/объёма grid и CI budget, затем добавить тесты; production threshold/predictor не менять.
+- Section 343 пока не закрывать: нужны более широкие seed-level результаты и интерпретация family-c failure.
+- Работа только в `feature/core-evolution`; main/Production, Stage B world, PPO/training, optimizers и checkpoints не менялись.
