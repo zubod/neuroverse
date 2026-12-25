@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# [cpu-aten-kernel-audit] inspect shipped libtorch_cpu backward symbols
 # [cpu-aten-kernel-audit] exact template clone with c10::irange
 # [cpu-aten-kernel-audit] compare exact ATen parallel_for helper behavior
 # [cpu-aten-kernel-audit] compare ATen parallel_for with OpenMP helper
