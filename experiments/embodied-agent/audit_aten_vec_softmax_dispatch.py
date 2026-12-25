@@ -193,7 +193,7 @@ def main():
         for name in ("vec_exp", "softmax_sum", "logsoftmax_sum", "softmax", "logsum", "logsoftmax"):
             cross[name] = stats(variants["DEFAULT"][name], variants["AVX2"][name])
     report = {
-        "audit": "read-only C++ reproduction of PyTorch Vec softmax/log-softmax and entropy paths",
+        "audit": "read-only C++ reproduction of PyTorch Vec softmax and log-softmax paths",
         "cpu_model": next((line.split(":", 1)[1].strip() for line in Path("/proc/cpuinfo").read_text().splitlines() if line.lower().startswith("model name")), platform.processor()),
         "torch_version": torch.__version__,
         "current_cpu_capability": current_cap,
