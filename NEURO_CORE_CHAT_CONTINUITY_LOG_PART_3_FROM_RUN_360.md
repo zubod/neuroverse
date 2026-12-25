@@ -897,3 +897,10 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Статус: **IN_PROGRESS**.
 - Job `160200984485`: setup job, checkout и Set up Python завершились SUCCESS; Install dependencies IN_PROGRESS; unit tests и дальнейшие проверки PENDING.
 - Следующая точка: ждать завершения dependency installation и unit suite в том же Run #629. Не rerun-ить.
+
+
+### Запись OJ-032 — Run #629 unit tests запущены
+
+- Статус: **IN_PROGRESS**.
+- Job `160200984485`: setup, checkout, Python setup и dependency installation SUCCESS; `Run unit tests` IN_PROGRESS; compile, self-repair guard и Gymnasium checker ещё PENDING.
+- Следующий шаг: получить итог unit suite и JSON cold-start metrics из этого же job после завершения; не создавать duplicate run.
