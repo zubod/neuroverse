@@ -956,3 +956,10 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Embodied Agent Run #632, GitHub Actions ID `51819424326`, head commit `03384409d2dc536442f902521cf2a98dd7665e706e44c64dfd0257d8b89de781`.
 - Сопутствующий ATen CPU Kernel Audit Run #382 ID `51819424243` завершился SKIPPED.
 - Следующее действие: проверить Environment tests job Run #632, дождаться unit tests, извлечь `STAGE_C_ACTION_FALLBACK_SWEEP=` и завершение compile/self-repair/Gymnasium checks. Не rerun-ить Run #629.
+
+
+### Запись OJ-037 — Run #632 setup stage
+
+- Статус: **IN_PROGRESS**.
+- Environment tests job ID `160202642127`: setup job и checkout SHA-256 feature branch SUCCESS; Set up Python IN_PROGRESS; dependency installation, unit tests, compile, self-repair guard и Gymnasium checker ещё PENDING.
+- Unit tests ещё не запускались. Следующая точка: наблюдать этот же job, затем получить metrics/logs. Не создавать повторный workflow.
