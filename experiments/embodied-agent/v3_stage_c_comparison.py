@@ -206,6 +206,27 @@ def _run_trial(
 
 
 
+def _wilson_interval(successes: int, trials: int, *, z: float = 1.96):
+    """Return a two-sided Wilson score interval for a binomial proportion."""
+    if (isinstance(successes, bool) or not isinstance(successes, int)
+            or isinstance(trials, bool) or not isinstance(trials, int)
+            or trials <= 0 or successes < 0 or successes > trials):
+        raise ValueError("successes/trials must satisfy 0 <= successes <= trials and trials > 0")
+    if isinstance(z, bool) or not isinstance(z, (int, float)) or not math.isfinite(z) or z <= 0:
+        raise ValueError("z must be positive and finite")
+    proportion = successes / trials
+    z_squared = float(z) ** 2
+    denominator = 1.0 + z_squared / trials
+    center = (proportion + z_squared / (2.0 * trials)) / denominator
+    margin = (
+        float(z) * math.sqrt(
+            proportion * (1.0 - proportion) / trials
+            + z_squared / (4.0 * trials * trials)
+        ) / denominator
+    )
+    return {"lower": max(0.0, center - margin), "upper": min(1.0, center + margin)}
+
+
 def _summarize_false_positive_trials(known_trials) -> dict:
     """Separate false alarms from the opportunity cost of an early stop."""
     false_positives = [trial for trial in known_trials if trial["novelty_detected"]]
@@ -683,9 +704,19 @@ def evaluate_cold_start_novelty_sweep(
                         mean(float(trial["novelty_detected"]) for trial in novel)
                         if novel else None
                     ),
+                    "novelty_recall_wilson_95": (
+                        _wilson_interval(
+                            sum(bool(trial["novelty_detected"]) for trial in novel), len(novel)
+                        ) if novel else None
+                    ),
                     "false_positive_rate": (
                         mean(float(trial["novelty_detected"]) for trial in known)
                         if known else None
+                    ),
+                    "false_positive_rate_wilson_95": (
+                        _wilson_interval(
+                            sum(bool(trial["novelty_detected"]) for trial in known), len(known)
+                        ) if known else None
                     ),
                     **_summarize_false_positive_trials(known),
                     "mean_false_stop_interaction_cost": (
