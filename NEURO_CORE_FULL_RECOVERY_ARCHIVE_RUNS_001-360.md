@@ -5512,7 +5512,7 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 | 463 | 51723404407 | ca448db6b1d9f364804e0fea653a307177ca8c22a9148a873b20b1d1338e51cf | Clarify vector probe scope to softmax and log-softmax only |
 | 464 | 51723587330 | 580775368a9f477722ee8f3bc2fc23c85a9e96ba34dca48381a0bc27a311d4ff | Add fixed-input ATen sum reduction isolation probe |
 | 465 | 51723657546 | 11f1deb018b0b30b8cee29a4e5640321a139d5ee51bbc6afaf5b470500312e39 | Remove stale entropy symbol binding from vector softmax probe |
-| 466 | 51723980113 | 21198e3704c7ba9b1d87e8b3c91a0bfa | Add fixed NumPy entropy-product sum isolation probe |
+| 466 | 51723980113 | 21198e3704c75ba769102e24da71bd26ca0042693b3b22da16f69623de12eee6 | Add fixed NumPy entropy-product sum isolation probe |
 | 467 | 51724404151 | bba9cd2f6024bc8a0991794e3fe8c56b9ff949bd8a2ff44180f7c091ca8e6b53 | Expand vector softmax audit across last-dimension sizes |
 | 468 | 51725691499 | b1c14819a9b1665cc1852ee387104014798ee52f1853fe5784169cde82108b35 | Extend softmax audit to gap dimensions and strided inputs |
 | 469 | 51725742901 | 920f8e612f698ac8eaed9c38064ae249e5c1964acd22f362c5d5b272cdbe0ed6 | Execute expanded softmax layout matrix |
