@@ -666,10 +666,10 @@ BROAD_COLD_START_EVALUATION_FAMILIES = (
     # appearance, surface, novel raw effect, novel processed magnitude, processing cost
     ("violet", "crystalline", 0.08, 0.12, 0.07),
     ("silver", "fibrous", 0.12, 0.16, 0.08),
-    ("teal", "porous", 0.16, 0.24, 0.06),
-    ("copper", "striated", 0.20, 0.28, 0.09),
+    ("teal", "porous", 0.16, 0.20, 0.06),
+    ("copper", "striated", 0.20, 0.22, 0.09),
     ("obsidian", "layered", 0.24, 0.14, 0.10),
-    ("ivory", "veined", 0.28, 0.30, 0.04),
+    ("ivory", "veined", 0.28, 0.25, 0.04),
 )
 
 BROAD_COLD_START_EVALUATION_SCENARIOS = tuple(
