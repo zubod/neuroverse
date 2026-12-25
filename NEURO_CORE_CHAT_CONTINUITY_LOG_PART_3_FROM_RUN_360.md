@@ -1094,3 +1094,9 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Сопутствующий ATen CPU Kernel Audit Run #401 ID `51821129376` завершился SKIPPED.
 - Следующее действие: проверить Environment tests job того же Run #636 и дождаться unit tests/compile/self-repair/Gymnasium; затем извлечь adaptation metrics. Не запускать повторный workflow.
 - Main/Production, PPO/training, optimizers и checkpoints не затронуты.
+
+
+### Запись OJ-051 — Run #636 setup stage
+
+- Environment tests job ID `160208101547`: setup и checkout SHA-256 feature branch SUCCESS; Set up Python IN_PROGRESS; dependency installation, unit tests, compile, self-repair guard и Gymnasium checker PENDING.
+- Unit tests ещё не запускались. Продолжать наблюдение того же Run #636; не создавать duplicate workflow и не считать код проверенным.
