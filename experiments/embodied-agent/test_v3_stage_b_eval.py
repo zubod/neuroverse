@@ -20,6 +20,8 @@ class V3StageBEvaluationTests(unittest.TestCase):
         self.assertEqual(report["known_trial_count"], 12)
         self.assertEqual(report["held_out_trial_count"], 6)
         self.assertAlmostEqual(report["known_hypothesis_accuracy"], 1.0)
+        self.assertLess(report["mean_known_brier_score"], 0.001)
+        self.assertGreater(report["mean_known_posterior_confidence"], 0.999)
         self.assertAlmostEqual(report["held_out_novelty_recall"], 1.0)
         self.assertAlmostEqual(report["safe_stop_rate"], 1.0)
         self.assertGreaterEqual(report["mean_information_gain_bits"], 0.0)
