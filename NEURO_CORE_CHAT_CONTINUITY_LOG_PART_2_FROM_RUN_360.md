@@ -3535,3 +3535,29 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 - Next step: wait for latest Run #535; inspect unit-test and Gymnasium-checker results; fix any issues before implementing V3 world transitions. Do not start policy training until the interface and hidden-property leakage gates pass.
 
 ---
+
+## Section 330 — 2026-12-25: V3 Stage A contract CI passed; 69 tests and Gymnasium environment checks successful
+
+### 1. Final validation run
+
+- Main Embodied Agent Run #535, GitHub Actions ID 51776855543, head commit 0cdec0d08bdb2980e513de6ce9aa0be72ea222869ffb5de3df76fa831b883a22, conclusion SUCCESS.
+- Environment tests job ID 160066906693 завершился SUCCESS. Все шаги job прошли: dependency install, unit tests, py_compile, serverless self-repair write guard, Gymnasium environment checker.
+- Unit test suite: 69 tests ran in 6.644 seconds; result OK. Это включает полный существующий V1/V2/transfer/PPO helper regression suite и 12 новых V3 Stage A contract tests.
+- Compile check прошёл для v3_stage_a_contract.py, environment.py, environment_v2.py и перечисленных PPO/DAgger/Reptile diagnostic/training scripts.
+- Gymnasium checker вывел GYMNASIUM_ENVIRONMENT_CHECK_PASSED_FOR_DEFAULT_META_AND_HELD_OUT_TASKS.
+- Run #535 был validation-only: conditional PPO training/adaptation jobs не запускались. Не считать его новым training или policy benchmark.
+
+### 2. Что подтверждено
+
+- Hidden simulator properties не попадают в публичный observation serializer и replay outcome; reserved private keys/prefixes и visible/hidden name collisions отклоняются.
+- Unknown type tokens и generic parameterized interaction tokens проходят контракт без добавления отдельного action type для каждого нового объекта.
+- Проверены relation target integrity, action preconditions, state-version matching, deterministic fixture generation, canonical serialization и replay event hashing.
+- Все существующие V1/V2 tests также прошли в том же 69-test suite; это regression evidence, что текущий V2 contract не был сломан добавлением изолированного V3 schema module.
+
+### 3. Ограничения результата
+
+- Это подтверждает только schema/contract skeleton и тесты. Полноценный V3 Gymnasium world, simulator transition rules, generic action executor, event replay engine и unknown-mechanic experiment ещё не реализованы.
+- Ни одной новой policy не обучали; ни один checkpoint не загружали, не меняли и не продвигали. Main, Production и browser simulation не менялись.
+- Следующий этап: реализовать минимальный isolated V3 world state + deterministic seeded reset + observation projection + versioned action executor/replay, используя текущий контракт. Сначала unit tests и hidden-state leakage tests; policy training — только после их прохождения.
+
+---
