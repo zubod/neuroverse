@@ -970,3 +970,18 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Статус: **IN_PROGRESS**.
 - Job `160202642127`: setup, checkout и Set up Python SUCCESS; Install dependencies IN_PROGRESS; unit tests и последующие проверки PENDING.
 - Продолжать наблюдение того же Run #632; не rerun-ить и не считать эксперимент завершённым.
+
+
+### Запись OJ-039 — Run #632 SUCCESS; action-level fallback metrics извлечены
+
+- Статус: **CI SUCCESS; 147 tests прошли; evaluator sweep полностью выполнен**.
+- Run #632 ID `51819424326`, head commit `03384409d2dc536442f902521cf2a98dd7665e706e44c64dfd0257d8b89de781`; Environment tests job `160202642127` SUCCESS. Unit suite: **147 tests, 10.629 s**. Compile PPO v2 candidate scripts, serverless self-repair main-write guard и Gymnasium environment checker — SUCCESS.
+- Все 29 conditional PPO/Reptile/MaskablePPO/training/benchmark jobs завершились SKIPPED. Ни PPO training, ни optimizer updates, ни checkpoint changes не выполнялись.
+- Action fallback grid: 3 eval noise × 7 thresholds × 2 methods × 40 trials = **1,680 trials**. 4 cold-start scenarios, 10 fixed seeds, 20 known + 20 novel cases per method/threshold/noise. Wilson intervals, detection step, early-stop counts, interactions, MAE, coverage included in CI log JSON `STAGE_C_ACTION_FALLBACK_SWEEP=`.
+- **Low noise 0.005:** local-only baseline has severe false positives for lower thresholds: threshold1.4 recall1/FPR0.10; threshold1.5 recall1/FPR0. Fallback at threshold1.1 gives recall1/FPR0, while at threshold1.2 recall falls to0.2/FPR0 and >=1.3 recall0. This is a strong synthetic cold-start improvement at one operating point, but highly threshold-sensitive.
+- **Noise 0.02:** fallback reduces FPR compared with local-only across useful mid/high thresholds, but sacrifices recall: threshold1.2 local recall1/FPR0.75 vs fallback recall0.60/FPR0.05; threshold1.3 local0.95/0.50 vs fallback0.35/0.0; threshold1.4 local0.85/0.40 vs fallback0.15/0.0. No high-recall/low-FPR solution.
+- **Noise 0.04:** fallback improves FPR at thresholds1.1–1.5 but also lowers recall: threshold1.3 local0.75/FPR0.50 vs fallback0.50/FPR0.20; threshold1.4 local0.70/FPR0.50 vs fallback0.45/FPR0.05; threshold1.5 local0.55/FPR0.35 vs fallback0.30/FPR0.05.
+- Pooled fallback has lower MAE than local-only in every reported comparison and 100% interval coverage in this grid; however lower MAE/coverage do not imply better novelty discrimination. It increases early false stops at low thresholds under noise0.02/0.04 (e.g. 14 and 16 known trials respectively at threshold0.9). Thresholds that suppress those false alarms can miss novel cases.
+- Interpretation: action-level pooled prior transfers useful prediction magnitude/variance to unseen visible signatures, but overgeneralizes across distinct mechanics and blurs epistemic novelty. It is not a production-ready replacement and must remain evaluator-only. The main scientific result is a calibrated tradeoff, not a win: better prediction error, lower false-positive rate at conservative thresholds, but reduced novelty recall and occasional early false stops.
+- Next evaluator-only investigation: separate local-data uncertainty from action-level prior uncertainty and test shrinkage/hierarchical blending (local evidence dominates as it accumulates; pooled prior contributes only with explicit uncertainty penalty). Use same fixed family split/seeds/noise; add ablation against current local and full pooled baselines, Wilson intervals and false-stop metrics. Do not select or promote a production threshold from this synthetic sweep.
+- Section 343 remains open. Production `OnlineTransitionModel`, novelty thresholds, Stage B world, main/Production, PPO/training, optimizers and checkpoints unchanged.
