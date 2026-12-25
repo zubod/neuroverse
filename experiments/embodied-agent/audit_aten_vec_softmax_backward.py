@@ -646,6 +646,72 @@ def main():
     torch.set_num_threads(1)
 
     np.savez_compressed(out / "aten_vec_softmax_backward_tensors.npz", **arrays)
+
+    # Read-only inspection of the shipped CPU binary and its compiled backward symbols.
+    native_binary_inspection = {
+        "torch_build_config": torch.__config__.show(),
+        "nm_path": shutil.which("nm"),
+        "objdump_path": shutil.which("objdump"),
+        "compiler_version": None,
+        "library_path": str(torch_root / "lib" / "libtorch_cpu.so"),
+        "library_sha256": None,
+        "matching_symbols": [],
+        "disassembly": {},
+    }
+    compiler = shutil.which("g++")
+    if compiler:
+        cv = subprocess.run([compiler, "--version"], capture_output=True, text=True)
+        native_binary_inspection["compiler_version"] = cv.stdout.splitlines()[0] if cv.stdout else cv.stderr[:500]
+    native_library = torch_root / "lib" / "libtorch_cpu.so"
+    if native_library.exists():
+        native_binary_inspection["library_sha256"] = hashlib.sha256(native_library.read_bytes()).hexdigest()
+        nm = shutil.which("nm")
+        objdump = shutil.which("objdump")
+        if nm:
+            proc = subprocess.Popen(
+                [nm, "--defined-only", str(native_library)],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+            )
+            matches = []
+            for line in proc.stdout:
+                if any(term in line for term in (
+                    "softmax_backward_lastdim_kernel_impl",
+                    "vec_host_softmax_backward_lastdim",
+                    "softmax_backward_cpu",
+                )):
+                    matches.append(line.strip())
+            _, nm_stderr = proc.communicate()
+            native_binary_inspection["nm_returncode"] = proc.returncode
+            native_binary_inspection["nm_stderr"] = nm_stderr[-1000:]
+            native_binary_inspection["matching_symbols"] = matches[:40]
+            if objdump:
+                for line in matches[:8]:
+                    symbol = line.split()[-1]
+                    dis = subprocess.run(
+                        [objdump, "-dC", f"--disassemble={symbol}", str(native_library)],
+                        capture_output=True, text=True
+                    )
+                    text_dis = dis.stdout
+                    instruction_lines = [
+                        x for x in text_dis.splitlines()
+                        if any(op in x.lower() for op in (
+                            "vfmadd", "vfnmadd", "vmulps", "vaddps", "vsubps",
+                            "call", "jmp"
+                        ))
+                    ]
+                    native_binary_inspection["disassembly"][symbol] = {
+                        "returncode": dis.returncode,
+                        "instruction_counts": {
+                            op: sum(op in x.lower() for x in text_dis.splitlines())
+                            for op in ("vfmadd", "vfnmadd", "vmulps", "vaddps", "vsubps")
+                        },
+                        "matching_instruction_lines": instruction_lines[:120],
+                        "stderr": dis.stderr[-1000:],
+                    }
+        (out / "aten_softmax_backward_binary_inspection.json").write_text(
+            json.dumps(native_binary_inspection, indent=2, sort_keys=True) + "\\n"
+        )
+
     report = {
         "audit": "read-only source-faithful DEFAULT/AVX2 last-dimension softmax and log-softmax backward",
         "cpu_model": next((line.split(":", 1)[1].strip() for line in Path("/proc/cpuinfo").read_text().splitlines() if line.lower().startswith("model name")), platform.processor()),
@@ -663,6 +729,7 @@ def main():
         },
         "openmp_helper_thread_sweep": openmp_report,
         "aten_parallel_helper_thread_sweep": aten_parallel_report,
+        "native_binary_inspection": native_binary_inspection,
         "compiler": shutil.which("g++"),
         "compile": compile_reports,
         "compiled_variants": sorted(libraries),
