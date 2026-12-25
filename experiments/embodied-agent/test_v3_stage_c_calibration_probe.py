@@ -44,6 +44,7 @@ class V3StageCCalibrationProbeTests(unittest.TestCase):
         self.assertFalse(report["hidden_mechanic_labels_used_by_estimator"])
         self.assertFalse(report["world_actions_repeated_for_sensor_replicates"])
         self.assertAlmostEqual(report["true_between_mechanic_std"], 0.20)
+        print("STAGE_C_CALIBRATION_METRICS=" + json.dumps(report, sort_keys=True))
         for item in report["noise_sweep"]:
             self.assertAlmostEqual(
                 item["measurement_std"], item["true_measurement_std"], delta=0.002
