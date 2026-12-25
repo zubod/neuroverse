@@ -2607,3 +2607,57 @@ Counts below are for 128 rows. Vec-exp, softmax and log-softmax arrays have 128�
 - No training, optimizer steps, environment steps, checkpoint loads/writes, promotions or acceptance-gate changes occurred.
 - Next: audit non-contiguous `grad` and forward-output tensors for the backward API, confirming whether the CPU wrapper's contiguous copies normalize layout before the backward last-dimension kernel. Keep the tests synthetic and read-only.
 - Next operational journal section: **Section 307**, after the next verified result.
+
+
+---
+
+## Section 307 — 2026-12-25: backward API strided-input normalization verified
+
+### 1. Audit design and source basis
+
+- Extended `experiments/embodied-agent/audit_aten_vec_softmax_backward.py` to call the low-level ATen CPU backward operators directly with non-contiguous upstream-gradient and forward-output tensors.
+- Five input-layout combinations were tested for both softmax and log-softmax backward:
+  1. both inputs contiguous;
+  2. row-padded gradient, contiguous output;
+  3. contiguous gradient, transposed-storage output;
+  4. column-strided gradient, row-padded output;
+  5. transposed-storage gradient, column-strided output.
+- This follows the PyTorch v2.16.0 source in `aten/src/ATen/native/SoftMax.cpp`: `softmax_backward_cpu_out` and `log_softmax_backward_cpu_out` each call `grad.contiguous()` and `output.contiguous()` before selecting the last-dimension backward kernel. The experiment checks that this normalization preserves the same logical float32 values and result.
+
+### 2. Run result
+
+- **ATen audit Run #102**: GitHub Actions Run ID `51728334074`, commit `82bf7084c41cc87efea7f661eedb466ad84c1418b2235377a4f55da4757658b5`; all 16/16 jobs SUCCESS.
+- Coverage: 12 last dimensions × 4 batch sizes × 5 layout combinations × 2 backward operators × 16 runner artifacts = 3,840 layout/operator/runner comparisons.
+- Across all 3,840 comparisons, the strided-input backward result was bitwise identical to the contiguous-input baseline. There were zero softmax-backward mismatches and zero log-softmax-backward mismatches.
+- The result held for every tested batch size (1, 4, 16, 128), dimension (2, 3, 4, 5, 6, 8, 10, 12, 16, 24, 32, 64), and tested CPU/capability runner.
+- Together with the source-level `contiguous()` calls, this confirms that for these float32 last-dimension paths, the original gradient/output strides do not change the backward kernel's logical input values or output.
+
+### 3. Artifact integrity
+
+- All 16 Run #102 artifacts were downloaded. Every ZIP passed `zipfile.testzip() == None`; all 16 local SHA-256 digests matched GitHub artifact metadata.
+- Artifact ID — SHA-256:
+
+- `17826590218` — `2a4d7e91c1aeb2331f40ab2824dd19791325624579065ad71d4620c5f892adf5`
+- `17826491377` — `f7a66749bdf471fbf76e1b08915b46a9b5229e054b28c1f3c0728dafe004d03a`
+- `17826485979` — `f41a327c7f2b2ed8029b782260b742518f146d9a7641d75a83640be8d88a40b0`
+- `17826480566` — `b975bf9f36c2c29643ebd8a37cd3220e2f92be756169af571b3cadc4514062f8`
+- `17826441649` — `8bf7b162ffc38c878e75c1b01ecde9cd39ce25f072062e7932ccfc3868f4d8f6`
+- `17826331126` — `70965c0b76867b365d7cd68cfd35454f6e6bacc62a04f8df7d4bdfc7fdbb8c2e`
+- `17826101502` — `f696319264949743ebed050d0e59b72fd8bfa4e243635d2896fca3d48c540d2a`
+- `17826001778` — `b076336c862e426126edb463bc26c7727f393a6ae26357370da616976c0495aa`
+- `17825927101` — `49c386d1db9c59ac9f4d224c357b21be946eff82d6758d2c61df9c7392d1a9a3`
+- `17825827583` — `3973dd83e71d8e882597c988221ce26f8a813808cf52fa34d37cbc745af48cdf`
+- `17825802374` — `b10528ba0e718e699598302149fbf3375cc5a1f8ae1c9ec8aeb39250b4c37365`
+- `17825659575` — `8a0d7f75ad2960b6140e5171b5db8b4bc44b24d482c0ede14774f918aca872dd`
+- `17825633010` — `07eb83e03f852744fb3dfbc1dda5a5bfc32576e3c319e15d3c152bb29806fe2e`
+- `17825298914` — `5ddd401addf68b1ca6248e67ee4d43a548150faeeea3773c7ac42b82a9fb7c75`
+- `17825084363` — `961ac4c72834377deb4048aae5bfcddb9c301916e601a8e92b5c755a7504f255`
+- `17825009851` — `d24fba5d1b55e9e3ee7e42116122159dd43486fe2da95f39547b62d70ebeafb3`
+
+### 4. Safeguards and next point
+
+- The Embodied Agent workflow completed Environment tests SUCCESS; all conditional PPO jobs, including the explicit PPO training job, were SKIPPED.
+- Work remains on `feature/core-evolution`; Main remains unchanged. Production, browser simulation and original checkpoints remain untouched.
+- No training, optimizer steps, environment steps, checkpoint loads/writes, promotions or acceptance-gate changes occurred.
+- Next: test whether native softmax/log-softmax backward remains bitwise invariant when the CPU thread count changes from 1 to 2 or 4 across the same action-vector dimensions and batch sizes. Keep this read-only and synthetic.
+- Next operational journal section: **Section 308**, after the next verified result.
