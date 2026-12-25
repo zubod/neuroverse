@@ -92,7 +92,12 @@ def compile_variant(source: Path, output: Path, capability: str, torch_root: Pat
     include = torch_root / "include"
     api_include = include / "torch" / "csrc" / "api" / "include"
     lib = torch_root / "lib"
-    flags = ["-mavx2", "-mfma"] if capability == "AVX2" else []
+    if capability == "AVX2":
+        flags = ["-mavx2", "-mfma"]
+    elif capability == "AVX512":
+        flags = ["-mavx512f", "-mavx512cd", "-mavx512dq", "-mavx512bw", "-mavx512vl", "-mfma"]
+    else:
+        flags = []
     cmd = [
         compiler, "-shared", "-fPIC", "-O2", "-std=c++17",
         f"-DCPU_CAPABILITY={capability}", f"-DCPU_CAPABILITY_{capability}",
@@ -146,12 +151,17 @@ def main():
     torch.use_deterministic_algorithms(True)
 
     current_cap = torch.backends.cpu.get_cpu_capability()
+    requested_cap = os.environ.get("ATEN_CPU_CAPABILITY", "").strip().upper()
+    if requested_cap == "AVX512" and current_cap != "AVX512":
+        raise RuntimeError(
+            f"AVX-512 was requested but PyTorch selected {current_cap}; refusing an unsafe or mislabeled probe"
+        )
     torch_root = Path(torch.__file__).parent
     compile_reports = {}
     arrays = {}
     shapes_report = {}
-    # Fill the gaps around the earlier shape sweep and retain its anchor dimensions.
-    dims = (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17, 24, 32, 48, 64)
+    # Cover tails around both AVX2 (8-wide) and AVX-512 (16-wide) float vectors.
+    dims = (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17, 23, 24, 25, 31, 32, 33, 47, 48, 49, 63, 64, 65)
     rows = 128
     layout_specs = {
         "contiguous": lambda d: (d, 1),
@@ -165,7 +175,10 @@ def main():
         source = tmp / "vec_softmax_probe.cpp"
         source.write_text(CPP)
         libraries = {}
-        for capability in ("DEFAULT", "AVX2"):
+        capabilities = ["DEFAULT", "AVX2"]
+        if current_cap == "AVX512":
+            capabilities.append("AVX512")
+        for capability in capabilities:
             so = tmp / f"vec_probe_{capability.lower()}.so"
             compile_reports[capability] = compile_variant(source, so, capability, torch_root)
             if compile_reports[capability]["ok"]:
@@ -226,17 +239,27 @@ def main():
             if "DEFAULT" in variants and "AVX2" in variants:
                 for name in ("vec_exp", "softmax_sum", "logsoftmax_sum", "softmax", "logsum", "logsoftmax"):
                     cross[name] = stats(variants["DEFAULT"][name], variants["AVX2"][name])
+            cross_avx512 = {}
+            if "DEFAULT" in variants and "AVX512" in variants:
+                for name in ("vec_exp", "softmax_sum", "logsoftmax_sum", "softmax", "logsum", "logsoftmax"):
+                    cross_avx512[name] = stats(variants["DEFAULT"][name], variants["AVX512"][name])
+            avx2_vs_avx512 = {}
+            if "AVX2" in variants and "AVX512" in variants:
+                for name in ("vec_exp", "softmax_sum", "logsoftmax_sum", "softmax", "logsum", "logsoftmax"):
+                    avx2_vs_avx512[name] = stats(variants["AVX2"][name], variants["AVX512"][name])
             shapes_report[str(dim)] = {
                 "input_shape": [rows, dim],
                 "comparisons_to_native_torch": comparisons,
                 "default_vs_avx2": cross,
+                "default_vs_avx512": cross_avx512,
+                "avx2_vs_avx512": avx2_vs_avx512,
                 "input_layouts": layout_report,
             }
 
     # Batch-size sweep for policy-like action vectors. Rows are independent in
     # the last-dimension kernel; compare every small batch with the same prefix
     # of a 128-row fixed input and compare native threading configurations.
-    batch_dims = (2, 3, 4, 6, 8, 10, 12, 16, 24, 32, 64)
+    batch_dims = (2, 3, 4, 6, 7, 8, 9, 10, 12, 15, 16, 17, 23, 24, 25, 31, 32, 33, 47, 48, 49, 63, 64, 65)
     batch_sizes = (1, 2, 4, 8, 16, 32, 128)
     batch_report = {}
     for dim in batch_dims:
@@ -289,7 +312,7 @@ def main():
             }
         batch_report[str(dim)] = dim_report
 
-    thread_dims = (2, 4, 8, 10, 16, 32, 64)
+    thread_dims = (7, 8, 9, 15, 16, 17, 23, 24, 25, 31, 32, 33, 47, 48, 49, 63, 64, 65)
     thread_batches = (1, 4, 16, 128)
     thread_counts = (1, 2, 4)
     thread_report = {}
