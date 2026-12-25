@@ -730,3 +730,16 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Семантическая проблема отчётности: название `false_stop_interaction_cost` может ошибочно восприниматься как общая стоимость ложного сигнала. На деле это opportunity cost (unperformed interactions), и нулевое значение не означает отсутствия false positives.
 - Следующее действие: evaluator-only reporting enhancement — сохранить исходную метрику для совместимости, явно документировать её смысл, добавить `false_positive_count`, `false_positive_early_stop_count`, `false_positive_early_stop_rate`, `mean_false_positive_detection_step` и `false_positive_detection_step_counts` для known-control trials. В cold-start report добавить эти поля per method/threshold/noise. Добавить тест, который создаёт false positive на последнем действии (FPR=1, early-stop FPR=0, opportunity cost=0) и на более раннем действии (early-stop FPR>0, opportunity cost>0).
 - Не менять production predictor, detector thresholds или world. Изменения только evaluator/test files в feature branch.
+
+
+### Запись OJ-016 — evaluator false-positive reporting обновлён; CI ожидается
+
+- Статус: **код/test изменены; CI ещё не проверен**.
+- В `_run_trial()` добавлено `novelty_detection_step` (1-based interaction index; null если detector не сработал).
+- Добавлен helper `_summarize_false_positive_trials()`, отдельно возвращающий: `false_positive_count`, `false_positive_early_stop_count`, `false_positive_early_stop_rate` (доля early false stops от всех known controls), `mean_false_positive_detection_step`, `false_positive_detection_step_counts`.
+- Новые поля добавлены в cold-start threshold sweep per noise/threshold/method, family-generalization per family, а также aggregate method metrics. Существующая `false_stop_interaction_cost` сохранена для backward compatibility и означает только число неисполненных взаимодействий после ложного сигнала.
+- Добавлен regression test с управляемым fake predictor: ложный сигнал на последнем (3-м) действии должен иметь FPR event=1, early-stop=false, opportunity cost=0; ложный сигнал на первом действии должен иметь early-stop=true и opportunity cost=2. Проверяются также aggregate counts и detection-step histogram.
+- Cold-start grid test дополнен cross-check: сумма detection-step counts должна равняться false_positive_count; ранних ложных остановок не может быть больше ложных срабатываний.
+- Изменения: comparison commit `4aa5f8d212e0fa5bf767175628a2cc4b6615ec586d833bab3dcf81eac0a849bc`; test commit/current code-test SHA `8ba58dd541c03949091940b292fa63edaa18231c2664d3853748a2dbbc39f259`.
+- Следующий шаг: проверить push workflow для commit `8ba58dd541c03949091940b292fa63edaa18231c2664d3853748a2dbbc39f259`; дождаться CI, проверить новую строку метрик и подтвердить false-positive accounting. Не повторять Run #624.
+- Только evaluator/test files в feature branch; production predictor, Stage B world, main/Production, PPO/training, optimizers и checkpoints не менялись.
