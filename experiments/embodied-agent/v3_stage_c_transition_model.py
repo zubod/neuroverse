@@ -199,8 +199,6 @@ class OnlineTransitionModel:
         )
         self._affordance_transitions[(token, signature, before_affordances)][after_affordances] += 1
         self.observation_count += 1
-        if novelty:
-            self.novelty_count += 1
 
         predicted_affordances = prediction.predicted_next_affordances
         affordance_error = (
@@ -208,6 +206,8 @@ class OnlineTransitionModel:
             else predicted_affordances != after_affordances
         )
         novelty = energy_novelty or affordance_error is True
+        if novelty:
+            self.novelty_count += 1
         return {
             "action_token": token,
             "predicted_energy_delta": prediction.predicted_energy_delta,
