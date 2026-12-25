@@ -26,21 +26,51 @@ def _token(value: str, label: str) -> str:
     return value
 
 
-def _scalar_map(values: Mapping[str, Any], label: str) -> dict[str, Any]:
+def _is_private_key(key: str) -> bool:
+    lowered = key.lower()
+    return (
+        key.startswith("_") or lowered in _PRIVATE_KEYS
+        or lowered.startswith(("hidden_", "true_", "internal_", "simulator_"))
+    )
+
+
+def _json_value(value: Any, label: str) -> Any:
+    if value is None or isinstance(value, (str, int, bool)):
+        return value
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError(f"{label} must be finite")
+        return value
+    if isinstance(value, Mapping):
+        result = {}
+        for key, nested in value.items():
+            _token(key, f"{label} key")
+            if _is_private_key(key):
+                raise ValueError(f"{label} contains a reserved private key: {key}")
+            result[key] = _json_value(nested, f"{label}.{key}")
+        return result
+    if isinstance(value, (list, tuple)):
+        return [_json_value(item, f"{label}[{index}]") for index, item in enumerate(value)]
+    raise TypeError(f"{label} must contain JSON-compatible values")
+
+
+def _json_map(values: Mapping[str, Any], label: str) -> dict[str, Any]:
     if not isinstance(values, Mapping):
         raise TypeError(f"{label} must be a mapping")
     result: dict[str, Any] = {}
     for key, value in values.items():
         _token(key, f"{label} key")
-        lowered = key.lower()
-        if (key.startswith("_") or lowered in _PRIVATE_KEYS
-                or lowered.startswith(("hidden_", "true_", "internal_", "simulator_"))):
+        if _is_private_key(key):
             raise ValueError(f"{label} contains a reserved private key: {key}")
-        if value is not None and not isinstance(value, (str, int, float, bool)):
+        result[key] = _json_value(value, f"{label}.{key}")
+    return result
+
+
+def _scalar_map(values: Mapping[str, Any], label: str) -> dict[str, Any]:
+    result = _json_map(values, label)
+    for key, value in result.items():
+        if isinstance(value, (dict, list)):
             raise TypeError(f"{label}.{key} must be a JSON scalar")
-        if isinstance(value, float) and not math.isfinite(value):
-            raise ValueError(f"{label}.{key} must be finite")
-        result[key] = value
     return result
 
 
@@ -248,7 +278,7 @@ class ReplayEvent:
             raise ValueError("state version cannot move backwards")
         if self.action.expected_state_version != self.state_version_before:
             raise ValueError("action must target the event's starting state version")
-        outcome = _scalar_map(self.measured_outcome, "measured_outcome")
+        outcome = _json_map(self.measured_outcome, "measured_outcome")
         object.__setattr__(self, "measured_outcome", outcome)
         if (len(self.observation_sha256) != 64
                 or any(ch not in "0123456789abcdef" for ch in self.observation_sha256)):
