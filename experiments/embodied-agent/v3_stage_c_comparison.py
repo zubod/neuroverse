@@ -103,7 +103,7 @@ def _run_trial(
     seed: int,
     trained_online,
     noise_std: float,
-    calibrated_uncertainty_by_action: dict[str, float] | None = None,
+    calibrated_uncertainty_by_action: dict[tuple[str, str], float] | None = None,
 ) -> dict:
     world = _build_world(scenario)
     rng = random.Random(seed)
@@ -556,5 +556,129 @@ def evaluate_family_generalization(
         "results": results,
         "hidden_family_labels_used_by_learner": False,
         "heldout_combinations_used_for_training": False,
+        "production_predictor_modified": False,
+    }
+
+
+COLD_START_EVALUATION_SCENARIOS = (
+    # New visible signature, but transition magnitudes already represented in
+    # the trained families: these are evaluator-only non-novel controls.
+    TransitionScenario("family-c-known-H1", -0.10, 0.20, 0.05, False,
+                      appearance="violet", surface_hint="crystalline", family_id="family-c"),
+    TransitionScenario("family-c-known-H2", -0.10, -0.20, 0.05, False,
+                      appearance="violet", surface_hint="crystalline", family_id="family-c"),
+    # Same unseen signature, with stronger outcomes reserved for novelty recall.
+    TransitionScenario("family-c-novel-H1", 0.15, 0.24, 0.06, True,
+                      appearance="violet", surface_hint="crystalline", family_id="family-c"),
+    TransitionScenario("family-c-novel-H2", 0.15, -0.24, 0.06, True,
+                      appearance="violet", surface_hint="crystalline", family_id="family-c"),
+)
+
+
+def evaluate_cold_start_novelty_sweep(
+    *,
+    noise_levels=(0.005, 0.02, 0.04),
+    sigma_thresholds=(1.25, 1.4, 1.45, 1.5, 1.6, 2.0, 3.0),
+    training_noise_std: float = 0.005,
+    seeds=(11, 23, 37, 53, 71),
+) -> dict:
+    """Sweep cold-start novelty sensitivity on an unseen signature with known controls."""
+    levels = tuple(float(level) for level in noise_levels)
+    thresholds = tuple(float(value) for value in sigma_thresholds)
+    seed_list = tuple(seeds)
+    if not levels or any(not math.isfinite(level) or level < 0.0 for level in levels):
+        raise ValueError("noise_levels must be non-empty, finite and non-negative")
+    if len(set(levels)) != len(levels):
+        raise ValueError("noise_levels must be unique")
+    if (isinstance(training_noise_std, bool)
+            or not isinstance(training_noise_std, (int, float))
+            or not math.isfinite(training_noise_std)
+            or training_noise_std < 0.0):
+        raise ValueError("training_noise_std must be finite and non-negative")
+    if not thresholds or any(not math.isfinite(value) or value <= 0.0 for value in thresholds):
+        raise ValueError("sigma_thresholds must be non-empty, positive and finite")
+    if len(set(thresholds)) != len(thresholds):
+        raise ValueError("sigma_thresholds must be unique")
+    if not seed_list or any(isinstance(seed, bool) or not isinstance(seed, int) for seed in seed_list):
+        raise ValueError("at least one integer evaluation seed is required")
+
+    base_online = _train_model(
+        float(training_noise_std), seed=2991, scenarios=FAMILY_TRAINING_SCENARIOS
+    )
+    base_decomposed, calibrated_uncertainty = _train_decomposed_online_model(
+        float(training_noise_std), seed=2992, scenarios=FAMILY_TRAINING_SCENARIOS
+    )
+    results = {}
+    for level in levels:
+        by_threshold = {}
+        for threshold in thresholds:
+            by_method = {}
+            for method, base_model in (
+                ("online_transition", base_online),
+                ("decomposed_online_transition", base_decomposed),
+            ):
+                model = deepcopy(base_model)
+                model.novelty_sigma_threshold = threshold
+                trials = [
+                    _run_trial(
+                        method,
+                        scenario,
+                        seed=seed,
+                        trained_online=model,
+                        noise_std=level,
+                        calibrated_uncertainty_by_action=calibrated_uncertainty,
+                    )
+                    for scenario in COLD_START_EVALUATION_SCENARIOS
+                    for seed in seed_list
+                ]
+                novel = [trial for trial in trials if trial["expected_novelty"]]
+                known = [trial for trial in trials if not trial["expected_novelty"]]
+                interval_count = sum(trial["interval_count"] for trial in trials)
+                interval_hits = sum(trial["interval_hit_count"] for trial in trials)
+                by_method[method] = {
+                    "trial_count": len(trials),
+                    "known_trial_count": len(known),
+                    "novel_trial_count": len(novel),
+                    "novelty_recall": (
+                        mean(float(trial["novelty_detected"]) for trial in novel)
+                        if novel else None
+                    ),
+                    "false_positive_rate": (
+                        mean(float(trial["novelty_detected"]) for trial in known)
+                        if known else None
+                    ),
+                    "mean_false_stop_interaction_cost": (
+                        mean(trial["false_stop_interaction_cost"] for trial in known)
+                        if known else None
+                    ),
+                    "total_false_stop_interaction_cost": sum(
+                        trial["false_stop_interaction_cost"] for trial in known
+                    ),
+                    "prediction_interval_coverage": (
+                        interval_hits / interval_count if interval_count else None
+                    ),
+                    "mean_95_interval_width": (
+                        sum(trial["interval_width_sum"] for trial in trials) / interval_count
+                        if interval_count else None
+                    ),
+                    "mean_absolute_prediction_error": (
+                        sum(trial["absolute_error_sum"] for trial in trials) / interval_count
+                        if interval_count else None
+                    ),
+                    "mean_interactions": mean(trial["interactions"] for trial in trials),
+                }
+            by_threshold[str(threshold)] = by_method
+        results[str(level)] = by_threshold
+
+    return {
+        "training_noise_std": float(training_noise_std),
+        "training_scenario_ids": [s.scenario_id for s in FAMILY_TRAINING_SCENARIOS],
+        "evaluation_scenario_ids": [s.scenario_id for s in COLD_START_EVALUATION_SCENARIOS],
+        "seed_count": len(seed_list),
+        "interaction_budget": len(ACTION_SEQUENCE),
+        "predictive_prior_std": base_online.prior_std,
+        "results": results,
+        "hidden_family_labels_used_by_learner": False,
+        "expected_novelty_labels_used_by_learner": False,
         "production_predictor_modified": False,
     }
