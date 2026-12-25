@@ -119,6 +119,33 @@ class V3StageBHypothesisTests(unittest.TestCase):
         self.assertAlmostEqual(belief.expected_information("sample_processed"), 1.0)
         self.assertAlmostEqual(belief.joint_raw_processed_information(), 2.0)
 
+    def test_unseen_raw_effect_is_flagged_as_novel_and_planner_stops(self):
+        world = make_world(-0.05, 0.12, 0.05)
+        belief = HypothesisBelief()
+        planner = ExperimentPlanner(belief)
+        before = belief.probabilities
+        action = planner.choose(world.observation())
+        self.assertEqual(action.parameters["interaction"], "sample_raw")
+        result = world.step(action)
+        belief.update(action, result.outcome)
+        self.assertTrue(belief.novelty_detected)
+        self.assertEqual(belief.novelty_interaction, "sample_raw")
+        self.assertGreater(belief.last_prediction_error, belief.novelty_threshold)
+        self.assertEqual(belief.probabilities, before)
+        self.assertIsNone(planner.choose(world.observation()))
+
+    def test_unseen_processing_cost_is_not_forced_into_known_hypothesis(self):
+        belief = HypothesisBelief()
+        before = belief.probabilities
+        action = GenericAction(
+            "interact", 0, target_entity_id="filter-001",
+            parameters={"interaction": "process"},
+        )
+        belief.update(action, {"energy_delta": -0.08})
+        self.assertTrue(belief.novelty_detected)
+        self.assertEqual(belief.novelty_interaction, "process")
+        self.assertEqual(belief.probabilities, before)
+
     def test_duplicate_hypothesis_ids_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "unique"):
             HypothesisBelief((DEFAULT_FILTER_HYPOTHESES[0], DEFAULT_FILTER_HYPOTHESES[0]))
