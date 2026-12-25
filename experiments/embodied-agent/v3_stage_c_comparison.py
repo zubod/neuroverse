@@ -752,6 +752,53 @@ CROSSED_COLD_START_EVALUATION_SCENARIOS = (
 )
 
 
+def _build_stateful_signature_switch_scenarios():
+    scenarios = []
+    phase_by_scenario_id = {}
+    for signature_index, (appearance, surface_hint, *_signature_params) in enumerate(
+        BROAD_COLD_START_EVALUATION_FAMILIES
+    ):
+        mechanic_indices = (
+            signature_index,
+            (signature_index + 1) % len(BROAD_COLD_START_EVALUATION_FAMILIES),
+        )
+        mechanic_profiles = []
+        for mechanic_index in mechanic_indices:
+            _appearance, _surface, raw, processed, cost = (
+                BROAD_COLD_START_EVALUATION_FAMILIES[mechanic_index]
+            )
+            mechanic_profiles.append((raw, processed, cost))
+
+        family_id = f"signature-switch-{signature_index}"
+        prefix = f"signature-switch-{signature_index}"
+
+        def add_pair(phase, suffix, raw, processed, cost, expected_novelty):
+            for outcome, signed_processed in (
+                ("H1", processed),
+                ("H2", -processed),
+            ):
+                scenario_id = f"{prefix}-{suffix}-{outcome}"
+                scenarios.append(TransitionScenario(
+                    scenario_id, raw, signed_processed, cost, expected_novelty,
+                    appearance=appearance, surface_hint=surface_hint,
+                    family_id=family_id,
+                ))
+                phase_by_scenario_id[scenario_id] = phase
+
+        add_pair("known_pre", "known-pre", -0.10, 0.20, 0.05, False)
+        add_pair("novel_a", "novel-a", *mechanic_profiles[0], True)
+        add_pair("novel_b", "novel-b", *mechanic_profiles[1], True)
+        add_pair("known_post", "known-post", -0.10, 0.20, 0.05, False)
+
+    return tuple(scenarios), phase_by_scenario_id
+
+
+(
+    STATEFUL_SIGNATURE_SWITCH_EVALUATION_SCENARIOS,
+    STATEFUL_SIGNATURE_SWITCH_PHASE_BY_SCENARIO_ID,
+) = _build_stateful_signature_switch_scenarios()
+
+
 class _ActionLevelFallbackModel(OnlineTransitionModel):
     """Evaluator-only model that backs off to pooled action-token training stats."""
 
