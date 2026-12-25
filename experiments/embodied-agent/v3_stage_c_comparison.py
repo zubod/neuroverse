@@ -908,8 +908,10 @@ def evaluate_hierarchical_shrinkage_sweep(
     seeds=(11, 23, 37, 53, 71, 89, 101, 131, 151, 181),
     evaluation_scenarios=COLD_START_EVALUATION_SCENARIOS,
     episodes_per_replication: int = 1,
+    persist_state_within_family: bool = False,
+    scenario_phase_by_id=None,
 ) -> dict:
-    """Evaluate independent replications with sequential within-replication adaptation."""
+    """Evaluate independent replications, optionally preserving state across a scenario family."""
     levels = tuple(float(v) for v in noise_levels)
     thresholds = tuple(float(v) for v in sigma_thresholds)
     strengths = tuple(float(v) for v in prior_strengths)
@@ -918,6 +920,14 @@ def evaluate_hierarchical_shrinkage_sweep(
             or not isinstance(episodes_per_replication, int)
             or episodes_per_replication < 1):
         raise ValueError("episodes_per_replication must be a positive integer")
+    if not isinstance(persist_state_within_family, bool):
+        raise ValueError("persist_state_within_family must be a boolean")
+    if scenario_phase_by_id is None:
+        phase_by_id = {}
+    elif isinstance(scenario_phase_by_id, dict):
+        phase_by_id = dict(scenario_phase_by_id)
+    else:
+        raise ValueError("scenario_phase_by_id must be a dictionary")
     if (not levels or any(not math.isfinite(v) or v < 0 for v in levels)
             or len(set(levels)) != len(levels)):
         raise ValueError("noise_levels must be unique, finite and non-negative")
@@ -944,6 +954,25 @@ def evaluate_hierarchical_shrinkage_sweep(
         raise ValueError("evaluation_scenarios must include at least one visible signature")
     if not any(not item.expected_novelty for item in scenarios) or not any(item.expected_novelty for item in scenarios):
         raise ValueError("evaluation_scenarios must include known and novel outcomes")
+    scenario_ids = {item.scenario_id for item in scenarios}
+    if phase_by_id and (
+        set(phase_by_id) != scenario_ids
+        or any(not isinstance(value, str) or not value.strip() for value in phase_by_id.values())
+    ):
+        raise ValueError("scenario_phase_by_id must map every scenario id to a non-empty phase")
+    if persist_state_within_family:
+        if any(not isinstance(item.family_id, str) or not item.family_id for item in scenarios):
+            raise ValueError("stateful family evaluation requires a family_id for every scenario")
+        grouped_scenarios = {}
+        for item in scenarios:
+            grouped_scenarios.setdefault(item.family_id, []).append(item)
+        if any(len({
+            (item.appearance, item.surface_hint) for item in group
+        }) != 1 for group in grouped_scenarios.values()):
+            raise ValueError("each stateful family must contain exactly one visible signature")
+        scenario_groups = tuple(grouped_scenarios.items())
+    else:
+        scenario_groups = tuple((item.scenario_id, (item,)) for item in scenarios)
 
     base = _train_model(float(training_noise_std), seed=2991, scenarios=FAMILY_TRAINING_SCENARIOS)
     methods = [("online_transition", base), ("action_fallback_transition", _ActionLevelFallbackModel(base))]
@@ -960,24 +989,27 @@ def evaluate_hierarchical_shrinkage_sweep(
                 template.novelty_sigma_threshold = threshold
                 trial_method = method if method in ("online_transition", "action_fallback_transition") else "hierarchical_shrinkage_transition"
                 trials = []
-                for scenario in scenarios:
-                    # Reset state for every independent replication and scenario.
-                    # Only sequential episodes inside one replication share adaptation.
+                for _group_id, group_scenarios in scenario_groups:
+                    # Each replication starts from a fresh model. In stateful-family
+                    # mode, only scenarios within the same visible family share updates.
                     for replication_seed in seed_list:
-                        scenario_model = deepcopy(template)
-                        for episode_index in range(episodes_per_replication):
-                            episode_seed = replication_seed + episode_index * 1000003
-                            trial = _run_trial(
-                                trial_method,
-                                scenario,
-                                seed=episode_seed,
-                                trained_online=scenario_model,
-                                noise_std=level,
-                                copy_trained_online=False,
-                            )
-                            trial["adaptation_episode_index"] = episode_index
-                            trial["replication_seed"] = replication_seed
-                            trials.append(trial)
+                        group_model = deepcopy(template)
+                        for scenario in group_scenarios:
+                            for episode_index in range(episodes_per_replication):
+                                episode_seed = replication_seed + episode_index * 1000003
+                                trial = _run_trial(
+                                    trial_method,
+                                    scenario,
+                                    seed=episode_seed,
+                                    trained_online=group_model,
+                                    noise_std=level,
+                                    copy_trained_online=False,
+                                )
+                                trial["adaptation_episode_index"] = episode_index
+                                trial["replication_seed"] = replication_seed
+                                if phase_by_id:
+                                    trial["scenario_phase"] = phase_by_id[scenario.scenario_id]
+                                trials.append(trial)
 
                 known = [trial for trial in trials if not trial["expected_novelty"]]
                 novel = [trial for trial in trials if trial["expected_novelty"]]
@@ -1058,56 +1090,80 @@ def evaluate_hierarchical_shrinkage_sweep(
                 family_ids = sorted({
                     item.family_id for item in scenarios if item.family_id is not None
                 })
-                per_signature_mechanic_pair = {}
+                per_scenario_family = {}
                 for family_id in family_ids:
-                    pair_trials = [
+                    family_trials = [
                         x for x in trials
                         if scenarios_by_id[x["scenario_id"]].family_id == family_id
                     ]
-                    pair_first = [x for x in pair_trials if x["adaptation_episode_index"] == 0]
-                    pair_repeated = [x for x in pair_trials if x["adaptation_episode_index"] > 0]
-                    per_signature_mechanic_pair[family_id] = {
-                        **detailed_group_metrics(pair_trials),
-                        "first_encounter_metrics": detailed_group_metrics(pair_first),
-                        "post_adaptation_metrics": detailed_group_metrics(pair_repeated),
+                    family_first = [
+                        x for x in family_trials if x["adaptation_episode_index"] == 0
+                    ]
+                    family_repeated = [
+                        x for x in family_trials if x["adaptation_episode_index"] > 0
+                    ]
+                    per_scenario_family[family_id] = {
+                        **detailed_group_metrics(family_trials),
+                        "first_episode_metrics": detailed_group_metrics(family_first),
+                        "later_episode_metrics": detailed_group_metrics(family_repeated),
                     }
 
-                profile_family_ids = {}
-                for item in scenarios:
-                    if item.expected_novelty and item.family_id is not None:
-                        profile = (
-                            item.raw_effect,
-                            abs(item.processed_effect),
-                            item.processing_cost,
-                        )
-                        profile_family_ids.setdefault(profile, set()).add(item.family_id)
-
+                per_signature_mechanic_pair = (
+                    {} if persist_state_within_family else per_scenario_family
+                )
                 per_novel_mechanic_profile = {}
-                for profile, grouped_family_ids in sorted(profile_family_ids.items()):
-                    profile_trials = [
-                        x for x in trials
-                        if scenarios_by_id[x["scenario_id"]].family_id in grouped_family_ids
+                if not persist_state_within_family:
+                    profile_family_ids = {}
+                    for item in scenarios:
+                        if item.expected_novelty and item.family_id is not None:
+                            profile = (
+                                item.raw_effect,
+                                abs(item.processed_effect),
+                                item.processing_cost,
+                            )
+                            profile_family_ids.setdefault(profile, set()).add(item.family_id)
+
+                    for profile, grouped_family_ids in sorted(profile_family_ids.items()):
+                        profile_trials = [
+                            x for x in trials
+                            if scenarios_by_id[x["scenario_id"]].family_id in grouped_family_ids
+                        ]
+                        profile_first = [
+                            x for x in profile_trials if x["adaptation_episode_index"] == 0
+                        ]
+                        profile_repeated = [
+                            x for x in profile_trials if x["adaptation_episode_index"] > 0
+                        ]
+                        profile_key = (
+                            f"raw={profile[0]:.3f}|processed={profile[1]:.3f}"
+                            f"|cost={profile[2]:.3f}"
+                        )
+                        per_novel_mechanic_profile[profile_key] = {
+                            **detailed_group_metrics(profile_trials),
+                            "signature_count": len({
+                                (scenarios_by_id[x["scenario_id"]].appearance,
+                                 scenarios_by_id[x["scenario_id"]].surface_hint)
+                                for x in profile_trials
+                            }),
+                            "first_encounter_metrics": detailed_group_metrics(profile_first),
+                            "post_adaptation_metrics": detailed_group_metrics(profile_repeated),
+                        }
+
+                scenario_phase_metrics = {}
+                scenario_phase_episode_metrics = {}
+                for phase in sorted(set(phase_by_id.values())):
+                    phase_trials = [x for x in trials if x.get("scenario_phase") == phase]
+                    scenario_phase_metrics[phase] = detailed_group_metrics(phase_trials)
+                    scenario_phase_episode_metrics[phase] = [
+                        {
+                            "adaptation_episode_index": episode_index,
+                            **detailed_group_metrics([
+                                x for x in phase_trials
+                                if x["adaptation_episode_index"] == episode_index
+                            ]),
+                        }
+                        for episode_index in range(episodes_per_replication)
                     ]
-                    profile_first = [
-                        x for x in profile_trials if x["adaptation_episode_index"] == 0
-                    ]
-                    profile_repeated = [
-                        x for x in profile_trials if x["adaptation_episode_index"] > 0
-                    ]
-                    profile_key = (
-                        f"raw={profile[0]:.3f}|processed={profile[1]:.3f}"
-                        f"|cost={profile[2]:.3f}"
-                    )
-                    per_novel_mechanic_profile[profile_key] = {
-                        **detailed_group_metrics(profile_trials),
-                        "signature_count": len({
-                            (scenarios_by_id[x["scenario_id"]].appearance,
-                             scenarios_by_id[x["scenario_id"]].surface_hint)
-                            for x in profile_trials
-                        }),
-                        "first_encounter_metrics": detailed_group_metrics(profile_first),
-                        "post_adaptation_metrics": detailed_group_metrics(profile_repeated),
-                    }
 
                 per_replication_metrics = []
                 for replication_seed in seed_list:
@@ -1149,13 +1205,23 @@ def evaluate_hierarchical_shrinkage_sweep(
                     "episodes_per_replication": episodes_per_replication,
                     "replication_count": len(seed_list),
                     "model_state_persisted_within_scenario": True,
-                    "model_state_reset_between_scenarios": True,
+                    "model_state_persisted_across_scenarios_within_family": persist_state_within_family,
+                    "model_state_reset_between_scenarios": not persist_state_within_family,
+                    "model_state_reset_between_families": True,
                     "model_state_reset_between_replications": True,
+                    "first_encounter_scope": (
+                        "per-scenario after prior family scenarios may have updated state"
+                        if persist_state_within_family
+                        else "per-scenario with fresh model state"
+                    ),
                     "first_encounter_metrics": subset_metrics(first_trials, first_known, first_novel),
                     "post_adaptation_metrics": subset_metrics(repeated_trials, repeated_known, repeated_novel),
                     "per_visible_signature": per_visible_signature,
+                    "per_scenario_family": per_scenario_family,
                     "per_signature_mechanic_pair": per_signature_mechanic_pair,
                     "per_novel_mechanic_profile": per_novel_mechanic_profile,
+                    "per_scenario_phase_metrics": scenario_phase_metrics,
+                    "per_scenario_phase_episode_metrics": scenario_phase_episode_metrics,
                     "per_replication_metrics": per_replication_metrics,
                     "per_adaptation_episode_metrics": per_adaptation_episode_metrics,
                 }
@@ -1167,6 +1233,13 @@ def evaluate_hierarchical_shrinkage_sweep(
         "seed_count": len(seed_list),
         "replication_count": len(seed_list),
         "episodes_per_replication": episodes_per_replication,
+        "persist_state_within_family": persist_state_within_family,
+        "scenario_phase_count": len(set(phase_by_id.values())),
+        "first_encounter_scope": (
+            "per-scenario after prior family scenarios may have updated state"
+            if persist_state_within_family
+            else "per-scenario with fresh model state"
+        ),
         "scenario_count": len(scenarios),
         "first_encounter_known_scenario_count": sum(not item.expected_novelty for item in scenarios),
         "first_encounter_novel_scenario_count": sum(item.expected_novelty for item in scenarios),
