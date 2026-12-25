@@ -39,6 +39,7 @@ CPP = r"""
 #include <algorithm>
 #include <c10/util/irange.h>
 #include <cstdint>
+#include <immintrin.h>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -56,6 +57,51 @@ extern "C" void softmax_backward_probe(
         [](Vec x, Vec y) { return x * y; },
         [](Vec x, Vec y) { return x + y; },
         grad_row, output_row, dim);
+    sum_out[r] = sum;
+    at::vec::map2(
+        [sum](Vec x, Vec y) { return (x - Vec(sum)) * y; },
+        grad_input_row, grad_row, output_row, dim);
+  }
+}
+
+inline Vec explicit_tail_fmadd(Vec a, Vec b, Vec c) {
+#if defined(CPU_CAPABILITY_AVX512)
+  return Vec(_mm512_fmadd_ps(static_cast<__m512>(a), static_cast<__m512>(b), static_cast<__m512>(c)));
+#elif defined(CPU_CAPABILITY_AVX2)
+  return Vec(_mm256_fmadd_ps(static_cast<__m256>(a), static_cast<__m256>(b), static_cast<__m256>(c)));
+#else
+  return a * b + c;
+#endif
+}
+
+extern "C" void softmax_backward_tail_fma_probe(
+    const float* grad, const float* output, float* sum_out,
+    float* grad_input, int32_t rows, int32_t dim) {
+  for (int32_t r = 0; r < rows; ++r) {
+    const float* grad_row = grad + r * dim;
+    const float* output_row = output + r * dim;
+    float* grad_input_row = grad_input + r * dim;
+    float sum;
+    if (dim < Vec::size()) {
+      Vec mapped = Vec::loadu(grad_row, dim) * Vec::loadu(output_row, dim);
+      sum = at::vec::vec_reduce_all<float>(
+          [](Vec x, Vec y) { return x + y; }, mapped, dim);
+    } else {
+      int64_t d = Vec::size();
+      Vec acc_vec = Vec::loadu(grad_row) * Vec::loadu(output_row);
+      for (; d < dim - (dim % Vec::size()); d += Vec::size()) {
+        Vec product = Vec::loadu(grad_row + d) * Vec::loadu(output_row + d);
+        acc_vec = acc_vec + product;
+      }
+      if (dim - d > 0) {
+        Vec tail_grad = Vec::loadu(grad_row + d, dim - d);
+        Vec tail_output = Vec::loadu(output_row + d, dim - d);
+        Vec fused = explicit_tail_fmadd(tail_grad, tail_output, acc_vec);
+        acc_vec = Vec::set(acc_vec, fused, dim - d);
+      }
+      sum = at::vec::vec_reduce_all<float>(
+          [](Vec x, Vec y) { return x + y; }, acc_vec);
+    }
     sum_out[r] = sum;
     at::vec::map2(
         [sum](Vec x, Vec y) { return (x - Vec(sum)) * y; },
@@ -263,7 +309,7 @@ def load_variant(path: Path):
     lib = ctypes.CDLL(str(path))
     ptr = ctypes.POINTER(ctypes.c_float)
     for name in (
-        "softmax_backward_probe", "logsoftmax_backward_probe",
+        "softmax_backward_probe", "softmax_backward_tail_fma_probe", "logsoftmax_backward_probe",
         "softmax_backward_elementwise_probe", "logsoftmax_backward_elementwise_probe",
         "softmax_backward_openmp_probe", "softmax_backward_aten_parallel_probe",
         "softmax_backward_exact_parallel_probe",
@@ -298,6 +344,17 @@ def run_variant(lib, grad: np.ndarray, output: np.ndarray) -> dict:
         "logsoftmax_backward_sum": log_sum,
         "logsoftmax_backward": log_grad,
     }
+
+
+def run_tail_fma_variant(lib, grad: np.ndarray, output: np.ndarray):
+    rows, dim = grad.shape
+    sums = np.empty((rows,), dtype=np.float32)
+    grad_input = np.empty_like(grad)
+    ptr = lambda a: a.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
+    lib.softmax_backward_tail_fma_probe(
+        ptr(grad), ptr(output), ptr(sums), ptr(grad_input), rows, dim)
+    return {"sum": sums, "grad_input": grad_input}
+
 
 
 def run_exact_parallel_softmax_variant(lib, grad: np.ndarray, output: np.ndarray):
@@ -565,6 +622,15 @@ def main():
             soft_output = torch.softmax(logits, dim=-1).numpy().copy()
             grad_np = grad.numpy().copy()
             per_batch = {}
+            tail_fma_helpers = {}
+            if current_cap in ("AVX2", "AVX512"):
+                no_fma_key = current_cap + "_NO_FMA"
+                if no_fma_key in libraries:
+                    tail_fma_helpers[current_cap + "_TAIL_FMA"] = run_tail_fma_variant(
+                        libraries[no_fma_key], grad_np, soft_output)
+                    tail = tail_fma_helpers[current_cap + "_TAIL_FMA"]
+                    arrays[f"tailfma_{current_cap.lower()}_dim{dim}_rows{rows}_sum"] = tail["sum"]
+                    arrays[f"tailfma_{current_cap.lower()}_dim{dim}_rows{rows}_grad"] = tail["grad_input"]
             for thread_count in thread_counts:
                 torch.set_num_threads(thread_count)
                 native = torch.ops.aten._softmax_backward_data(
@@ -624,6 +690,13 @@ def main():
                     arrays[f"atenparallel_{variant.lower()}_dim{dim}_rows{rows}_threads{thread_count}_grad"] = helper["grad_input"]
                     arrays[f"atenparallel_exact_{variant.lower()}_dim{dim}_rows{rows}_threads{thread_count}_sum"] = exact_helper["sum"]
                     arrays[f"atenparallel_exact_{variant.lower()}_dim{dim}_rows{rows}_threads{thread_count}_grad"] = exact_helper["grad_input"]
+                for variant, helper in tail_fma_helpers.items():
+                    helper_results[variant] = {
+                        "native_vs_tail_fma_helper": stats(native, helper["grad_input"]),
+                        "matches_native": bool(np.array_equal(native, helper["grad_input"])),
+                        "sum_sha256": digest(helper["sum"]),
+                        "grad_sha256": digest(helper["grad_input"]),
+                    }
                 per_batch[str(thread_count)] = helper_results
             dim_parallel[str(rows)] = per_batch
         aten_parallel_report[str(dim)] = dim_parallel
