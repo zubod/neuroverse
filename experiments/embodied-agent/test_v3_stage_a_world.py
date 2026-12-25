@@ -104,6 +104,15 @@ class V3StageAWorldTests(unittest.TestCase):
             ))
             world.step(GenericAction("wait", 2))
             return world.snapshot()
+        first = make_world()
+        first.step(GenericAction("inspect", 0, target_entity_id="object-001"))
+        first.step(GenericAction(
+            "interact", 1, target_entity_id="object-001",
+            parameters={"interaction": "filter-sample"},
+        ))
+        first.step(GenericAction("wait", 2))
+        self.assertTrue(first.verify_replay())
+        self.assertEqual(first.snapshot(), first.replay().snapshot())
         self.assertEqual(run(), run())
 
     def test_world_rejects_out_of_bounds_entities(self):
