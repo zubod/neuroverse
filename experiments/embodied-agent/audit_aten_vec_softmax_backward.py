@@ -714,7 +714,7 @@ def main():
                         "stderr": dis.stderr[-1000:],
                     }
         (out / "aten_softmax_backward_binary_inspection.json").write_text(
-            json.dumps(native_binary_inspection, indent=2, sort_keys=True) + "\\n"
+            json.dumps(native_binary_inspection, indent=2, sort_keys=True) + "\n"
         )
 
     report = {
