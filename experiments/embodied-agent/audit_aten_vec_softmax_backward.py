@@ -164,6 +164,12 @@ def run_elementwise_variant(lib, grad: np.ndarray, soft_output: np.ndarray,
     return {"softmax_backward": soft_grad, "logsoftmax_backward": log_grad}
 
 
+def make_strided_copy(source: torch.Tensor, strides: tuple[int, int]) -> torch.Tensor:
+    result = torch.empty_strided(source.shape, strides, dtype=source.dtype)
+    result.copy_(source)
+    return result
+
+
 def native_backward(logits: torch.Tensor, grad: torch.Tensor, log_mode: bool):
     x = logits.detach().clone().requires_grad_(True)
     output = torch.log_softmax(x, dim=-1) if log_mode else torch.softmax(x, dim=-1)
@@ -186,6 +192,14 @@ def main():
     compile_reports = {}
     arrays = {}
     report_shapes = {}
+    layout_specs = {
+        "contiguous": (lambda d, n: (d, 1), lambda d, n: (d, 1)),
+        "grad_row_padded": (lambda d, n: (d + 3, 1), lambda d, n: (d, 1)),
+        "output_transposed": (lambda d, n: (d, 1), lambda d, n: (1, n)),
+        "grad_column_stride": (lambda d, n: (d * 2, 2), lambda d, n: (d + 3, 1)),
+        "grad_transposed_output_column_stride": (lambda d, n: (1, n), lambda d, n: (d * 2, 2)),
+    }
+    layout_report = {}
 
     with tempfile.TemporaryDirectory(prefix="aten-vec-softmax-backward-") as td:
         tmp = Path(td)
@@ -301,6 +315,38 @@ def main():
                 }
             report_shapes[str(dim)] = dim_report
 
+            # Call the same low-level ATen backward operators with independently
+            # strided grad/output tensors; the CPU wrapper should make each contiguous.
+            per_shape_layouts = {}
+            for layout_name, (grad_stride_fn, output_stride_fn) in layout_specs.items():
+                grad_view = make_strided_copy(grad, grad_stride_fn(dim, rows))
+                soft_output_view = make_strided_copy(
+                    torch.from_numpy(soft_output), output_stride_fn(dim, rows))
+                log_output_view = make_strided_copy(
+                    torch.from_numpy(log_output), output_stride_fn(dim, rows))
+                soft_layout_grad = torch.ops.aten._softmax_backward_data(
+                    grad_view, soft_output_view, -1, torch.float32)
+                log_layout_grad = torch.ops.aten._log_softmax_backward_data(
+                    grad_view, log_output_view, -1, torch.float32)
+                soft_layout_np = soft_layout_grad.contiguous().numpy().copy()
+                log_layout_np = log_layout_grad.contiguous().numpy().copy()
+                per_shape_layouts[layout_name] = {
+                    "grad_strides": list(grad_view.stride()),
+                    "softmax_output_strides": list(soft_output_view.stride()),
+                    "logsoftmax_output_strides": list(log_output_view.stride()),
+                    "grad_is_contiguous": bool(grad_view.is_contiguous()),
+                    "output_is_contiguous": bool(soft_output_view.is_contiguous()),
+                    "softmax_backward_vs_contiguous": stats(soft_layout_np, native_soft_grad),
+                    "logsoftmax_backward_vs_contiguous": stats(log_layout_np, native_log_grad),
+                    "softmax_backward_matches_contiguous": bool(
+                        np.array_equal(soft_layout_np, native_soft_grad)),
+                    "logsoftmax_backward_matches_contiguous": bool(
+                        np.array_equal(log_layout_np, native_log_grad)),
+                }
+                arrays[f"dim{dim}_rows{rows}_{layout_name}_softmax_backward"] = soft_layout_np
+                arrays[f"dim{dim}_rows{rows}_{layout_name}_logsoftmax_backward"] = log_layout_np
+            layout_report.setdefault(str(dim), {})[str(rows)] = per_shape_layouts
+
     np.savez_compressed(out / "aten_vec_softmax_backward_tensors.npz", **arrays)
     report = {
         "audit": "read-only source-faithful DEFAULT/AVX2 last-dimension softmax and log-softmax backward",
@@ -309,6 +355,8 @@ def main():
         "current_cpu_capability": current_cap,
         "tested_last_dimensions": list(dims),
         "tested_batch_sizes": list(batches),
+        "tested_backward_input_layouts": list(layout_specs),
+        "backward_input_layout_sweep": layout_report,
         "compiler": shutil.which("g++"),
         "compile": compile_reports,
         "compiled_variants": sorted(libraries),
@@ -326,6 +374,13 @@ def main():
         "compiled_variants": report["compiled_variants"],
         "tested_last_dimensions": list(dims),
         "tested_batch_sizes": list(batches),
+        "backward_layouts_all_equal": all(
+            layout["softmax_backward_matches_contiguous"]
+            and layout["logsoftmax_backward_matches_contiguous"]
+            for dim in layout_report.values()
+            for batch in dim.values()
+            for layout in batch.values()
+        ),
         "training_performed": False,
     }, sort_keys=True))
 
