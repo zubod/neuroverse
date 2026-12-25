@@ -6228,7 +6228,7 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 
 # E. Как формировался архив и как его продолжать
 
-## E1. Исходная сборка (Runs #1–#360); оперативная Part 2 snapshot synchronised through Section 328
+## E1. Исходная сборка (Runs #1–#360); оперативная Part 2 snapshot synchronised through Section 329
 
 1. За основу взят полный исходный журнал непрерывности проекта; его исторические разделы включены в архив без сокращения. Архивный commit исходной сборки: ab78ea7e658ca587f9ef7f82dc62587b888c53a09ed8551c0974d1729fb63888.
 2. Отдельно создан паспорт восстановления GitHub Actions Runs #1–#360: учтены статусы runs/jobs, различия success/failure/cancelled/skipped, связи run → job → artifact, ключевые конфигурации, seeds, метрики, ошибки, исправления и выводы.
