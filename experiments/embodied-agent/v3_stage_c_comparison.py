@@ -583,11 +583,21 @@ def evaluate_cold_start_novelty_sweep(
     seeds=(11, 23, 37, 53, 71),
 ) -> dict:
     """Sweep cold-start novelty sensitivity on an unseen signature with known controls."""
-    levels = tuple(float(level) for level in noise_levels)
-    thresholds = tuple(float(value) for value in sigma_thresholds)
-    seed_list = tuple(seeds)
-    if not levels or any(not math.isfinite(level) or level < 0.0 for level in levels):
+    raw_levels = tuple(noise_levels)
+    if (not raw_levels or any(
+            isinstance(level, bool) or not isinstance(level, (int, float))
+            or not math.isfinite(level) or level < 0.0
+            for level in raw_levels)):
         raise ValueError("noise_levels must be non-empty, finite and non-negative")
+    levels = tuple(float(level) for level in raw_levels)
+    raw_thresholds = tuple(sigma_thresholds)
+    if (not raw_thresholds or any(
+            isinstance(value, bool) or not isinstance(value, (int, float))
+            or not math.isfinite(value) or value <= 0.0
+            for value in raw_thresholds)):
+        raise ValueError("sigma_thresholds must be non-empty, positive and finite")
+    thresholds = tuple(float(value) for value in raw_thresholds)
+    seed_list = tuple(seeds)
     if len(set(levels)) != len(levels):
         raise ValueError("noise_levels must be unique")
     if (isinstance(training_noise_std, bool)
