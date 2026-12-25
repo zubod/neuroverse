@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # [cpu-aten-kernel-audit] capture full native kernel branch context
 # [cpu-aten-kernel-audit] map in_parallel_region branches to exact arithmetic paths
+# [cpu-aten-kernel-audit] execute serial-versus-worker arithmetic branch matrix
 # [cpu-aten-kernel-audit] disassemble sized kernel/vector symbols
 # [cpu-aten-kernel-audit] disassemble exact AVX2/default backward kernel symbols
 # [cpu-aten-kernel-audit] verify JSON-parseable binary inspection artifact
