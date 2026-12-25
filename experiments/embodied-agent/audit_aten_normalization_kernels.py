@@ -53,6 +53,16 @@ def main() -> None:
     np_logp = (x - xmax - np.log(np_sum)).astype(np.float32)
     np_probs = (ex / np_sum).astype(np.float32)
     np_entropy = (-(np_probs.astype(np.float64) * np_logp.astype(np.float64)).sum(axis=-1)).astype(np.float32)
+    fixed_entropy_products_np = (np_probs * np_logp).astype(np.float32)
+    fixed_entropy_products = torch.from_numpy(fixed_entropy_products_np.copy())
+    torch_sum_fixed_entropy_products = fixed_entropy_products.sum(dim=-1)
+    numpy_sum_fixed_entropy_products = np.sum(
+        fixed_entropy_products_np.astype(np.float64), axis=-1
+    ).astype(np.float32)
+    scalar_sum_fixed_entropy_products = np.asarray(
+        [sum(float(v) for v in row) for row in fixed_entropy_products_np.astype(np.float64)],
+        dtype=np.float32,
+    )
 
     scalar_logp = []
     scalar_probs = []
@@ -100,6 +110,10 @@ def main() -> None:
         "torch_sum_fixed_reduction": torch_sum_fixed,
         "numpy_sum_fixed_reduction_reference": torch.from_numpy(numpy_sum_fixed.copy()),
         "scalar_sum_fixed_reduction_reference": torch.from_numpy(scalar_sum_fixed.copy()),
+        "fixed_entropy_products": fixed_entropy_products,
+        "torch_sum_fixed_entropy_products": torch_sum_fixed_entropy_products,
+        "numpy_sum_fixed_entropy_products_reference": torch.from_numpy(numpy_sum_fixed_entropy_products.copy()),
+        "scalar_sum_fixed_entropy_products_reference": torch.from_numpy(scalar_sum_fixed_entropy_products.copy()),
     }
     np.savez_compressed(out / "aten_normalization_tensors.npz",
                         **{k: v.detach().cpu().contiguous().numpy() for k, v in outputs.items()})
