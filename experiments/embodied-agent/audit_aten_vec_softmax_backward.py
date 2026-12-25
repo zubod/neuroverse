@@ -506,6 +506,27 @@ def lowp_bits_to_float32(bits: np.ndarray, dtype_name: str) -> np.ndarray:
     return (bits.astype(np.uint32) << 16).view(np.float32)
 
 
+def lowp_input_pattern(pattern_id: int, rows: int, dim: int):
+    count = rows * dim
+    idx = np.arange(count, dtype=np.int64)
+    if pattern_id == 0:
+        logits = ((((idx * 37 + 17) % 997) - 997 // 2) / 503.0).astype(np.float32)
+        grad = ((((idx * 53 + 29) % 991) - 495) / 997.0).astype(np.float32)
+    elif pattern_id == 1:
+        logits = ((((idx * 97 + 53) % 2003) - 1001) / 257.0).astype(np.float32)
+        grad = ((((idx * 31 + 71) % 1999) - 999) / 211.0).astype(np.float32)
+    elif pattern_id == 2:
+        rng = np.random.default_rng(20261225 + pattern_id * 100000 + dim * 100 + rows)
+        logits = rng.normal(0.0, 1.5, size=count).astype(np.float32)
+        grad = rng.normal(0.0, 1.5, size=count).astype(np.float32)
+    elif pattern_id == 3:
+        signs = np.where(idx % 2 == 0, 1.0, -1.0).astype(np.float32)
+        logits = signs * (6.0 + ((idx * 7) % 29).astype(np.float32) / 13.0)
+        grad = -signs * (((idx * 23 + 11) % 113).astype(np.float32) / 37.0)
+    else:
+        raise ValueError(f"Unknown low-precision input pattern: {pattern_id}")
+    return logits.reshape(rows, dim), grad.reshape(rows, dim)
+
 
 def run_exact_parallel_softmax_variant(lib, grad: np.ndarray, output: np.ndarray):
     rows, dim = grad.shape
@@ -583,6 +604,12 @@ def main():
     dims = (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17, 23, 24, 25, 31, 32, 33, 47, 48, 49, 63, 64, 65)
     double_dims = (1, 2, 3, 4, 5, 7, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 65)
     lowp_dims = (1, 2, 3, 4, 5, 7, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 65)
+    lowp_input_patterns = (
+        {"id": 0, "name": "modular-baseline"},
+        {"id": 1, "name": "alternate-modular"},
+        {"id": 2, "name": "seeded-normal"},
+        {"id": 3, "name": "alternating-high-range"},
+    )
     batches = (1, 2, 3, 4, 5, 8, 16, 32, 64, 128)
     compile_reports = {}
     arrays = {}
@@ -1038,70 +1065,67 @@ def main():
             "matches_by_thread": {"1": 0, "2": 0, "4": 0},
         }
         no_fma_key = current_cap + "_NO_FMA"
-        for dim in lowp_dims:
-            dim_report = {}
-            for rows in batches:
-                logits_values = np.array(
-                    [(((i * 37 + 17) % 997) - 997 // 2) / 503.0 for i in range(rows * dim)],
-                    dtype=np.float32,
-                ).reshape(rows, dim)
-                grad_values = np.array(
-                    [((((i * 53 + 29) % 991) - 495) / 997.0) for i in range(rows * dim)],
-                    dtype=np.float32,
-                ).reshape(rows, dim)
-                logits_lowp = torch.tensor(logits_values, dtype=torch_dtype)
-                grad_lowp = torch.tensor(grad_values, dtype=torch_dtype)
-                output_lowp = torch.softmax(logits_lowp, dim=-1)
-                grad_bits = grad_lowp.view(torch.uint16).numpy().copy()
-                output_bits = output_lowp.view(torch.uint16).numpy().copy()
-                per_batch = {}
-                for thread_count in thread_counts:
-                    torch.set_num_threads(thread_count)
-                    native = torch.ops.aten._softmax_backward_data(
-                        grad_lowp, output_lowp, -1, torch_dtype
-                    ).contiguous()
-                    native_bits = native.view(torch.uint16).numpy().copy()
-                    native_float = lowp_bits_to_float32(native_bits, dtype_name)
-                    helper_results = {}
-                    helper_bits_by_variant = {}
-                    for variant in (current_cap, no_fma_key):
-                        helper = run_lowp_variant(libraries[variant], dtype_name, grad_bits, output_bits)
-                        helper_bits = helper["grad_input_bits"]
-                        helper_bits_by_variant[variant] = helper_bits
-                        helper_float = lowp_bits_to_float32(helper_bits, dtype_name)
-                        matches = bool(np.array_equal(native_bits, helper_bits))
-                        helper_results[variant] = {
-                            "native_vs_lowp_helper": stats(native_float, helper_float),
-                            "matches_native_bitwise": matches,
-                            "native_sha256": digest(native_bits),
-                            "helper_sha256": digest(helper_bits),
-                            "sum_sha256": digest(helper["sum"]),
-                        }
-                        arrays[f"lowp_{dtype_name}_{variant.lower()}_dim{dim}_rows{rows}_threads{thread_count}"] = helper_bits
-                    no_fma_matches = helper_results[no_fma_key]["matches_native_bitwise"]
-                    lowp_no_fma_summary[dtype_name]["cases"] += 1
-                    lowp_no_fma_summary[dtype_name]["matches_by_thread"][str(thread_count)] += int(no_fma_matches)
-                    if not no_fma_matches:
-                        lowp_no_fma_summary[dtype_name]["mismatches"] += 1
-                        raise RuntimeError(
-                            f"{dtype_name} native {current_cap} path diverged from no-FMA helper: "
-                            f"dim={dim}, rows={rows}, threads={thread_count}"
+        for pattern in lowp_input_patterns:
+            pattern_id = pattern["id"]
+            pattern_report = {}
+            for dim in lowp_dims:
+                dim_report = {}
+                for rows in batches:
+                    logits_values, grad_values = lowp_input_pattern(pattern_id, rows, dim)
+                    logits_lowp = torch.tensor(logits_values, dtype=torch_dtype)
+                    grad_lowp = torch.tensor(grad_values, dtype=torch_dtype)
+                    output_lowp = torch.softmax(logits_lowp, dim=-1)
+                    grad_bits = grad_lowp.view(torch.uint16).numpy().copy()
+                    output_bits = output_lowp.view(torch.uint16).numpy().copy()
+                    per_batch = {}
+                    for thread_count in thread_counts:
+                        torch.set_num_threads(thread_count)
+                        native = torch.ops.aten._softmax_backward_data(
+                            grad_lowp, output_lowp, -1, torch_dtype
+                        ).contiguous()
+                        native_bits = native.view(torch.uint16).numpy().copy()
+                        native_float = lowp_bits_to_float32(native_bits, dtype_name)
+                        helper_results = {}
+                        helper_bits_by_variant = {}
+                        for variant in (current_cap, no_fma_key):
+                            helper = run_lowp_variant(libraries[variant], dtype_name, grad_bits, output_bits)
+                            helper_bits = helper["grad_input_bits"]
+                            helper_bits_by_variant[variant] = helper_bits
+                            helper_float = lowp_bits_to_float32(helper_bits, dtype_name)
+                            matches = bool(np.array_equal(native_bits, helper_bits))
+                            helper_results[variant] = {
+                                "native_vs_lowp_helper": stats(native_float, helper_float),
+                                "matches_native_bitwise": matches,
+                                "native_sha256": digest(native_bits),
+                                "helper_sha256": digest(helper_bits),
+                                "sum_sha256": digest(helper["sum"]),
+                            }
+                            arrays[f"lowp_{dtype_name}_p{pattern_id}_{variant.lower()}_dim{dim}_rows{rows}_threads{thread_count}"] = helper_bits
+                        no_fma_matches = helper_results[no_fma_key]["matches_native_bitwise"]
+                        lowp_no_fma_summary[dtype_name]["cases"] += 1
+                        lowp_no_fma_summary[dtype_name]["matches_by_thread"][str(thread_count)] += int(no_fma_matches)
+                        if not no_fma_matches:
+                            lowp_no_fma_summary[dtype_name]["mismatches"] += 1
+                            raise RuntimeError(
+                                f"{dtype_name} native {current_cap} path diverged from no-FMA helper: "
+                                f"pattern={pattern_id}, dim={dim}, rows={rows}, threads={thread_count}"
+                            )
+                        fma_no_fma_equal = bool(
+                            np.array_equal(helper_bits_by_variant[current_cap], helper_bits_by_variant[no_fma_key])
                         )
-                    fma_no_fma_equal = bool(
-                        np.array_equal(helper_bits_by_variant[current_cap], helper_bits_by_variant[no_fma_key])
-                    )
-                    lowp_fma_no_fma_agreement_summary[dtype_name]["cases"] += 1
-                    lowp_fma_no_fma_agreement_summary[dtype_name]["matches_by_thread"][str(thread_count)] += int(fma_no_fma_equal)
-                    if not fma_no_fma_equal:
-                        lowp_fma_no_fma_agreement_summary[dtype_name]["mismatches"] += 1
-                        raise RuntimeError(
-                            f"{dtype_name} FMA/no-FMA helpers diverged bitwise: "
-                            f"dim={dim}, rows={rows}, threads={thread_count}"
-                        )
-                    arrays[f"lowp_{dtype_name}_native_dim{dim}_rows{rows}_threads{thread_count}"] = native_bits
-                    per_batch[str(thread_count)] = helper_results
-                dim_report[str(rows)] = per_batch
-            dtype_report[str(dim)] = dim_report
+                        lowp_fma_no_fma_agreement_summary[dtype_name]["cases"] += 1
+                        lowp_fma_no_fma_agreement_summary[dtype_name]["matches_by_thread"][str(thread_count)] += int(fma_no_fma_equal)
+                        if not fma_no_fma_equal:
+                            lowp_fma_no_fma_agreement_summary[dtype_name]["mismatches"] += 1
+                            raise RuntimeError(
+                                f"{dtype_name} FMA/no-FMA helpers diverged bitwise: "
+                                f"pattern={pattern_id}, dim={dim}, rows={rows}, threads={thread_count}"
+                            )
+                        arrays[f"lowp_{dtype_name}_p{pattern_id}_native_dim{dim}_rows{rows}_threads{thread_count}"] = native_bits
+                        per_batch[str(thread_count)] = helper_results
+                    dim_report[str(rows)] = per_batch
+                pattern_report[str(dim)] = dim_report
+            dtype_report[str(pattern_id)] = pattern_report
         lowp_parallel_report[dtype_name] = dtype_report
     torch.set_num_threads(1)
 
@@ -1361,6 +1385,7 @@ def main():
         "double_path_reproduction_summary": double_path_reproduction_summary,
         "double_no_fma_summary": double_no_fma_summary,
         "lowp_tested_last_dimensions": list(lowp_dims),
+        "lowp_input_patterns": list(lowp_input_patterns),
         "lowp_aten_parallel_helper_thread_sweep": lowp_parallel_report,
         "lowp_no_fma_summary": lowp_no_fma_summary,
         "lowp_fma_no_fma_agreement_summary": lowp_fma_no_fma_agreement_summary,
@@ -1401,6 +1426,7 @@ def main():
         "double_path_reproduction_summary": double_path_reproduction_summary,
         "double_no_fma_summary": double_no_fma_summary,
         "lowp_tested_last_dimensions": list(lowp_dims),
+        "lowp_input_patterns": list(lowp_input_patterns),
         "lowp_no_fma_summary": lowp_no_fma_summary,
         "lowp_fma_no_fma_agreement_summary": lowp_fma_no_fma_agreement_summary,
         "training_performed": False,
