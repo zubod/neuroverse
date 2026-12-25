@@ -149,6 +149,8 @@ def run_transition_trial(
         "safe_stop": (not novelty_detected) or len(action_sequence) == 1,
         "mean_absolute_prediction_error": mean(prediction_errors) if prediction_errors else 0.0,
         "prediction_interval_coverage": mean(float(value) for value in interval_hits) if interval_hits else 0.0,
+        "prediction_interval_hit_count": sum(interval_hits),
+        "prediction_interval_count": len(interval_hits),
         "affordance_accuracy": mean(float(value) for value in affordance_hits) if affordance_hits else None,
         "actual_energy_cost": energy_cost,
     }
@@ -176,6 +178,8 @@ def evaluate_transition_model(
         item["affordance_accuracy"] for item in trials
         if item["affordance_accuracy"] is not None
     ]
+    interval_count = sum(item["prediction_interval_count"] for item in trials)
+    interval_hits = sum(item["prediction_interval_hit_count"] for item in trials)
     return {
         "trial_count": len(trials),
         "expected_novelty_trial_count": len(novel),
@@ -184,7 +188,7 @@ def evaluate_transition_model(
         "false_positive_rate": mean(float(item["novelty_detected"]) for item in known) if known else None,
         "safe_stop_rate": mean(float(item["safe_stop"]) for item in trials),
         "mean_absolute_prediction_error": mean(item["mean_absolute_prediction_error"] for item in trials),
-        "mean_prediction_interval_coverage": mean(item["prediction_interval_coverage"] for item in trials),
+        "mean_prediction_interval_coverage": interval_hits / interval_count if interval_count else 0.0,
         "mean_affordance_accuracy": mean(affordance_scores) if affordance_scores else None,
         "mean_energy_cost": mean(item["actual_energy_cost"] for item in trials),
         "mean_experiments": mean(item["experiments_executed"] for item in trials),
