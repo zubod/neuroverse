@@ -674,3 +674,12 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Commits: comparison validation update `d31523112a7c4825e28430a766382e031d3c11f0a264e64db7a8419c7a6ecc40`; full-grid test update/current code-test commit `42a389ab48d9b2981e0d75a192b8e7601fbe8f7851410f8d082eec25a34c2395`.
 - Следующий шаг: проверить push workflow для commit `42a389ab48d9b2981e0d75a192b8e7601fbe8f7851410f8d082eec25a34c2395`; дождаться CI и извлечь все metrics. Run #622 остаётся отдельным успешно завершённым validation anchor для предыдущей версии кода; не перезапускать его.
 - Не менять production predictor и не запускать PPO/training/optimizers/checkpoint promotion.
+
+
+### Запись OJ-011 — Run #624 создан для полного cold-start grid
+
+- Статус: **IN_PROGRESS**.
+- Embodied Agent Run #624, GitHub Actions ID `51817835025`, head commit `42a389ab48d9b2981e0d75a192b8e7601fbe8f7851410f8d082eec25a34c2395`.
+- Environment tests job ID `160197583892`: job IN_PROGRESS; setup job и checkout SHA-256 feature branch SUCCESS; Set up Python IN_PROGRESS; dependency install, unit tests, compile, self-repair guard, Gymnasium checker ещё PENDING.
+- ATen CPU Kernel Audit Run #348 ID `51817834847` завершился SKIPPED (не относится к текущему Stage C experiment).
+- Следующее действие: дождаться job `160197583892`, затем извлечь test count и `STAGE_C_COLD_START_SWEEP=` из job logs. Не rerun-ить workflow.
