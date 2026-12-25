@@ -1,3 +1,40 @@
+## Section 337 — 2026-12-25: matched Stage C predictor comparison completed
+
+### 1. Matched evaluation design
+
+- Added `experiments/embodied-agent/v3_stage_c_comparison.py` and `test_v3_stage_c_comparison.py`.
+- Compared three predictors on the same six evaluation scenarios (known H1/H2, shifted H3/H4, and two moderate held-out variants), three seeds per scenario, Gaussian measurement noise std 0.005, and a maximum budget of three interactions per trial (18 trials per method).
+- `prior_only`: zero-mean prediction with fixed prior uncertainty 0.15 and no online updates.
+- `bayesian_h1_h2`: Stage B Bayesian baseline restricted to H1/H2; predictive intervals use the candidate-mixture variance plus declared measurement-noise variance.
+- `online_transition`: Stage C empirical transition model trained on H1/H2 using the same training noise configuration as the Stage C evaluation harness.
+- All methods use the same fixed legal interaction sequence. Each method may stop after its own novelty decision; actual interaction count and energy cost are reported so early stopping is visible rather than hidden.
+- Prediction error and interval coverage are pooled over individual predictions, not averaged equally by trial. The report also includes mean 95% interval width, novelty recall, false-positive rate, novelty decision accuracy, safe early stopping, affordance accuracy where implemented, interaction count and energy cost. Reports omit hidden simulator parameters.
+
+### 2. Verified results
+
+- Embodied Agent Run #589 (ID 51784276227), head commit `7330100e4fcc18b05d1900f63d688456cc8d2d74efba6ecb504c41bb7c61b482`, SUCCESS. 124 unit tests passed; Python compile checks, serverless self-repair write guard and Gymnasium checker passed.
+- Pooled mean absolute prediction error: online transition 0.08234; Bayesian H1/H2 0.08341; prior-only 0.10658. The online model's numerical-error advantage over the Bayesian baseline is small (about 0.00107 absolute) and is not yet a statistically established generalization advantage.
+- 95% prediction-interval coverage: online 0.857 (36/42 predictions), Bayesian 0.750, prior-only 1.000. Mean 95% interval widths were respectively 0.4607, 0.2256 and 0.5880. The online model improves coverage over the Bayesian baseline but uses wider intervals; the prior-only model's full coverage comes with the widest prior interval and no useful novelty recall.
+- Novelty recall: online 1.0; Bayesian 1.0; prior-only 0.0. False-positive rate on known plus moderate held-out cases: online 0.0; Bayesian 0.5; prior-only 0.0. Bayesian false positives came from classifying moderate held-out changes as out-of-set novelty; the prior-only baseline avoids false positives by failing to detect the strong shifts.
+- Novelty decision accuracy: online 1.0; Bayesian 0.667; prior-only 0.667. Safe early-stop rate on strong novel trials: online 1.0; Bayesian 1.0; prior-only 0.0. Public affordance-transition accuracy was 1.0 for the online model; the other two baselines do not implement an affordance predictor.
+- Mean interactions per trial: online 2.333; Bayesian 2.0; prior-only 3.0. Mean accumulated energy cost: online 0.1283; Bayesian 0.1167; prior-only 0.1783. The Bayesian baseline's lower cost is partly caused by its false-positive early stops, so it is not evidence of superior decision quality.
+
+### 3. Interpretation and limits
+
+- The online transition model is the strongest balanced novelty/transition baseline in this small benchmark: it detected every strong shift, produced no false positives on the tested moderate variants, predicted public affordance changes correctly, and slightly reduced pooled scalar prediction error versus both controls.
+- The scalar MAE difference versus Bayesian is small, and the online model's wider intervals show that uncertainty calibration/sharpness remains unresolved. The prior-only model's 1.0 interval coverage is not meaningful in isolation because its interval is broad and it detects none of the novel cases.
+- This is not a broad generalization claim: six synthetic scenario variants, three seeds, one noise level and one mechanic family were tested. No confidence interval or significance claim is made for the small MAE difference. The Bayesian baseline is a finite H1/H2 hypothesis model; the online model is an empirical one-step statistical predictor, not a neural or multi-step world model.
+- Run #589 PPO/training/benchmark jobs were SKIPPED. No training rollouts, optimizer steps or checkpoint changes occurred.
+
+### 4. Next step
+
+- Expand Stage C validation across multiple noise levels, more independent seeds and additional mechanic families; report per-family prediction error, interval coverage and interval width, novelty precision/recall, false-stop cost and affordance accuracy.
+- Investigate uncertainty calibration and conditioning predictions on accumulated public evidence before adding multi-step rollouts. Preserve the current empirical predictor and Bayesian/prior controls as baselines.
+- Do not start a neural world-model or PPO training run on the strength of this small benchmark alone. Require a stable held-out advantage across independent families and noise conditions first.
+- Continue on `feature/core-evolution` only. V2, checkpoints, Main, Production and browser simulation remain unchanged.
+
+---
+
 # NEURO CORE — журнал непрерывности чата, часть 2 (начиная с Run #360)
 
 > **Обязательный рабочий журнал проекта NEURO CORE.** Начиная с этой записи все новые подтверждённые результаты, решения пользователя, изменения кода, эксперименты, GitHub Actions runs, artifacts, метрики, ошибки, исправления и следующие шаги вносятся прежде всего в этот файл. Не прекращать ведение журнала и не переносить новые записи обратно в часть 1 без отдельной необходимости.
