@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+"""Read-only source-faithful audit of ATen last-dimension softmax backward."""
+from __future__ import annotations
+
+import ctypes
+import hashlib
+import json
+import os
+import platform
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+import numpy as np
+import torch
+
+
+CPP = r"""
+#include <ATen/cpu/vec/vec.h>
+#include <ATen/cpu/vec/functional.h>
+#include <cstdint>
+
+using Vec = at::vec::Vectorized<float>;
+
+extern "C" void softmax_backward_probe(
+    const float* grad, const float* output, float* sum_out,
+    float* grad_input, int32_t rows, int32_t dim) {
+  for (int32_t r = 0; r < rows; ++r) {
+    const float* grad_row = grad + r * dim;
+    const float* output_row = output + r * dim;
+    float* grad_input_row = grad_input + r * dim;
+    const float sum = at::vec::map2_reduce_all<float>(
+        [](Vec x, Vec y) { return x * y; },
+        [](Vec x, Vec y) { return x + y; },
+        grad_row, output_row, dim);
+    sum_out[r] = sum;
+    at::vec::map2(
+        [sum](Vec x, Vec y) { return (x - Vec(sum)) * y; },
+        grad_input_row, grad_row, output_row, dim);
+  }
+}
+
+extern "C" void logsoftmax_backward_probe(
+    const float* grad, const float* output, float* sum_out,
+    float* grad_input, int32_t rows, int32_t dim) {
+  for (int32_t r = 0; r < rows; ++r) {
+    const float* grad_row = grad + r * dim;
+    const float* output_row = output + r * dim;
+    float* grad_input_row = grad_input + r * dim;
+    const float sum = at::vec::reduce_all<float>(
+        [](Vec& x, Vec& y) { return x + y; }, grad_row, dim);
+    sum_out[r] = sum;
+    at::vec::map2(
+        [sum](Vec x, Vec y) { return x - (y.exp() * Vec(sum)); },
+        grad_input_row, grad_row, output_row, dim);
+  }
+}
+"""
+
+
+def digest(a: np.ndarray) -> str:
+    return hashlib.sha256(np.ascontiguousarray(a).tobytes()).hexdigest()
+
+
+def stats(a: np.ndarray, b: np.ndarray) -> dict:
+    return {
+        "different_values": int(np.count_nonzero(a != b)),
+        "max_abs_difference": float(np.max(np.abs(a.astype(np.float64) - b.astype(np.float64)))),
+    }
+
+
+def compile_variant(source: Path, output: Path, capability: str, torch_root: Path) -> dict:
+    compiler = shutil.which("g++")
+    if compiler is None:
+        return {"ok": False, "error": "g++ unavailable"}
+    include = torch_root / "include"
+    api_include = include / "torch" / "csrc" / "api" / "include"
+    lib = torch_root / "lib"
+    flags = ["-mavx2", "-mfma"] if capability == "AVX2" else []
+    cmd = [
+        compiler, "-shared", "-fPIC", "-O2", "-std=c++17",
+        f"-DCPU_CAPABILITY={capability}", f"-DCPU_CAPABILITY_{capability}",
+        *flags, "-I", str(include), "-I", str(api_include),
+        str(source), "-L", str(lib), f"-Wl,-rpath,{lib}",
+        "-Wl,--no-as-needed", "-ltorch_cpu", "-lc10", "-o", str(output),
+    ]
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    return {
+        "ok": result.returncode == 0,
+        "returncode": result.returncode,
+        "command": cmd,
+        "stdout": result.stdout[-3000:],
+        "stderr": result.stderr[-6000:],
+    }
+
+
+def load_variant(path: Path):
+    lib = ctypes.CDLL(str(path))
+    ptr = ctypes.POINTER(ctypes.c_float)
+    for name in ("softmax_backward_probe", "logsoftmax_backward_probe"):
+        fn = getattr(lib, name)
+        fn.restype = None
+        fn.argtypes = [ptr, ptr, ptr, ptr, ctypes.c_int32, ctypes.c_int32]
+    return lib
+
+
+def run_variant(lib, grad: np.ndarray, output: np.ndarray) -> dict:
+    rows, dim = grad.shape
+    soft_sum = np.empty((rows,), dtype=np.float32)
+    soft_grad = np.empty_like(grad)
+    log_sum = np.empty((rows,), dtype=np.float32)
+    log_grad = np.empty_like(grad)
+    ptr = lambda a: a.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
+    lib.softmax_backward_probe(ptr(grad), ptr(output), ptr(soft_sum), ptr(soft_grad), rows, dim)
+    lib.logsoftmax_backward_probe(ptr(grad), ptr(output), ptr(log_sum), ptr(log_grad), rows, dim)
+    return {
+        "softmax_backward_sum": soft_sum,
+        "softmax_backward": soft_grad,
+        "logsoftmax_backward_sum": log_sum,
+        "logsoftmax_backward": log_grad,
+    }
+
+
+def native_backward(logits: torch.Tensor, grad: torch.Tensor, log_mode: bool):
+    x = logits.detach().clone().requires_grad_(True)
+    output = torch.log_softmax(x, dim=-1) if log_mode else torch.softmax(x, dim=-1)
+    grad_input, = torch.autograd.grad(output, x, grad, retain_graph=False, create_graph=False)
+    return output.detach().numpy().copy(), grad_input.detach().numpy().copy()
+
+
+def main():
+    out = Path(os.environ.get("ATEN_KERNEL_AUDIT_OUTPUT", "artifacts/aten_cpu_kernel_audit"))
+    out.mkdir(parents=True, exist_ok=True)
+    torch.set_num_threads(1)
+    torch.set_num_interop_threads(1)
+    torch.backends.mkldnn.enabled = False
+    torch.use_deterministic_algorithms(True)
+
+    current_cap = torch.backends.cpu.get_cpu_capability()
+    torch_root = Path(torch.__file__).parent
+    dims = (2, 3, 4, 5, 6, 8, 10, 12, 16, 24, 32, 64)
+    batches = (1, 4, 16, 128)
+    compile_reports = {}
+    arrays = {}
+    report_shapes = {}
+
+    with tempfile.TemporaryDirectory(prefix="aten-vec-softmax-backward-") as td:
+        tmp = Path(td)
+        cpp = tmp / "softmax_backward_probe.cpp"
+        cpp.write_text(CPP)
+        libraries = {}
+        for capability in ("DEFAULT", "AVX2"):
+            so = tmp / f"softmax_backward_{capability.lower()}.so"
+            compile_reports[capability] = compile_variant(cpp, so, capability, torch_root)
+            if compile_reports[capability]["ok"]:
+                libraries[capability] = load_variant(so)
+
+        for dim in dims:
+            dim_report = {}
+            for rows in batches:
+                vals = [(((i * 37 + 17) % 997) - 997 // 2) / 503.0 for i in range(rows * dim)]
+                grad_vals = [((((i * 53 + 29) % 991) - 495) / 997.0) for i in range(rows * dim)]
+                logits = torch.tensor(vals, dtype=torch.float32).reshape(rows, dim)
+                grad = torch.tensor(grad_vals, dtype=torch.float32).reshape(rows, dim)
+                soft_output, native_soft_grad = native_backward(logits, grad, False)
+                log_output, native_log_grad = native_backward(logits, grad, True)
+                grad_np = grad.numpy().copy()
+                variants_soft = {cap: run_variant(lib, grad_np, soft_output) for cap, lib in libraries.items()}
+                variants_log = {cap: run_variant(lib, grad_np, log_output) for cap, lib in libraries.items()}
+                cap_results = {}
+                for cap in libraries:
+                    soft = variants_soft[cap]
+                    log = variants_log[cap]
+                    cap_results[cap] = {
+                        "softmax_backward_vs_native": stats(soft["softmax_backward"], native_soft_grad),
+                        "logsoftmax_backward_vs_native": stats(log["logsoftmax_backward"], native_log_grad),
+                        "softmax_backward_matches_native_when_selected": bool(
+                            current_cap != cap or np.array_equal(soft["softmax_backward"], native_soft_grad)),
+                        "logsoftmax_backward_matches_native_when_selected": bool(
+                            current_cap != cap or np.array_equal(log["logsoftmax_backward"], native_log_grad)),
+                        "softmax_backward_sum_sha256": digest(soft["softmax_backward_sum"]),
+                        "logsoftmax_backward_sum_sha256": digest(log["logsoftmax_backward_sum"]),
+                        "softmax_backward_sha256": digest(soft["softmax_backward"]),
+                        "logsoftmax_backward_sha256": digest(log["logsoftmax_backward"]),
+                    }
+                    for name, value in soft.items():
+                        arrays[f"dim{dim}_rows{rows}_{cap.lower()}_{name}"] = value
+                    for name, value in log.items():
+                        arrays[f"dim{dim}_rows{rows}_{cap.lower()}_{name}"] = value
+
+                cross = {}
+                if "DEFAULT" in libraries and "AVX2" in libraries:
+                    for name in ("softmax_backward_sum", "softmax_backward"):
+                        cross[f"softmax_{name}"] = stats(
+                            variants_soft["DEFAULT"][name], variants_soft["AVX2"][name])
+                    for name in ("logsoftmax_backward_sum", "logsoftmax_backward"):
+                        cross[f"logsoftmax_{name}"] = stats(
+                            variants_log["DEFAULT"][name], variants_log["AVX2"][name])
+
+                key = f"dim{dim}_rows{rows}"
+                arrays[f"{key}_grad"] = grad_np
+                arrays[f"{key}_softmax_output"] = soft_output
+                arrays[f"{key}_logsoftmax_output"] = log_output
+                arrays[f"{key}_native_softmax_backward"] = native_soft_grad
+                arrays[f"{key}_native_logsoftmax_backward"] = native_log_grad
+                dim_report[str(rows)] = {
+                    "shape": [rows, dim],
+                    "selected_capability": current_cap,
+                    "comparisons": cap_results,
+                    "default_vs_avx2": cross,
+                }
+            report_shapes[str(dim)] = dim_report
+
+    np.savez_compressed(out / "aten_vec_softmax_backward_tensors.npz", **arrays)
+    report = {
+        "audit": "read-only source-faithful DEFAULT/AVX2 last-dimension softmax and log-softmax backward",
+        "cpu_model": next((line.split(":", 1)[1].strip() for line in Path("/proc/cpuinfo").read_text().splitlines() if line.lower().startswith("model name")), platform.processor()),
+        "torch_version": torch.__version__,
+        "current_cpu_capability": current_cap,
+        "tested_last_dimensions": list(dims),
+        "tested_batch_sizes": list(batches),
+        "compiler": shutil.which("g++"),
+        "compile": compile_reports,
+        "compiled_variants": sorted(libraries),
+        "shapes": report_shapes,
+        "training_performed": False,
+        "optimizer_steps_performed": 0,
+        "environment_steps_performed": 0,
+        "checkpoint_loaded": False,
+        "checkpoint_modified": False,
+    }
+    (out / "aten_vec_softmax_backward_audit.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+    print(json.dumps({
+        "cpu_model": report["cpu_model"],
+        "current_cpu_capability": current_cap,
+        "compiled_variants": report["compiled_variants"],
+        "tested_last_dimensions": list(dims),
+        "tested_batch_sizes": list(batches),
+        "training_performed": False,
+    }, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()
