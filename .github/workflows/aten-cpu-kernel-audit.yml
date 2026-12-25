@@ -7,6 +7,7 @@ name: NEURO CORE ATen CPU Kernel Audit
 # adds Tanh vectorization threshold and layout probes
 # compares one-element ATen calls with a batched vector call
 # adds libc tanhf and double tanh reference probes
+# adds release-matched direct oneMKL VML Tanh and isolated backward audit
 
 on:
   push:
