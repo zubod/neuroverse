@@ -1315,3 +1315,12 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - После push fix commit `55180b7c9cc6fd9b59a2d03a111d997d8bf36e56e05f8f4408210234911860f0` GitHub Actions создал Embodied Agent workflow **Run #647**, ID `51823708055`; Environment tests job `160216336049` сейчас **IN_PROGRESS**.
 - Это новый CI на исправленном наборе сценариев; Run #642 не перезапускался и остаётся историческим failure. ATen CPU Kernel Audit run `51823707954` ожидаемо SKIPPED.
 - Продолжить polling только Run #647/job `160216336049`; после завершения проверить unit tests, compile, self-repair guard, Gymnasium checker и полный marker `STAGE_C_BROAD_SIGNATURE_SEED_SWEEP=`. Heterogeneous sweep остаётся pending до CI SUCCESS.
+
+
+### Запись OJ-069 — Run #647 выявил второй диапазонный дефект; запущен Run #648
+
+- Run #647, workflow `51823708055`, commit `55180b7c9cc6fd9b59a2d03a111d997d8bf36e56e05f8f4408210234911860f0`, Environment tests job `160216336049`: **FAILURE**, 155 tests, 1 error. Исправление processed_effect из OJ-068 сработало, но traceback выявил аналогичное ограничение для `raw_effect`: мир требует `[-0.25, 0.25]`, а ivory family задавала raw_effect 0.28. Тест уникальности шести novel tuples прошёл; sweep test остановился на проверке конструктора мира.
+- В evaluator-only сценариях raw_effect ivory изменён с 0.28 на 0.24. Все шесть novel tuples остаются различными по совокупности raw effect / processed magnitude / processing cost; все raw и processed magnitudes теперь в диапазоне [-0.25, 0.25]. Training controls не изменены.
+- Fix commit: `d7649edf38d49ee48ab8a9e27cf8f213727132d8c811843143dc111011465a77` (`Keep Stage C raw effects within world bounds`).
+- Новый CI **Run #648**, workflow ID `51823991010`, head commit `d7649edf38d49ee48ab8a9e27cf8f213727132d8c811843143dc111011465a77`: QUEUED на момент записи. ATen audit run `51823990855` SKIPPED как ожидается.
+- Следующее действие: poll только Run #648; после завершения получить logs, проверить 155+ tests, все post-test checks и marker `STAGE_C_BROAD_SIGNATURE_SEED_SWEEP=`. Heterogeneous broad sweep пока не считать подтверждённым. Main/Production, production predictor, PPO/training/optimizer и checkpoints не менялись.
