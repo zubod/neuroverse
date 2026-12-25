@@ -622,15 +622,6 @@ def main():
             soft_output = torch.softmax(logits, dim=-1).numpy().copy()
             grad_np = grad.numpy().copy()
             per_batch = {}
-            tail_fma_helpers = {}
-            if current_cap in ("AVX2", "AVX512"):
-                no_fma_key = current_cap + "_NO_FMA"
-                if no_fma_key in libraries:
-                    tail_fma_helpers[current_cap + "_TAIL_FMA"] = run_tail_fma_variant(
-                        libraries[no_fma_key], grad_np, soft_output)
-                    tail = tail_fma_helpers[current_cap + "_TAIL_FMA"]
-                    arrays[f"tailfma_{current_cap.lower()}_dim{dim}_rows{rows}_sum"] = tail["sum"]
-                    arrays[f"tailfma_{current_cap.lower()}_dim{dim}_rows{rows}_grad"] = tail["grad_input"]
             for thread_count in thread_counts:
                 torch.set_num_threads(thread_count)
                 native = torch.ops.aten._softmax_backward_data(
@@ -665,6 +656,15 @@ def main():
             soft_output = torch.softmax(logits, dim=-1).numpy().copy()
             grad_np = grad.numpy().copy()
             per_batch = {}
+            tail_fma_helpers = {}
+            if current_cap in ("AVX2", "AVX512"):
+                no_fma_key = current_cap + "_NO_FMA"
+                if no_fma_key in libraries:
+                    tail_fma_helpers[current_cap + "_TAIL_FMA"] = run_tail_fma_variant(
+                        libraries[no_fma_key], grad_np, soft_output)
+                    tail = tail_fma_helpers[current_cap + "_TAIL_FMA"]
+                    arrays[f"tailfma_{current_cap.lower()}_dim{dim}_rows{rows}_sum"] = tail["sum"]
+                    arrays[f"tailfma_{current_cap.lower()}_dim{dim}_rows{rows}_grad"] = tail["grad_input"]
             for thread_count in thread_counts:
                 torch.set_num_threads(thread_count)
                 native = torch.ops.aten._softmax_backward_data(
