@@ -13,8 +13,10 @@ from statistics import mean
 
 from v3_stage_b_hypothesis import HypothesisBelief, MechanicHypothesis
 from v3_stage_c_calibration_probe import estimate_variance_components
+from v3_stage_c_transition_model import OnlineTransitionModel
 from v3_stage_c_eval import (
     EVALUATION_SCENARIOS,
+    TRAINING_SCENARIOS,
     TransitionScenario,
     _build_world,
     _action_for,
