@@ -1,0 +1,51 @@
+import json
+import unittest
+
+from v3_stage_c_comparison import evaluate_noise_sweep
+
+
+class V3StageCNoiseSweepTests(unittest.TestCase):
+    def test_noise_sweep_covers_all_methods_and_fixed_budgets(self):
+        report = evaluate_noise_sweep(
+            noise_levels=(0.005, 0.02),
+            seeds=(11, 23, 37),
+        )
+        self.assertEqual(report["trial_count_per_method_per_noise"], 18)
+        self.assertEqual(report["interaction_budget"], 3)
+        self.assertEqual(report["bayesian_measurement_sigma"], 0.01)
+        self.assertEqual(report["bayesian_novelty_threshold"], 0.025)
+        for level in ("0.005", "0.02"):
+            for metrics in report["results"][level].values():
+                self.assertEqual(metrics["trial_count"], 18)
+                self.assertLessEqual(metrics["mean_interactions"], 3)
+
+    def test_online_model_preserves_baseline_gate_at_reference_noise(self):
+        report = evaluate_noise_sweep(
+            noise_levels=(0.005,),
+            seeds=(11, 23, 37),
+        )
+        online = report["results"]["0.005"]["online_transition"]
+        self.assertAlmostEqual(online["novelty_recall"], 1.0)
+        self.assertAlmostEqual(online["false_positive_rate"], 0.0)
+        self.assertAlmostEqual(online["affordance_accuracy"], 1.0)
+
+    def test_sweep_is_reproducible_and_does_not_leak_hidden_truth(self):
+        first = evaluate_noise_sweep(noise_levels=(0.005, 0.02), seeds=(101, 202))
+        second = evaluate_noise_sweep(noise_levels=(0.005, 0.02), seeds=(101, 202))
+        self.assertEqual(first, second)
+        payload = json.dumps(first, sort_keys=True)
+        for hidden_key in ("raw_effect", "processed_effect", "processing_cost",
+                           "filterable-resource", "true_type"):
+            self.assertNotIn(hidden_key, payload)
+
+    def test_invalid_noise_levels_are_rejected(self):
+        with self.assertRaises(ValueError):
+            evaluate_noise_sweep(noise_levels=())
+        with self.assertRaises(ValueError):
+            evaluate_noise_sweep(noise_levels=(0.005, -0.01))
+        with self.assertRaises(ValueError):
+            evaluate_noise_sweep(noise_levels=(0.005, 0.005))
+
+
+if __name__ == "__main__":
+    unittest.main()
