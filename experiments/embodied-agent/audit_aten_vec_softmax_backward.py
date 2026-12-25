@@ -28,6 +28,7 @@ CPP = r"""
 #include <ATen/Parallel.h>
 #include <ATen/cpu/vec/functional.h>
 #include <algorithm>
+#include <c10/util/irange.h>
 #include <cstdint>
 #ifdef _OPENMP
 #include <omp.h>
@@ -107,6 +108,53 @@ extern "C" void softmax_backward_aten_parallel_probe(
           grad_input_row, grad_row, output_row, dim);
     }
   });
+}
+template <typename scalar_t, bool log_softmax>
+inline void exact_softmax_backward_lastdim(
+    scalar_t* grad_input_data_base,
+    const scalar_t* grad_data_base,
+    const scalar_t* output_data_base,
+    int64_t outer_size,
+    int64_t dim_size) {
+  using Vec = at::vec::Vectorized<at::opmath_type<scalar_t>>;
+  at::parallel_for(
+      0, outer_size, 0, [&](int64_t begin, int64_t end) {
+        for (const auto i : c10::irange(begin, end)) {
+          scalar_t* grad_input_data = grad_input_data_base + i * dim_size;
+          const scalar_t* grad_data = grad_data_base + i * dim_size;
+          const scalar_t* output_data = output_data_base + i * dim_size;
+          if constexpr (log_softmax) {
+            auto sum = at::vec::reduce_all<scalar_t>(
+                [](Vec& x, Vec& y) { return x + y; }, grad_data, dim_size);
+            at::vec::map2(
+                [sum](Vec x, Vec y) { return x - ((y.exp()) * Vec(sum)); },
+                grad_input_data, grad_data, output_data, dim_size);
+          } else {
+            auto sum = at::vec::map2_reduce_all<scalar_t>(
+                [](Vec x, Vec y) { return x * y; },
+                [](Vec x, Vec y) { return x + y; },
+                grad_data, output_data, dim_size);
+            at::vec::map2(
+                [sum](Vec x, Vec y) { return (x - Vec(sum)) * y; },
+                grad_input_data, grad_data, output_data, dim_size);
+          }
+        }
+      });
+}
+
+extern "C" void softmax_backward_exact_parallel_probe(
+    const float* grad, const float* output, float* sum_out,
+    float* grad_input, int32_t rows, int32_t dim) {
+  // The template body is intentionally source-shaped like ATen's v2.16.0
+  // _vec_host_softmax_backward_lastdim<scalar_t, false>.
+  exact_softmax_backward_lastdim<float, false>(
+      grad_input, grad, output, rows, dim);
+  for (int32_t r = 0; r < rows; ++r) {
+    sum_out[r] = at::vec::map2_reduce_all<float>(
+        [](Vec x, Vec y) { return x * y; },
+        [](Vec x, Vec y) { return x + y; },
+        grad + r * dim, output + r * dim, dim);
+  }
 }
 
 extern "C" void softmax_backward_openmp_probe(
@@ -204,6 +252,7 @@ def load_variant(path: Path):
         "softmax_backward_probe", "logsoftmax_backward_probe",
         "softmax_backward_elementwise_probe", "logsoftmax_backward_elementwise_probe",
         "softmax_backward_openmp_probe", "softmax_backward_aten_parallel_probe",
+        "softmax_backward_exact_parallel_probe",
     ):
         fn = getattr(lib, name)
         fn.restype = None
@@ -212,6 +261,9 @@ def load_variant(path: Path):
         ptr, ptr, ptr, ptr, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32
     ]
     lib.softmax_backward_aten_parallel_probe.argtypes = [
+        ptr, ptr, ptr, ptr, ctypes.c_int32, ctypes.c_int32
+    ]
+    lib.softmax_backward_exact_parallel_probe.argtypes = [
         ptr, ptr, ptr, ptr, ctypes.c_int32, ctypes.c_int32
     ]
     return lib
@@ -232,6 +284,16 @@ def run_variant(lib, grad: np.ndarray, output: np.ndarray) -> dict:
         "logsoftmax_backward_sum": log_sum,
         "logsoftmax_backward": log_grad,
     }
+
+
+def run_exact_parallel_softmax_variant(lib, grad: np.ndarray, output: np.ndarray):
+    rows, dim = grad.shape
+    sums = np.empty((rows,), dtype=np.float32)
+    grad_input = np.empty_like(grad)
+    ptr = lambda a: a.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
+    lib.softmax_backward_exact_parallel_probe(
+        ptr(grad), ptr(output), ptr(sums), ptr(grad_input), rows, dim)
+    return {"sum": sums, "grad_input": grad_input}
 
 
 def run_aten_parallel_softmax_variant(lib, grad: np.ndarray, output: np.ndarray):
@@ -522,14 +584,23 @@ def main():
                 helper_results = {}
                 for variant, lib in openmp_libraries.items():
                     helper = run_aten_parallel_softmax_variant(lib, grad_np, soft_output)
+                    exact_helper = run_exact_parallel_softmax_variant(
+                        lib, grad_np, soft_output)
                     helper_results[variant] = {
                         "native_vs_aten_parallel_helper": stats(native, helper["grad_input"]),
                         "matches_native": bool(np.array_equal(native, helper["grad_input"])),
+                        "native_vs_exact_source_clone": stats(native, exact_helper["grad_input"]),
+                        "exact_source_clone_matches_native": bool(
+                            np.array_equal(native, exact_helper["grad_input"])),
                         "sum_sha256": digest(helper["sum"]),
                         "grad_sha256": digest(helper["grad_input"]),
+                        "exact_sum_sha256": digest(exact_helper["sum"]),
+                        "exact_grad_sha256": digest(exact_helper["grad_input"]),
                     }
                     arrays[f"atenparallel_{variant.lower()}_dim{dim}_rows{rows}_threads{thread_count}_sum"] = helper["sum"]
                     arrays[f"atenparallel_{variant.lower()}_dim{dim}_rows{rows}_threads{thread_count}_grad"] = helper["grad_input"]
+                    arrays[f"atenparallel_exact_{variant.lower()}_dim{dim}_rows{rows}_threads{thread_count}_sum"] = exact_helper["sum"]
+                    arrays[f"atenparallel_exact_{variant.lower()}_dim{dim}_rows{rows}_threads{thread_count}_grad"] = exact_helper["grad_input"]
                 per_batch[str(thread_count)] = helper_results
             dim_parallel[str(rows)] = per_batch
         aten_parallel_report[str(dim)] = dim_parallel
