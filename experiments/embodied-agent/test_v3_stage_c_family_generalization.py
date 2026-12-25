@@ -15,6 +15,8 @@ from v3_stage_c_comparison import (
     EXPANDED_COLD_START_EVALUATION_SCENARIOS,
     BROAD_COLD_START_EVALUATION_SCENARIOS,
     BROAD_COLD_START_EVALUATION_FAMILIES,
+    CROSSED_COLD_START_SIGNATURE_MECHANIC_PAIRS,
+    CROSSED_COLD_START_EVALUATION_SCENARIOS,
     _wilson_interval,
     _ActionLevelFallbackModel,
     _HierarchicalShrinkageModel,
@@ -486,6 +488,125 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                  for scenario in novel},
                 {(raw, processed, cost)},
             )
+
+    def test_crossed_signature_mechanics_grid_reports_pair_and_profile_metrics(self):
+        scenarios = CROSSED_COLD_START_EVALUATION_SCENARIOS
+        self.assertEqual(len(CROSSED_COLD_START_SIGNATURE_MECHANIC_PAIRS), 12)
+        self.assertEqual(len(scenarios), 48)
+
+        scenarios_by_pair = {}
+        signature_profiles = {}
+        profile_signatures = {}
+        for scenario in scenarios:
+            scenarios_by_pair.setdefault(scenario.family_id, []).append(scenario)
+
+        self.assertEqual(len(scenarios_by_pair), 12)
+        for family_id, pair_scenarios in scenarios_by_pair.items():
+            self.assertEqual(len(pair_scenarios), 4, family_id)
+            self.assertEqual(len({
+                (item.appearance, item.surface_hint) for item in pair_scenarios
+            }), 1)
+            known = [item for item in pair_scenarios if not item.expected_novelty]
+            novel = [item for item in pair_scenarios if item.expected_novelty]
+            self.assertEqual(len(known), 2)
+            self.assertEqual(len(novel), 2)
+            self.assertEqual(
+                {(item.raw_effect, item.processed_effect, item.processing_cost)
+                 for item in known},
+                {(-0.10, 0.20, 0.05), (-0.10, -0.20, 0.05)},
+            )
+            profiles = {
+                (item.raw_effect, abs(item.processed_effect), item.processing_cost)
+                for item in novel
+            }
+            self.assertEqual(len(profiles), 1)
+            profile = next(iter(profiles))
+            signature = (pair_scenarios[0].appearance, pair_scenarios[0].surface_hint)
+            signature_profiles.setdefault(signature, set()).add(profile)
+            profile_signatures.setdefault(profile, set()).add(signature)
+            for item in pair_scenarios:
+                self.assertLessEqual(abs(item.raw_effect), 0.25)
+                self.assertLessEqual(abs(item.processed_effect), 0.25)
+
+        self.assertEqual(len(signature_profiles), 6)
+        self.assertTrue(all(len(profiles) == 2 for profiles in signature_profiles.values()))
+        self.assertEqual(len(profile_signatures), 6)
+        self.assertTrue(all(len(signatures) == 2 for signatures in profile_signatures.values()))
+
+        report = evaluate_hierarchical_shrinkage_sweep(
+            noise_levels=(0.005, 0.02, 0.04),
+            sigma_thresholds=(1.0, 1.2, 1.4),
+            prior_strengths=(1.0, 4.0, 8.0),
+            training_noise_std=0.005,
+            seeds=(11, 23, 37, 53, 71),
+            evaluation_scenarios=scenarios,
+            episodes_per_replication=8,
+        )
+        print("STAGE_C_CROSSED_SIGNATURE_MECHANIC_SWEEP=" + json.dumps(report, sort_keys=True))
+        self.assertEqual(report["scenario_count"], 48)
+        self.assertEqual(report["first_encounter_known_scenario_count"], 24)
+        self.assertEqual(report["first_encounter_novel_scenario_count"], 24)
+        self.assertEqual(report["replication_count"], 5)
+        self.assertEqual(report["episodes_per_replication"], 8)
+        self.assertEqual(report["episodes_per_scenario"], 40)
+
+        for level in ("0.005", "0.02", "0.04"):
+            for threshold in ("1.0", "1.2", "1.4"):
+                for method in (
+                    "online_transition",
+                    "action_fallback_transition",
+                    "hierarchical_shrinkage_1",
+                    "hierarchical_shrinkage_4",
+                    "hierarchical_shrinkage_8",
+                ):
+                    metrics = report["results"][level][threshold][method]
+                    self.assertEqual(metrics["trial_count"], 1920)
+                    self.assertEqual(metrics["known_trial_count"], 960)
+                    self.assertEqual(metrics["novel_trial_count"], 960)
+                    self.assertEqual(metrics["first_encounter_metrics"]["trial_count"], 240)
+                    self.assertEqual(metrics["first_encounter_metrics"]["known_trial_count"], 120)
+                    self.assertEqual(metrics["first_encounter_metrics"]["novel_trial_count"], 120)
+                    self.assertEqual(metrics["post_adaptation_metrics"]["trial_count"], 1680)
+                    self.assertEqual(metrics["post_adaptation_metrics"]["known_trial_count"], 840)
+                    self.assertEqual(metrics["post_adaptation_metrics"]["novel_trial_count"], 840)
+                    self.assertEqual(len(metrics["per_visible_signature"]), 6)
+                    self.assertEqual(len(metrics["per_signature_mechanic_pair"]), 12)
+                    self.assertEqual(len(metrics["per_novel_mechanic_profile"]), 6)
+                    for signature in metrics["per_visible_signature"].values():
+                        self.assertEqual(signature["trial_count"], 320)
+                        self.assertEqual(signature["known_trial_count"], 160)
+                        self.assertEqual(signature["novel_trial_count"], 160)
+                        self.assertEqual(signature["first_encounter_metrics"]["trial_count"], 40)
+                        self.assertEqual(signature["post_adaptation_metrics"]["trial_count"], 280)
+                    for pair in metrics["per_signature_mechanic_pair"].values():
+                        self.assertEqual(pair["trial_count"], 160)
+                        self.assertEqual(pair["known_trial_count"], 80)
+                        self.assertEqual(pair["novel_trial_count"], 80)
+                        self.assertEqual(pair["first_encounter_metrics"]["trial_count"], 20)
+                        self.assertEqual(pair["post_adaptation_metrics"]["trial_count"], 140)
+                    for profile in metrics["per_novel_mechanic_profile"].values():
+                        self.assertEqual(profile["signature_count"], 2)
+                        self.assertEqual(profile["trial_count"], 320)
+                        self.assertEqual(profile["known_trial_count"], 160)
+                        self.assertEqual(profile["novel_trial_count"], 160)
+                        self.assertEqual(profile["first_encounter_metrics"]["trial_count"], 40)
+                        self.assertEqual(profile["post_adaptation_metrics"]["trial_count"], 280)
+                    for replication in metrics["per_replication_metrics"]:
+                        self.assertEqual(replication["trial_count"], 384)
+                        self.assertEqual(replication["known_trial_count"], 192)
+                        self.assertEqual(replication["novel_trial_count"], 192)
+                    for episode in metrics["per_adaptation_episode_metrics"]:
+                        self.assertEqual(episode["trial_count"], 240)
+                        self.assertEqual(episode["known_trial_count"], 120)
+                        self.assertEqual(episode["novel_trial_count"], 120)
+                    self.assertTrue(metrics["model_state_persisted_within_scenario"])
+                    self.assertTrue(metrics["model_state_reset_between_scenarios"])
+                    self.assertTrue(metrics["model_state_reset_between_replications"])
+                    self.assertLessEqual(metrics["mean_interactions"], 3)
+
+        self.assertFalse(report["hidden_family_labels_used_by_learner"])
+        self.assertFalse(report["expected_novelty_labels_used_by_learner"])
+        self.assertFalse(report["production_predictor_modified"])
 
     def test_broad_hierarchical_sweep_reports_signature_and_seed_breakdowns(self):
         report = evaluate_hierarchical_shrinkage_sweep(
