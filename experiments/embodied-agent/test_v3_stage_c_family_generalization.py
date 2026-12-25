@@ -347,21 +347,35 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
             prior_strengths=(1.0, 8.0),
             training_noise_std=0.005,
             seeds=(11, 23, 37),
+            episodes_per_replication=3,
         )
-        self.assertEqual(report["episodes_per_scenario"], 3)
+        self.assertEqual(report["episodes_per_scenario"], 9)
+        self.assertEqual(report["replication_count"], 3)
+        self.assertEqual(report["episodes_per_replication"], 3)
         for method in ("hierarchical_shrinkage_1", "hierarchical_shrinkage_8"):
             metrics = report["results"]["0.005"]["1.0"][method]
             self.assertTrue(metrics["model_state_persisted_within_scenario"])
             self.assertTrue(metrics["model_state_reset_between_scenarios"])
-            self.assertEqual(metrics["episodes_per_scenario"], 3)
+            self.assertEqual(metrics["episodes_per_scenario"], 9)
+            self.assertTrue(metrics["model_state_reset_between_replications"])
             first = metrics["first_encounter_metrics"]
-            self.assertEqual(first["trial_count"], 4)
-            self.assertEqual(first["known_trial_count"], 2)
-            self.assertEqual(first["novel_trial_count"], 2)
+            self.assertEqual(first["trial_count"], 12)
+            self.assertEqual(first["known_trial_count"], 6)
+            self.assertEqual(first["novel_trial_count"], 6)
             repeated = metrics["post_adaptation_metrics"]
-            self.assertEqual(repeated["trial_count"], 8)
-            self.assertEqual(repeated["known_trial_count"], 4)
-            self.assertEqual(repeated["novel_trial_count"], 4)
+            self.assertEqual(repeated["trial_count"], 24)
+            self.assertEqual(repeated["known_trial_count"], 12)
+            self.assertEqual(repeated["novel_trial_count"], 12)
+            self.assertEqual(len(metrics["per_replication_metrics"]), 3)
+            self.assertEqual(len(metrics["per_adaptation_episode_metrics"]), 3)
+            for replication in metrics["per_replication_metrics"]:
+                self.assertEqual(replication["trial_count"], 12)
+                self.assertEqual(replication["known_trial_count"], 6)
+                self.assertEqual(replication["novel_trial_count"], 6)
+            for episode in metrics["per_adaptation_episode_metrics"]:
+                self.assertEqual(episode["trial_count"], 4)
+                self.assertEqual(episode["known_trial_count"], 2)
+                self.assertEqual(episode["novel_trial_count"], 2)
 
         with self.assertRaises(ValueError):
             evaluate_hierarchical_shrinkage_sweep(
@@ -377,6 +391,7 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
             training_noise_std=0.005,
             seeds=(11, 23, 37),
             evaluation_scenarios=EXPANDED_COLD_START_EVALUATION_SCENARIOS,
+            episodes_per_replication=3,
         )
         self.assertEqual(report["scenario_count"], 12)
         self.assertEqual(report["first_encounter_known_scenario_count"], 6)
@@ -384,13 +399,15 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
         for method in ("hierarchical_shrinkage_1", "hierarchical_shrinkage_4"):
             metrics = report["results"]["0.005"]["1.0"][method]
             self.assertEqual(metrics["scenario_count"], 12)
-            self.assertEqual(metrics["first_encounter_metrics"]["trial_count"], 12)
-            self.assertEqual(metrics["first_encounter_metrics"]["known_trial_count"], 6)
-            self.assertEqual(metrics["first_encounter_metrics"]["novel_trial_count"], 6)
-            self.assertEqual(metrics["post_adaptation_metrics"]["trial_count"], 24)
-            self.assertEqual(metrics["post_adaptation_metrics"]["known_trial_count"], 12)
-            self.assertEqual(metrics["post_adaptation_metrics"]["novel_trial_count"], 12)
+            self.assertEqual(metrics["trial_count"], 108)
+            self.assertEqual(metrics["first_encounter_metrics"]["trial_count"], 36)
+            self.assertEqual(metrics["first_encounter_metrics"]["known_trial_count"], 18)
+            self.assertEqual(metrics["first_encounter_metrics"]["novel_trial_count"], 18)
+            self.assertEqual(metrics["post_adaptation_metrics"]["trial_count"], 72)
+            self.assertEqual(metrics["post_adaptation_metrics"]["known_trial_count"], 36)
+            self.assertEqual(metrics["post_adaptation_metrics"]["novel_trial_count"], 36)
             self.assertTrue(metrics["model_state_reset_between_scenarios"])
+            self.assertTrue(metrics["model_state_reset_between_replications"])
 
     def test_expanded_hierarchical_sweep_reports_full_noise_threshold_strength_grid(self):
         report = evaluate_hierarchical_shrinkage_sweep(
@@ -398,14 +415,16 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
             sigma_thresholds=(1.0, 1.2, 1.4),
             prior_strengths=(1.0, 4.0, 8.0),
             training_noise_std=0.005,
-            seeds=(11, 23, 37, 53, 71, 89, 101, 131, 151, 181),
+            seeds=(11, 23, 37, 53, 71),
             evaluation_scenarios=EXPANDED_COLD_START_EVALUATION_SCENARIOS,
+            episodes_per_replication=2,
         )
         print("STAGE_C_EXPANDED_HIERARCHICAL_SHRINKAGE_SWEEP=" + json.dumps(report, sort_keys=True))
         self.assertEqual(report["scenario_count"], 12)
         self.assertEqual(report["first_encounter_known_scenario_count"], 6)
         self.assertEqual(report["first_encounter_novel_scenario_count"], 6)
-        self.assertEqual(report["seed_count"], 10)
+        self.assertEqual(report["seed_count"], 5)
+        self.assertEqual(report["episodes_per_replication"], 2)
         self.assertEqual(report["prior_strengths"], [1.0, 4.0, 8.0])
         self.assertFalse(report["hidden_family_labels_used_by_learner"])
         self.assertFalse(report["expected_novelty_labels_used_by_learner"])
@@ -424,14 +443,15 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                     self.assertEqual(metrics["trial_count"], 120)
                     self.assertEqual(metrics["known_trial_count"], 60)
                     self.assertEqual(metrics["novel_trial_count"], 60)
-                    self.assertEqual(metrics["first_encounter_metrics"]["trial_count"], 12)
-                    self.assertEqual(metrics["first_encounter_metrics"]["known_trial_count"], 6)
-                    self.assertEqual(metrics["first_encounter_metrics"]["novel_trial_count"], 6)
-                    self.assertEqual(metrics["post_adaptation_metrics"]["trial_count"], 108)
-                    self.assertEqual(metrics["post_adaptation_metrics"]["known_trial_count"], 54)
-                    self.assertEqual(metrics["post_adaptation_metrics"]["novel_trial_count"], 54)
+                    self.assertEqual(metrics["first_encounter_metrics"]["trial_count"], 60)
+                    self.assertEqual(metrics["first_encounter_metrics"]["known_trial_count"], 30)
+                    self.assertEqual(metrics["first_encounter_metrics"]["novel_trial_count"], 30)
+                    self.assertEqual(metrics["post_adaptation_metrics"]["trial_count"], 60)
+                    self.assertEqual(metrics["post_adaptation_metrics"]["known_trial_count"], 30)
+                    self.assertEqual(metrics["post_adaptation_metrics"]["novel_trial_count"], 30)
                     self.assertTrue(metrics["model_state_persisted_within_scenario"])
                     self.assertTrue(metrics["model_state_reset_between_scenarios"])
+                    self.assertTrue(metrics["model_state_reset_between_replications"])
                     self.assertLessEqual(metrics["mean_interactions"], 3)
 
     def test_broad_cold_start_families_have_distinct_hidden_novel_mechanics(self):
@@ -473,14 +493,18 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
             sigma_thresholds=(1.0, 1.2, 1.4),
             prior_strengths=(1.0, 4.0, 8.0),
             training_noise_std=0.005,
-            seeds=(11, 23, 37, 53, 71, 89, 101, 131, 151, 181),
+            seeds=(11, 23, 37, 53, 71),
             evaluation_scenarios=BROAD_COLD_START_EVALUATION_SCENARIOS,
+            episodes_per_replication=8,
         )
         print("STAGE_C_BROAD_SIGNATURE_SEED_SWEEP=" + json.dumps(report, sort_keys=True))
         self.assertEqual(report["scenario_count"], 24)
         self.assertEqual(report["first_encounter_known_scenario_count"], 12)
         self.assertEqual(report["first_encounter_novel_scenario_count"], 12)
-        self.assertEqual(report["seed_count"], 10)
+        self.assertEqual(report["seed_count"], 5)
+        self.assertEqual(report["replication_count"], 5)
+        self.assertEqual(report["episodes_per_replication"], 8)
+        self.assertEqual(report["episodes_per_scenario"], 40)
         self.assertEqual(len(BROAD_COLD_START_EVALUATION_SCENARIOS), 24)
         for level in ("0.005", "0.02", "0.04"):
             for threshold in ("1.0", "1.2", "1.4"):
@@ -492,27 +516,32 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                     "hierarchical_shrinkage_8",
                 ):
                     metrics = report["results"][level][threshold][method]
-                    self.assertEqual(metrics["trial_count"], 240)
-                    self.assertEqual(metrics["known_trial_count"], 120)
-                    self.assertEqual(metrics["novel_trial_count"], 120)
-                    self.assertEqual(metrics["first_encounter_metrics"]["trial_count"], 24)
-                    self.assertEqual(metrics["first_encounter_metrics"]["known_trial_count"], 12)
-                    self.assertEqual(metrics["first_encounter_metrics"]["novel_trial_count"], 12)
-                    self.assertEqual(metrics["post_adaptation_metrics"]["trial_count"], 216)
-                    self.assertEqual(metrics["post_adaptation_metrics"]["known_trial_count"], 108)
-                    self.assertEqual(metrics["post_adaptation_metrics"]["novel_trial_count"], 108)
+                    self.assertEqual(metrics["trial_count"], 960)
+                    self.assertEqual(metrics["known_trial_count"], 480)
+                    self.assertEqual(metrics["novel_trial_count"], 480)
+                    self.assertEqual(metrics["first_encounter_metrics"]["trial_count"], 120)
+                    self.assertEqual(metrics["first_encounter_metrics"]["known_trial_count"], 60)
+                    self.assertEqual(metrics["first_encounter_metrics"]["novel_trial_count"], 60)
+                    self.assertEqual(metrics["post_adaptation_metrics"]["trial_count"], 840)
+                    self.assertEqual(metrics["post_adaptation_metrics"]["known_trial_count"], 420)
+                    self.assertEqual(metrics["post_adaptation_metrics"]["novel_trial_count"], 420)
                     self.assertEqual(len(metrics["per_visible_signature"]), 6)
-                    self.assertEqual(len(metrics["per_seed_metrics"]), 10)
+                    self.assertEqual(len(metrics["per_replication_metrics"]), 5)
+                    self.assertEqual(len(metrics["per_adaptation_episode_metrics"]), 8)
                     for signature in metrics["per_visible_signature"].values():
-                        self.assertEqual(signature["trial_count"], 40)
-                        self.assertEqual(signature["known_trial_count"], 20)
-                        self.assertEqual(signature["novel_trial_count"], 20)
-                        self.assertEqual(signature["first_encounter_metrics"]["trial_count"], 4)
-                        self.assertEqual(signature["post_adaptation_metrics"]["trial_count"], 36)
-                    for seed_metrics in metrics["per_seed_metrics"]:
-                        self.assertEqual(seed_metrics["trial_count"], 24)
-                        self.assertEqual(seed_metrics["known_trial_count"], 12)
-                        self.assertEqual(seed_metrics["novel_trial_count"], 12)
+                        self.assertEqual(signature["trial_count"], 160)
+                        self.assertEqual(signature["known_trial_count"], 80)
+                        self.assertEqual(signature["novel_trial_count"], 80)
+                        self.assertEqual(signature["first_encounter_metrics"]["trial_count"], 20)
+                        self.assertEqual(signature["post_adaptation_metrics"]["trial_count"], 140)
+                    for replication in metrics["per_replication_metrics"]:
+                        self.assertEqual(replication["trial_count"], 192)
+                        self.assertEqual(replication["known_trial_count"], 96)
+                        self.assertEqual(replication["novel_trial_count"], 96)
+                    for episode in metrics["per_adaptation_episode_metrics"]:
+                        self.assertEqual(episode["trial_count"], 120)
+                        self.assertEqual(episode["known_trial_count"], 60)
+                        self.assertEqual(episode["novel_trial_count"], 60)
                     self.assertTrue(metrics["model_state_persisted_within_scenario"])
                     self.assertTrue(metrics["model_state_reset_between_scenarios"])
                     self.assertLessEqual(metrics["mean_interactions"], 3)
