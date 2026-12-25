@@ -935,7 +935,7 @@ def main():
                         if not tail_matches:
                             double_path_reproduction_summary["tail_fma_helper_mismatches_at_one_thread"] += 1
 
-    double_no_fma_key = current_cap + "_NO_FMA"
+    # Float64 native arithmetic is expected to remain no-FMA across serial and worker paths.\n    double_no_fma_key = current_cap + "_NO_FMA"
     double_no_fma_summary = {
         "capability": current_cap,
         "cases": 0,
@@ -1189,7 +1189,7 @@ def main():
         )
 
     report = {
-        "audit": "read-only source-faithful DEFAULT/AVX2/AVX512 last-dimension softmax and log-softmax backward",
+        "audit": "read-only source-faithful float32/float64 DEFAULT/AVX2/AVX512 last-dimension softmax and log-softmax backward",
         "cpu_model": next((line.split(":", 1)[1].strip() for line in Path("/proc/cpuinfo").read_text().splitlines() if line.lower().startswith("model name")), platform.processor()),
         "torch_version": torch.__version__,
         "current_cpu_capability": current_cap,
