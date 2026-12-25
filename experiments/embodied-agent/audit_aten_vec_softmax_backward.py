@@ -796,8 +796,8 @@ def main():
         no_fma_key = current_cap + "_NO_FMA"
         path_reproduction_summary = {
             "capability": current_cap,
-            "tail_fma_helper_cases_at_one_thread": 0,
-            "tail_fma_helper_mismatches_at_one_thread": 0,
+            "serial_tail_fma_cases": 0,
+            "serial_tail_fma_mismatches": 0,
             "native_either_path_cases": 0,
             "native_either_path_mismatches": 0,
             "tail_fma_matches_by_thread": {"1": 0, "2": 0, "4": 0},
@@ -901,8 +901,8 @@ def main():
         no_fma_key = current_cap + "_NO_FMA"
         double_path_reproduction_summary = {
             "capability": current_cap,
-            "serial_tail_fma_cases": 0,
-            "serial_tail_fma_mismatches": 0,
+            "tail_fma_helper_cases_at_one_thread": 0,
+            "tail_fma_helper_mismatches_at_one_thread": 0,
             "native_either_path_cases": 0,
             "native_either_path_mismatches": 0,
             "tail_fma_matches_by_thread": {"1": 0, "2": 0, "4": 0},
