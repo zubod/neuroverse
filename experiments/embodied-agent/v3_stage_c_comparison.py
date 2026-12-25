@@ -662,6 +662,41 @@ EXPANDED_COLD_START_EVALUATION_SCENARIOS = tuple(
 )
 
 
+BROAD_COLD_START_EVALUATION_SCENARIOS = tuple(
+    scenario
+    for family_index, (appearance, surface_hint) in enumerate((
+        ("violet", "crystalline"),
+        ("silver", "fibrous"),
+        ("teal", "porous"),
+        ("copper", "striated"),
+        ("obsidian", "layered"),
+        ("ivory", "veined"),
+    ))
+    for scenario in (
+        TransitionScenario(
+            f"broad-{family_index}-known-H1", -0.10, 0.20, 0.05, False,
+            appearance=appearance, surface_hint=surface_hint,
+            family_id=f"broad-family-{family_index}",
+        ),
+        TransitionScenario(
+            f"broad-{family_index}-known-H2", -0.10, -0.20, 0.05, False,
+            appearance=appearance, surface_hint=surface_hint,
+            family_id=f"broad-family-{family_index}",
+        ),
+        TransitionScenario(
+            f"broad-{family_index}-novel-H1", 0.15, 0.24, 0.06, True,
+            appearance=appearance, surface_hint=surface_hint,
+            family_id=f"broad-family-{family_index}",
+        ),
+        TransitionScenario(
+            f"broad-{family_index}-novel-H2", 0.15, -0.24, 0.06, True,
+            appearance=appearance, surface_hint=surface_hint,
+            family_id=f"broad-family-{family_index}",
+        ),
+    )
+)
+
+
 
 class _ActionLevelFallbackModel(OnlineTransitionModel):
     """Evaluator-only model that backs off to pooled action-token training stats."""
@@ -865,6 +900,61 @@ def evaluate_hierarchical_shrinkage_sweep(
                         "mean_interactions": mean(x["interactions"] for x in subset) if subset else None,
                     }
 
+                def detailed_group_metrics(group_trials):
+                    group_known = [x for x in group_trials if not x["expected_novelty"]]
+                    group_novel = [x for x in group_trials if x["expected_novelty"]]
+                    group_intervals = sum(x["interval_count"] for x in group_trials)
+                    group_hits = sum(x["interval_hit_count"] for x in group_trials)
+                    group_error = sum(x["absolute_error_sum"] for x in group_trials)
+                    return {
+                        "trial_count": len(group_trials),
+                        "known_trial_count": len(group_known),
+                        "novel_trial_count": len(group_novel),
+                        "novelty_recall": mean(float(x["novelty_detected"]) for x in group_novel) if group_novel else None,
+                        "novelty_recall_wilson_95": _wilson_interval(sum(bool(x["novelty_detected"]) for x in group_novel), len(group_novel)) if group_novel else None,
+                        "false_positive_rate": mean(float(x["novelty_detected"]) for x in group_known) if group_known else None,
+                        "false_positive_rate_wilson_95": _wilson_interval(sum(bool(x["novelty_detected"]) for x in group_known), len(group_known)) if group_known else None,
+                        **_summarize_false_positive_trials(group_known) if group_known else {
+                            "false_positive_count": 0,
+                            "false_positive_early_stop_count": 0,
+                            "false_positive_early_stop_rate": 0.0,
+                            "mean_false_positive_detection_step": None,
+                            "false_positive_detection_step_counts": {},
+                        },
+                        "mean_interactions": mean(x["interactions"] for x in group_trials) if group_trials else None,
+                        "prediction_interval_coverage": group_hits / group_intervals if group_intervals else None,
+                        "mean_absolute_prediction_error": group_error / group_intervals if group_intervals else None,
+                    }
+
+                visible_signatures = sorted({
+                    (item.appearance, item.surface_hint) for item in scenarios
+                })
+                scenarios_by_id = {item.scenario_id: item for item in scenarios}
+                per_visible_signature = {}
+                for appearance, surface_hint in visible_signatures:
+                    signature_trials = [
+                        x for x in trials
+                        if (scenarios_by_id[x["scenario_id"]].appearance,
+                            scenarios_by_id[x["scenario_id"]].surface_hint)
+                        == (appearance, surface_hint)
+                    ]
+                    signature_first = [x for x in signature_trials if x["adaptation_episode_index"] == 0]
+                    signature_repeated = [x for x in signature_trials if x["adaptation_episode_index"] > 0]
+                    per_visible_signature[f"{appearance}/{surface_hint}"] = {
+                        **detailed_group_metrics(signature_trials),
+                        "first_encounter_metrics": detailed_group_metrics(signature_first),
+                        "post_adaptation_metrics": detailed_group_metrics(signature_repeated),
+                    }
+
+                per_seed_metrics = []
+                for seed in seed_list:
+                    seed_trials = [x for x in trials if x["seed"] == seed]
+                    per_seed_metrics.append({
+                        "seed": seed,
+                        "adaptation_episode_index": seed_list.index(seed),
+                        **detailed_group_metrics(seed_trials),
+                    })
+
                 by_method[method] = {
                     "scenario_count": len(scenarios),
                     "known_scenario_count": sum(not item.expected_novelty for item in scenarios),
@@ -886,6 +976,8 @@ def evaluate_hierarchical_shrinkage_sweep(
                     "model_state_reset_between_scenarios": True,
                     "first_encounter_metrics": subset_metrics(first_trials, first_known, first_novel),
                     "post_adaptation_metrics": subset_metrics(repeated_trials, repeated_known, repeated_novel),
+                    "per_visible_signature": per_visible_signature,
+                    "per_seed_metrics": per_seed_metrics,
                 }
             by_threshold[str(threshold)] = by_method
         results[str(level)] = by_threshold
