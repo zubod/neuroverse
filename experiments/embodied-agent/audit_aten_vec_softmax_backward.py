@@ -691,7 +691,19 @@ def main():
             native_binary_inspection["nm_stderr"] = nm_stderr[-1000:]
             native_binary_inspection["matching_symbols"] = matches[:40]
             if objdump:
-                for line in matches[:8]:
+                kernel_matches = [
+                    line for line in matches
+                    if "softmax_backward_lastdim_kernel_impl" in line
+                ]
+                vector_matches = [
+                    line for line in matches
+                    if "softmax_backward_lastdim" in line
+                    and ("map2_reduce_all" in line or "vec_host" in line)
+                    and line not in kernel_matches
+                ]
+                selected_disassembly = (kernel_matches + vector_matches)[:16]
+                native_binary_inspection["selected_disassembly_symbols"] = selected_disassembly
+                for line in selected_disassembly:
                     symbol = line.split()[-1]
                     dis = subprocess.run(
                         [objdump, "-dC", f"--disassemble={symbol}", str(native_library)],
