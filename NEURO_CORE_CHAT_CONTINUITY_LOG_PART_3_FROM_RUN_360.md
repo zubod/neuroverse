@@ -1179,3 +1179,11 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Run #639 относится к исправлению OJ-058; не запускать дубликат и не rerun-ить Run #638.
 - Последующий journal-only commit `d93030867502011c90309f6fa6379038d83269a89aede3385d992e3793e2065e` создал только ATen CPU Kernel Audit run `51821909326` со статусом SKIPPED; отдельного Embodied Agent run для него не найдено.
 - Следующее действие: продолжить polling именно Run #639 / job `160210547331`; после завершения проверить unit tests и JSON expanded sweep. Main/Production, PPO/training, optimizers и checkpoints unchanged.
+
+
+### Запись OJ-060 — Run #639 всё ещё на Python setup; logs ещё не опубликованы
+
+- Повторные запросы jobs/steps для Run #639 (`51821892496`), job `160210547331`, показывают неизменное состояние: setup/checkout SUCCESS; Set up Python IN_PROGRESS; dependency install, unit tests, compile, self-repair guard, Gymnasium PENDING.
+- Попытка получить job logs вернула GitHub API 404 `BlobNotFound`; logs ещё не доступны. Это не свидетельствует о сбое тестов.
+- Unit tests пока не стартовали; код исправления не прошёл CI и не считается проверенным. Продолжать наблюдение того же Run #639, не создавать duplicate.
+- Изменений кода в этой записи нет. Main/Production, PPO/training, optimizers и checkpoints unchanged.
