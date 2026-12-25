@@ -5413,6 +5413,69 @@ Counts below are for 128 rows. Vec-exp, softmax and log-softmax arrays have 128�
 - Next: inspect the shipped `libtorch_cpu.so` symbols/disassembly and compiler/build metadata around the AVX2 last-dimension softmax-backward kernel. Determine whether the serial and parallel paths contain different generated arithmetic. Keep this diagnostic-only; do not change thread settings in the training workflow or patch the kernel.
 - Next operational journal section: **Section 309**, after the next verified result.
 
+
+---
+
+## Section 309 — 2026-12-25: shipped AVX2 backward-kernel binary fingerprinted and disassembled
+
+### 1. Binary and build identity
+
+- **ATen audit Run #126**: GitHub Actions Run ID `51733680082`, commit `3abb5e11aafbc87a31d2a8961189ff5b58d10462b2be93b7dc12a22a453d0b50`; all 16/16 jobs SUCCESS.
+- All 16 runners reported the same `libtorch_cpu.so` SHA-256: `a5c589a3f16b1784c8b340f1a94b1568da1342c88cf0badf94a07356c1f016e0`. The binary is therefore identical across the tested runner/capability matrix.
+- Captured build metadata: PyTorch `2.16.0`, GCC `13.3`, OpenMP `4.5`, MKL `2026.2`; AVX2 jobs report CPU capability usage `AVX2`.
+- Reported C++ flags include `-O2`, `-fno-math-errno`, and `-fno-trapping-math`; the captured `CXX_FLAGS` string does not explicitly list `-ffp-contract`.
+
+### 2. Native kernel symbols
+
+The size-bounded `nm -S` and `objdump` inspection identified three compiled softmax-backward kernel bodies in the same binary:
+
+| Dispatch body | Address | Size | FMA / vector instruction counts |
+|---|---:|---:|---|
+| DEFAULT | `0x40d03a0` | 11,770 bytes | No AVX `vfmadd`, `vmulps`, `vaddps` or `vsubps` instructions in this body |
+| AVX2 | `0x736cde0` | 10,606 bytes | 11 `vfmadd`, 23 `vmulps`, 47 `vaddps`, 11 `vsubps` |
+| AVX512 | `0x7fbb6e0` | 13,647 bytes | 10 `vfmadd`, 24 `vmulps`, 91 `vaddps`, 11 `vsubps` |
+
+- The AVX2 softmax-backward body contains both fused multiply-add instructions and separate multiply/add/subtract sequences. Its disassembly also contains calls to `at::in_parallel_region()`, `at::get_thread_num()`, `at::internal::set_thread_num(int)`, and `c10::ParallelGuard`.
+- The AVX2 log-softmax-backward body at `0x736a730` (9,904 bytes) contains 13 `vfnmadd` and 57 `vaddps` instructions, with no `vfmadd`. The AVX512 log-softmax body at `0x7fb80f0` (13,804 bytes) contains 13 `vfnmadd` and 100 `vaddps`.
+- These binary observations are consistent with the earlier stage-isolation result: softmax backward has a fused multiply/add reduction path, while log-softmax backward has fused negative multiply-add in its elementwise expression.
+
+### 3. What the disassembly does and does not establish
+
+- The binary confirms that the shipped AVX2 softmax-backward implementation contains both FMA and separate vector arithmetic sequences, and that it manages parallel-region/thread state inside the kernel body.
+- Combined with Section 308, the native thread-1 output matches the FMA-enabled helper, while native thread-2/thread-4 output matches the no-FMA helper for the affected AVX2 shapes.
+- The disassembly captured the relevant instructions and parallel-state calls, but did not yet prove which exact branch is taken for each thread count. Do not claim that the FMA instruction is always executed, or that OpenMP itself is the root cause. The precise branch-to-thread mapping remains open.
+- No kernel patch or workaround was applied.
+
+### 4. Artifact integrity
+
+- All 16 Run #126 artifacts were downloaded; every ZIP passed `zipfile.testzip() == None`; all 16 local SHA-256 digests matched GitHub artifact metadata.
+- Artifact ID — SHA-256:
+
+- `17828730572` — `735657f162a0ef81fed927fe36f9100ae7f1c91910b802f5983aa3052d0edb8c`
+- `17828700758` — `de64ced57fc9f0027aac0c2c87509ea0a22e54238a97d36ba86309853290948d`
+- `17828422359` — `50308ccd564036001938ffd3c7bcb69c00bbbaedfabdd6d0a82b4e3f7347a846`
+- `17828206474` — `2be551c1b7ad915cd02c0ba51341dad4f365876d187ff1f4c2aa2379f5b915f9`
+- `17828176569` — `9dfa77332286d92aed49124b7ac22be8cc804c23a8e9d25dd80e73859add0f3a`
+- `17828171549` — `dd9dd0a7cd7c0c192db57815952b9cce2be65425e614efb40ed57fa06d696d77`
+- `17828118372` — `cf45077fc549481f47977832a17de34862ae3d7d3de6655e77569b045a15c2ee`
+- `17828118311` — `c8748fbe7f21179a69d2ebd60fc3ce16050e92414d777f1c0343b218a6da057e`
+- `17828013512` — `4838471018e65a191a040f43d1a8f3062687f14437936bfd52db8f57cd7b5031`
+- `17827971942` — `cb189af3ed8412508c728f6cb7ef64f35e055fcb6d361d9abc9b4a01628146c7`
+- `17827693768` — `a426481a08bc84770c33b7810f83b92bf90426d48f18a8c67f6ee7f91ebaedda`
+- `17827559364` — `ef2ee9f9ad13b239313e6238841095faca70bb7a3d648872425b313ccada3c9c`
+- `17827463450` — `f194ae10a3dd697601742fe72d8630f4af15f59febdcbdc8eede4725a00271eb`
+- `17827433813` — `c56fea75cccd9bc28f3a11ad1b5a73c630ada0428adc0477f49c4598277ef725`
+- `17827129500` — `7ffae7f9f148295aadf00afd5e827e7b84bd469fdc544bd4f072216212e2b264`
+- `17827074964` — `2655275ce618ba93a0348bc28d123bd9f5da0e0b5d738f0d8edccc84a91243d8`
+
+### 5. Safeguards and next point
+
+- The Embodied Agent workflow completed Environment tests SUCCESS; all conditional PPO jobs, including the explicit PPO training job, were SKIPPED.
+- Work remains on `feature/core-evolution`; Main, Production, browser simulation and original checkpoints remain untouched.
+- No training, optimizer steps, environment steps, checkpoint loads/writes, promotions or acceptance-gate changes occurred.
+- Next: use the captured AVX2 disassembly to trace the exact branch conditions and arithmetic sequence selected at thread counts 1 versus 2/4 for dimensions 10 and 12. Compare the selected path with the C++ FMA/no-FMA helpers. Keep the work diagnostic-only.
+- Next operational journal section: **Section 310**, after the next verified result.
+
 # E. Как формировался архив и как его продолжать
 
 ## E1. Исходная сборка (Runs #1–#360)
