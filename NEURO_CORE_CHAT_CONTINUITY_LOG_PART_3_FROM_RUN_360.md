@@ -1279,3 +1279,14 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Next: build a corrected evaluator-only six-signature grid with known controls still matching training H1/H2, but novel transition parameters varying by signature (raw effect, processed effect, processing cost); add tests asserting novel parameter tuples are distinct and per-signature breakdown is present. Keep the same 10-seed/3-noise/3-threshold/5-method grid unless runtime becomes excessive. Do not alter production predictor or select prior strength.
 - Journal status: this entry records the correction explicitly; the previous OJ-065 wording “six distinct signatures” must be understood as visual signatures, not distinct hidden dynamics.
 - Main/Production, browser simulation, V2, PPO/training/optimizer, source/recovery checkpoints unchanged. Current branch `feature/core-evolution`.
+
+
+### Запись OJ-067 — исправлена вариативность held-out mechanics; Run #642 ожидается
+
+- На основании аудита Run #641 исправлена генерация `BROAD_COLD_START_EVALUATION_SCENARIOS`: шесть визуальных signatures теперь имеют шесть разных novel mechanic parameter tuples (raw effect, processed magnitude, processing cost), а known H1/H2 controls остаются точно равны training transitions. Это устраняет дублирование механик, из-за которого все per-signature метрики Run #641 были одинаковыми.
+- Новые family parameters: violet (0.08, 0.12, 0.07), silver (0.12, 0.16, 0.08), teal (0.16, 0.24, 0.06), copper (0.20, 0.28, 0.09), obsidian (0.24, 0.14, 0.10), ivory (0.28, 0.30, 0.04); для каждого novel processed H1/H2 используются противоположные знаки. Hidden family/novelty labels остаются только у evaluator.
+- Добавлен unit test `test_broad_cold_start_families_have_distinct_hidden_novel_mechanics`, проверяющий шесть различных novel tuples, четыре сценария на семью и точное соответствие known controls тренировочным H1/H2.
+- Основной 10,800-trial grid и per-visible-signature/per-seed reporting сохранены; production predictor не менялся.
+- Commits: scenario mechanics `588cfa124f241122a68fde53cd895168f2a95feab52a693db3aeb8cf8617a029`; test/assertions `978832d3e379437447b04e4e8cc67e63eb286ea0a3c3326ad687c9e95712d104`.
+- Следующий CI должен проверить изменённую сетку и напечатать marker `STAGE_C_BROAD_SIGNATURE_SEED_SWEEP=`. До его SUCCESS считать broad heterogeneous experiment pending; Run #641 не подменять им.
+- Только evaluator/tests на `feature/core-evolution`; Main/Production, PPO/training/optimizer и checkpoints unchanged.
