@@ -617,3 +617,17 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Отдельно добавить spy-based test, который проверяет реальные аргументы `OnlineTransitionModel.update` во время family evaluator: observations/actions/measured outcomes не содержат `family_id`, `expected_novelty`, hidden effect fields или true type. Это заменит reliance только на hard-coded report flags.
 - Исправить только неверную type annotation mapping ключа calibration: tuple `(action_token, visible_signature)`. Runtime semantics не менять.
 - Изменения разрешены только в evaluator/test files на `feature/core-evolution`; production predictor, Stage B world, training recipe, PPO, optimizers и checkpoints не менять.
+
+
+### Запись OJ-006 — evaluator-only cold-start sweep добавлен; CI validation ожидается
+
+- Статус: **код и тесты добавлены; CI ещё не проверен**.
+- В `v3_stage_c_comparison.py` добавлен отдельный `COLD_START_EVALUATION_SCENARIOS`: четыре сценария с одинаковой новой visible signature — два known controls с эффектами, уже представленными в train families, и два stronger novel outcomes.
+- Добавлена `evaluate_cold_start_novelty_sweep()`: фиксирует predictive prior std=0.15, обучает на family-a/b, затем сравнивает sigma novelty thresholds 1.25, 1.4, 1.45, 1.5, 1.6, 2.0, 3.0 при eval noise 0.005/0.02/0.04; считает recall/FPR/false-stop cost/coverage/interval width/MAE/interactions для online и decomposed variants.
+- Production `OnlineTransitionModel` и его default thresholds не менялись. Threshold sweep меняет параметр только у копий evaluator model. Существующая family-generalization function/results не переписаны.
+- Исправлена type annotation `calibrated_uncertainty_by_action` на tuple-key mapping `dict[tuple[str, str], float] | None`; runtime behavior не изменён.
+- В `test_v3_stage_c_family_generalization.py` добавлены: spy-based learner-input boundary test; deterministic cold-start control test (при noise 0.005, threshold 1.4 ожидается recall 1.0/FPR 0, при baseline threshold 3.0 recall 0); validation tests invalid threshold inputs.
+- Изменения commits: comparison file commit `9f9fdc78022daef4ae47839d990161e047e7ff614f3b4a8aa5d39831f54176c7`; test file commit / current feature branch update `c794798f8012d984acbdd5a904b44f072f207e8624b7ecc281d18aed582afa52`.
+- Следующее действие: проверить автозапущенный GitHub Actions run для commit `c794798f8012d984acbdd5a904b44f072f207e8624b7ecc281d18aed582afa52`; дождаться завершения и извлечь метрики. Не повторять Run #620.
+- До CI confirmation не считать cold-start sweep прошедшим; Section 343 остаётся открытым.
+- Safeguards: evaluator/test files only; main, Production, Stage B world, production predictor, PPO/training, optimizers и checkpoints не менялись.
