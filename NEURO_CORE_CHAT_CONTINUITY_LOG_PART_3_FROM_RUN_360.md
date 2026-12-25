@@ -1026,3 +1026,11 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 
 - Set up Python завершился SUCCESS; Install dependencies теперь IN_PROGRESS. Unit tests, compile, self-repair guard и Gymnasium checker пока PENDING.
 - Предыдущий 404 при получении job logs относится к недоступному артефакту на момент запроса; workflow продолжает работать, ошибки тестов не зафиксированы.
+
+
+### Запись OJ-044 — возобновление наблюдения Run #634
+
+- Статус: **read-only CI polling; Run #634 остаётся незавершённым до подтверждения итогового conclusion**.
+- Восстановление контекста в новом чате: проверен конец Part 3; последняя запись OJ-043 подтверждает, что Run #634 (Actions ID `51819916469`), job `160204229039`, перешёл от Python setup к dependency installation. Unit tests и последующие проверки на тот момент ещё PENDING.
+- Текущее действие: запросить актуальные jobs/steps того же Run #634, не запускать повторный workflow и не повторять завершённые Runs #629/#632.
+- Никаких изменений кода, PPO/training, optimizer updates, checkpoint changes, main или Production в рамках этого read-only шага не выполняется.
