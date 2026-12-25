@@ -6,16 +6,14 @@ from v3_stage_c_comparison import evaluate_noise_sweep
 
 class V3StageCNoiseSweepTests(unittest.TestCase):
     def test_noise_sweep_covers_all_methods_and_fixed_budgets(self):
-        report = evaluate_noise_sweep(
-            noise_levels=(0.005, 0.02),
-            seeds=(11, 23, 37),
-        )
-        self.assertEqual(report["trial_count_per_method_per_noise"], 18)
+        report = evaluate_noise_sweep()
+        self.assertEqual(report["trial_count_per_method_per_noise"], 30)
         self.assertEqual(report["interaction_budget"], 3)
         print("STAGE_C_NOISE_SWEEP=" + json.dumps(report["results"], sort_keys=True))
         self.assertEqual(report["bayesian_measurement_sigma"], 0.01)
         self.assertEqual(report["bayesian_novelty_threshold"], 0.025)
-        for level in ("0.005", "0.02"):
+        self.assertEqual(report["noise_levels"], [0.0025, 0.005, 0.01, 0.02, 0.04])
+        for level in ("0.0025", "0.005", "0.01", "0.02", "0.04"):
             for metrics in report["results"][level].values():
                 self.assertEqual(metrics["trial_count"], 18)
                 self.assertLessEqual(metrics["mean_interactions"], 3)
