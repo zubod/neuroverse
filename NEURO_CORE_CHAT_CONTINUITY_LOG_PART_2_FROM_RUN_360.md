@@ -3281,3 +3281,39 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 - Next useful audit: construct controlled BF16 subnormal/underflow and near-overflow rounding boundaries (including signed zero/Inf behavior), retain this overflow/cancellation test as a regression check, and compare native results against FMA/no-FMA references across the same ISA/thread matrix.
 
 ---
+
+## Section 323 — 2026-12-25: BF16 subnormal-product cancellation — FMA divergence reproduced
+
+### 1. Workflow and verification
+
+- ATen CPU Kernel Audit Run #189, GitHub run ID `51767329271`, завершён: **SUCCESS, 24/24 jobs**. Commit `6478384a8becebd836fc8b25592ef0dd7b92036f1bb273d8c7ad5f4d2abe4a7b` на `feature/core-evolution`.
+- Предварительный Run #188, ID `51767291079`, также завершился SUCCESS 24/24; Run #189 — итоговый прогон, в котором результаты underflow probe дополнительно сериализованы в JSON report и NPZ tensors.
+- Main Embodied Agent Run #528, ID `51767329315`: 1 Environment tests job SUCCESS; 29 условных PPO/training/прочих jobs SKIPPED. Это не обучение и не PPO-эксперимент.
+
+### 2. Synthetic subnormal boundary and results
+
+- Добавлен diagnostic-only BF16 probe без pass/fail assertion, чтобы одновременно проверить численный путь и возможный FTZ/DAZ behavior. Два float32 произведения до округления: `-1.0 * 2^-149` и `+1.5 * 2^-149`; второе находится ровно на половинном subnormal rounding boundary. Слагаемые расположены в разных vector chunks, чтобы fused accumulation мог объединить product с предыдущим accumulator.
+- Проверены четыре структуры размещения (`tail_one`, `full_second_vector`, `tail_after_two_vectors`, `full_third_vector`), batch rows 1/128 и thread counts 1/2/4: **24 сравнения на capability runner**.
+- Во всех трёх представительных артефактах получено одно и то же:
+  - **AVX2**, AMD EPYC 7763, vector width 16: native совпал с FMA 24/24, с no-FMA 0/24; FMA/no-FMA outputs различались 24/24.
+  - **AVX-512**, Intel Xeon 6975P-C, vector width 32: native совпал с FMA 24/24, с no-FMA 0/24; outputs различались 24/24.
+  - **DEFAULT**, AMD EPYC 7763, vector width 16: native совпал с no-FMA 24/24, с FMA 0/24; outputs различались 24/24.
+- FMA helper sum в этих synthetic cases — `0.0`; no-FMA helper sum — `1.401298464324817e-45`, то есть минимальный положительный float32 subnormal. Значит, separate multiply округляет `1.5 * 2^-149` к двум subnormal units до cancellation, тогда как fused multiply-add выполняет cancellation до единственного округления. Проверка NPZ подтверждает побитовые различия BF16 grad-input arrays; native output следует FMA path на AVX2/AVX-512 и no-FMA path на DEFAULT.
+- Все три representative ZIP прошли `ZipFile.testzip() == None`; локальные SHA-256 совпали с GitHub artifact digests:
+  - AVX2 artifact `17841971170`: `1923bd6a2bcb8eac84581d2538ad6091bd52c091984bbf738acd0cfba146d901`.
+  - DEFAULT artifact `17841906718`: `194d668631a34666016fbaea6e68cd8413988fcbb6eeba205f08e5cd2b92954d`.
+  - AVX-512 artifact `17842155658`: `d13fc28b58d18a4e6e86045a0861dadb884040e2bbf6d40df7dbc926cca453da`.
+- Все три inspected JSON reports: `training_performed=false`, `optimizer_steps_performed=0`, `environment_steps_performed=0`, `checkpoint_loaded=false`, `checkpoint_modified=false`.
+
+### 3. Interpretation and limits
+
+- Это второе независимое BF16 численное свидетельство FMA/no-FMA divergence: помимо overflow/cancellation из Section 322, различие воспроизведено на границе float32 subnormal rounding. Результат согласуется с ISA-disassembly: native AVX2/AVX-512 использует FMA, DEFAULT — отдельные multiply/add в проверенной сборке.
+- Probe намеренно synthetic и output не нормализован. Он подтверждает поведение arithmetic path для точно заданных BF16 operands, но не измеряет частоту подобных значений в реальных logits/gradient distributions и не переносится автоматически на другие PyTorch builds, компиляторы или CPU dispatch paths.
+- Отсутствие hard assertion в этом probe преднамеренно: underflow/FTZ/DAZ может отличаться между платформами; фактическое наблюдение записывается, а не превращается в универсальное ожидание.
+
+### 4. Safeguards and next step
+
+- Изменялся только read-only audit script и его результаты на `feature/core-evolution`. PyTorch kernels, PPO, optimizer, environment, training configuration, checkpoints, `main`, Production не изменялись; promotion не выполнялся.
+- Следующий этап: расширить диагностическую матрицу на signed-zero, BF16 min-subnormal input operands, near-overflow finite boundaries и различия rounding ties; сохранять отдельные per-case bit patterns и не вводить универсальные assertions до проверки на разных CPU capabilities.
+
+---
