@@ -1249,3 +1249,9 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Последний подтверждённый baseline остаётся Run #640: 153 tests SUCCESS и 5,400 trials (15,636 actual interactions); арифметика 16,200 max interaction slots, не trial count, исправлена в OJ-064.
 - Новая broad signature/seed sweep ещё НЕ запускалась/не подтверждена. Не объявлять тест завершённым до получения CI SUCCESS и marker `STAGE_C_BROAD_SIGNATURE_SEED_SWEEP=`.
 - Только evaluator/tests; main/Production, browser simulation, V2, PPO/training, optimizers и source/recovery checkpoints unchanged.
+
+
+### Дополнение OJ-065 — Run #641 перешёл из QUEUED в IN_PROGRESS
+
+- Poll workflow `51822813951`: Environment tests job `160213466860` IN_PROGRESS; setup SUCCESS, checkout SUCCESS, Set up Python IN_PROGRESS; dependency install, unit tests, compile, self-repair guard, Gymnasium checker ещё PENDING.
+- Unit tests ещё не запускались. Продолжать polling того же job; duplicate не создавать.
