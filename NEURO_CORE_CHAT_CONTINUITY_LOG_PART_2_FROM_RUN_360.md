@@ -3662,3 +3662,36 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 - Continue on feature/core-evolution only. V2, checkpoints, Main, Production and browser simulation remain unchanged.
 
 ---
+
+## Section 334 — 2026-12-25: held-out noisy evaluation and posterior calibration gates passed
+
+### 1. Evaluation harness
+
+- Added experiments/embodied-agent/v3_stage_b_eval.py. The evaluator owns scenario truth, but the learner receives only public observations, generic actions and noisy measured energy outcomes. Evaluation reports omit raw_effect, processed_effect, processing_cost and true_type.
+- Evaluation suite contains 4 known hypotheses × 3 independent seeds plus 2 held-out hidden variants × 3 seeds = 18 trials.
+- Controlled Gaussian measurement noise uses standard deviation 0.005. Per-trial metrics include action sequence, experiment count, novelty/stop state, posterior confidence/entropy, information gain, prediction error, actual energy cost and final energy.
+- Aggregate metrics include known-hypothesis accuracy, multiclass Brier score, posterior confidence, held-out novelty recall, safe-stop rate, mean information gain, prediction error, energy cost and experiment count.
+
+### 2. Acceptance gates and result
+
+- Known-hypothesis accuracy: 1.0 across the 12 known-variant trials.
+- Mean known Brier score: <0.001; mean known posterior confidence: >0.999.
+- Held-out novelty recall: 1.0 across the 6 held-out trials; unfamiliar raw effect was rejected after the first experiment, and unfamiliar processed effect after the processed sample.
+- Safe-stop rate: 1.0. No held-out outcome was silently forced into a known candidate hypothesis.
+- Embodied Agent Run #566 (ID 51779857027) SUCCESS: 105 tests; initial noisy held-out evaluation passed.
+- Calibration gate final validation: Embodied Agent Run #568 (ID 51780061960), head commit 70fa29fec7f9aa732827464333bfaa70eca81c7250bb260ad1b89d1cfcff02d2, SUCCESS. 105 tests passed; compile checks, self-repair write guard and Gymnasium checker passed.
+- Run #568 PPO/training/benchmark jobs were SKIPPED. No training rollouts, optimizer steps or checkpoint changes occurred.
+
+### 3. Interpretation and limits
+
+- The finite Bayesian baseline is now evaluated under controlled observation noise and held-out parameter variants. It distinguishes the four included candidate rules, detects the two tested out-of-set variants and halts safely.
+- This does not establish general novelty detection, calibrated probabilities for arbitrary worlds, causal rule induction, or transfer to a new mechanic family. The evaluation uses two held-out variants and a small fixed noise level.
+- The learner remains a deterministic Bayesian hypothesis engine, not a neural world model, autonomous language model or trained policy.
+
+### 4. Next stage
+
+- Move to Stage C by building a compact predictive transition model that predicts measured outcomes and next observable state before actions, carries explicit uncertainty, and updates from prediction error.
+- Keep the Bayesian baseline as a control. Evaluate one-step and multi-step prediction on unseen hidden variants, noise levels and independent seeds; report calibration, prediction error and energy/survival cost. Do not start PPO training until the predictor beats the baseline on held-out acceptance gates.
+- Preserve V2, checkpoints, Main, Production and browser simulation. Continue all prototype work on feature/core-evolution.
+
+---
