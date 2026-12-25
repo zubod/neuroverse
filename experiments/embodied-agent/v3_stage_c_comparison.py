@@ -630,6 +630,38 @@ COLD_START_EVALUATION_SCENARIOS = (
 )
 
 
+EXPANDED_COLD_START_EVALUATION_SCENARIOS = tuple(
+    scenario
+    for family_index, (appearance, surface_hint) in enumerate((
+        ("violet", "crystalline"),
+        ("silver", "fibrous"),
+        ("teal", "porous"),
+    ))
+    for scenario in (
+        TransitionScenario(
+            f"expanded-{family_index}-known-H1", -0.10, 0.20, 0.05, False,
+            appearance=appearance, surface_hint=surface_hint,
+            family_id=f"expanded-family-{family_index}",
+        ),
+        TransitionScenario(
+            f"expanded-{family_index}-known-H2", -0.10, -0.20, 0.05, False,
+            appearance=appearance, surface_hint=surface_hint,
+            family_id=f"expanded-family-{family_index}",
+        ),
+        TransitionScenario(
+            f"expanded-{family_index}-novel-H1", 0.15, 0.24, 0.06, True,
+            appearance=appearance, surface_hint=surface_hint,
+            family_id=f"expanded-family-{family_index}",
+        ),
+        TransitionScenario(
+            f"expanded-{family_index}-novel-H2", 0.15, -0.24, 0.06, True,
+            appearance=appearance, surface_hint=surface_hint,
+            family_id=f"expanded-family-{family_index}",
+        ),
+    )
+)
+
+
 
 class _ActionLevelFallbackModel(OnlineTransitionModel):
     """Evaluator-only model that backs off to pooled action-token training stats."""
@@ -738,6 +770,7 @@ def evaluate_hierarchical_shrinkage_sweep(
     prior_strengths=(1.0, 2.0, 4.0, 8.0),
     training_noise_std: float = 0.005,
     seeds=(11, 23, 37, 53, 71, 89, 101, 131, 151, 181),
+    evaluation_scenarios=COLD_START_EVALUATION_SCENARIOS,
 ) -> dict:
     """Evaluate first exposure and repeated-episode adaptation on held-out signatures."""
     levels = tuple(float(v) for v in noise_levels)
@@ -762,6 +795,14 @@ def evaluate_hierarchical_shrinkage_sweep(
         raise ValueError("seeds must be unique integers")
     if len(seed_list) < 2:
         raise ValueError("at least two seeds are required to measure repeated-episode adaptation")
+    scenarios = tuple(evaluation_scenarios)
+    if (not scenarios or any(not isinstance(item, TransitionScenario) for item in scenarios)
+            or len({item.scenario_id for item in scenarios}) != len(scenarios)):
+        raise ValueError("evaluation_scenarios must contain unique TransitionScenario values")
+    if len({(item.appearance, item.surface_hint) for item in scenarios}) < 2:
+        raise ValueError("evaluation_scenarios must cover at least two visible signatures")
+    if not any(not item.expected_novelty for item in scenarios) or not any(item.expected_novelty for item in scenarios):
+        raise ValueError("evaluation_scenarios must include known and novel outcomes")
 
     base = _train_model(float(training_noise_std), seed=2991, scenarios=FAMILY_TRAINING_SCENARIOS)
     methods = [("online_transition", base), ("action_fallback_transition", _ActionLevelFallbackModel(base))]
