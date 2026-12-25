@@ -538,6 +538,7 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
             episodes_per_replication=8,
             persist_state_within_family=True,
             scenario_phase_by_id=phase_by_id,
+            include_multimodal_method=True,
         )
         print("STAGE_C_STATEFUL_SIGNATURE_SWITCH_SWEEP=" + json.dumps(report, sort_keys=True))
         self.assertEqual(report["scenario_count"], 48)
@@ -547,6 +548,7 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
         self.assertEqual(report["episodes_per_replication"], 8)
         self.assertEqual(report["episodes_per_scenario"], 40)
         self.assertTrue(report["persist_state_within_family"])
+        self.assertTrue(report["multimodal_method_included"])
         self.assertEqual(report["scenario_phase_count"], 4)
         self.assertEqual(
             report["first_encounter_scope"],
@@ -561,6 +563,7 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                     "hierarchical_shrinkage_1",
                     "hierarchical_shrinkage_4",
                     "hierarchical_shrinkage_8",
+                    "multimodal_transition",
                 ):
                     metrics = report["results"][noise][threshold][method]
                     self.assertEqual(metrics["trial_count"], 1920)
