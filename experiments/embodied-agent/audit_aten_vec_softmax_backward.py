@@ -45,6 +45,7 @@ CPP = r"""
 #endif
 
 using Vec = at::vec::Vectorized<float>;
+using VecD = at::vec::Vectorized<double>;
 
 extern "C" void softmax_backward_probe(
     const float* grad, const float* output, float* sum_out,
@@ -105,6 +106,69 @@ extern "C" void softmax_backward_tail_fma_probe(
     sum_out[r] = sum;
     at::vec::map2(
         [sum](Vec x, Vec y) { return (x - Vec(sum)) * y; },
+        grad_input_row, grad_row, output_row, dim);
+  }
+}
+
+inline VecD explicit_tail_fmadd_double(VecD a, VecD b, VecD c) {
+#if defined(CPU_CAPABILITY_AVX512)
+  return VecD(_mm512_fmadd_pd(static_cast<__m512d>(a), static_cast<__m512d>(b), static_cast<__m512d>(c)));
+#elif defined(CPU_CAPABILITY_AVX2)
+  return VecD(_mm256_fmadd_pd(static_cast<__m256d>(a), static_cast<__m256d>(b), static_cast<__m256d>(c)));
+#else
+  return a * b + c;
+#endif
+}
+
+extern "C" void softmax_backward_double_probe(
+    const double* grad, const double* output, double* sum_out,
+    double* grad_input, int32_t rows, int32_t dim) {
+  for (int32_t r = 0; r < rows; ++r) {
+    const double* grad_row = grad + r * dim;
+    const double* output_row = output + r * dim;
+    double* grad_input_row = grad_input + r * dim;
+    const double sum = at::vec::map2_reduce_all<double>(
+        [](VecD x, VecD y) { return x * y; },
+        [](VecD x, VecD y) { return x + y; },
+        grad_row, output_row, dim);
+    sum_out[r] = sum;
+    at::vec::map2(
+        [sum](VecD x, VecD y) { return (x - VecD(sum)) * y; },
+        grad_input_row, grad_row, output_row, dim);
+  }
+}
+
+extern "C" void softmax_backward_double_tail_fma_probe(
+    const double* grad, const double* output, double* sum_out,
+    double* grad_input, int32_t rows, int32_t dim) {
+  for (int32_t r = 0; r < rows; ++r) {
+    const double* grad_row = grad + r * dim;
+    const double* output_row = output + r * dim;
+    double* grad_input_row = grad_input + r * dim;
+    double sum;
+    if (dim < VecD::size()) {
+      VecD mapped = VecD::loadu(grad_row, dim) * VecD::loadu(output_row, dim);
+      sum = at::vec::vec_reduce_all<double>(
+          [](VecD x, VecD y) { return x + y; }, mapped, dim);
+    } else {
+      int64_t d = VecD::size();
+      VecD acc_vec = VecD::loadu(grad_row) * VecD::loadu(output_row);
+      for (; d < dim - (dim % VecD::size()); d += VecD::size()) {
+        VecD product = VecD::loadu(grad_row + d) * VecD::loadu(output_row + d);
+        acc_vec = acc_vec + product;
+      }
+      if (dim - d > 0) {
+        VecD tail_grad = VecD::loadu(grad_row + d, dim - d);
+        VecD tail_output = VecD::loadu(output_row + d, dim - d);
+        VecD fused = explicit_tail_fmadd_double(tail_grad, tail_output, acc_vec);
+        acc_vec = VecD::set(acc_vec, fused, dim - d);
+      }
+      sum = at::vec::vec_reduce_all<double>(
+          [](VecD x, VecD y) { return x + y; }, acc_vec);
+    }
+    sum_out[r] = sum;
+    at::vec::map2(
+        [sum](VecD x, VecD y) { return (x - VecD(sum)) * y; },
         grad_input_row, grad_row, output_row, dim);
   }
 }
@@ -309,14 +373,16 @@ def load_variant(path: Path):
     lib = ctypes.CDLL(str(path))
     ptr = ctypes.POINTER(ctypes.c_float)
     for name in (
-        "softmax_backward_probe", "softmax_backward_tail_fma_probe", "logsoftmax_backward_probe",
-        "softmax_backward_elementwise_probe", "logsoftmax_backward_elementwise_probe",
-        "softmax_backward_openmp_probe", "softmax_backward_aten_parallel_probe",
-        "softmax_backward_exact_parallel_probe",
+        "softmax_backward_probe", "softmax_backward_tail_fma_probe",
+        "softmax_backward_double_probe", "softmax_backward_double_tail_fma_probe",
+        "logsoftmax_backward_probe", "softmax_backward_elementwise_probe",
+        "logsoftmax_backward_elementwise_probe", "softmax_backward_openmp_probe",
+        "softmax_backward_aten_parallel_probe", "softmax_backward_exact_parallel_probe",
     ):
         fn = getattr(lib, name)
         fn.restype = None
-        fn.argtypes = [ptr, ptr, ptr, ptr, ctypes.c_int32, ctypes.c_int32]
+        scalar_ptr = ctypes.POINTER(ctypes.c_double) if "double" in name else ptr
+        fn.argtypes = [scalar_ptr, scalar_ptr, scalar_ptr, scalar_ptr, ctypes.c_int32, ctypes.c_int32]
     lib.softmax_backward_openmp_probe.argtypes = [
         ptr, ptr, ptr, ptr, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32
     ]
@@ -352,6 +418,27 @@ def run_tail_fma_variant(lib, grad: np.ndarray, output: np.ndarray):
     grad_input = np.empty_like(grad)
     ptr = lambda a: a.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
     lib.softmax_backward_tail_fma_probe(
+        ptr(grad), ptr(output), ptr(sums), ptr(grad_input), rows, dim)
+    return {"sum": sums, "grad_input": grad_input}
+
+
+
+def run_double_variant(lib, grad: np.ndarray, output: np.ndarray):
+    rows, dim = grad.shape
+    sums = np.empty((rows,), dtype=np.float64)
+    grad_input = np.empty_like(grad)
+    ptr = lambda a: a.ctypes.data_as(ctypes.POINTER(ctypes.c_double))
+    lib.softmax_backward_double_probe(
+        ptr(grad), ptr(output), ptr(sums), ptr(grad_input), rows, dim)
+    return {"sum": sums, "grad_input": grad_input}
+
+
+def run_double_tail_fma_variant(lib, grad: np.ndarray, output: np.ndarray):
+    rows, dim = grad.shape
+    sums = np.empty((rows,), dtype=np.float64)
+    grad_input = np.empty_like(grad)
+    ptr = lambda a: a.ctypes.data_as(ctypes.POINTER(ctypes.c_double))
+    lib.softmax_backward_double_tail_fma_probe(
         ptr(grad), ptr(output), ptr(sums), ptr(grad_input), rows, dim)
     return {"sum": sums, "grad_input": grad_input}
 
@@ -431,6 +518,7 @@ def main():
     torch_root = Path(torch.__file__).parent
     # Cover tails around both AVX2 (8-wide) and AVX-512 (16-wide) float vectors.
     dims = (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17, 23, 24, 25, 31, 32, 33, 47, 48, 49, 63, 64, 65)
+    double_dims = (1, 2, 3, 4, 5, 7, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 65)
     batches = (1, 2, 3, 4, 5, 8, 16, 32, 64, 128)
     compile_reports = {}
     arrays = {}
@@ -750,6 +838,103 @@ def main():
                                 f"dim={dim}, rows={rows}"
                             )
 
+    double_parallel_report = {}
+    double_path_reproduction_summary = None
+    double_dims = tuple(double_dims)
+    for dim in double_dims:
+        dim_report = {}
+        for rows in batches:
+            logits_values = np.array(
+                [(((i * 37 + 17) % 997) - 997 // 2) / 503.0 for i in range(rows * dim)],
+                dtype=np.float64,
+            ).reshape(rows, dim)
+            grad_values = np.array(
+                [((((i * 53 + 29) % 991) - 495) / 997.0) for i in range(rows * dim)],
+                dtype=np.float64,
+            ).reshape(rows, dim)
+            logits64 = torch.from_numpy(logits_values)
+            grad64 = torch.from_numpy(grad_values)
+            soft_output64 = torch.softmax(logits64, dim=-1).numpy().copy()
+            grad_np64 = grad64.numpy().copy()
+            no_fma_key = current_cap + "_NO_FMA"
+            tail_fma_result = None
+            if current_cap in ("AVX2", "AVX512") and no_fma_key in libraries:
+                tail_fma_result = run_double_tail_fma_variant(
+                    libraries[no_fma_key], grad_np64, soft_output64
+                )
+                arrays[f"double_tailfma_{current_cap.lower()}_dim{dim}_rows{rows}_sum"] = tail_fma_result["sum"]
+                arrays[f"double_tailfma_{current_cap.lower()}_dim{dim}_rows{rows}_grad"] = tail_fma_result["grad_input"]
+            per_batch = {}
+            for thread_count in thread_counts:
+                torch.set_num_threads(thread_count)
+                native = torch.ops.aten._softmax_backward_data(
+                    grad64, torch.from_numpy(soft_output64), -1, torch.float64
+                ).contiguous().numpy().copy()
+                helper_results = {}
+                for variant in (current_cap, no_fma_key):
+                    if variant not in libraries:
+                        continue
+                    helper = run_double_variant(libraries[variant], grad_np64, soft_output64)
+                    helper_results[variant] = {
+                        "native_vs_double_helper": stats(native, helper["grad_input"]),
+                        "matches_native": bool(np.array_equal(native, helper["grad_input"])),
+                        "sum_sha256": digest(helper["sum"]),
+                        "grad_sha256": digest(helper["grad_input"]),
+                    }
+                    arrays[f"double_{variant.lower()}_dim{dim}_rows{rows}_threads{thread_count}_sum"] = helper["sum"]
+                    arrays[f"double_{variant.lower()}_dim{dim}_rows{rows}_threads{thread_count}_grad"] = helper["grad_input"]
+                if tail_fma_result is not None:
+                    helper_results[current_cap + "_TAIL_FMA"] = {
+                        "native_vs_tail_fma_helper": stats(native, tail_fma_result["grad_input"]),
+                        "matches_native": bool(np.array_equal(native, tail_fma_result["grad_input"])),
+                        "sum_sha256": digest(tail_fma_result["sum"]),
+                        "grad_sha256": digest(tail_fma_result["grad_input"]),
+                    }
+                arrays[f"double_native_dim{dim}_rows{rows}_threads{thread_count}"] = native
+                per_batch[str(thread_count)] = helper_results
+            dim_report[str(rows)] = per_batch
+        double_parallel_report[str(dim)] = dim_report
+    torch.set_num_threads(1)
+
+    if current_cap in ("AVX2", "AVX512"):
+        tail_key = current_cap + "_TAIL_FMA"
+        no_fma_key = current_cap + "_NO_FMA"
+        double_path_reproduction_summary = {
+            "capability": current_cap,
+            "serial_tail_fma_cases": 0,
+            "serial_tail_fma_mismatches": 0,
+            "native_either_path_cases": 0,
+            "native_either_path_mismatches": 0,
+            "tail_fma_matches_by_thread": {"1": 0, "2": 0, "4": 0},
+            "no_fma_matches_by_thread": {"1": 0, "2": 0, "4": 0},
+            "path_classification_by_shape": {},
+        }
+        for dim, rows_map in double_parallel_report.items():
+            dim_paths = double_path_reproduction_summary["path_classification_by_shape"].setdefault(dim, {})
+            for rows, threads_map in rows_map.items():
+                row_paths = dim_paths.setdefault(rows, {})
+                for thread_count, results in threads_map.items():
+                    tail_matches = results[tail_key]["matches_native"]
+                    no_fma_matches = results[no_fma_key]["matches_native"]
+                    if tail_matches and no_fma_matches:
+                        path_label = "both_exact"
+                    elif tail_matches:
+                        path_label = "tail_fma_only"
+                    elif no_fma_matches:
+                        path_label = "no_fma_only"
+                    else:
+                        path_label = "unmatched"
+                    row_paths[thread_count] = path_label
+                    double_path_reproduction_summary["native_either_path_cases"] += 1
+                    double_path_reproduction_summary["tail_fma_matches_by_thread"][thread_count] += int(tail_matches)
+                    double_path_reproduction_summary["no_fma_matches_by_thread"][thread_count] += int(no_fma_matches)
+                    if not (tail_matches or no_fma_matches):
+                        double_path_reproduction_summary["native_either_path_mismatches"] += 1
+                    if thread_count == "1":
+                        double_path_reproduction_summary["serial_tail_fma_cases"] += 1
+                        if not tail_matches:
+                            double_path_reproduction_summary["serial_tail_fma_mismatches"] += 1
+
     # Thread-count sweep uses identical contiguous grad/output values and
     # changes only the native ATen worker count for the backward operator.
     torch.set_num_threads(1)
@@ -1001,6 +1186,9 @@ def main():
         "openmp_helper_thread_sweep": openmp_report,
         "aten_parallel_helper_thread_sweep": aten_parallel_report,
         "path_reproduction_summary": path_reproduction_summary,
+        "double_tested_last_dimensions": list(double_dims),
+        "double_aten_parallel_helper_thread_sweep": double_parallel_report,
+        "double_path_reproduction_summary": double_path_reproduction_summary,
         "native_binary_inspection": native_binary_inspection,
         "compiler": shutil.which("g++"),
         "compile": compile_reports,
@@ -1034,6 +1222,8 @@ def main():
             for item in batch.values()
         ),
         "path_reproduction_summary": path_reproduction_summary,
+        "double_tested_last_dimensions": list(double_dims),
+        "double_path_reproduction_summary": double_path_reproduction_summary,
         "training_performed": False,
     }, sort_keys=True))
 
