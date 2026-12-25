@@ -1297,3 +1297,14 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Embodied Agent workflow ID `51823314523`, commit `978832d3e379437447b04e4e8cc67e63eb286ea0a3c3326ad687c9e95712d104`; Environment tests job `160215086512`: IN_PROGRESS.
 - Job setup и checkout SUCCESS; Set up Python IN_PROGRESS; dependency install, unit tests, compile, self-repair guard, Gymnasium checker PENDING.
 - ATen CPU Kernel Audit run `51823314405` SKIPPED (не связан с evaluator tests). Не запускать duplicate; дождаться Run #642.
+
+
+
+### Запись OJ-068 — Run #642 выявил ошибку диапазона; исправлены параметры evaluator-only
+
+- Run #642, workflow `51823314523`, commit `978832d3e379437447b04e4e8cc67e63eb286ea0a3c3326ad687c9e95712d104`, Environment tests job `160215086512`: **FAILURE**. Unit suite: 155 tests, 1 error. Единственная ошибка — `test_broad_hierarchical_sweep_reports_signature_and_seed_breakdowns`: один из новых novel scenarios передал `processed_effect` за пределами контракта мира `[-0.25, 0.25]`; `V3StageBFilterWorld.__init__` отклонил значение.
+- Новая проверка `test_broad_cold_start_families_have_distinct_hidden_novel_mechanics` прошла; остальные unit tests в логе также завершились успешно. Ошибка вызвана не моделью/метриками, а несоблюдением диапазона входных данных в новой сетке.
+- В `BROAD_COLD_START_EVALUATION_FAMILIES` скорректированы только evaluator test data, чтобы сохранить шесть уникальных novel parameter tuples и уложить все processed magnitudes в разрешённый диапазон: teal 0.24→0.20, copper 0.28→0.22, ivory 0.30→0.25. Значения raw effect и processing cost не менялись; known controls остались идентичными training H1/H2. Все novel processed magnitudes теперь ≤0.25.
+- Fix commit на `feature/core-evolution`: `55180b7c9cc6fd9b59a2d03a111d997d8bf36e56e05f8f4408210234911860f0` (`Keep heterogeneous Stage C scenarios within world bounds`). Production predictor, Main/Production, PPO/training/optimizer и checkpoints не менялись.
+- Run #642 sweep marker был напечатан, но job завершился failure; считать полный heterogeneous sweep невалидированным до успешного CI повторного запуска на fix commit и проверки marker/метрик.
+- Проверка workflow runs по fix commit пока не вернула новый run ни для `push`, ни для `pull_request`; требуется повторно проверить Actions и при необходимости инициировать только допустимый CI retry. Не запускать training или optimizer.
