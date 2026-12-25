@@ -227,3 +227,96 @@ def evaluate_predictor_comparison(
         "bayesian_candidate_set": ["H1", "H2"],
         "methods": results,
     }
+
+
+def evaluate_noise_sweep(
+    *,
+    noise_levels=(0.0025, 0.005, 0.01, 0.02, 0.04),
+    seeds=(11, 23, 37, 53, 71),
+) -> dict:
+    """Stress-test predictor trade-offs over measurement noise and independent seeds.
+
+    The Stage B Bayesian baseline retains its default sigma/novelty threshold; this
+    intentionally measures its unretuned robustness rather than fitting it per level.
+    The online model is trained separately at each noise level using H1/H2 only.
+    """
+    levels = tuple(float(level) for level in noise_levels)
+    seed_list = tuple(seeds)
+    if not levels or any(not math.isfinite(level) or level < 0.0 for level in levels):
+        raise ValueError("noise_levels must be non-empty, finite and non-negative")
+    if len(set(levels)) != len(levels):
+        raise ValueError("noise_levels must be unique")
+    if not seed_list or any(not isinstance(seed, int) for seed in seed_list):
+        raise ValueError("at least one integer evaluation seed is required")
+
+    methods = ("prior_only", "bayesian_h1_h2", "online_transition")
+    results = {}
+    for level in levels:
+        trained_online = _train_model(level, seed=991)
+        per_method = {}
+        for method in methods:
+            trials = [
+                _run_trial(
+                    method,
+                    scenario,
+                    seed=seed,
+                    trained_online=trained_online,
+                    noise_std=level,
+                )
+                for scenario in EVALUATION_SCENARIOS
+                for seed in seed_list
+            ]
+            novel = [trial for trial in trials if trial["expected_novelty"]]
+            non_novel = [trial for trial in trials if not trial["expected_novelty"]]
+            interval_count = sum(trial["interval_count"] for trial in trials)
+            interval_hits = sum(trial["interval_hit_count"] for trial in trials)
+            affordance_count = sum(trial["affordance_count"] for trial in trials)
+            affordance_hits = sum(trial["affordance_hits"] for trial in trials)
+            per_method[method] = {
+                "trial_count": len(trials),
+                "novelty_recall": (
+                    mean(float(trial["novelty_detected"]) for trial in novel)
+                    if novel else None
+                ),
+                "false_positive_rate": (
+                    mean(float(trial["novelty_detected"]) for trial in non_novel)
+                    if non_novel else None
+                ),
+                "novelty_decision_accuracy": mean(
+                    float(trial["novelty_detected"] == trial["expected_novelty"])
+                    for trial in trials
+                ),
+                "safe_early_stop_rate_on_novel": (
+                    mean(float(trial["stopped_after_novelty"]) for trial in novel)
+                    if novel else None
+                ),
+                "mean_absolute_prediction_error": (
+                    sum(trial["absolute_error_sum"] for trial in trials) / interval_count
+                    if interval_count else None
+                ),
+                "prediction_interval_coverage": (
+                    interval_hits / interval_count if interval_count else None
+                ),
+                "mean_95_interval_width": (
+                    sum(trial["interval_width_sum"] for trial in trials) / interval_count
+                    if interval_count else None
+                ),
+                "affordance_accuracy": (
+                    affordance_hits / affordance_count if affordance_count else None
+                ),
+                "mean_interactions": mean(trial["interactions"] for trial in trials),
+                "mean_energy_cost": mean(trial["actual_energy_cost"] for trial in trials),
+            }
+        results[str(level)] = per_method
+
+    return {
+        "noise_levels": list(levels),
+        "seed_count": len(seed_list),
+        "scenario_count": len(EVALUATION_SCENARIOS),
+        "trial_count_per_method_per_noise": len(EVALUATION_SCENARIOS) * len(seed_list),
+        "interaction_budget": len(ACTION_SEQUENCE),
+        "training_scenarios": ["train-H1", "train-H2"],
+        "bayesian_measurement_sigma": 0.01,
+        "bayesian_novelty_threshold": 0.025,
+        "results": results,
+    }
