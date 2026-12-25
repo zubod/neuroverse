@@ -1,0 +1,217 @@
+"""Matched comparison of prior-only, Bayesian closed-set and online transition predictors.
+
+All predictors receive the same public observations, fixed action sequence, noisy
+measurements, evaluation seeds and three-interaction budget. Simulator truth remains
+inside the evaluator. The Bayesian baseline is deliberately restricted to H1/H2.
+"""
+from __future__ import annotations
+
+from copy import deepcopy
+import math
+import random
+from statistics import mean
+
+from v3_stage_b_hypothesis import HypothesisBelief, MechanicHypothesis
+from v3_stage_c_eval import (
+    EVALUATION_SCENARIOS,
+    TransitionScenario,
+    _build_world,
+    _action_for,
+    _train_model,
+)
+
+
+ACTION_SEQUENCE = ("sample_raw", "process", "sample_processed")
+BAYESIAN_HYPOTHESES = (
+    MechanicHypothesis("H1", -0.10, 0.20, 0.05),
+    MechanicHypothesis("H2", -0.10, -0.20, 0.05),
+)
+
+
+def _bayesian_predictive_distribution(belief: HypothesisBelief, interaction: str):
+    values = []
+    weights = []
+    for hypothesis in belief.hypotheses:
+        if interaction == "sample_raw":
+            value = hypothesis.raw_effect
+        elif interaction == "process":
+            value = -hypothesis.processing_cost
+        elif interaction == "sample_processed":
+            value = hypothesis.processed_effect
+        else:
+            raise ValueError("unsupported experiment interaction")
+        values.append(float(value))
+        weights.append(belief.probabilities[hypothesis.hypothesis_id])
+    prediction = sum(value * weight for value, weight in zip(values, weights))
+    variance = sum(
+        weight * (value - prediction) ** 2
+        for value, weight in zip(values, weights)
+    )
+    # Include the baseline's declared measurement-noise variance.
+    uncertainty = math.sqrt(variance + belief.measurement_sigma ** 2)
+    return prediction, uncertainty
+
+
+def _run_trial(
+    method: str,
+    scenario: TransitionScenario,
+    *,
+    seed: int,
+    trained_online,
+    noise_std: float,
+) -> dict:
+    world = _build_world(scenario)
+    rng = random.Random(seed)
+    online = deepcopy(trained_online) if method == "online_transition" else None
+    bayes = (
+        HypothesisBelief(
+            hypotheses=BAYESIAN_HYPOTHESES,
+            measurement_sigma=0.01,
+            novelty_threshold=0.025,
+        )
+        if method == "bayesian_h1_h2" else None
+    )
+
+    errors = []
+    interval_hits = []
+    affordance_hits = []
+    actions = []
+    energy_cost = 0.0
+    novelty_detected = False
+
+    for token in ACTION_SEQUENCE:
+        before = world.observation()
+        action = _action_for(world, token)
+        if action is None:
+            break
+
+        online_prediction = online.predict(before, action) if online is not None else None
+        if online_prediction is not None:
+            predicted_delta = online_prediction.predicted_energy_delta
+            uncertainty = online_prediction.energy_uncertainty
+        elif bayes is not None:
+            predicted_delta, uncertainty = _bayesian_predictive_distribution(bayes, token)
+        else:
+            # Uninformed zero-mean prior; deliberately no online updates.
+            predicted_delta, uncertainty = 0.0, 0.15
+
+        result = world.step(action)
+        actual_delta = float(result.outcome["energy_delta"])
+        noisy_delta = actual_delta + rng.gauss(0.0, noise_std)
+        measured = dict(result.outcome)
+        measured["energy_delta"] = noisy_delta
+        errors.append(abs(noisy_delta - predicted_delta))
+        interval_hits.append(
+            abs(noisy_delta - predicted_delta) <= 1.96 * uncertainty
+        )
+        energy_cost += max(0.0, -actual_delta)
+        actions.append(token)
+
+        if online is not None:
+            update = online.update(before, action, result.observation, measured)
+            if update["affordance_prediction_error"] is not None:
+                affordance_hits.append(not update["affordance_prediction_error"])
+            novelty_detected = bool(update["novelty_detected"])
+        elif bayes is not None:
+            bayes.update(action, measured)
+            novelty_detected = bool(bayes.novelty_detected)
+        else:
+            error = noisy_delta - predicted_delta
+            novelty_detected = (
+                abs(error) > 0.10 and abs(error) / max(uncertainty, 1e-9) > 3.0
+            )
+
+        if novelty_detected:
+            break
+
+    return {
+        "scenario_id": scenario.scenario_id,
+        "seed": seed,
+        "expected_novelty": scenario.expected_novelty,
+        "novelty_detected": novelty_detected,
+        "interactions": len(actions),
+        "stopped_after_novelty": novelty_detected and len(actions) < len(ACTION_SEQUENCE),
+        "mean_absolute_prediction_error": mean(errors) if errors else 0.0,
+        "interval_hit_count": sum(interval_hits),
+        "interval_count": len(interval_hits),
+        "actual_energy_cost": energy_cost,
+        "affordance_hits": sum(affordance_hits),
+        "affordance_count": len(affordance_hits),
+    }
+
+
+def evaluate_predictor_comparison(
+    *,
+    seeds=(11, 23, 37),
+    noise_std: float = 0.005,
+) -> dict:
+    """Compare three predictors under identical scenarios, seeds and action budgets."""
+    if not math.isfinite(noise_std) or noise_std < 0.0:
+        raise ValueError("noise_std must be non-negative and finite")
+    seed_list = tuple(seeds)
+    if not seed_list or any(not isinstance(seed, int) for seed in seed_list):
+        raise ValueError("at least one integer evaluation seed is required")
+
+    trained_online = _train_model(noise_std, seed=991)
+    methods = ("prior_only", "bayesian_h1_h2", "online_transition")
+    results = {}
+    for method in methods:
+        trials = [
+            _run_trial(
+                method,
+                scenario,
+                seed=seed,
+                trained_online=trained_online,
+                noise_std=noise_std,
+            )
+            for scenario in EVALUATION_SCENARIOS
+            for seed in seed_list
+        ]
+        novel = [trial for trial in trials if trial["expected_novelty"]]
+        non_novel = [trial for trial in trials if not trial["expected_novelty"]]
+        interval_count = sum(trial["interval_count"] for trial in trials)
+        interval_hits = sum(trial["interval_hit_count"] for trial in trials)
+        affordance_count = sum(trial["affordance_count"] for trial in trials)
+        affordance_hits = sum(trial["affordance_hits"] for trial in trials)
+        results[method] = {
+            "trial_count": len(trials),
+            "novelty_recall": (
+                mean(float(trial["novelty_detected"]) for trial in novel)
+                if novel else None
+            ),
+            "false_positive_rate": (
+                mean(float(trial["novelty_detected"]) for trial in non_novel)
+                if non_novel else None
+            ),
+            "novelty_decision_accuracy": mean(
+                float(trial["novelty_detected"] == trial["expected_novelty"])
+                for trial in trials
+            ),
+            "safe_early_stop_rate_on_novel": (
+                mean(float(trial["stopped_after_novelty"]) for trial in novel)
+                if novel else None
+            ),
+            "mean_absolute_prediction_error": mean(
+                trial["mean_absolute_prediction_error"] for trial in trials
+            ),
+            "prediction_interval_coverage": (
+                interval_hits / interval_count if interval_count else None
+            ),
+            "affordance_accuracy": (
+                affordance_hits / affordance_count if affordance_count else None
+            ),
+            "mean_interactions": mean(trial["interactions"] for trial in trials),
+            "mean_energy_cost": mean(trial["actual_energy_cost"] for trial in trials),
+            "trials": trials,
+        }
+
+    return {
+        "trial_count_per_method": len(EVALUATION_SCENARIOS) * len(seed_list),
+        "scenario_count": len(EVALUATION_SCENARIOS),
+        "seed_count": len(seed_list),
+        "noise_std": noise_std,
+        "interaction_budget": len(ACTION_SEQUENCE),
+        "training_scenarios": ["train-H1", "train-H2"],
+        "bayesian_candidate_set": ["H1", "H2"],
+        "methods": results,
+    }
