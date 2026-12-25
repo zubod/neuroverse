@@ -104,6 +104,26 @@ class V3StageAWorld:
     def _distance(a: tuple[int, int], b: tuple[int, int]) -> int:
         return abs(a[0] - b[0]) + abs(a[1] - b[1])
 
+    def _available_affordances(self, entity_id: str) -> tuple[str, ...]:
+        """Public affordances; subclasses may expose state-dependent options."""
+        return tuple(self._entities[entity_id].affordances)
+
+    def _handle_interaction(self, action: GenericAction) -> dict[str, Any]:
+        """Default Stage A interaction: register only, without mechanic-specific effects."""
+        target = action.target_entity_id
+        interaction = action.parameters["interaction"]
+        return {
+            "action": "interact",
+            "succeeded": True,
+            "target_entity_id": target,
+            "interaction": interaction,
+            "parameters": {
+                key: value for key, value in action.parameters.items()
+                if key != "interaction"
+            },
+            "interaction_registered": True,
+        }
+
     def _observed_entities(self):
         observed = []
         from v3_stage_a_contract import EntityRelation, ObservedEntity
@@ -120,7 +140,7 @@ class V3StageAWorld:
                 visible_attributes=dict(simulator_entity.visible_attributes),
                 location=(float(location[0]), float(location[1])),
                 relations=tuple(relations),
-                affordances=simulator_entity.affordances,
+                affordances=self._available_affordances(entity_id),
                 confidence=simulator_entity.confidence,
             ))
         return tuple(observed)
@@ -138,7 +158,7 @@ class V3StageAWorld:
         ]
         for entity_id in nearby:
             actions.append(GenericAction("inspect", version, target_entity_id=entity_id))
-            for affordance in self._entities[entity_id].affordances:
+            for affordance in self._available_affordances(entity_id):
                 if affordance != "inspect":
                     actions.append(GenericAction(
                         "interact", version, target_entity_id=entity_id,
@@ -212,19 +232,8 @@ class V3StageAWorld:
             }
         elif action.action_type == "interact":
             target = action.target_entity_id
-            interaction = action.parameters["interaction"]
             self._interaction_count[target] = self._interaction_count.get(target, 0) + 1
-            outcome = {
-                "action": "interact",
-                "succeeded": True,
-                "target_entity_id": target,
-                "interaction": interaction,
-                "parameters": {
-                    key: value for key, value in action.parameters.items()
-                    if key != "interaction"
-                },
-                "interaction_registered": True,
-            }
+            outcome = self._handle_interaction(action)
         else:
             outcome = {"action": "wait", "succeeded": True}
 
@@ -247,7 +256,7 @@ class V3StageAWorld:
 
     def replay(self) -> "V3StageAWorld":
         """Re-execute the recorded public actions from the immutable initial state."""
-        replayed = V3StageAWorld(
+        replayed = self.__class__(
             world_id=self.world_id,
             entities=self._initial_entities,
             agent_location=self._initial_agent_location,
