@@ -1073,3 +1073,15 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Разделить метрики первого столкновения (novelty recall / known-control FPR) и повторных episodes после первого exposure (novelty re-detection / false alarms / MAE / interactions). Не трактовать снижение novelty re-detection на уже изученном novel scenario как снижение first-encounter recall.
 - Добавить опцию `_run_trial` сохранять переданный learner state (default остаётся deepcopy для всех старых evaluators), а в hierarchical sweep явно использовать persistent model на уровне scenario. Добавить тесты на сохранение состояния между episodes, reset между scenarios, episode counts и first-vs-post metrics.
 - Всё остаётся evaluator/test-only; production predictor/threshold, Stage B world, main/Production, PPO/training, optimizers и checkpoints не меняются.
+
+
+### Запись OJ-049 — persistent-episode evaluator и regression tests добавлены; CI ожидается
+
+- Статус: **код/test изменены; CI ещё не проверен**.
+- В `_run_trial()` добавлен параметр `copy_trained_online` (default `True`, сохраняет старое изолированное поведение всех прежних evaluators). Для нового adaptation evaluator он выставляется в `False`, чтобы learner state сохранялся между episodes одной held-out scenario.
+- `evaluate_hierarchical_shrinkage_sweep()` теперь для каждой scenario создаёт отдельную копию train-only model и последовательно прогоняет fixed-seed reset episodes с общим состоянием только внутри этой scenario. Между scenario состояние сбрасывается, скрытые scenario labels не передаются learner.
+- Метрики разделены: `first_encounter_metrics` (первый exposure) и `post_adaptation_metrics` (повторные episodes), отдельно novelty detection/false-positive rates, Wilson intervals, MAE и interactions. Для adaptation требуется минимум два seed/episode.
+- Добавлены regression tests: persistent state действительно обновляется между двумя episodes при `copy_trained_online=False`, default deepcopy изолирует состояние; sweep reports first/post counts и reset/persistence flags.
+- Commits: implementation `68a877475242b3a0662929290e28209f459b5b5274954e630036a9964d3dabff`; tests/current code-test commit `7b3fd4302791e871d93d0bd36d876e7c778c1282db4b7a4eae2a8f6a382bc23f`.
+- Следующее действие: проверить push workflow для commit `7b3fd4302791e871d93d0bd36d876e7c778c1282db4b7a4eae2a8f6a382bc23f`; дождаться CI, проверить tests и извлечь новый `STAGE_C_HIERARCHICAL_SHRINKAGE_SWEEP=` с разделёнными first/post adaptation metrics. Не rerun-ить Run #634.
+- Все изменения evaluator/test-only; production predictor/threshold, Stage B world, main/Production, PPO/training, optimizers и checkpoints unchanged.
