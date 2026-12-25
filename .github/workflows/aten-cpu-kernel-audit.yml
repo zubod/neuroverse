@@ -45,8 +45,8 @@ jobs:
       - name: Install CPU diagnostic dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4"
-          python -m pip install numpy threadpoolctl
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch==2.16.0"
+          python -m pip install numpy threadpoolctl "mkl-include==2026.2.0"
       - name: Capture ATen/PyTorch CPU kernel fingerprints without training
         working-directory: experiments/embodied-agent
         env:
@@ -58,11 +58,12 @@ jobs:
           MKL_NUM_THREADS: "1"
           ATEN_KERNEL_AUDIT_OUTPUT: artifacts/aten_cpu_kernel_audit/cap_${{ matrix.capability }}/slot_${{ matrix.probe_slot }}
         run: |
-          python -m py_compile audit_aten_cpu_kernels.py
+          python -m py_compile audit_aten_cpu_kernels.py audit_aten_tanh_mkl_vml.py
           python audit_aten_cpu_kernels.py
           python audit_aten_cpu_backward_kernels.py
           python audit_aten_normalization_kernels.py
           python audit_aten_tanh_shape_dispatch.py
+          python audit_aten_tanh_mkl_vml.py
       - name: Upload ATen CPU kernel fingerprints
         if: always()
         uses: actions/upload-artifact@v4
