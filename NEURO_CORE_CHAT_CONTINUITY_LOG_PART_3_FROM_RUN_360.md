@@ -1020,3 +1020,9 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Environment tests job `160204229039`: setup job и checkout SUCCESS; Set up Python остаётся IN_PROGRESS; dependency installation и все проверки PENDING. Повторные запросы steps/jobs показывают то же состояние.
 - Запрос job logs вернул GitHub API 404 `BlobNotFound` (логи ещё не опубликованы/не доступны); это не свидетельство тестовой ошибки.
 - Повторный запуск не выполнялся. Следующее действие: повторно проверить Run #634/job `160204229039`; при завершении получить итог и JSON `STAGE_C_HIERARCHICAL_SHRINKAGE_SWEEP=`. Если setup зависнет/runner завершится без logs, расследовать CI runner/setup отдельно, не объявлять код тестированным.
+
+
+### Дополнение OJ-043 — Run #634 setup восстановился и перешёл к dependency installation
+
+- Set up Python завершился SUCCESS; Install dependencies теперь IN_PROGRESS. Unit tests, compile, self-repair guard и Gymnasium checker пока PENDING.
+- Предыдущий 404 при получении job logs относится к недоступному артефакту на момент запроса; workflow продолжает работать, ошибки тестов не зафиксированы.
