@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # [cpu-aten-kernel-audit] capture full native kernel branch context
+# [cpu-aten-kernel-audit] map in_parallel_region branches to exact arithmetic paths
 # [cpu-aten-kernel-audit] disassemble sized kernel/vector symbols
 # [cpu-aten-kernel-audit] disassemble exact AVX2/default backward kernel symbols
 # [cpu-aten-kernel-audit] verify JSON-parseable binary inspection artifact
@@ -733,13 +734,76 @@ def main():
                         capture_output=True, text=True
                     )
                     text_dis = dis.stdout
+                    dis_lines = text_dis.splitlines()
                     instruction_lines = [
-                        x for x in text_dis.splitlines()
+                        x for x in dis_lines
                         if any(op in x.lower() for op in (
                             "vfmadd", "vfnmadd", "vmulps", "vmulss",
                             "vaddps", "vaddss", "vsubps", "vsubss", "call", "jmp"
                         ))
                     ]
+
+                    # Capture both sides of each runtime in_parallel_region()
+                    # branch. In the native last-dimension kernel, this branch
+                    # can route serial execution and worker-thread execution
+                    # through separately laid-out copies of the vector loop.
+                    parallel_region_branches = []
+                    for call_index, call_line in enumerate(dis_lines):
+                        if "at::in_parallel_region()" not in call_line:
+                            continue
+                        branch_index = None
+                        branch_match = None
+                        for candidate_index in range(call_index + 1, min(call_index + 8, len(dis_lines))):
+                            candidate = dis_lines[candidate_index]
+                            match = re.search(r"\\b(j[a-z]+)\\s+([0-9a-f]+)\\b", candidate)
+                            if match:
+                                branch_index = candidate_index
+                                branch_match = match
+                                break
+                        if branch_index is None:
+                            continue
+                        target_address = int(branch_match.group(2), 16)
+                        target_index = next((
+                            j for j, candidate in enumerate(dis_lines)
+                            if re.match(r"\\s*([0-9a-f]+):", candidate)
+                            and int(re.match(r"\\s*([0-9a-f]+):", candidate).group(1), 16) == target_address
+                        ), None)
+                        fallthrough_index = branch_index + 1
+                        branch_target_window = (
+                            dis_lines[max(0, target_index - 8):min(len(dis_lines), target_index + 72)]
+                            if target_index is not None else []
+                        )
+                        fallthrough_window = dis_lines[
+                            max(0, fallthrough_index - 8):min(len(dis_lines), fallthrough_index + 72)
+                        ]
+                        parallel_region_branches.append({
+                            "call_site": call_line.strip(),
+                            "conditional_branch": dis_lines[branch_index].strip(),
+                            "branch_mnemonic": branch_match.group(1),
+                            "taken_target": f"0x{target_address:x}",
+                            "fallthrough_address": (
+                                re.match(r"\\s*([0-9a-f]+):", dis_lines[fallthrough_index]).group(1)
+                                if fallthrough_index < len(dis_lines)
+                                and re.match(r"\\s*([0-9a-f]+):", dis_lines[fallthrough_index])
+                                else None
+                            ),
+                            "branch_target_window": branch_target_window,
+                            "fallthrough_window": fallthrough_window,
+                            "target_window_fp_instructions": [
+                                x for x in branch_target_window
+                                if any(op in x.lower() for op in (
+                                    "vfmadd", "vfnmadd", "vmulps", "vmulss",
+                                    "vaddps", "vaddss", "vsubps", "vsubss"
+                                ))
+                            ],
+                            "fallthrough_window_fp_instructions": [
+                                x for x in fallthrough_window
+                                if any(op in x.lower() for op in (
+                                    "vfmadd", "vfnmadd", "vmulps", "vmulss",
+                                    "vaddps", "vaddss", "vsubps", "vsubss"
+                                ))
+                            ],
+                        })
                     native_binary_inspection["disassembly"][key] = {
                         "address": start,
                         "size": record["size"],
@@ -752,7 +816,8 @@ def main():
                             )
                         },
                         "matching_instruction_lines": instruction_lines[:160],
-                        "disassembly_excerpt": text_dis.splitlines()[:700],
+                        "parallel_region_branches": parallel_region_branches,
+                        "disassembly_excerpt": dis_lines[:700],
                         "stderr": dis.stderr[-1000:],
                     }
 
