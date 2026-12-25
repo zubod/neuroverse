@@ -1085,3 +1085,12 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Commits: implementation `68a877475242b3a0662929290e28209f459b5b5274954e630036a9964d3dabff`; tests/current code-test commit `7b3fd4302791e871d93d0bd36d876e7c778c1282db4b7a4eae2a8f6a382bc23f`.
 - Следующее действие: проверить push workflow для commit `7b3fd4302791e871d93d0bd36d876e7c778c1282db4b7a4eae2a8f6a382bc23f`; дождаться CI, проверить tests и извлечь новый `STAGE_C_HIERARCHICAL_SHRINKAGE_SWEEP=` с разделёнными first/post adaptation metrics. Не rerun-ить Run #634.
 - Все изменения evaluator/test-only; production predictor/threshold, Stage B world, main/Production, PPO/training, optimizers и checkpoints unchanged.
+
+
+### Запись OJ-050 — Run #636 создан для persistent shrinkage adaptation evaluator
+
+- Статус: **IN_PROGRESS**.
+- Embodied Agent Run #636, GitHub Actions ID `51821129619`, head commit `7b3fd4302791e871d93d0bd36d876e7c778c1282db4b7a4eae2a8f6a382bc23f`.
+- Сопутствующий ATen CPU Kernel Audit Run #401 ID `51821129376` завершился SKIPPED.
+- Следующее действие: проверить Environment tests job того же Run #636 и дождаться unit tests/compile/self-repair/Gymnasium; затем извлечь adaptation metrics. Не запускать повторный workflow.
+- Main/Production, PPO/training, optimizers и checkpoints не затронуты.
