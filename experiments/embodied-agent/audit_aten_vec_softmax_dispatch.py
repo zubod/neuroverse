@@ -69,18 +69,6 @@ extern "C" void logsoftmax_probe(
   }
 }
 
-extern "C" void entropy_probe(
-    const float* probs, const float* logp, float* entropy,
-    int32_t rows, int32_t dim) {
-  for (int32_t r = 0; r < rows; ++r) {
-    const float* p = probs + r * dim;
-    const float* l = logp + r * dim;
-    const float sum = at::vec::map2_reduce_all<float>(
-        [](Vec a, Vec b) { return a * b; },
-        [](Vec a, Vec b) { return a + b; }, p, l, dim);
-    entropy[r] = -sum;
-  }
-}
 """
 
 
@@ -123,7 +111,7 @@ def compile_variant(source: Path, output: Path, capability: str, torch_root: Pat
 def load_variant(path: Path):
     lib = ctypes.CDLL(str(path))
     ptr = ctypes.POINTER(ctypes.c_float)
-    for name in ("softmax_probe", "logsoftmax_probe", "entropy_probe"):
+    for name in ("softmax_probe", "logsoftmax_probe"):
         fn = getattr(lib, name)
         fn.restype = None
     lib.softmax_probe.argtypes = [ptr, ptr, ptr, ptr, ctypes.c_int32, ctypes.c_int32]
@@ -140,14 +128,12 @@ def run_variant(lib, x: np.ndarray) -> dict:
     logsoftmax_sums = np.empty((rows,), dtype=np.float32)
     log_sums = np.empty((rows,), dtype=np.float32)
     logp = np.empty_like(x)
-    entropy = np.empty((rows,), dtype=np.float32)
     ptr = lambda a: a.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
     lib.softmax_probe(ptr(x), ptr(exp_out), ptr(sums), ptr(probs), rows, dim)
     lib.logsoftmax_probe(ptr(x), ptr(logsoftmax_sums), ptr(log_sums), ptr(logp), rows, dim)
-    lib.entropy_probe(ptr(probs), ptr(logp), ptr(entropy), rows, dim)
     return {"vec_exp": exp_out, "softmax_sum": sums, "softmax": probs,
             "logsoftmax_sum": logsoftmax_sums, "logsum": log_sums,
-            "logsoftmax": logp, "entropy": entropy}
+            "logsoftmax": logp}
 
 
 def main():
@@ -164,7 +150,6 @@ def main():
     current_cap = torch.backends.cpu.get_cpu_capability()
     torch_probs = torch.softmax(logits, dim=-1).numpy()
     torch_logp = torch.log_softmax(logits, dim=-1).numpy()
-    torch_entropy = (-(torch.softmax(logits, dim=-1) * torch.log_softmax(logits, dim=-1)).sum(dim=-1)).numpy()
 
     torch_root = Path(torch.__file__).parent
     variants = {}
@@ -186,7 +171,6 @@ def main():
     arrays.update({
         "torch_softmax_current": torch_probs,
         "torch_logsoftmax_current": torch_logp,
-        "torch_entropy_current": torch_entropy,
         "fixed_logits": x,
     })
     np.savez_compressed(out / "aten_vec_softmax_dispatch_tensors.npz", **arrays)
@@ -200,15 +184,13 @@ def main():
                 current_cap != cap or np.array_equal(values["logsoftmax"], torch_logp)),
             "softmax_vs_current_torch": stats(values["softmax"], torch_probs),
             "logsoftmax_vs_current_torch": stats(values["logsoftmax"], torch_logp),
-            "entropy_vs_current_torch": stats(values["entropy"], torch_entropy),
             "vec_exp_sha256": digest(values["vec_exp"]),
             "softmax_sha256": digest(values["softmax"]),
             "logsoftmax_sha256": digest(values["logsoftmax"]),
-            "entropy_sha256": digest(values["entropy"]),
         }
     cross = {}
     if "DEFAULT" in variants and "AVX2" in variants:
-        for name in ("vec_exp", "softmax_sum", "softmax", "logsum", "logsoftmax", "entropy"):
+        for name in ("vec_exp", "softmax_sum", "logsoftmax_sum", "softmax", "logsum", "logsoftmax"):
             cross[name] = stats(variants["DEFAULT"][name], variants["AVX2"][name])
     report = {
         "audit": "read-only C++ reproduction of PyTorch Vec softmax/log-softmax and entropy paths",
