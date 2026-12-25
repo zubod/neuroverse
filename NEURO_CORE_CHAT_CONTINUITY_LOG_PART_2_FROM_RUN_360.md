@@ -2158,3 +2158,97 @@ Run #50 — artifact ID and GitHub SHA-256 digest:
 - No training, optimizer steps, environment steps, checkpoint writes, promotions or acceptance-gate changes occurred.
 - Next: isolate the AVX2-vs-DEFAULT vectorized exp/reduction behavior in the native softmax/log-softmax and entropy kernels. Keep VML Tanh/Ln and native normalization kernels as separate causes. No training-path change is established.
 - Next operational journal section: **Section 301**, after the next verified diagnostic result.
+
+
+---
+
+## Section 301 — 2026-12-25: source-faithful DEFAULT/AVX2 softmax reproduced; entropy reduction separated from upstream drift
+
+### 1. C++ reproduction of PyTorch's exact vector softmax/log-softmax paths
+
+- Added `experiments/embodied-agent/audit_aten_vec_softmax_dispatch.py`. On each runner it compiles two temporary C++ shared libraries against the pinned PyTorch 2.16.0 CPU headers/runtime:
+  - DEFAULT: `CPU_CAPABILITY_DEFAULT`, generic `Vectorized<float>`.
+  - AVX2: `CPU_CAPABILITY_AVX2`, compiled with `-mavx2 -mfma`.
+- The helper calls the same PyTorch vector abstractions and operations used by the source kernels: `Vectorized<float>`, `vec::reduce_all`, `vec::map`, and `vec::map_reduce_all`. It reproduces both softmax and log-softmax for the fixed 128×10 logits.
+- **ATen audit Run #69**: GitHub Actions Run ID `51723663463`, commit `d8480da191c6f0e9c922bfcf7d25ae94cff0716e2a7a4ea029a2455c259d4eab`, 16/16 jobs SUCCESS. Both DEFAULT and AVX2 C++ variants compiled on all 16 runners.
+- The C++ DEFAULT helper matched native `torch.softmax` and `torch.log_softmax` bit-for-bit on every DEFAULT runner; the C++ AVX2 helper matched both native operators bit-for-bit on every AVX2 runner. This directly confirms that the source-faithful vector implementation reproduces the observed ATen dispatch outputs, rather than merely correlating with them.
+- Exact source paths:
+  - `aten/src/ATen/cpu/vec/vec_base.h`: generic `Vectorized<T>::exp()` and `log()` map scalar `std::exp` and `std::log`; the generic `vec_reduce_all` accumulates lanes sequentially.
+  - `aten/src/ATen/cpu/vec/vec256/vec256_float.h`: AVX2 float `exp()` uses `Sleef_expf8_u10`; AVX2 `log()` uses the corresponding SLEEF vector logarithm.
+  - `aten/src/ATen/cpu/vec/vec256/vec256.h`: AVX2 `VecReduceAllSIMD` uses a shuffle/tree reduction rather than the generic sequential lane accumulation.
+  - `aten/src/ATen/native/cpu/SoftMaxKernel.cpp`: the last-dimension softmax uses `Vec::exp`, vector reduction, reciprocal and vector multiplication.
+  - `aten/src/ATen/native/cpu/LogSoftmaxKernelImpl.h`: the last-dimension log-softmax uses vectorized map/reduce of exponentials and `Vec::log`.
+- DEFAULT-vs-AVX2 results from the source-faithful C++ helper, identical across all 16 runners:
+  - Vectorized exponentials: 22/1280 differing values; max absolute difference `5.960464477539063e-8`.
+  - Softmax sum: 104/128 differing row sums; max absolute difference `4.76837158203125e-7`.
+  - Log-softmax sum: 104/128 differing row sums; max absolute difference `4.76837158203125e-7`.
+  - Log of the sum: 48/128 differing values; max absolute difference `1.1920928955078125e-7`.
+  - Final softmax: 675/1280 differing values; max absolute difference `5.960464477539063e-8`.
+  - Final log-softmax: 188/1280 differing values; max absolute difference `2.384185791015625e-7`.
+- The capability-dependent drift is therefore explained by two explicit implementation changes together: generic scalar math vs AVX2 SLEEF vector math, and sequential lane accumulation vs AVX2 shuffle/tree reduction. The C++ helper reproduces the exact native output for both dispatch modes on every runner.
+- Two interim cleanup attempts (ATen audit Runs #65 and #67) failed only because the Python loader still looked up an `entropy_probe` symbol after that auxiliary function had been removed from the C++ helper. No scientific result was taken from those failed jobs. The stale binding was removed; the clean Run #69 above completed 16/16 SUCCESS. The helper is now deliberately limited to exact softmax/log-softmax reproduction; entropy reduction is audited separately.
+
+### 2. Fixed-input sum reduction and entropy decomposition
+
+- Extended `audit_aten_normalization_kernels.py` with two deterministic 128×10 sum inputs:
+  1. A fixed mixed-sign reduction matrix.
+  2. An entropy-shaped fixed product matrix built from the same NumPy softmax/log-softmax reference arrays, so the exact product input is identical across DEFAULT and AVX2 jobs.
+- **ATen audit Run #71**: GitHub Actions Run ID `51723988113`, commit `b960571b75ebea97ed84e4d8ce78df29551359c458b687e0d65072a2defd7b0f`, 16/16 jobs SUCCESS.
+- For the generic fixed matrix, `torch.sum` produced one identical hash across all 16 runners/capabilities (`2679ac4c0bd241d972a2e327148172c2a4cbe4a7aa98c8ac100545d8653c20a4`). It differed from the float64 NumPy/scalar reference at 72/128 values, max absolute difference `5.960464477539063e-8`, but showed no DEFAULT-vs-AVX2 or cross-runner variation for this input.
+- For the fixed entropy-shaped product matrix, `torch.sum` also produced one identical hash across all 16 runners/capabilities (`a7a643b5c289a5614c8c8d7e07ad2040af9333bd0c92cffa3c45002295149f5f)). It differed from the float64 NumPy/scalar sum at 88/128 values, max absolute difference `2.384185791015625e-7`, but again showed no DEFAULT-vs-AVX2 or cross-runner variation for the identical input.
+- The native `torch_entropy` output itself still has two capability-group hashes (DEFAULT vs AVX2), with the previously measured 62/128 differences and max absolute difference `4.76837158203125e-7`. Since the same entropy-shaped product fed to `torch.sum` yields identical results across the two capabilities, the observed entropy drift in this fixed probe is upstream: the native softmax/log-softmax probabilities and log-probabilities differ before the sum. The sum kernel can differ from NumPy rounding, but it did not introduce a capability-dependent result for these fixed inputs.
+- Keep this conclusion bounded to the tested 128×10 inputs. It does not prove that every possible reduction shape or value distribution is capability-invariant.
+
+### 3. Artifact verification
+
+- All 16 Run #69 artifacts and all 16 Run #71 artifacts were downloaded. All 32 ZIPs passed `zipfile.testzip() == None`; all 32 local SHA-256 values matched GitHub artifact metadata.
+- Run #69 artifact ID and SHA-256:
+
+- `17824830113` — `a2be7f4077d1cb3636c55c94b915a8f339e0a3c867169587dee3ef140c4fb5f0`
+- `17824661193` — `512c89a2c2e00ba3b64bb1a390be9e0a18346dac694452050735865c2915518e`
+- `17824476089` — `9b57a2524f24f7cbbd5f98922b1468911c659527f11b68c0b4fb8145b5f41b57`
+- `17824322548` — `e299933f0065b45d87df8a2d46f8591fd6c5f42cd37288d25af1854d59eb2c8c`
+- `17824318295` — `c6903d7e83333dfb46f8030d1b1de204d0a8e0003130e8652beae75b21b95921`
+- `17824311631` — `fc29cecbcd7ccf2332a7c394880fa63d10fd9d6a427bf00d198d397aba10cc55`
+- `17824276487` — `7542efc35e798497873a7afc4af8010cee245835ff1d5679fba9c51db1a65b57`
+- `17824188865` — `5e18a5a69c9379e4a0638aaf0b29b7fb8278342bbc7a35df2af1520a9a89318e`
+- `17824163169` — `1c13092f460dc4bc700149d8c0e8b29ddd213aa3b5be895aadc7e4f83b3e30f6`
+- `17824107086` — `74ae3cadd84aac0818e576412dbb6a33e3366bce05d9784bee9f781666f235e0`
+- `17823862806` — `685aa4a1770ada555b00aaa89810ec548c95953a0e64b2226b26d40b4bde5bf4`
+- `17823823820` — `f54cff5f53b98d409bce0ea7833dff10da34bae9acb4398225c655e808d31639`
+- `17823759625` — `c99d03a7b3fe9489109942286b251dc5353f5c78e4bf7dd68818fe9ed086d2f6`
+- `17823563583` — `df5dff8068ae0788cfddaab3aaac6b219db75c4e37eff9fbc0b32bfeaf715e2a`
+- `17823433929` — `5db821981354f233d91809f0778c0ea83c5c32aef248453074399bcb802d0f53`
+- `17823074926` — `9e441dace3e457530cbaa5f3ef873abf3e578559d5d993d8e5dfef9e10bee829`
+
+Run #71 artifact ID and SHA-256:
+
+- `17824826344` — `74836af3d783946b0bfd546e82fd0c5ae266968860153bfddd45ab4244789a0b`
+- `17824785796` — `eacf8eaf52872c141da1c328223ea53d2d7c1ec5247a8cd620c3dbdfae41b1e4`
+- `17824716876` — `b4a2343fc2c921d6925781276561c1c98ba00d2cec1548977526eca63035d0f8`
+- `17824621798` — `39c3d4b785cc4c8697da84534bd9054f1bb4d8daed5bbdf415a907963b06bcdd`
+- `17824617389` — `74fd8f3d7d32c2c554c78fd66d1acd35ab949b9b476fb4ebd2dedcf6035725dc`
+- `17824581112` — `f4576961ee13bdfc1b015c69100a918c9f5e7f8d2655c4be981f96dfcf5baaa3`
+- `17824502979` — `f5314d95a70f65dc6e3b3ca639ecaf4c57c75b93a073c8e6441b373c8c846be7`
+- `17824502941` — `7a112fc6d1c9fe7077e3aa78f1385be0e3d83f0a0635b14be09d307ef8b2f51f`
+- `17824347777` — `bf6a4bb9f13983018da75cf53f69a092c7068e9c41b3ef2af0843eb370012eed`
+- `17824283125` — `8ee2fa25586c09a89533dd72bf930c8b7541deccdea1c6d6ce44cc340ef44c52`
+- `17823992606` — `d87af180f4ab642e8584b88d78bc75285bfadbfae6d7e307c23b0100ef518934`
+- `17823824205` — `c4916bd7c1003fa4129e923201b2e5bbb8b58f055f992fc4d0c1d99699a35418`
+- `17823793214` — `2c123de74c8f1fdb9cdbe7427f124c24a975fa0c5b71633be91113e0361918b9`
+- `17823778521` — `d7023475ab1499db27fd20218454d71c05a5e52cec416632f205e23891125b26`
+- `17823504047` — `8b0b4d8363f813a6b360065b88d14b02510fd4ec58941ef7cc3c6b6dac998844`
+- `17823249465` — `5601db31cf1bcfba925cfef9952ca956b797ae722d003a076cc39af11fdf8e2f`
+
+### 4. Safeguards and next point
+
+- The Embodied Agent workflow for commit `21198e3704c75ba769102e24da71bd26ca0042693b3b22da16f69623de12eee6` completed Environment tests SUCCESS; every conditional PPO/training job was SKIPPED. ATen audit Runs #69 and #71 both completed 16/16 SUCCESS.
+- Current branch remains `feature/core-evolution`, commit `b960571b75ebea97ed84e4d8ce78df29551359c458b687e0d65072a2defd7b0f`. Main HEAD remains `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`. Main, Production, browser simulation and original checkpoints remain untouched.
+- No optimizer steps, environment steps, training, checkpoint loads/writes, promotions or acceptance-gate changes occurred.
+- Numerical causes now separated:
+  1. Tanh forward: oneMKL VML `vmsTanh` HA (Section 299).
+  2. Manual log-softmax logarithm: oneMKL VML `vmsLn` HA (Section 300).
+  3. Native softmax/log-softmax: generic-vs-AVX2 `Vectorized<float>` math and reduction order, directly reproduced by the C++ helper above.
+  4. Native entropy: capability-dependent upstream softmax/log-softmax values; the same fixed entropy-shaped product summed identically across capabilities in this probe.
+- Next: expand the source-faithful vector softmax/log-softmax probe over multiple last-dimension sizes (especially small action-like dimensions and vector-width boundaries) to map when the DEFAULT/AVX2 difference appears. Keep all work diagnostic-only; do not modify the training path, checkpoints, or acceptance gates.
+- Next operational journal section: **Section 302**, after the next verified diagnostic result.
