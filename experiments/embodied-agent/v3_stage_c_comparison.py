@@ -111,7 +111,12 @@ def _run_trial(
     rng = random.Random(seed)
     online = (
         deepcopy(trained_online) if copy_trained_online else trained_online
-    ) if method in ("online_transition", "decomposed_online_transition", "action_fallback_transition", "hierarchical_shrinkage_transition", "multimodal_transition") else None
+    ) if method in (
+        "online_transition", "decomposed_online_transition",
+        "action_fallback_transition", "hierarchical_shrinkage_transition",
+        "multimodal_transition", "multimodal_nearest_prediction",
+        "multimodal_provenance_transition",
+    ) else None
     bayes = (
         HypothesisBelief(
             hypotheses=BAYESIAN_HYPOTHESES,
@@ -129,6 +134,11 @@ def _run_trial(
     actions = []
     energy_cost = 0.0
     novelty_detected = False
+    mode_distance_sum = 0.0
+    mode_diagnostic_count = 0
+    prediction_prior_source_counts = {}
+    prediction_cluster_provenance_counts = {}
+    prediction_selected_cluster_counts = {}
 
     for token in ACTION_SEQUENCE:
         before = world.observation()
@@ -165,6 +175,21 @@ def _run_trial(
 
         if online is not None:
             update = online.update(before, action, result.observation, measured)
+            if isinstance(update, dict) and "mode_distance" in update:
+                mode_distance_sum += float(update["mode_distance"])
+                mode_diagnostic_count += 1
+                source = update.get("prediction_prior_source")
+                if source:
+                    prediction_prior_source_counts[source] = prediction_prior_source_counts.get(source, 0) + 1
+                selected_index = update.get("prediction_selected_cluster_index")
+                selected_key = "mixture" if selected_index is None else str(selected_index)
+                prediction_selected_cluster_counts[selected_key] = (
+                    prediction_selected_cluster_counts.get(selected_key, 0) + 1
+                )
+                for provenance in update.get("prediction_selected_cluster_provenance", ()):
+                    prediction_cluster_provenance_counts[provenance] = (
+                        prediction_cluster_provenance_counts.get(provenance, 0) + 1
+                    )
             if update["affordance_prediction_error"] is not None:
                 affordance_hits.append(not update["affordance_prediction_error"])
             if method == "decomposed_online_transition":
@@ -206,6 +231,11 @@ def _run_trial(
         "actual_energy_cost": energy_cost,
         "affordance_hits": sum(affordance_hits),
         "affordance_count": len(affordance_hits),
+        "mode_distance_sum": mode_distance_sum,
+        "mode_diagnostic_count": mode_diagnostic_count,
+        "prediction_prior_source_counts": prediction_prior_source_counts,
+        "prediction_cluster_provenance_counts": prediction_cluster_provenance_counts,
+        "prediction_selected_cluster_counts": prediction_selected_cluster_counts,
     }
 
 
@@ -949,12 +979,13 @@ class _HierarchicalShrinkageModel(_ActionLevelFallbackModel):
 
 
 class _ModeCluster:
-    """One bounded transition mode with a fixed prior and local observations."""
+    """One bounded transition mode with visible-signature provenance."""
 
-    def __init__(self, prior_mean: float, prior_std: float, prior_weight: float):
+    def __init__(self, prior_mean: float, prior_std: float, prior_weight: float, *, provenance=()):
         self.prior_mean = float(prior_mean)
         self.prior_std = float(prior_std)
         self.prior_weight = float(prior_weight)
+        self.provenance = tuple(sorted(set(provenance)))
         self.local_values = []
 
     def summary(self, uncertainty_floor: float):
@@ -966,22 +997,14 @@ class _ModeCluster:
                 if count > 1 else 0.0
             )
         else:
-            local_mean = self.prior_mean
-            local_std = self.prior_std
-
+            local_mean, local_std = self.prior_mean, self.prior_std
         total_weight = self.prior_weight + count
         if total_weight <= 0:
             return self.prior_mean, max(uncertainty_floor, self.prior_std), 0.0
-        blended_mean = (
-            self.prior_weight * self.prior_mean + count * local_mean
-        ) / total_weight
+        blended_mean = (self.prior_weight * self.prior_mean + count * local_mean) / total_weight
         variance = (
-            self.prior_weight * (
-                self.prior_std ** 2 + (self.prior_mean - blended_mean) ** 2
-            )
-            + count * (
-                local_std ** 2 + (local_mean - blended_mean) ** 2
-            )
+            self.prior_weight * (self.prior_std ** 2 + (self.prior_mean - blended_mean) ** 2)
+            + count * (local_std ** 2 + (local_mean - blended_mean) ** 2)
         ) / total_weight
         return blended_mean, max(uncertainty_floor, math.sqrt(max(0.0, variance))), total_weight
 
@@ -990,55 +1013,117 @@ class _ModeCluster:
 
 
 class _MultiModalHierarchicalModel(_ActionLevelFallbackModel):
-    """Evaluator-only bounded mode memory with nearest-mode novelty assignment."""
+    """Evaluator-only mode memory; prediction selection uses pre-observation data only."""
 
-    def __init__(self, base_model: OnlineTransitionModel, prior_clusters_by_action, *, max_clusters: int = 4):
+    VALID_PREDICTION_MODES = ("mixture", "nearest_base_prediction")
+
+    def __init__(
+        self, base_model: OnlineTransitionModel, prior_clusters_by_action, *,
+        max_clusters: int = 4, prediction_mode: str = "mixture",
+        provenance_aware: bool = False,
+    ):
         super().__init__(base_model)
+        if prediction_mode not in self.VALID_PREDICTION_MODES:
+            raise ValueError("prediction_mode must be mixture or nearest_base_prediction")
+        if not isinstance(provenance_aware, bool):
+            raise ValueError("provenance_aware must be a boolean")
         self._prior_mode_clusters_by_action = deepcopy(prior_clusters_by_action)
         self._local_mode_clusters = {}
         self.max_clusters = int(max_clusters)
+        self.prediction_mode = prediction_mode
+        self.provenance_aware = provenance_aware
+        self._last_prediction_diagnostics = {}
+
+    def _matching_signature_prior(self, token: str, signature: str):
+        return [
+            cluster for cluster in self._prior_mode_clusters_by_action.get(token, [])
+            if signature in cluster.provenance
+        ]
 
     def _clusters_for_prediction(self, token: str, signature: str):
         local = self._local_mode_clusters.get((token, signature))
         if local is not None:
             return local
-        return self._prior_mode_clusters_by_action.get(token, [])
+        pooled = self._prior_mode_clusters_by_action.get(token, [])
+        if self.provenance_aware:
+            matching = self._matching_signature_prior(token, signature)
+            if matching:
+                return matching
+        return pooled
+
+    def _prediction_prior_source(self, token: str, signature: str):
+        if (token, signature) in self._local_mode_clusters:
+            return "signature_local"
+        if self.provenance_aware and self._matching_signature_prior(token, signature):
+            return "signature_prior"
+        if self._prior_mode_clusters_by_action.get(token):
+            return "action_pooled_fallback" if self.provenance_aware else "action_pooled"
+        return "no_prior"
 
     def _cluster_summaries(self, clusters):
         return [cluster.summary(self.uncertainty_floor) for cluster in clusters]
 
     def predict(self, observation, action):
+        # The base prediction is available before the environment is stepped.
         prediction = super().predict(observation, action)
         token = prediction.action_token
         signature = self._visible_signature(observation, action)
-        summaries = self._cluster_summaries(
-            self._clusters_for_prediction(token, signature)
-        )
+        clusters = self._clusters_for_prediction(token, signature)
+        summaries = self._cluster_summaries(clusters)
+        prior_source = self._prediction_prior_source(token, signature)
         if not summaries:
+            self._last_prediction_diagnostics = {
+                "prediction_mode": self.prediction_mode,
+                "prediction_prior_source": prior_source,
+                "prediction_selected_cluster_index": None,
+                "prediction_selected_cluster_provenance": (),
+            }
             return prediction
 
-        total_weight = sum(item[2] for item in summaries)
-        if total_weight <= 0:
-            return prediction
-        mixture_mean = sum(mean_value * weight for mean_value, _std, weight in summaries) / total_weight
-        mixture_variance = sum(
-            weight * (std ** 2 + (mean_value - mixture_mean) ** 2)
-            for mean_value, std, weight in summaries
-        ) / total_weight
-        uncertainty = max(self.uncertainty_floor, math.sqrt(max(0.0, mixture_variance)))
+        if self.prediction_mode == "nearest_base_prediction":
+            # No measured outcome or hidden evaluator label is available here.
+            selected_index = min(
+                range(len(summaries)),
+                key=lambda index: abs(prediction.predicted_energy_delta - summaries[index][0]),
+            )
+            predicted_delta = summaries[selected_index][0]
+            uncertainty = max(self.uncertainty_floor, summaries[selected_index][1])
+            selected_provenance = clusters[selected_index].provenance
+        else:
+            total_weight = sum(item[2] for item in summaries)
+            if total_weight <= 0:
+                return prediction
+            predicted_delta = sum(
+                value * weight for value, _std, weight in summaries
+            ) / total_weight
+            variance = sum(
+                weight * (std ** 2 + (value - predicted_delta) ** 2)
+                for value, std, weight in summaries
+            ) / total_weight
+            uncertainty = max(self.uncertainty_floor, math.sqrt(max(0.0, variance)))
+            selected_index = None
+            selected_provenance = tuple(sorted({
+                source for cluster in clusters for source in cluster.provenance
+            }))
+
+        self._last_prediction_diagnostics = {
+            "prediction_mode": self.prediction_mode,
+            "prediction_prior_source": prior_source,
+            "prediction_selected_cluster_index": selected_index,
+            "prediction_selected_cluster_provenance": selected_provenance,
+        }
         current_energy = float(observation.agent_state.get("energy", 0.5))
-        predicted_energy = min(1.0, max(0.0, current_energy + mixture_mean))
+        predicted_energy = min(1.0, max(0.0, current_energy + predicted_delta))
         return replace(
-            prediction,
-            predicted_energy_delta=mixture_mean,
-            energy_uncertainty=uncertainty,
-            predicted_next_energy=predicted_energy,
+            prediction, predicted_energy_delta=predicted_delta,
+            energy_uncertainty=uncertainty, predicted_next_energy=predicted_energy,
         )
 
     def update(self, before, action, after, measured_outcome=None):
         token = self._action_token(action)
         signature = self._visible_signature(before, action)
         key = (token, signature)
+        prediction_diagnostics = dict(self._last_prediction_diagnostics)
         if not isinstance(measured_outcome, dict):
             measured_outcome = {}
         measured_delta = measured_outcome.get("energy_delta")
@@ -1051,7 +1136,7 @@ class _MultiModalHierarchicalModel(_ActionLevelFallbackModel):
 
         if key not in self._local_mode_clusters:
             self._local_mode_clusters[key] = deepcopy(
-                self._prior_mode_clusters_by_action.get(token, [])
+                self._clusters_for_prediction(token, signature)
             )
         clusters = self._local_mode_clusters[key]
         summaries = self._cluster_summaries(clusters)
@@ -1076,15 +1161,22 @@ class _MultiModalHierarchicalModel(_ActionLevelFallbackModel):
             )
             energy_novelty = mode_distance > mode_threshold
 
+        novelty_cluster_provenance = (
+            clusters[nearest_index].provenance if nearest_index is not None else ()
+        )
         base_update = super().update(before, action, after, measured_outcome)
         if energy_novelty and len(clusters) < self.max_clusters:
-            new_cluster = _ModeCluster(measured_delta, self.uncertainty_floor, 0.0)
+            new_cluster = _ModeCluster(
+                measured_delta, self.uncertainty_floor, 0.0, provenance=(signature,)
+            )
             new_cluster.update(measured_delta)
             clusters.append(new_cluster)
         elif nearest_index is not None:
             clusters[nearest_index].update(measured_delta)
         else:
-            new_cluster = _ModeCluster(measured_delta, self.uncertainty_floor, 0.0)
+            new_cluster = _ModeCluster(
+                measured_delta, self.uncertainty_floor, 0.0, provenance=(signature,)
+            )
             new_cluster.update(measured_delta)
             clusters.append(new_cluster)
 
@@ -1096,6 +1188,9 @@ class _MultiModalHierarchicalModel(_ActionLevelFallbackModel):
         base_update["mode_threshold"] = mode_threshold
         base_update["mode_cluster_count"] = len(clusters)
         base_update["normalized_surprise"] = mode_distance / max(mode_threshold, 1e-9)
+        base_update.update(prediction_diagnostics)
+        base_update["novelty_cluster_index"] = nearest_index
+        base_update["novelty_cluster_provenance"] = novelty_cluster_provenance
         return base_update
 
 
@@ -1105,9 +1200,11 @@ def _train_multimodal_model(
     *,
     prior_weight: float = 8.0,
     max_clusters: int = 4,
+    prediction_mode: str = "mixture",
+    provenance_aware: bool = False,
     scenarios=FAMILY_TRAINING_SCENARIOS,
 ):
-    """Build evaluator-only action priors that preserve separate observed modes."""
+    """Build evaluator-only action priors while retaining signature provenance."""
     base_model = _train_model(noise_std, seed, scenarios=scenarios)
     rng = random.Random(seed)
     clusters_by_key = {}
@@ -1125,11 +1222,9 @@ def _train_multimodal_model(
             result = world.step(action)
             measured_delta = float(result.outcome["energy_delta"]) + rng.gauss(0.0, noise_std)
             signature = base_model._visible_signature(before, action)
-            key = (token, signature)
-            clusters = clusters_by_key.setdefault(key, [])
+            clusters = clusters_by_key.setdefault((token, signature), [])
             nearest = min(
-                clusters,
-                key=lambda values: abs(measured_delta - mean(values)),
+                clusters, key=lambda values: abs(measured_delta - mean(values)),
                 default=None,
             )
             if nearest is not None and abs(measured_delta - mean(nearest)) <= assignment_threshold:
@@ -1138,7 +1233,7 @@ def _train_multimodal_model(
                 clusters.append([measured_delta])
 
     prior_clusters_by_action = {}
-    for (token, _signature), clusters in clusters_by_key.items():
+    for (token, signature), clusters in clusters_by_key.items():
         for values in clusters:
             cluster_mean = mean(values)
             cluster_std = (
@@ -1146,10 +1241,13 @@ def _train_multimodal_model(
                 if len(values) > 1 else base_model.uncertainty_floor
             )
             prior_clusters_by_action.setdefault(token, []).append(
-                _ModeCluster(cluster_mean, cluster_std, prior_weight)
+                _ModeCluster(
+                    cluster_mean, cluster_std, prior_weight, provenance=(signature,)
+                )
             )
     return _MultiModalHierarchicalModel(
-        base_model, prior_clusters_by_action, max_clusters=max_clusters
+        base_model, prior_clusters_by_action, max_clusters=max_clusters,
+        prediction_mode=prediction_mode, provenance_aware=provenance_aware,
     )
 
 
@@ -1165,6 +1263,7 @@ def evaluate_hierarchical_shrinkage_sweep(
     persist_state_within_family: bool = False,
     scenario_phase_by_id=None,
     include_multimodal_method: bool = False,
+    include_multimodal_ablation_methods: bool = False,
 ) -> dict:
     """Evaluate independent replications, optionally preserving state across a scenario family."""
     levels = tuple(float(v) for v in noise_levels)
@@ -1179,6 +1278,10 @@ def evaluate_hierarchical_shrinkage_sweep(
         raise ValueError("persist_state_within_family must be a boolean")
     if not isinstance(include_multimodal_method, bool):
         raise ValueError("include_multimodal_method must be a boolean")
+    if not isinstance(include_multimodal_ablation_methods, bool):
+        raise ValueError("include_multimodal_ablation_methods must be a boolean")
+    if include_multimodal_ablation_methods and not include_multimodal_method:
+        raise ValueError("multimodal ablations require include_multimodal_method=True")
     if scenario_phase_by_id is None:
         phase_by_id = {}
     elif isinstance(scenario_phase_by_id, dict):
@@ -1234,13 +1337,18 @@ def evaluate_hierarchical_shrinkage_sweep(
     base = _train_model(float(training_noise_std), seed=2991, scenarios=FAMILY_TRAINING_SCENARIOS)
     methods = [("online_transition", base), ("action_fallback_transition", _ActionLevelFallbackModel(base))]
     if include_multimodal_method:
-        methods.append((
-            "multimodal_transition",
-            _train_multimodal_model(
-                float(training_noise_std), seed=2991, prior_weight=8.0,
-                max_clusters=4, scenarios=FAMILY_TRAINING_SCENARIOS,
-            ),
-        ))
+        multimodal_template = _train_multimodal_model(
+            float(training_noise_std), seed=2991, prior_weight=8.0,
+            max_clusters=4, scenarios=FAMILY_TRAINING_SCENARIOS,
+        )
+        methods.append(("multimodal_transition", multimodal_template))
+        if include_multimodal_ablation_methods:
+            nearest_prediction = deepcopy(multimodal_template)
+            nearest_prediction.prediction_mode = "nearest_base_prediction"
+            methods.append(("multimodal_nearest_prediction", nearest_prediction))
+            provenance_aware = deepcopy(multimodal_template)
+            provenance_aware.provenance_aware = True
+            methods.append(("multimodal_provenance_transition", provenance_aware))
     for strength in strengths:
         methods.append((f"hierarchical_shrinkage_{strength:g}", _HierarchicalShrinkageModel(base, prior_strength=strength)))
 
@@ -1254,7 +1362,9 @@ def evaluate_hierarchical_shrinkage_sweep(
                 template.novelty_sigma_threshold = threshold
                 trial_method = (
                     method if method in (
-                        "online_transition", "action_fallback_transition", "multimodal_transition"
+                        "online_transition", "action_fallback_transition",
+                        "multimodal_transition", "multimodal_nearest_prediction",
+                        "multimodal_provenance_transition",
                     ) else "hierarchical_shrinkage_transition"
                 )
                 trials = []
@@ -1316,6 +1426,14 @@ def evaluate_hierarchical_shrinkage_sweep(
                     group_intervals = sum(x["interval_count"] for x in group_trials)
                     group_hits = sum(x["interval_hit_count"] for x in group_trials)
                     group_error = sum(x["absolute_error_sum"] for x in group_trials)
+                    mode_count = sum(x.get("mode_diagnostic_count", 0) for x in group_trials)
+                    mode_distance = sum(x.get("mode_distance_sum", 0.0) for x in group_trials)
+                    def merge_counts(field):
+                        merged = {}
+                        for trial in group_trials:
+                            for key, value in trial.get(field, {}).items():
+                                merged[key] = merged.get(key, 0) + value
+                        return merged
                     return {
                         "trial_count": len(group_trials),
                         "known_trial_count": len(group_known),
@@ -1334,6 +1452,11 @@ def evaluate_hierarchical_shrinkage_sweep(
                         "mean_interactions": mean(x["interactions"] for x in group_trials) if group_trials else None,
                         "prediction_interval_coverage": group_hits / group_intervals if group_intervals else None,
                         "mean_absolute_prediction_error": group_error / group_intervals if group_intervals else None,
+                        "mean_mode_distance": mode_distance / mode_count if mode_count else None,
+                        "mode_diagnostic_count": mode_count,
+                        "prediction_prior_source_counts": merge_counts("prediction_prior_source_counts"),
+                        "prediction_cluster_provenance_counts": merge_counts("prediction_cluster_provenance_counts"),
+                        "prediction_selected_cluster_counts": merge_counts("prediction_selected_cluster_counts"),
                     }
 
                 visible_signatures = sorted({
@@ -1506,6 +1629,7 @@ def evaluate_hierarchical_shrinkage_sweep(
         "episodes_per_replication": episodes_per_replication,
         "persist_state_within_family": persist_state_within_family,
         "multimodal_method_included": include_multimodal_method,
+        "multimodal_ablation_methods_included": include_multimodal_ablation_methods,
         "scenario_phase_count": len(set(phase_by_id.values())),
         "first_encounter_scope": (
             "per-scenario after prior family scenarios may have updated state"
