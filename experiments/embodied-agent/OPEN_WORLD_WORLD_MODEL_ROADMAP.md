@@ -39,6 +39,14 @@ Create an isolated V3 prototype with:
 
 Do not train a large policy until the interface and leakage tests pass.
 
+**Verified implementation update — 2026-12-25 (Stage A contract/executor prototype):**
+- Added `v3_stage_a_contract.py`: simulator-only entities, explicit observed-entity projection, object-centric world observations, versioned generic actions, public replay events and canonical observation hashing. Public serializers recursively reject reserved hidden/private fields.
+- Added `v3_stage_a_world.py`: isolated deterministic grid-world executor for move/inspect/interact/wait, affordance-based interaction legality, parameterized generic interactions, state-version preconditions, public snapshots, seeded fixture construction, event-log replay and replay verification.
+- Added `test_v3_stage_a_world.py` and expanded contract tests for hidden-state isolation, generic parameterized interactions, invalid/stale actions, deterministic seeded construction and replay.
+- Final validation: Embodied Agent Run #547, GitHub Actions ID 51778355463, SUCCESS. 79 unit tests passed; Python compile checks, serverless self-repair write guard and Gymnasium checker passed. All PPO/training/benchmark jobs were SKIPPED.
+- An intermediate CI run #539 exposed two test errors because nested inspection attributes were incorrectly restricted to scalar replay fields. The replay validator was corrected to recursively validate JSON-compatible public data and reject private keys at every nesting level; subsequent validation passed.
+- Stage A's **contract/executor skeleton is verified**. It is not yet a complete ecological simulator: no resource physics, unknown-mechanic transition rules, learned world model or trained V3 policy have been implemented. V2 and its checkpoints remain unchanged.
+
 ### Stage B — first unknown mechanic
 
 Introduce one new object/mechanic not present in V2. Example: a filterable resource whose raw and processed forms have different, initially unknown effects. The agent sees an unfamiliar object and observable outcomes, but not its hidden effect. It must choose bounded experiments, observe consequences, update a hypothesis and decide whether the interaction is useful.
