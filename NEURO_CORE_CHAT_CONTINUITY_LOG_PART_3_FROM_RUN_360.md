@@ -650,3 +650,16 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Попытка получить job logs до завершения job вернула GitHub API `404 BlobNotFound`. Это означает, что log artifact ещё не доступен для скачивания на момент запроса; не является conclusion FAILURE и не доказывает ошибку тестов.
 - Повторный fetch job status подтвердил, что job остаётся IN_PROGRESS. Не запускать повторный workflow; дождаться завершения текущего.
 - Следующий шаг: снова проверить job status, затем получить логи после completion и извлечь test count + `STAGE_C_COLD_START_SWEEP=` metrics (если печать метрик будет добавлена в последующей итерации; текущие тесты пока проверяют acceptance point для threshold 1.4 и baseline 3.0 при noise 0.005).
+
+
+### Запись OJ-009 — Run #622 SUCCESS: learner-boundary test и cold-start acceptance point прошли
+
+- Статус: **CI validation успешна; полный noise/threshold grid ещё не выведен**.
+- Run #622 ID `51817553396`, code/test commit `c794798f8012d984acbdd5a904b44f072f207e8624b7ecc281d18aed582afa52`.
+- Environment tests job `160196682558`: SUCCESS. Unit suite: **142 tests**, 8.485 s. Python compile, serverless self-repair write guard и Gymnasium environment checker — SUCCESS.
+- Новые spy-based learner-input boundary test и cold-start threshold test прошли.
+- Проверенная точка при training/evaluation noise 0.005: predictive prior std остаётся 0.15; threshold 1.4 дал novelty recall 1.0 и FPR 0.0 для 6 novel + 6 known-control trials на каждый predictor; baseline threshold 3.0 дал novelty recall 0.0 и FPR 0.0. Это только deterministic low-noise acceptance point, не результат всего noise grid.
+- В CI test пока не печатает полный grid `STAGE_C_COLD_START_SWEEP`; уровни noise 0.02/0.04 и промежуточные thresholds не были проверены в этом Run #622. Следующий небольшой шаг — расширить этот же test на весь запланированный grid и вывести JSON metrics в logs, затем запустить новый CI только для нового commit.
+- Все conditional PPO/MaskablePPO/Reptile/training/benchmark jobs в Run #622 завершились SKIPPED; explicit PPO training job также SKIPPED. Ни PPO training, ни optimizer updates, ни checkpoint changes не выполнялись.
+- Временный 404 BlobNotFound при попытке прочитать логи до завершения job разрешился после completion; итоговые логи успешно получены. Это была недоступность незавершённого log artifact, не CI failure.
+- Section 343 остаётся открытым до полной таблицы cold-start trade-off и анализа результата. Не переносить thresholds в production predictor.
