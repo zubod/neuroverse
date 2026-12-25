@@ -985,3 +985,15 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Interpretation: action-level pooled prior transfers useful prediction magnitude/variance to unseen visible signatures, but overgeneralizes across distinct mechanics and blurs epistemic novelty. It is not a production-ready replacement and must remain evaluator-only. The main scientific result is a calibrated tradeoff, not a win: better prediction error, lower false-positive rate at conservative thresholds, but reduced novelty recall and occasional early false stops.
 - Next evaluator-only investigation: separate local-data uncertainty from action-level prior uncertainty and test shrinkage/hierarchical blending (local evidence dominates as it accumulates; pooled prior contributes only with explicit uncertainty penalty). Use same fixed family split/seeds/noise; add ablation against current local and full pooled baselines, Wilson intervals and false-stop metrics. Do not select or promote a production threshold from this synthetic sweep.
 - Section 343 remains open. Production `OnlineTransitionModel`, novelty thresholds, Stage B world, main/Production, PPO/training, optimizers and checkpoints unchanged.
+
+
+### Запись OJ-040 — hierarchical shrinkage evaluator и regression tests добавлены; CI ожидается
+
+- Статус: **код/test изменены; CI ещё не проверен**.
+- Добавлен `_HierarchicalShrinkageModel` — evaluator-only predictor, который смешивает локальную статистику `(action_token, visible_signature)` с pooled action prior. Вес локальной статистики `n/(n+kappa)`, prior `kappa/(n+kappa)`; default strength=4.0. Предиктивная дисперсия включает within-source variance и between-mean disagreement, чтобы расхождение local/prior увеличивало uncertainty, а не скрывалось усреднением.
+- При отсутствии local observations используется pooled prior; с ростом локальных observations вес local evidence плавно возрастает. Это устраняет резкий переключатель прежнего fallback после первого локального observation.
+- Добавлена `evaluate_hierarchical_shrinkage_sweep()`: local-only baseline, full pooled fallback, shrinkage strengths 1/4/8; 3 noise levels (0.005/0.02/0.04), thresholds 1.0/1.2/1.4, 10 paired seeds, 40 trials per cell, Wilson intervals, false-stop/interaction/MAE/coverage metrics. 1,800 trials total.
+- Regression tests проверяют веса при 0, 1 и 4 local observations, отсутствие family-label leakage, counts/CI/report flags для всех 45 method-cells. JSON output tag `STAGE_C_HIERARCHICAL_SHRINKAGE_SWEEP=`.
+- Commits: implementation `2bce5d33fc2f265f030d014b95ec3b3a9797a21db32bc80df25991e19c2e4feb`; test commit/current code-test SHA `3186259480bc78f99b767dd4f3f4bab9585e309ce2b40682c937f09b9b1569e2`.
+- Следующий шаг: проверить push workflow для commit `3186259480bc78f99b767dd4f3f4bab9585e309ce2b40682c937f09b9b1569e2`, дождаться CI, проверить hierarchical metrics и regression tests. Не rerun-ить Run #632.
+- Изменения только evaluator/test files в feature branch; production predictor/threshold, Stage B world, main/Production, PPO/training, optimizers и checkpoints unchanged.
