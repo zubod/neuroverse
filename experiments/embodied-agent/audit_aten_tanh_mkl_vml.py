@@ -142,7 +142,16 @@ def main() -> None:
     runtime_version = torch_mkl_version()
     symbol, symbol_path, symbol_attempts = locate_vms_tanh()
     header_version = header_info["header_version"]
-    version_match = bool(runtime_version and header_version and runtime_version == header_version)
+    def normalize_version(value: str | None) -> str | None:
+        if value is None:
+            return None
+        parts = value.split(".")
+        while len(parts) > 2 and parts[-1] == "0":
+            parts.pop()
+        return ".".join(parts)
+
+    version_match = bool(runtime_version and header_version and
+                         normalize_version(runtime_version) == normalize_version(header_version))
     constants = header_info["constants"]
     required = ("VML_HA", "VML_LA", "VML_EP", "VML_FTZDAZ_OFF", "VML_ERRMODE_IGNORE")
     constants_complete = all(k in constants for k in required)
