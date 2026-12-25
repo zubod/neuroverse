@@ -260,7 +260,7 @@ def main():
     # the last-dimension kernel; compare every small batch with the same prefix
     # of a 128-row fixed input and compare native threading configurations.
     batch_dims = (2, 3, 4, 6, 7, 8, 9, 10, 12, 15, 16, 17, 23, 24, 25, 31, 32, 33, 47, 48, 49, 63, 64, 65)
-    batch_sizes = (1, 2, 4, 8, 16, 32, 128)
+    batch_sizes = (1, 2, 3, 4, 5, 8, 16, 32, 64, 128)
     batch_report = {}
     for dim in batch_dims:
         vals = [(((i * 37 + 17) % 997) - 997 // 2) / 503.0 for i in range(rows * dim)]
@@ -313,7 +313,7 @@ def main():
         batch_report[str(dim)] = dim_report
 
     thread_dims = (7, 8, 9, 15, 16, 17, 23, 24, 25, 31, 32, 33, 47, 48, 49, 63, 64, 65)
-    thread_batches = (1, 4, 16, 128)
+    thread_batches = (1, 2, 3, 4, 5, 8, 16, 32, 64, 128)
     thread_counts = (1, 2, 4)
     thread_report = {}
     for dim in thread_dims:
