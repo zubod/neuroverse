@@ -129,6 +129,28 @@ class V3StageBFilterWorldTests(unittest.TestCase):
         self.assertTrue(world.verify_replay())
         self.assertEqual(world.snapshot(), world.replay().snapshot())
 
+    def test_required_experiment_affordances_are_explicit(self):
+        entity = SimulatorEntity(
+            entity_id="filter-001",
+            true_type="filterable-resource",
+            observed_type_token="unclassified-object",
+            visible_attributes={"appearance": "amber"},
+            hidden_properties={
+                "raw_effect": 0.1,
+                "processed_effect": 0.2,
+                "processing_cost": 0.05,
+            },
+            location=(1.0, 0.0),
+            affordances=("inspect", "sample_raw"),
+        )
+        with self.assertRaisesRegex(ValueError, "affordances"):
+            V3StageBFilterWorld(
+                world_id="bad-filter",
+                entities=(entity,),
+                agent_location=(0, 0),
+                grid_size=8,
+            )
+
     def test_hidden_parameter_bounds_are_enforced(self):
         with self.assertRaisesRegex(ValueError, "raw_effect"):
             make_world(0.9, 0.1, 0.05)
