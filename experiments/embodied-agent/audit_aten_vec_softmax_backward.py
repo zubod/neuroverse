@@ -1022,9 +1022,16 @@ def main():
 
     lowp_parallel_report = {}
     lowp_no_fma_summary = {}
+    lowp_fma_no_fma_agreement_summary = {}
     for dtype_name, torch_dtype in (("float16", torch.float16), ("bfloat16", torch.bfloat16)):
         dtype_report = {}
         lowp_no_fma_summary[dtype_name] = {
+            "capability": current_cap,
+            "cases": 0,
+            "mismatches": 0,
+            "matches_by_thread": {"1": 0, "2": 0, "4": 0},
+        }
+        lowp_fma_no_fma_agreement_summary[dtype_name] = {
             "capability": current_cap,
             "cases": 0,
             "mismatches": 0,
@@ -1056,9 +1063,11 @@ def main():
                     native_bits = native.view(torch.uint16).numpy().copy()
                     native_float = lowp_bits_to_float32(native_bits, dtype_name)
                     helper_results = {}
+                    helper_bits_by_variant = {}
                     for variant in (current_cap, no_fma_key):
                         helper = run_lowp_variant(libraries[variant], dtype_name, grad_bits, output_bits)
                         helper_bits = helper["grad_input_bits"]
+                        helper_bits_by_variant[variant] = helper_bits
                         helper_float = lowp_bits_to_float32(helper_bits, dtype_name)
                         matches = bool(np.array_equal(native_bits, helper_bits))
                         helper_results[variant] = {
@@ -1076,6 +1085,17 @@ def main():
                         lowp_no_fma_summary[dtype_name]["mismatches"] += 1
                         raise RuntimeError(
                             f"{dtype_name} native {current_cap} path diverged from no-FMA helper: "
+                            f"dim={dim}, rows={rows}, threads={thread_count}"
+                        )
+                    fma_no_fma_equal = bool(
+                        np.array_equal(helper_bits_by_variant[current_cap], helper_bits_by_variant[no_fma_key])
+                    )
+                    lowp_fma_no_fma_agreement_summary[dtype_name]["cases"] += 1
+                    lowp_fma_no_fma_agreement_summary[dtype_name]["matches_by_thread"][str(thread_count)] += int(fma_no_fma_equal)
+                    if not fma_no_fma_equal:
+                        lowp_fma_no_fma_agreement_summary[dtype_name]["mismatches"] += 1
+                        raise RuntimeError(
+                            f"{dtype_name} FMA/no-FMA helpers diverged bitwise: "
                             f"dim={dim}, rows={rows}, threads={thread_count}"
                         )
                     arrays[f"lowp_{dtype_name}_native_dim{dim}_rows{rows}_threads{thread_count}"] = native_bits
@@ -1343,6 +1363,7 @@ def main():
         "lowp_tested_last_dimensions": list(lowp_dims),
         "lowp_aten_parallel_helper_thread_sweep": lowp_parallel_report,
         "lowp_no_fma_summary": lowp_no_fma_summary,
+        "lowp_fma_no_fma_agreement_summary": lowp_fma_no_fma_agreement_summary,
         "native_binary_inspection": native_binary_inspection,
         "compiler": shutil.which("g++"),
         "compile": compile_reports,
@@ -1381,6 +1402,7 @@ def main():
         "double_no_fma_summary": double_no_fma_summary,
         "lowp_tested_last_dimensions": list(lowp_dims),
         "lowp_no_fma_summary": lowp_no_fma_summary,
+        "lowp_fma_no_fma_agreement_summary": lowp_fma_no_fma_agreement_summary,
         "training_performed": False,
     }, sort_keys=True))
 
