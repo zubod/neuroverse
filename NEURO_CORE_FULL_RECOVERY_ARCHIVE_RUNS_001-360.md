@@ -5903,6 +5903,39 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 - После этого подготовить более прицельные rounding-boundary inputs, если они способны выявить observable 16-bit divergence.
 - Все изменения — только read-only audit scripts/workflow в feature/core-evolution. Kernel, PPO, optimizer, environment, training recipe, global thread settings, checkpoints, main и Production не изменялись. training_performed=false, optimizer_steps_performed=0, environment_steps_performed=0, checkpoint_modified=false. No promotion.
 
+## Section 321 — 2026-12-25: low-precision sum assertion и reduction disassembly
+
+### 1. Run #179
+
+- ATen CPU Kernel Audit Run #179: GitHub Actions ID 51753858088, SUCCESS, 24/24 jobs, 24 artifacts; commit 929c12d0ecdc5bf8059adbb79967bcc1b9909285bef324a8ff8e05bacaa3c78a.
+- Main Embodied Agent Run #524: ID 51753858275, Environment tests SUCCESS; все 29 conditional PPO/training/прочих jobs SKIPPED.
+- Добавлена обязательная assertion побитового равенства float32 sum arrays между FMA/no-FMA helpers для Half/BFloat16. В binary inspection добавлен выбор map2_reduce_all symbols для Half/BFloat16; lowp_vec_symbols=4.
+- На каждый lowp dtype: 17 dimensions × 10 batches × 4 input patterns × 3 thread counts = 2,040 cases на runner. Для обоих dtype no-FMA/native, FMA/no-FMA output и FMA/no-FMA sum assertions прошли во всех 24 jobs:
+  - cases=2040; matches_by_thread={1:680, 2:680, 4:680}; mismatches=0;
+  - sum_cases=2040; sum_matches_by_thread={1:680, 2:680, 4:680}; sum_mismatches=0.
+
+### 2. Captured native reduction instructions
+
+- Все три sampled ZIP прошли integrity check; все используют libtorch_cpu.so SHA256 a5c589a3f16b1784c8b340f1a94b1568da1342c88cf0badf94a07356c1f016e0.
+- AVX2 artifact 17835603132 (Intel Xeon 6973P-C): 31,719,546 bytes, ZIP SHA256 5dd4e31efe44d1626ace3d0cd668263b9b967d48032cf4161e39b884a1a66196.
+- DEFAULT artifact 17835942102 (AMD EPYC 9V45): 31,136,405 bytes, ZIP SHA256 febfe40dec6199d630a23992495871beb8a88fe532a24d489a7cb83669eb8cf3.
+- AVX-512 artifact 17836595220 (AMD EPYC 9V74): 42,562,285 bytes, ZIP SHA256 fed9bb10d9bcccb3067fa7f65f1c62e62013b90d20c3b3509f8cf32903579724.
+- Disassembly теперь показывает обе части reduction chain:
+  - AVX2: Half worker lambda 0x7364300, size 0x0c2e, vfmadd=5; BFloat16 worker lambda 0x7365a70, size 0x0dec, vfmadd=5. Reduction code inlined в outlined worker.
+  - AVX-512: worker lambdas Half 0x7fb2bc0 (size 0x0388) и BFloat16 0x7fb39b0 (size 0x04af) имеют vfmadd=0, но вызываемые map2_reduce_all functions содержат FMA: Half 0x7fb21e0 (size 0x09e0), vfmadd=6; BFloat16 0x7fb2f50 (size 0x0a5e), vfmadd=6.
+  - DEFAULT: map2_reduce_all Half 0x40c7580 (size 0x1bc7) и BFloat16 0x40c6910 (size 0x0aae) имеют vfmadd=0; captured DEFAULT worker lambdas также не содержат vector FMA instructions.
+- Значит, в этой PyTorch build low-precision reduction использует FMA в AVX2 и AVX-512, но не в DEFAULT. AVX2 reduction inlined в worker; AVX-512 reduction вынесен в отдельные map2_reduce_all functions.
+
+### 3. Почему FMA/no-FMA результаты совпадают
+
+- В проверенных finite/moderate input ranges Half и BFloat16 operands сначала преобразуются в float32. Произведение двух 16-bit significands укладывается в точность float32: для Half максимум 11+11=22 significand bits, для BFloat16 — 8+8=16, тогда как float32 имеет 24. Поэтому продукт в этих случаях представим точно; FMA и отдельное multiply-then-add дают одинаковый float32 accumulator result. Это согласуется с побитово одинаковыми sum arrays и outputs, даже когда native binary содержит FMA.
+- Ограничение: вывод не распространяется автоматически на BF16 крайние exponent values, где произведение может выйти за диапазон float32, и на другие build/compiler/rounding modes. Такие случаи ещё не тестировались.
+
+### 4. Следующий шаг и safeguards
+
+- Следующий targeted experiment: BF16 extreme exponent/subnormal/overflow boundaries, отдельно от обычной softmax matrix; сохранить moderate-range assertions как baseline. Half можно оставить как контрольный dtype.
+- Изменялись только read-only audit scripts/workflow в feature/core-evolution. Kernel, PPO, optimizer, environment, training recipe, global thread settings, checkpoints, main и Production не изменялись. training_performed=false, optimizer_steps_performed=0, environment_steps_performed=0, checkpoint_modified=false. No promotion.
+
 
 # E. Как формировался архив и как его продолжать
 
