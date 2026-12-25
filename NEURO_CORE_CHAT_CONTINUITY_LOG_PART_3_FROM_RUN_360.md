@@ -530,3 +530,27 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Ограничения остаются существенными: одна mechanic family; H1/H2 mixture; synthetic Gaussian sensor noise; пять evaluation seeds; matched train/evaluation noise для predictor comparison. Noise shift проверял recovery estimator, но не policy adaptation после смены шума. Интервалы probe широкие и покрыли все held-out readings; независимые families, held-out combinations и реальные embodied environments не проверены.
 - Не переносить decomposed uncertainty в production OnlineTransitionModel, не продвигать checkpoints и не запускать PPO/training. Следующий шаг — расширить evaluator на независимые mechanic families и held-out combinations, добавить train-noise/evaluation-noise shift (например 0.005 → 0.02/0.04), paired seeds и per-family calibration/novelty/false-stop metrics. Сохранить исходный online, Bayesian H1/H2 и prior-only controls.
 - Следующая запись Part 3: Section 343, только после нового подтверждённого результата.
+
+---
+
+## Оперативный журнал действий — 2026-12-25 (режим непрерывной фиксации)
+
+> Этот блок дополняется по ходу работы, а не только после успешного acceptance gate. Перед каждым существенным действием сначала фиксируется намерение/статус, после действия — фактический результат. Новый чат должен продолжать с последней незавершённой записи и не повторять уже пройденные тесты без причины.
+
+### Запись OJ-001 — восстановление контекста и подготовка проверки Run #620
+
+- Статус: **выполнена подготовка; CI-проверка Run #620 ещё не начата в рамках этого возобновления**.
+- Прочитан активный Part 3; подтверждено, что последняя содержательная запись — Section 342, а Section 343 ещё не завершён.
+- Восстановлена точка продолжения: commit `ef0358ec7c6b0badfe1aaff91ac94bcc726b6bbafe54c1c2f9f47e1a932c32ab`, branch `feature/core-evolution`; Run #620 ID `51816621833`; Environment tests job ID `160193724927`.
+- Предшествующее состояние Run #620 из handoff: `in_progress`; dependency installation было `IN_PROGRESS`, unit tests и последующие проверки — `PENDING`. Это исторически зафиксированное состояние на момент предыдущего чата, не текущее подтверждение.
+- Текущее действие, которое следует выполнить следующим: запросить актуальные jobs/steps Run #620 и, только если job завершился, извлечь его логи и строку `STAGE_C_FAMILY_GENERALIZATION=`. Не запускать повторные тесты и не создавать новый workflow, пока не выяснен результат уже существующего run.
+- Причина: исключить повторное прохождение уже запущенной CI-проверки при случайном завершении чата.
+- Safeguards: только `feature/core-evolution`; `main`, Production, browser simulation, PPO/training, optimizers и checkpoints не трогать.
+
+### Правило дальнейших записей OJ
+
+- Записывать read-only проверки, чтение файлов, запросы CI, результаты шагов, ошибки, исправления, commits и handoff.
+- Для каждого workflow указывать run ID, commit SHA, job ID, итоговый conclusion и тестовые/метрические результаты, если они реально получены.
+- При незавершённом действии оставлять явную запись `IN_PROGRESS/PENDING` с точным следующим действием.
+- При ошибке записывать причину и исправление отдельными строками; не стирать историю неудачной попытки.
+- После каждого значимого изменения журнала проверять, что commit записи находится в `feature/core-evolution`. Recovery Archive и roadmap обновлять после подтверждённого исследовательского этапа, но активный Part 3 вести непрерывно.
