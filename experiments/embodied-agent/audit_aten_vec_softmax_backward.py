@@ -184,10 +184,10 @@ def main():
                         "softmax_backward_sha256": digest(soft["softmax_backward"]),
                         "logsoftmax_backward_sha256": digest(log["logsoftmax_backward"]),
                     }
-                    for name, value in soft.items():
-                        arrays[f"dim{dim}_rows{rows}_{cap.lower()}_{name}"] = value
-                    for name, value in log.items():
-                        arrays[f"dim{dim}_rows{rows}_{cap.lower()}_{name}"] = value
+                    arrays[f"dim{dim}_rows{rows}_{cap.lower()}_softmax_backward_sum"] = soft["softmax_backward_sum"]
+                    arrays[f"dim{dim}_rows{rows}_{cap.lower()}_softmax_backward"] = soft["softmax_backward"]
+                    arrays[f"dim{dim}_rows{rows}_{cap.lower()}_logsoftmax_backward_sum"] = log["logsoftmax_backward_sum"]
+                    arrays[f"dim{dim}_rows{rows}_{cap.lower()}_logsoftmax_backward"] = log["logsoftmax_backward"]
 
                 cross = {}
                 if "DEFAULT" in libraries and "AVX2" in libraries:
