@@ -71,7 +71,7 @@ def stats(a: np.ndarray, b: np.ndarray) -> dict:
     }
 
 
-def compile_variant(source: Path, output: Path, capability: str, torch_root: Path) -> dict:
+def compile_variant(source: Path, output: Path, capability: str, torch_root: Path, no_fma_contract: bool = False) -> dict:
     compiler = shutil.which("g++")
     if compiler is None:
         return {"ok": False, "error": "g++ unavailable"}
@@ -79,6 +79,8 @@ def compile_variant(source: Path, output: Path, capability: str, torch_root: Pat
     api_include = include / "torch" / "csrc" / "api" / "include"
     lib = torch_root / "lib"
     flags = ["-mavx2", "-mfma"] if capability == "AVX2" else []
+    if no_fma_contract:
+        flags.append("-ffp-contract=off")
     cmd = [
         compiler, "-shared", "-fPIC", "-O2", "-std=c++17",
         f"-DCPU_CAPABILITY={capability}", f"-DCPU_CAPABILITY_{capability}",
@@ -152,10 +154,15 @@ def main():
         cpp.write_text(CPP)
         libraries = {}
         for capability in ("DEFAULT", "AVX2"):
-            so = tmp / f"softmax_backward_{capability.lower()}.so"
-            compile_reports[capability] = compile_variant(cpp, so, capability, torch_root)
-            if compile_reports[capability]["ok"]:
-                libraries[capability] = load_variant(so)
+            for no_fma_contract in (False, True):
+                suffix = "_NO_FMA" if no_fma_contract else ""
+                variant = capability + suffix
+                so = tmp / f"softmax_backward_{variant.lower()}.so"
+                compile_reports[variant] = compile_variant(
+                    cpp, so, capability, torch_root, no_fma_contract=no_fma_contract
+                )
+                if compile_reports[variant]["ok"]:
+                    libraries[variant] = load_variant(so)
 
         for dim in dims:
             dim_report = {}
@@ -173,13 +180,16 @@ def main():
                 for cap in libraries:
                     soft = variants_soft[cap]
                     log = variants_log[cap]
+                    base_cap = cap.removesuffix("_NO_FMA")
                     cap_results[cap] = {
+                        "base_capability": base_cap,
+                        "fp_contract_disabled": cap.endswith("_NO_FMA"),
                         "softmax_backward_vs_native": stats(soft["softmax_backward"], native_soft_grad),
                         "logsoftmax_backward_vs_native": stats(log["logsoftmax_backward"], native_log_grad),
                         "softmax_backward_matches_native_when_selected": bool(
-                            current_cap != cap or np.array_equal(soft["softmax_backward"], native_soft_grad)),
+                            current_cap != base_cap or np.array_equal(soft["softmax_backward"], native_soft_grad)),
                         "logsoftmax_backward_matches_native_when_selected": bool(
-                            current_cap != cap or np.array_equal(log["logsoftmax_backward"], native_log_grad)),
+                            current_cap != base_cap or np.array_equal(log["logsoftmax_backward"], native_log_grad)),
                         "softmax_backward_sum_sha256": digest(soft["softmax_backward_sum"]),
                         "logsoftmax_backward_sum_sha256": digest(log["logsoftmax_backward_sum"]),
                         "softmax_backward_sha256": digest(soft["softmax_backward"]),
@@ -191,13 +201,19 @@ def main():
                     arrays[f"dim{dim}_rows{rows}_{cap.lower()}_logsoftmax_backward"] = log["logsoftmax_backward"]
 
                 cross = {}
-                if "DEFAULT" in libraries and "AVX2" in libraries:
-                    for name in ("softmax_backward_sum", "softmax_backward"):
-                        cross[f"softmax_{name}"] = stats(
-                            variants_soft["DEFAULT"][name], variants_soft["AVX2"][name])
-                    for name in ("logsoftmax_backward_sum", "logsoftmax_backward"):
-                        cross[f"logsoftmax_{name}"] = stats(
-                            variants_log["DEFAULT"][name], variants_log["AVX2"][name])
+                for default_key, avx_key, label in (
+                    ("DEFAULT", "AVX2", "DEFAULT_vs_AVX2"),
+                    ("DEFAULT_NO_FMA", "AVX2_NO_FMA", "DEFAULT_NO_FMA_vs_AVX2_NO_FMA"),
+                    ("DEFAULT", "DEFAULT_NO_FMA", "DEFAULT_fma_contract_effect"),
+                    ("AVX2", "AVX2_NO_FMA", "AVX2_fma_contract_effect"),
+                ):
+                    if default_key in libraries and avx_key in libraries:
+                        for name in ("softmax_backward_sum", "softmax_backward"):
+                            cross[f"{label}_softmax_{name}"] = stats(
+                                variants_soft[default_key][name], variants_soft[avx_key][name])
+                        for name in ("logsoftmax_backward_sum", "logsoftmax_backward"):
+                            cross[f"{label}_logsoftmax_{name}"] = stats(
+                                variants_log[default_key][name], variants_log[avx_key][name])
 
                 key = f"dim{dim}_rows{rows}"
                 arrays[f"{key}_grad"] = grad_np
