@@ -189,8 +189,10 @@ def _run_trial(
         "seed": seed,
         "expected_novelty": scenario.expected_novelty,
         "novelty_detected": novelty_detected,
+        "novelty_detection_step": len(actions) if novelty_detected else None,
         "interactions": len(actions),
         "stopped_after_novelty": novelty_detected and len(actions) < len(ACTION_SEQUENCE),
+        # Opportunity cost only: how many planned interactions were not executed.
         "false_stop_interaction_cost": (len(ACTION_SEQUENCE) - len(actions) if novelty_detected and not scenario.expected_novelty else 0),
         "mean_absolute_prediction_error": mean(errors) if errors else 0.0,
         "interval_hit_count": sum(interval_hits),
@@ -200,6 +202,31 @@ def _run_trial(
         "actual_energy_cost": energy_cost,
         "affordance_hits": sum(affordance_hits),
         "affordance_count": len(affordance_hits),
+    }
+
+
+
+def _summarize_false_positive_trials(known_trials) -> dict:
+    """Separate false alarms from the opportunity cost of an early stop."""
+    false_positives = [trial for trial in known_trials if trial["novelty_detected"]]
+    early_stops = [trial for trial in false_positives if trial["stopped_after_novelty"]]
+    step_counts = {}
+    for trial in false_positives:
+        step = trial["novelty_detection_step"]
+        if step is not None:
+            key = str(step)
+            step_counts[key] = step_counts.get(key, 0) + 1
+    return {
+        "false_positive_count": len(false_positives),
+        "false_positive_early_stop_count": len(early_stops),
+        "false_positive_early_stop_rate": (
+            len(early_stops) / len(known_trials) if known_trials else None
+        ),
+        "mean_false_positive_detection_step": (
+            mean(trial["novelty_detection_step"] for trial in false_positives)
+            if false_positives else None
+        ),
+        "false_positive_detection_step_counts": step_counts,
     }
 
 
@@ -512,6 +539,7 @@ def evaluate_family_generalization(
                     "false_positive_rate": (
                         mean(float(trial["novelty_detected"]) for trial in known) if known else None
                     ),
+                    **_summarize_false_positive_trials(known),
                     "mean_false_stop_interaction_cost": (
                         mean(trial["false_stop_interaction_cost"] for trial in known) if known else None
                     ),
@@ -533,8 +561,10 @@ def evaluate_family_generalization(
                     ),
                     "mean_interactions": mean(trial["interactions"] for trial in family_trials),
                 }
+            known_trials = [trial for trial in trials if not trial["expected_novelty"]]
             per_method[method] = {
                 "trial_count": len(trials),
+                **_summarize_false_positive_trials(known_trials),
                 "mean_false_stop_interaction_cost": mean(
                     trial["false_stop_interaction_cost"]
                     for trial in trials if not trial["expected_novelty"]
@@ -657,6 +687,7 @@ def evaluate_cold_start_novelty_sweep(
                         mean(float(trial["novelty_detected"]) for trial in known)
                         if known else None
                     ),
+                    **_summarize_false_positive_trials(known),
                     "mean_false_stop_interaction_cost": (
                         mean(trial["false_stop_interaction_cost"] for trial in known)
                         if known else None
