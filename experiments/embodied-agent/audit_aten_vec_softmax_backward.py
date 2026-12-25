@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# [cpu-aten-kernel-audit] backward input stride normalization matrix
 # [cpu-aten-kernel-audit] isolate backward reductions from elementwise arithmetic
 # [cpu-aten-kernel-audit] compare compiler FP contraction modes in backward kernels
 # [cpu-aten-kernel-audit] source-faithful softmax/log-softmax backward audit
