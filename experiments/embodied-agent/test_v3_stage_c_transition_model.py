@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from v3_stage_a_contract import GenericAction, SimulatorEntity
+from v3_stage_a_contract import GenericAction, ObservedEntity, SimulatorEntity, WorldObservation
 from v3_stage_b_filter_world import V3StageBFilterWorld
 from v3_stage_c_transition_model import OnlineTransitionModel
 
@@ -92,6 +92,39 @@ class V3StageCTransitionModelTests(unittest.TestCase):
         self.assertTrue(shifted["novelty_detected"])
         self.assertGreater(shifted["normalized_surprise"], 3.0)
         self.assertEqual(model.novelty_count, 1)
+
+    def test_unexpected_public_affordance_transition_is_also_novel(self):
+        model = OnlineTransitionModel()
+        take(model, make_world(), "sample_raw")
+
+        world = make_world()
+        before = world.observation()
+        action = next(
+            item for item in before.legal_actions
+            if item.parameters.get("interaction") == "sample_raw"
+        )
+        result = world.step(action)
+        original = result.observation.entities[0]
+        changed = ObservedEntity(
+            entity_id=original.entity_id,
+            type_token=original.type_token,
+            visible_attributes=original.visible_attributes,
+            location=original.location,
+            relations=original.relations,
+            affordances=tuple(sorted(original.affordances + ("unseen-affordance",))),
+            confidence=original.confidence,
+        )
+        after = WorldObservation(
+            world_id=result.observation.world_id,
+            state_version=result.observation.state_version,
+            entities=(changed,),
+            agent_state=result.observation.agent_state,
+            legal_actions=(),
+        )
+        update = model.update(before, action, after, result.outcome)
+        self.assertAlmostEqual(update["prediction_error"], 0.0, places=6)
+        self.assertTrue(update["affordance_prediction_error"])
+        self.assertTrue(update["novelty_detected"])
 
     def test_model_updates_from_public_state_without_hidden_parameter_access(self):
         model = OnlineTransitionModel()
