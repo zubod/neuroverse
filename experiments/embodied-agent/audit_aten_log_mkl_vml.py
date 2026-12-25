@@ -139,7 +139,7 @@ def main():
     manual_scalar = logits_np - xmax_np - scalar_ln
     manual_vml = {}
     for name, ln in vml.items():
-        manual_vml[f"manual_log_softmax_{name}"] = logits_np - xmax_np - ln
+        manual_vml[f"manual_log_softmax_{name}"] = (logits - xmax - torch.from_numpy(ln)).numpy()
 
     arrays = {
         "exp_sum": exp_sum_np,
