@@ -676,57 +676,83 @@ def main():
         objdump = shutil.which("objdump")
         if nm:
             proc = subprocess.Popen(
-                [nm, "--defined-only", str(native_library)],
+                [nm, "-S", "--defined-only", str(native_library)],
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
             )
-            matches = []
+            symbol_records = []
             for line in proc.stdout:
                 if any(term in line for term in (
                     "softmax_backward_lastdim_kernel_impl",
+                    "map2_reduce_allIf",
+                    "map2INf",
                     "vec_host_softmax_backward_lastdim",
-                    "softmax_backward_cpu",
                 )):
-                    matches.append(line.strip())
+                    fields = line.split()
+                    if len(fields) >= 4:
+                        try:
+                            address = int(fields[0], 16)
+                            size = int(fields[1], 16)
+                        except ValueError:
+                            continue
+                        symbol_records.append({
+                            "address": address,
+                            "size": size,
+                            "type": fields[2],
+                            "symbol": fields[3],
+                            "line": line.strip(),
+                        })
             _, nm_stderr = proc.communicate()
             native_binary_inspection["nm_returncode"] = proc.returncode
             native_binary_inspection["nm_stderr"] = nm_stderr[-1000:]
-            native_binary_inspection["matching_symbols"] = matches[:40]
+            native_binary_inspection["matching_symbols"] = [x["line"] for x in symbol_records[:60]]
             if objdump:
-                kernel_matches = [
-                    line for line in matches
-                    if "softmax_backward_lastdim_kernel_impl" in line
+                kernel_records = [
+                    x for x in symbol_records
+                    if "softmax_backward_lastdim_kernel_impl" in x["symbol"]
                 ]
-                vector_matches = [
-                    line for line in matches
-                    if "softmax_backward_lastdim" in line
-                    and ("map2_reduce_all" in line or "vec_host" in line)
-                    and line not in kernel_matches
+                float_vec_records = [
+                    x for x in symbol_records
+                    if "map2_reduce_allIf" in x["symbol"] or "map2INf" in x["symbol"]
                 ]
-                selected_disassembly = (kernel_matches + vector_matches)[:16]
-                native_binary_inspection["selected_disassembly_symbols"] = selected_disassembly
-                for line in selected_disassembly:
-                    symbol = line.split()[-1]
+                selected_records = (kernel_records + float_vec_records)[:8]
+                native_binary_inspection["selected_disassembly_symbols"] = [
+                    x["line"] for x in selected_records
+                ]
+                for record in selected_records:
+                    start = record["address"]
+                    stop = start + record["size"]
+                    key = f'{record["symbol"]}@0x{start:x}'
                     dis = subprocess.run(
-                        [objdump, "-dC", f"--disassemble={symbol}", str(native_library)],
+                        [
+                            objdump, "-dC", f"--start-address=0x{start:x}",
+                            f"--stop-address=0x{stop:x}", str(native_library)
+                        ],
                         capture_output=True, text=True
                     )
                     text_dis = dis.stdout
                     instruction_lines = [
                         x for x in text_dis.splitlines()
                         if any(op in x.lower() for op in (
-                            "vfmadd", "vfnmadd", "vmulps", "vaddps", "vsubps",
-                            "call", "jmp"
+                            "vfmadd", "vfnmadd", "vmulps", "vmulss",
+                            "vaddps", "vaddss", "vsubps", "vsubss", "call", "jmp"
                         ))
                     ]
-                    native_binary_inspection["disassembly"][symbol] = {
+                    native_binary_inspection["disassembly"][key] = {
+                        "address": start,
+                        "size": record["size"],
                         "returncode": dis.returncode,
                         "instruction_counts": {
                             op: sum(op in x.lower() for x in text_dis.splitlines())
-                            for op in ("vfmadd", "vfnmadd", "vmulps", "vaddps", "vsubps")
+                            for op in (
+                                "vfmadd", "vfnmadd", "vmulps", "vmulss",
+                                "vaddps", "vaddss", "vsubps", "vsubss"
+                            )
                         },
-                        "matching_instruction_lines": instruction_lines[:120],
+                        "matching_instruction_lines": instruction_lines[:160],
+                        "disassembly_excerpt": text_dis.splitlines()[:240],
                         "stderr": dis.stderr[-1000:],
                     }
+
         (out / "aten_softmax_backward_binary_inspection.json").write_text(
             json.dumps(native_binary_inspection, indent=2, sort_keys=True) + "\n"
         )
