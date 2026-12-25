@@ -6289,6 +6289,38 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 
 ---
 
+## Section 332 — 2026-12-25: Stage B unknown filter-mechanic simulator and matched controls passed CI
+
+### 1. Stage A extension hooks
+
+- Refactored experiments/embodied-agent/v3_stage_a_world.py with overridable _available_affordances() and _handle_interaction() hooks. Base Stage A behavior remains registration-only; subclasses can expose state-dependent public affordances and simulator-side outcomes without changing generic action types.
+- Action legality now checks the current dynamic affordance set, so a previously available interaction is rejected once its preconditions/state no longer permit it.
+- Replay constructs self.__class__ rather than hardcoding V3StageAWorld, allowing isolated derived environments to replay using their own deterministic interaction logic.
+
+### 2. Stage B filter-mechanic prototype
+
+- Added experiments/embodied-agent/v3_stage_b_filter_world.py. It models one unfamiliar filterable resource with simulator-only raw_effect, processed_effect and processing_cost.
+- The agent sees an unclassified object with stable visible attributes and public affordances: sample_raw, process, sample_processed. Hidden effect values and hidden type labels are never emitted.
+- Outcomes expose measured energy_delta/energy_after only. The bounded sequence allows at most one raw sample, one processing action and one processed sample; dynamic affordances remove consumed options and stale/repeated interactions are rejected.
+- Multiple control variants can share the same world ID, entity ID, visible type token, visible attributes, location and initial agent state while differing in hidden effect/cost values. Tests confirm identical initial observations but different measured consequences.
+- Added experiments/embodied-agent/test_v3_stage_b_filter_world.py: matched-control observation equality, raw/processed outcome measurement, processing cost measurement, bounded affordances, different hidden variants, hidden-state serialization checks, deterministic replay, hidden-parameter bounds and required-affordance validation.
+- Updated .github/workflows/embodied-agent.yml to compile Stage B module and execute its tests in the existing validation job.
+
+### 3. Verified results
+
+- Final Stage A implementation validation: Embodied Agent Run #547, ID 51778355463, SUCCESS; 79 tests passed; compile, self-repair write guard and Gymnasium checker passed.
+- Stage B validation: Embodied Agent Run #555, ID 51778842197, head commit ddd968591afbf5b9f84eed451a6e07126842dd6021a82775b57961df99d631e7, SUCCESS; 88 tests passed; compile, self-repair write guard and Gymnasium checker passed.
+- Run #555 PPO, Reptile, DAgger, training and benchmark jobs were all SKIPPED. No optimizer steps, training rollouts or checkpoint writes occurred.
+
+### 4. Honest capability boundary and next work
+
+- Confirmed: isolated Stage A contract/executor, seeded test worlds, public event replay, generic parameterized interactions, hidden-property isolation and Stage B bounded unknown-mechanic simulator with matched controls.
+- Not yet confirmed/implemented: an agent independently proposing hypotheses, choosing a discriminating experiment, predicting its outcome, updating calibrated beliefs, selecting the next experiment by information gain/resource cost, or transferring a discovered rule to held-out worlds. The current Stage B code is a testable simulator, not autonomous discovery.
+- Next step: implement a small explicit hypothesis state and experiment planner over the Stage B action/outcome stream. Keep simulator truth inaccessible to the learner; compare predictions before actions with measured outcomes; evaluate on held-out hidden variants and matched visible controls. Begin with deterministic baseline inference/tests before training any policy.
+- V2, V2 checkpoints, Main, Production and browser simulation remain unchanged. No promotion or integration performed.
+
+---
+
 # E. Как формировался архив и как его продолжать
 
 ## E1. Исходная сборка (Runs #1–#360); оперативная Part 2 snapshot synchronised through Section 331
