@@ -183,7 +183,7 @@ class OnlineTransitionModel:
 
         error = measured_delta - prediction.predicted_energy_delta
         normalized_surprise = abs(error) / max(prediction.energy_uncertainty, 1e-9)
-        novelty = (
+        energy_novelty = (
             abs(error) > self.novelty_absolute_threshold
             and normalized_surprise > self.novelty_sigma_threshold
         )
@@ -207,6 +207,7 @@ class OnlineTransitionModel:
             None if predicted_affordances is None
             else predicted_affordances != after_affordances
         )
+        novelty = energy_novelty or affordance_error is True
         return {
             "action_token": token,
             "predicted_energy_delta": prediction.predicted_energy_delta,
