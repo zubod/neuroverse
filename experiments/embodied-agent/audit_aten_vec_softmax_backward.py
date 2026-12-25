@@ -362,7 +362,7 @@ def main():
 
     current_cap = torch.backends.cpu.get_cpu_capability()
     torch_root = Path(torch.__file__).parent
-    dims = (2, 3, 4, 5, 6, 8, 10, 12, 16, 24, 32, 64)
+    dims = (2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 16, 17, 24, 32, 64)
     batches = (1, 4, 16, 128)
     compile_reports = {}
     arrays = {}
