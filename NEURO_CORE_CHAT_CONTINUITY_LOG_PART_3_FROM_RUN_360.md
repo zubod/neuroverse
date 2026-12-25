@@ -1562,3 +1562,23 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - These two implementation facts are plausible contributors to the Run #663 result (very low FPR but only ~25% novelty detection); they are not yet proven causal. Do not change production or claim a root cause.
 - Next evaluator-only controlled audit: compare (A) current pooled-cluster + mixture prediction, (B) same pooled clusters with nearest-mode prediction, and (C) pooled clusters with explicit per-action/per-visible-signature provenance and report novelty distance, selected cluster, prediction error, FPR and recall by phase/profile/replication. Keep the existing observable labels, noise levels, thresholds, replications and episode order fixed. Add tests that prove mode provenance/counts and preserve no-hidden-label invariant. If any variant improves recall, inspect FPR and confidence/coverage before considering further work.
 - No PPO/training/optimizer/checkpoint actions; no production predictor changes; Main/Production/recovery remain untouched.
+
+
+### Запись OJ-086 — controlled multimodal prediction/provenance ablation added; CI pending
+
+- Продолжена работа с последней подтверждённой точки OJ-085. Перед изменениями повторно прочитаны журнал и текущие Stage C evaluator/test files; актуальная ветка — feature/core-evolution. После OJ-085 новых рабочих изменений не обнаружено; последний commit до этой работы — 80c6631b217079199f5fd58fb10a85d2016565220c55c05e38f3be2236e020c0.
+- В experiments/embodied-agent/v3_stage_c_comparison.py добавлены evaluator-only controlled variants:
+  - контроль multimodal_transition сохраняет mixture prediction;
+  - multimodal_nearest_prediction выбирает prior cluster по ближайшему к предварительному base prediction mean. Выбор выполняется в predict() до world step и не использует measured delta или hidden/evaluator labels;
+  - multimodal_provenance_transition сохраняет provenance каждого training cluster по visible signature и использует matching-signature prior, если он доступен, иначе явно фиксирует action-pooled fallback. Для held-out signatures это позволяет проверить фактический fallback, не притворяясь, что provenance существует для неизвестной сигнатуры.
+- _ModeCluster теперь хранит provenance; новые online-created clusters помечаются текущей наблюдаемой signature. В update сохраняется отдельно novelty-assignment cluster (выбирается после измерения) и cluster, использованный для прогноза (выбран до измерения), чтобы не смешивать эти два решения.
+- Trial/evaluator diagnostics теперь агрегируют mean mode distance, prior source counts, selected cluster counts и visible-signature provenance counts. Они попадают в общие метрики, а также автоматически в phase/profile/replication breakdowns. No hidden labels added to learner inputs.
+- Добавлен параметр include_multimodal_ablation_methods; существующий default остаётся False, поэтому старые evaluator calls сохраняют прежний состав методов. Stateful signature-switch test включает две дополнительные ablations. При восьми методах ожидается grid: 48 scenarios × 5 replications × 8 episodes × 2 noise × 2 thresholds × 8 methods = 61,440 trials (вместо 46,080 для шести методов).
+- Добавлен unit test, проверяющий, что nearest-mode prediction выбирает кластер по base prediction до наблюдения, что кластеры сохраняют signature provenance и что provenance-aware fallback явно маркируется.
+- Source commit: 4aee3c3ab79289b092694a0e84d28a190e198701d901bb56ad54fd060f267b35.
+- Test commit: 5c2196d2a3ef03f97e4c0d33bdb4ade391c384d3fdc2588cfffa24a38b498e74.
+- CI на source commit: Embodied Agent workflow Run ID 51834159652, Environment tests job 160249638976, status IN_PROGRESS при записи.
+- CI на final test commit: Embodied Agent workflow Run ID 51834208759, Environment tests job 160249791136, status QUEUED при записи. Это основной acceptance run для совместной версии source + tests.
+- ATen CPU Kernel Audit для этих commits был SKIPPED, ожидаемо; он не является acceptance test.
+- Пока не объявлять ablation завершённой: код и тесты отправлены, но CI и экспериментальные marker/metrics ещё не подтверждены. Не запускались PPO/training/optimizer/checkpoint actions; production predictor, Main/Production и recovery checkpoints не изменялись.
+- Следующий шаг: дождаться Run 51834208759, проверить unit suite и marker STAGE_C_STATEFUL_SIGNATURE_SWITCH_SWEEP=; извлечь метрики для восьми методов, отдельно сравнить mixture vs nearest-base prediction vs provenance-aware fallback по фазам, репликациям и сигнатурам. Если CI падает — исправлять по фактическому traceback, не объявлять sweep завершённым.
