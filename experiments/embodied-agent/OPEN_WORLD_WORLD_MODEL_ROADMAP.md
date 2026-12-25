@@ -59,7 +59,11 @@ Use multiple hidden variants so memorizing one answer is insufficient. Include c
 - The experiment is bounded: at most one raw sample, one processing action and one processed sample. Dynamic affordances remove unavailable actions; stale/repeated experiments are rejected.
 - Matched control tests prove that different hidden variants can have identical initial observations but produce different measured consequences. Snapshots and replay logs are checked for hidden-field leakage; deterministic replay is tested.
 - Embodied Agent Run #555, GitHub Actions ID 51778842197, SUCCESS: 88 unit tests passed; compile checks, serverless self-repair write guard and Gymnasium checker passed. PPO/training/benchmark jobs were SKIPPED.
-- This verifies the Stage B **simulator and experiment interface only**. No autonomous hypothesis generation, Bayesian/learned update, experiment selection policy, transfer evaluation or agent training has been implemented yet.
+- Initial Stage B simulator validation: Embodied Agent Run #555, 88 tests, SUCCESS (simulator/controls only).
+- Added `v3_stage_b_hypothesis.py`: a deterministic Bayesian baseline over explicit competing hypotheses. It chooses among currently legal experiments using expected information and expected energy downside, updates posterior probabilities from measured energy changes, and detects outcomes outside its hypothesis set.
+- The planner preserves the raw sample when it has greater total information value, then chooses processing to unlock the processed sample, then samples the processed resource. A held-out outcome that does not match any candidate triggers a novelty flag and halts further experiment selection instead of forcing the observation into the nearest known rule.
+- Added tests for the experiment sequence, posterior narrowing, matched hidden variants, information/cost scoring, action legality, unsupported measurements and out-of-model novelty detection. Final Embodied Agent Run #561, GitHub Actions ID 51779463379, SUCCESS: 98 tests passed; compile checks, self-repair write guard and Gymnasium checker passed. PPO/training/benchmark jobs were SKIPPED.
+- Stage B now has a **minimal deterministic hypothesis-and-experiment loop**, but this is not a neural world model or a general open-world learner. The hypothesis set is finite and manually specified; no learned language model, arbitrary rule induction, held-out transfer benchmark or policy training has been added.
 
 ### Stage C — world-model prediction and uncertainty
 
