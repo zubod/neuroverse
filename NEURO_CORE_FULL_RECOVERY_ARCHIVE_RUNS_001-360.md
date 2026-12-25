@@ -5646,6 +5646,53 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 - Следующий технический этап: проверить DEFAULT и доступные AVX-512 builds раздельно, затем добавить небольшой read-only regression assertion, который явно проверяет mapping serial FMA ↔ parallel no-FMA для tail dimensions и отсутствие такого расхождения для полных векторных размеров. Не менять PyTorch kernel.
 - Не менять kernel, training recipe, global thread settings, acceptance gates, checkpoints, main или Production. PPO/optimizer/environment training steps не выполнялись; promotion не выполнялся. Рабочая ветка — feature/core-evolution.
 
+## Section 313 — 2026-12-25: подтверждение DEFAULT и AVX-512 dispatch; смешанный FMA только на masked tail
+
+### 1. Два завершённых специализированных workflow
+
+- ATen CPU Kernel Audit Run #148: GitHub Actions ID 51745722479, SUCCESS, 24/24 jobs; head commit 49f5ff684a4e6dceff7ceb56d7af38996ce2428a75d52ffafb65d2bc1bc3642b.
+- ATen CPU Kernel Audit Run #149: ID 51745771756, SUCCESS, 24/24 jobs; head commit 36334b021c503e674c5161be68a59c7422e6771008f8a7dae3fa0f05d5ec4b02.
+- Основные Embodied Agent Run #509 (ID 51745722608) и #510 (ID 51745772014): Environment tests SUCCESS; все 29 conditional PPO/training/прочих jobs SKIPPED. Ни один из этих запусков не был training run.
+- Run #148: 6 из 8 AVX-512 jobs выполнили тесты; 2 корректно пропущены CPU feature gate. Run #149: 5 из 8 выполнили тесты; 3 корректно пропущены. Все jobs в обоих workflows завершились SUCCESS.
+- AVX-512 gate проверяет avx512f/cd/dq/bw/vl до импорта PyTorch. Все пропуски имеют артефакт с причиной CPU lacks avx512f; это штатный SKIPPED probe, не ошибка.
+
+### 2. Коррекция вывода Section 312 и AVX-512 воспроизводимость
+
+- Примечание Section 312 о невозможности проверить AVX-512 из-за строки CPU capability usage: AVX2 в build config было преждевременным выводом. Эта строка не доказывает отсутствие AVX-512 dispatch code.
+- В libtorch_cpu.so присутствуют нативные AVX-512 варианты softmax-backward. На CPU с нужными флагами ATEN_CPU_CAPABILITY=avx512 успешно выбирает current_cpu_capability=AVX512, а диагностический код компилирует AVX512 и AVX512_NO_FMA helpers.
+- Run #148: 6 поддерживаемых AVX-512 artifacts, включая artifact 17832063672 (AMD EPYC 9V45, 20,046,498 bytes, ZIP SHA256 3b135a005d54664b8311170eb67e09e7556027522b806fc9058e3e8be526e255) и 17832991134 (Intel Xeon 6975P-C, 20,066,512 bytes, SHA256 c2a50dbc30d09d6c3d1ba563ec63e9b7bc3d461cc62459bc78985d7e1a526bef).
+- Run #149: 5 поддерживаемых AVX-512 artifacts, включая 17832274117 (AMD EPYC 9V45, 21,949,521 bytes, SHA256 2de4184ff3e8d52fb136ebc180a744ccd9f3e924b4262e2d7c7abf16f113cbee) и 17831964044 (Intel Xeon 6975P-C, 21,969,532 bytes, SHA256 5260563e1b0ea58f7ac296e2c64066d6c0056a997c7373eb4b1cf2824abab329).
+- Все 11 скачанных AVX-512 artifacts из Runs #148/#149 имеют одинаковые backward helper/OpenMP matrices и одинаковый binary inspection. SHA256 libtorch_cpu.so во всех: a5c589a3f16b1784c8b340f1a94b1568da1342c88cf0badf94a07356c1f016e0. Различия ZIP обусловлены runner/артефактным содержимым, не численной матрицей.
+- Следовательно, AVX-512 path реально протестирован на AMD EPYC 9V45, AMD EPYC 9V74 и Intel Xeon 6975P-C. Нельзя обобщать результат на CPU без этих ISA-флагов.
+
+### 3. DEFAULT path: отдельный стабильный результат
+
+- В Run #143 проверены 8 DEFAULT runner artifacts. Их backward helper matrix, OpenMP matrix и binary inspection идентичны.
+- Для каждой из 180 комбинаций dimension × batch × thread (1/2/4) DEFAULT_NO_FMA helper совпал с native побитово: 180/180.
+- DEFAULT helper с разрешённым compiler contraction отличался от native в 87 cells, то есть в 29 dimension×batch комбинациях, причём одни и те же отличия наблюдались при всех трёх thread counts. Это не thread-dispatch эффект.
+- В native DEFAULT float32 kernel symbol 0x40d03a0 захваченный disassembly содержит 0 FMA instructions. Это согласуется с точным совпадением DEFAULT_NO_FMA helper.
+- Для DEFAULT в этой сборке подтверждён единый no-FMA arithmetic path для проверенной матрицы; не смешивать его с AVX2/AVX512 поведением.
+
+### 4. AVX-512: branch-dependent arithmetic и смешанный serial path
+
+- В AVX-512 binary inspection нативный kernel softmax_backward_lastdim_kernel_impl находится по адресу 0x7fbb6e0; float32 OpenMP worker lambda — 0x7faed50.
+- Inline serial masked-tail участок содержит vfmadd132ps по адресу 0x7fbd5ea. В OpenMP worker для tail size меньше 16 видны раздельные vmulps по адресу 0x7faf2b0 и vaddps по адресу 0x7faf2b6. Отдельная FMA-ветвь worker по 0x7faf2d6 относится к special-case размера ровно 16, а не к masked tails меньше 16.
+- Source v2.16.0 functional_base.h подтверждает структуру map2_reduce_all: первый полный vector задаёт accumulator; следующие полные vectors идут через red_fun(acc, map_fun(data)); неполный хвост обрабатывается отдельно через Vec::set(acc, red_fun(acc, data), tail_size). В inline serial AVX-512 code contraction происходит на masked tail, тогда как full-vector loop в этой сборке остаётся раздельным multiply/add.
+- Численная матрица совпала на всех 11 AVX-512 artifacts:
+  - Размеры 8, 9, 10, 12, 15 и 16: AVX512 и AVX512_NO_FMA оба совпадают с native при batch 4/16/128 и 1/2/4 threads.
+  - Размеры 17, 23, 24, 25 и 31: при 1 thread AVX512 helper совпадает с native; при 2/4 threads совпадает AVX512_NO_FMA. Для dim24/batch4 оба helper варианта совпадают.
+  - Размеры 32, 48 и 64 без masked tail: AVX512_NO_FMA совпадает с native при всех thread counts; глобальный FMA helper отличается.
+  - Размеры 33, 47, 49, 63 и 65, где есть несколько полных vectors и masked tail: serial path смешанный. Ни глобальный FMA, ни глобальный no-FMA helper не всегда воспроизводит его целиком; многопоточный native path воспроизводится AVX512_NO_FMA.
+  - Примеры batch 128: dim33 serial FMA/no-FMA helpers отличаются на 641/57 values, а при 2/4 threads no-FMA совпадает; dim47 — 700/640 serial и 892/0 threaded; dim49 — 921/127 serial и 935/0 threaded; dim63 — 1099/798 serial и 1291/0 threaded; dim65 — 1183/50 serial и 1182/0 threaded.
+- Это объясняет, почему глобальные флаги -ffp-contract=fast и -ffp-contract=off недостаточны для точной модели serial AVX-512 path при двух и более полных vectors плюс tail. Нужен helper с раздельным multiply/add в полном-vector loop и явным FMA только в masked-tail ветке.
+- В Run #149 dispatch audit также успешно скомпилировал варианты DEFAULT, AVX2 и AVX512. Проверены 26 last-dimension values и 18 thread-sweep dimensions; результаты dispatch/thread sweep совпали на всех пяти поддерживаемых AVX-512 artifacts.
+
+### 5. Следующий технический шаг и safeguards
+
+- Добавить отдельный диагностический mixed-tail helper: full-vector accumulation без contraction, masked tail через явный AVX2/AVX-512 FMA intrinsic. Проверить его побитовую эквивалентность с native serial path, а no-FMA helper — с native OpenMP worker path. После этого добавить regression assertions для обеих ISA.
+- Не менять ATen/PyTorch kernel, training recipe, optimizer, environment, global thread defaults, acceptance gates, checkpoints, main или Production. Все изменения — только read-only audit workflow/scripts в feature/core-evolution.
+- Во всех новых AVX-512 artifacts: training_performed=false, optimizer_steps_performed=0, environment_steps_performed=0, checkpoint_modified=false. Promotion не выполнялся.
+
 
 # E. Как формировался архив и как его продолжать
 
