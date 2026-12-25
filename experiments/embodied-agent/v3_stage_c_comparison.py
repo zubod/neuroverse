@@ -669,7 +669,7 @@ BROAD_COLD_START_EVALUATION_FAMILIES = (
     ("teal", "porous", 0.16, 0.20, 0.06),
     ("copper", "striated", 0.20, 0.22, 0.09),
     ("obsidian", "layered", 0.24, 0.14, 0.10),
-    ("ivory", "veined", 0.28, 0.25, 0.04),
+    ("ivory", "veined", 0.24, 0.25, 0.04),
 )
 
 BROAD_COLD_START_EVALUATION_SCENARIOS = tuple(
