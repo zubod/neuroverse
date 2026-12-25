@@ -979,7 +979,10 @@ class _HierarchicalShrinkageModel(_ActionLevelFallbackModel):
 
 
 class _ModeCluster:
-    """One bounded transition mode with visible-signature provenance."""
+    """One bounded transition mode with visible-signature provenance.
+
+    Provenance stores only the serialized observation signature, never hidden family identity.
+    """
 
     def __init__(self, prior_mean: float, prior_std: float, prior_weight: float, *, provenance=()):
         self.prior_mean = float(prior_mean)
