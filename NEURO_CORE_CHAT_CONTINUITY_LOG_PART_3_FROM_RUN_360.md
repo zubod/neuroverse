@@ -606,3 +606,14 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Научный вывод пока ограничен: две обученные видимые семьи и одна полностью новая семья; три seeds; synthetic Gaussian noise; family-c не содержит known/non-novel control cases, поэтому её FPR и false-stop cost закономерно `null`. Не интерпретировать это как FPR=0.
 - Следующий узкий эксперимент: отдельный evaluator-only cold-start threshold sweep, где в unseen family-c будут как known-control outcomes, так и novel outcomes с тем же новым visible signature. Сравнить исходный sigma threshold 3.0 с более чувствительными значениями при неизменной predictive prior uncertainty; измерять recall, FPR, false-stop interaction cost и interval coverage. Это позволит проверить trade-off до любых production изменений. Сохранить исходные family-generalization results неизменными.
 - Дополнительно усилить тест learner input boundary через spy/mock и исправить type annotation. Всё остаётся в `feature/core-evolution`; production predictor, world, PPO/training, optimizers и checkpoints не менялись.
+
+
+### Запись OJ-005 — подготовка evaluator-only cold-start threshold sweep
+
+- Статус: **PENDING → далее изолированное изменение evaluator/test files**.
+- На основании OJ-004 выбран следующий эксперимент: оставить predictive prior std=0.15 и сравнить только sigma novelty threshold. Это позволяет отдельно измерить чувствительность detector, не сужая prediction intervals и не меняя production uncertainty.
+- В unseen family-c добавить два known-control scenario с теми же по величине transition effects, что уже встречались в train families, и два novel scenario с более сильными effects; у всех четырёх одинаковая новая public signature. Evaluator labels остаются только у harness.
+- Сравнить threshold 3.0 (baseline) и candidates 1.25/1.4/1.45/1.5/1.6/2.0 на evaluation noise 0.005/0.02/0.04; одинаковые seeds/action budget; измерять recall, FPR, false-stop interaction cost, interval coverage/width, MAE.
+- Отдельно добавить spy-based test, который проверяет реальные аргументы `OnlineTransitionModel.update` во время family evaluator: observations/actions/measured outcomes не содержат `family_id`, `expected_novelty`, hidden effect fields или true type. Это заменит reliance только на hard-coded report flags.
+- Исправить только неверную type annotation mapping ключа calibration: tuple `(action_token, visible_signature)`. Runtime semantics не менять.
+- Изменения разрешены только в evaluator/test files на `feature/core-evolution`; production predictor, Stage B world, training recipe, PPO, optimizers и checkpoints не менять.
