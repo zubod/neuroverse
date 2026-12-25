@@ -188,23 +188,27 @@ def main() -> None:
                 mode = constants[f"VML_{label}"] | constants["VML_FTZDAZ_OFF"] | constants["VML_ERRMODE_IGNORE"]
                 vml_outputs[f"vml_{label.lower()}_same_other_modes"] = direct_vml(x_np, symbol, mode)
 
-    # Isolate ATen's local Tanh backward with fixed dy and no optimizer.
+    # Isolate the actual ATen backward kernel (one TensorIterator call).
+    # Separate eager tensor arithmetic is not an equivalent kernel-level oracle:
+    # compiler/vectorization may round differently across fused operations.
     x_grad = x.detach().clone().requires_grad_(True)
     y_grad = torch.tanh(x_grad)
     dy = torch.full_like(y_grad, 0.7)
     (y_grad * dy).sum().backward()
     autograd_dx = x_grad.grad.detach().numpy()
-    formula_torch = (dy * (1.0 - y_grad.detach() * y_grad.detach())).numpy()
-    formula_numpy = (np.float32(0.7) * (1.0 - numpy_y * numpy_y)).astype(np.float32)
-    formula_libm = (np.float32(0.7) * (1.0 - libm_float_y * libm_float_y)).astype(np.float32)
+
+    def aten_backward_for(output: np.ndarray) -> np.ndarray:
+        output_tensor = torch.from_numpy(np.ascontiguousarray(output, dtype=np.float32))
+        return torch.ops.aten.tanh_backward(dy, output_tensor).detach().numpy()
+
     backward_outputs = {
         "autograd_dx": autograd_dx,
-        "torch_forward_formula_dx": formula_torch,
-        "numpy_forward_formula_dx": formula_numpy,
-        "libm_tanhf_forward_formula_dx": formula_libm,
+        "aten_backward_torch_forward": aten_backward_for(torch_y),
+        "aten_backward_numpy_forward": aten_backward_for(numpy_y),
+        "aten_backward_libm_tanhf_forward": aten_backward_for(libm_float_y),
     }
     for name, y in vml_outputs.items():
-        backward_outputs[f"{name}_formula_dx"] = (np.float32(0.7) * (1.0 - y * y)).astype(np.float32)
+        backward_outputs[f"aten_backward_{name}"] = aten_backward_for(y)
 
     forward_outputs = {
         "input_float32": x_np,
@@ -265,7 +269,7 @@ def main() -> None:
         "probe_dy_float32": 0.7,
         "comparisons": comparisons,
         "backward_comparisons": backward_comparisons,
-        "backward_autograd_equals_torch_formula": bool(np.array_equal(autograd_dx, formula_torch)),
+        "backward_autograd_equals_aten_backward": bool(np.array_equal(autograd_dx, backward_outputs["aten_backward_torch_forward"])),
         "optimizer_steps_performed": 0,
         "environment_steps_performed": 0,
         "training_performed": False,
@@ -282,7 +286,7 @@ def main() -> None:
         "direct_vml_skip_reason": skip_reason,
         "probe_input_bits": report["probe_input_bits"],
         "torch_output_bits": comparisons["torch_tanh"]["index_125_bits"],
-        "backward_autograd_equals_torch_formula": report["backward_autograd_equals_torch_formula"],
+        "backward_autograd_equals_aten_backward": report["backward_autograd_equals_aten_backward"],
         "training_performed": False,
     }, sort_keys=True))
 
