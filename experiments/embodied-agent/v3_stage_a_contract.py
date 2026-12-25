@@ -32,7 +32,9 @@ def _scalar_map(values: Mapping[str, Any], label: str) -> dict[str, Any]:
     result: dict[str, Any] = {}
     for key, value in values.items():
         _token(key, f"{label} key")
-        if key.startswith("_") or key.lower() in _PRIVATE_KEYS:
+        lowered = key.lower()
+        if (key.startswith("_") or lowered in _PRIVATE_KEYS
+                or lowered.startswith(("hidden_", "true_", "internal_", "simulator_"))):
             raise ValueError(f"{label} contains a reserved private key: {key}")
         if value is not None and not isinstance(value, (str, int, float, bool)):
             raise TypeError(f"{label}.{key} must be a JSON scalar")
