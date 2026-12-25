@@ -201,6 +201,8 @@ def main():
         "grad_transposed_output_column_stride": (lambda d, n: (1, n), lambda d, n: (d * 2, 2)),
     }
     layout_report = {}
+    thread_counts = (1, 2, 4)
+    thread_report = {}
 
     with tempfile.TemporaryDirectory(prefix="aten-vec-softmax-backward-") as td:
         tmp = Path(td)
@@ -351,6 +353,44 @@ def main():
                 }
             report_shapes[str(dim)] = dim_report
 
+    # Thread-count sweep uses identical contiguous grad/output values and
+    # changes only the native ATen worker count for the backward operator.
+    torch.set_num_threads(1)
+    for dim in dims:
+        dim_threads = {}
+        for rows in batches:
+            vals = [(((i * 37 + 17) % 997) - 997 // 2) / 503.0 for i in range(rows * dim)]
+            grad_vals = [((((i * 53 + 29) % 991) - 495) / 997.0) for i in range(rows * dim)]
+            logits = torch.tensor(vals, dtype=torch.float32).reshape(rows, dim)
+            grad = torch.tensor(grad_vals, dtype=torch.float32).reshape(rows, dim)
+            soft_output = torch.softmax(logits, dim=-1)
+            log_output = torch.log_softmax(logits, dim=-1)
+            torch.set_num_threads(1)
+            reference_soft = torch.ops.aten._softmax_backward_data(
+                grad, soft_output, -1, torch.float32).contiguous().numpy().copy()
+            reference_log = torch.ops.aten._log_softmax_backward_data(
+                grad, log_output, -1, torch.float32).contiguous().numpy().copy()
+            per_batch = {}
+            for thread_count in thread_counts:
+                torch.set_num_threads(thread_count)
+                soft_result = torch.ops.aten._softmax_backward_data(
+                    grad, soft_output, -1, torch.float32).contiguous().numpy().copy()
+                log_result = torch.ops.aten._log_softmax_backward_data(
+                    grad, log_output, -1, torch.float32).contiguous().numpy().copy()
+                per_batch[str(thread_count)] = {
+                    "softmax_backward_vs_single_thread": stats(soft_result, reference_soft),
+                    "logsoftmax_backward_vs_single_thread": stats(log_result, reference_log),
+                    "softmax_backward_matches_single_thread": bool(
+                        np.array_equal(soft_result, reference_soft)),
+                    "logsoftmax_backward_matches_single_thread": bool(
+                        np.array_equal(log_result, reference_log)),
+                }
+                arrays[f"thread{thread_count}_dim{dim}_rows{rows}_softmax_backward"] = soft_result
+                arrays[f"thread{thread_count}_dim{dim}_rows{rows}_logsoftmax_backward"] = log_result
+            dim_threads[str(rows)] = per_batch
+        thread_report[str(dim)] = dim_threads
+    torch.set_num_threads(1)
+
     np.savez_compressed(out / "aten_vec_softmax_backward_tensors.npz", **arrays)
     report = {
         "audit": "read-only source-faithful DEFAULT/AVX2 last-dimension softmax and log-softmax backward",
@@ -361,6 +401,8 @@ def main():
         "tested_batch_sizes": list(batches),
         "tested_backward_input_layouts": list(layout_specs),
         "backward_input_layout_sweep": layout_report,
+        "tested_backward_thread_counts": list(thread_counts),
+        "backward_thread_count_sweep": thread_report,
         "compiler": shutil.which("g++"),
         "compile": compile_reports,
         "compiled_variants": sorted(libraries),
@@ -384,6 +426,13 @@ def main():
             for dim in layout_report.values()
             for batch in dim.values()
             for layout in batch.values()
+        ),
+        "backward_thread_counts_all_equal": all(
+            item["softmax_backward_matches_single_thread"]
+            and item["logsoftmax_backward_matches_single_thread"]
+            for dim in thread_report.values()
+            for batch in dim.values()
+            for item in batch.values()
         ),
         "training_performed": False,
     }, sort_keys=True))
