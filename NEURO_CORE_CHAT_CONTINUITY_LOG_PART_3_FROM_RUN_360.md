@@ -663,3 +663,14 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Все conditional PPO/MaskablePPO/Reptile/training/benchmark jobs в Run #622 завершились SKIPPED; explicit PPO training job также SKIPPED. Ни PPO training, ни optimizer updates, ни checkpoint changes не выполнялись.
 - Временный 404 BlobNotFound при попытке прочитать логи до завершения job разрешился после completion; итоговые логи успешно получены. Это была недоступность незавершённого log artifact, не CI failure.
 - Section 343 остаётся открытым до полной таблицы cold-start trade-off и анализа результата. Не переносить thresholds в production predictor.
+
+
+### Запись OJ-010 — расширение cold-start проверки на полный noise × threshold grid
+
+- Статус: **код/test обновлены; новый CI ожидается**.
+- В `evaluate_cold_start_novelty_sweep()` добавлена строгая проверка numeric inputs: bool и нечисловые значения теперь отклоняются для `noise_levels` и `sigma_thresholds`; значения должны быть finite, noise non-negative, sigma threshold positive, levels/thresholds unique.
+- Test `test_cold_start_threshold_sweep_measures_known_controls_and_novel_cases` расширен на 3 evaluation noise levels (0.005/0.02/0.04) × 7 thresholds (1.25/1.4/1.45/1.5/1.6/2.0/3.0) × 2 methods × 12 trials. Полная JSON-строка печатается как `STAGE_C_COLD_START_SWEEP=` для сохранения метрик в CI logs.
+- Добавлены negative tests для bool noise и bool sigma threshold.
+- Commits: comparison validation update `d31523112a7c4825e28430a766382e031d3c11f0a264e64db7a8419c7a6ecc40`; full-grid test update/current code-test commit `42a389ab48d9b2981e0d75a192b8e7601fbe8f7851410f8d082eec25a34c2395`.
+- Следующий шаг: проверить push workflow для commit `42a389ab48d9b2981e0d75a192b8e7601fbe8f7851410f8d082eec25a34c2395`; дождаться CI и извлечь все metrics. Run #622 остаётся отдельным успешно завершённым validation anchor для предыдущей версии кода; не перезапускать его.
+- Не менять production predictor и не запускать PPO/training/optimizers/checkpoint promotion.
