@@ -232,6 +232,96 @@ def main():
                 "input_layouts": layout_report,
             }
 
+    # Batch-size sweep for policy-like action vectors. Rows are independent in
+    # the last-dimension kernel; compare every small batch with the same prefix
+    # of a 128-row fixed input and compare native threading configurations.
+    batch_dims = (2, 3, 4, 6, 8, 10, 12, 16, 24, 32, 64)
+    batch_sizes = (1, 2, 4, 8, 16, 32, 128)
+    batch_report = {}
+    for dim in batch_dims:
+        vals = [(((i * 37 + 17) % 997) - 997 // 2) / 503.0 for i in range(rows * dim)]
+        full = torch.tensor(vals, dtype=torch.float32).reshape(rows, dim)
+        full_probs = torch.softmax(full, dim=-1).numpy().copy()
+        full_logp = torch.log_softmax(full, dim=-1).numpy().copy()
+        dim_report = {}
+        for batch_size in batch_sizes:
+            logits = full[:batch_size].contiguous()
+            x_batch = logits.numpy().copy()
+            native_probs = torch.softmax(logits, dim=-1).numpy().copy()
+            native_logp = torch.log_softmax(logits, dim=-1).numpy().copy()
+            variants = {cap: run_variant(lib, x_batch) for cap, lib in libraries.items()}
+            cap_comparisons = {}
+            for cap, values in variants.items():
+                cap_comparisons[cap] = {
+                    "softmax_vs_native": stats(values["softmax"], native_probs),
+                    "logsoftmax_vs_native": stats(values["logsoftmax"], native_logp),
+                    "matches_native_when_selected": bool(
+                        current_cap != cap or (
+                            np.array_equal(values["softmax"], native_probs)
+                            and np.array_equal(values["logsoftmax"], native_logp)
+                        )
+                    ),
+                }
+            cross = {}
+            if "DEFAULT" in variants and "AVX2" in variants:
+                cross = {
+                    name: stats(variants["DEFAULT"][name], variants["AVX2"][name])
+                    for name in ("vec_exp", "softmax_sum", "logsoftmax_sum", "logsum", "softmax", "logsoftmax")
+                }
+            key = f"dim{dim}_rows{batch_size}"
+            arrays[f"{key}_input"] = x_batch
+            arrays[f"{key}_native_softmax"] = native_probs
+            arrays[f"{key}_native_logsoftmax"] = native_logp
+            for cap, values in variants.items():
+                for name, value in values.items():
+                    arrays[f"{key}_{cap.lower()}_{name}"] = value
+            dim_report[str(batch_size)] = {
+                "input_shape": [batch_size, dim],
+                "native_softmax_vs_128_row_prefix": stats(native_probs, full_probs[:batch_size]),
+                "native_logsoftmax_vs_128_row_prefix": stats(native_logp, full_logp[:batch_size]),
+                "matches_128_row_prefix": bool(
+                    np.array_equal(native_probs, full_probs[:batch_size])
+                    and np.array_equal(native_logp, full_logp[:batch_size])
+                ),
+                "comparisons_to_native_torch": cap_comparisons,
+                "default_vs_avx2": cross,
+            }
+        batch_report[str(dim)] = dim_report
+
+    thread_dims = (2, 4, 8, 10, 16, 32, 64)
+    thread_batches = (1, 4, 16, 128)
+    thread_counts = (1, 2, 4)
+    thread_report = {}
+    for dim in thread_dims:
+        vals = [(((i * 37 + 17) % 997) - 997 // 2) / 503.0 for i in range(rows * dim)]
+        full = torch.tensor(vals, dtype=torch.float32).reshape(rows, dim)
+        dim_report = {}
+        reference_probs = {}
+        reference_logp = {}
+        for thread_count in thread_counts:
+            torch.set_num_threads(thread_count)
+            count_report = {}
+            for batch_size in thread_batches:
+                logits = full[:batch_size]
+                probs = torch.softmax(logits, dim=-1).numpy().copy()
+                logp = torch.log_softmax(logits, dim=-1).numpy().copy()
+                if thread_count == 1:
+                    reference_probs[batch_size] = probs
+                    reference_logp[batch_size] = logp
+                count_report[str(batch_size)] = {
+                    "softmax_vs_single_thread": stats(probs, reference_probs[batch_size]),
+                    "logsoftmax_vs_single_thread": stats(logp, reference_logp[batch_size]),
+                    "matches_single_thread": bool(
+                        np.array_equal(probs, reference_probs[batch_size])
+                        and np.array_equal(logp, reference_logp[batch_size])
+                    ),
+                }
+                arrays[f"thread{thread_count}_dim{dim}_rows{batch_size}_softmax"] = probs
+                arrays[f"thread{thread_count}_dim{dim}_rows{batch_size}_logsoftmax"] = logp
+            dim_report[str(thread_count)] = count_report
+        thread_report[str(dim)] = dim_report
+    torch.set_num_threads(1)
+
     np.savez_compressed(out / "aten_vec_softmax_dispatch_tensors.npz", **arrays)
     report = {
         "audit": "read-only C++ reproduction of PyTorch Vec softmax/log-softmax across dimensions and input layouts",
@@ -240,6 +330,13 @@ def main():
         "current_cpu_capability": current_cap,
         "tested_last_dimensions": list(dims),
         "tested_input_layouts": list(layout_specs),
+        "tested_batch_dimensions": list(batch_dims),
+        "tested_batch_sizes": list(batch_sizes),
+        "tested_thread_counts": list(thread_counts),
+        "tested_thread_dimensions": list(thread_dims),
+        "tested_thread_batch_sizes": list(thread_batches),
+        "batch_size_sweep": batch_report,
+        "thread_count_sweep": thread_report,
         "compiler": shutil.which("g++"),
         "compile": compile_reports,
         "compiled_variants": sorted(libraries),
@@ -267,6 +364,14 @@ def main():
         "current_cpu_capability": current_cap,
         "compiled_variants": report["compiled_variants"],
         "shape_layout_summary": summary,
+        "batch_prefix_all_equal": all(
+            item["matches_128_row_prefix"]
+            for dim in batch_report.values() for item in dim.values()
+        ),
+        "thread_count_all_equal": all(
+            item["matches_single_thread"]
+            for dim in thread_report.values() for count in dim.values() for item in count.values()
+        ),
         "training_performed": False,
     }, sort_keys=True))
 
