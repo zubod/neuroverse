@@ -703,6 +703,54 @@ BROAD_COLD_START_EVALUATION_SCENARIOS = tuple(
 )
 
 
+# Cross each visual signature with two mechanics profiles so appearance is not a
+# one-to-one proxy for the hidden transition parameters.
+CROSSED_COLD_START_SIGNATURE_MECHANIC_PAIRS = tuple(
+    (signature_index, mechanic_index)
+    for signature_index in range(len(BROAD_COLD_START_EVALUATION_FAMILIES))
+    for mechanic_index in (
+        signature_index,
+        (signature_index + 1) % len(BROAD_COLD_START_EVALUATION_FAMILIES),
+    )
+)
+
+
+def _build_crossed_cold_start_evaluation_scenarios():
+    scenarios = []
+    for signature_index, mechanic_index in CROSSED_COLD_START_SIGNATURE_MECHANIC_PAIRS:
+        appearance, surface_hint, _signature_raw, _signature_processed, _signature_cost = (
+            BROAD_COLD_START_EVALUATION_FAMILIES[signature_index]
+        )
+        _mechanic_appearance, _mechanic_surface, novel_raw, novel_processed, novel_cost = (
+            BROAD_COLD_START_EVALUATION_FAMILIES[mechanic_index]
+        )
+        family_id = f"crossed-pair-{signature_index}-{mechanic_index}"
+        prefix = f"crossed-{signature_index}-{mechanic_index}"
+        scenarios.extend((
+            TransitionScenario(
+                f"{prefix}-known-H1", -0.10, 0.20, 0.05, False,
+                appearance=appearance, surface_hint=surface_hint, family_id=family_id,
+            ),
+            TransitionScenario(
+                f"{prefix}-known-H2", -0.10, -0.20, 0.05, False,
+                appearance=appearance, surface_hint=surface_hint, family_id=family_id,
+            ),
+            TransitionScenario(
+                f"{prefix}-novel-H1", novel_raw, novel_processed, novel_cost, True,
+                appearance=appearance, surface_hint=surface_hint, family_id=family_id,
+            ),
+            TransitionScenario(
+                f"{prefix}-novel-H2", novel_raw, -novel_processed, novel_cost, True,
+                appearance=appearance, surface_hint=surface_hint, family_id=family_id,
+            ),
+        ))
+    return tuple(scenarios)
+
+
+CROSSED_COLD_START_EVALUATION_SCENARIOS = (
+    _build_crossed_cold_start_evaluation_scenarios()
+)
+
 
 class _ActionLevelFallbackModel(OnlineTransitionModel):
     """Evaluator-only model that backs off to pooled action-token training stats."""
@@ -960,6 +1008,60 @@ def evaluate_hierarchical_shrinkage_sweep(
                         "post_adaptation_metrics": detailed_group_metrics(signature_repeated),
                     }
 
+                family_ids = sorted({
+                    item.family_id for item in scenarios if item.family_id is not None
+                })
+                per_signature_mechanic_pair = {}
+                for family_id in family_ids:
+                    pair_trials = [
+                        x for x in trials
+                        if scenarios_by_id[x["scenario_id"]].family_id == family_id
+                    ]
+                    pair_first = [x for x in pair_trials if x["adaptation_episode_index"] == 0]
+                    pair_repeated = [x for x in pair_trials if x["adaptation_episode_index"] > 0]
+                    per_signature_mechanic_pair[family_id] = {
+                        **detailed_group_metrics(pair_trials),
+                        "first_encounter_metrics": detailed_group_metrics(pair_first),
+                        "post_adaptation_metrics": detailed_group_metrics(pair_repeated),
+                    }
+
+                profile_family_ids = {}
+                for item in scenarios:
+                    if item.expected_novelty and item.family_id is not None:
+                        profile = (
+                            item.raw_effect,
+                            abs(item.processed_effect),
+                            item.processing_cost,
+                        )
+                        profile_family_ids.setdefault(profile, set()).add(item.family_id)
+
+                per_novel_mechanic_profile = {}
+                for profile, grouped_family_ids in sorted(profile_family_ids.items()):
+                    profile_trials = [
+                        x for x in trials
+                        if scenarios_by_id[x["scenario_id"]].family_id in grouped_family_ids
+                    ]
+                    profile_first = [
+                        x for x in profile_trials if x["adaptation_episode_index"] == 0
+                    ]
+                    profile_repeated = [
+                        x for x in profile_trials if x["adaptation_episode_index"] > 0
+                    ]
+                    profile_key = (
+                        f"raw={profile[0]:.3f}|processed={profile[1]:.3f}"
+                        f"|cost={profile[2]:.3f}"
+                    )
+                    per_novel_mechanic_profile[profile_key] = {
+                        **detailed_group_metrics(profile_trials),
+                        "signature_count": len({
+                            (scenarios_by_id[x["scenario_id"]].appearance,
+                             scenarios_by_id[x["scenario_id"]].surface_hint)
+                            for x in profile_trials
+                        }),
+                        "first_encounter_metrics": detailed_group_metrics(profile_first),
+                        "post_adaptation_metrics": detailed_group_metrics(profile_repeated),
+                    }
+
                 per_replication_metrics = []
                 for replication_seed in seed_list:
                     replication_trials = [
@@ -1005,6 +1107,8 @@ def evaluate_hierarchical_shrinkage_sweep(
                     "first_encounter_metrics": subset_metrics(first_trials, first_known, first_novel),
                     "post_adaptation_metrics": subset_metrics(repeated_trials, repeated_known, repeated_novel),
                     "per_visible_signature": per_visible_signature,
+                    "per_signature_mechanic_pair": per_signature_mechanic_pair,
+                    "per_novel_mechanic_profile": per_novel_mechanic_profile,
                     "per_replication_metrics": per_replication_metrics,
                     "per_adaptation_episode_metrics": per_adaptation_episode_metrics,
                 }
