@@ -948,3 +948,11 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Commits: comparison implementation `d9f0a1c48f4a325e0b3a668d6dc76712bfef5be2af954618fbd534417343e649`; tests `ad0b23896ce45bd2c9eaf22c38d773d49debee83b9a522fc785a77205797fb4a`; final comparison cleanup/current code-test SHA `03384409d2dc536442f902521cf2a98dd7665e706e44c64dfd0257d8b89de781`.
 - Следующий шаг: проверить push workflow для commit `03384409d2dc536442f902521cf2a98dd7665e706e44c64dfd0257d8b89de781`, дождаться CI и извлечь action-fallback metrics. Не rerun-ить Run #629.
 - Only evaluator/test files changed; production predictor/threshold, Stage B world, main/Production, PPO/training, optimizers and checkpoints unchanged.
+
+
+### Запись OJ-036 — Run #632 создан для action-level fallback sweep
+
+- Статус: **IN_PROGRESS**.
+- Embodied Agent Run #632, GitHub Actions ID `51819424326`, head commit `03384409d2dc536442f902521cf2a98dd7665e706e44c64dfd0257d8b89de781`.
+- Сопутствующий ATen CPU Kernel Audit Run #382 ID `51819424243` завершился SKIPPED.
+- Следующее действие: проверить Environment tests job Run #632, дождаться unit tests, извлечь `STAGE_C_ACTION_FALLBACK_SWEEP=` и завершение compile/self-repair/Gymnasium checks. Не rerun-ить Run #629.
