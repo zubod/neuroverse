@@ -14,6 +14,7 @@ from v3_stage_c_comparison import (
     COLD_START_EVALUATION_SCENARIOS,
     EXPANDED_COLD_START_EVALUATION_SCENARIOS,
     BROAD_COLD_START_EVALUATION_SCENARIOS,
+    BROAD_COLD_START_EVALUATION_FAMILIES,
     _wilson_interval,
     _ActionLevelFallbackModel,
     _HierarchicalShrinkageModel,
@@ -432,6 +433,39 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                     self.assertTrue(metrics["model_state_persisted_within_scenario"])
                     self.assertTrue(metrics["model_state_reset_between_scenarios"])
                     self.assertLessEqual(metrics["mean_interactions"], 3)
+
+    def test_broad_cold_start_families_have_distinct_hidden_novel_mechanics(self):
+        self.assertEqual(len(BROAD_COLD_START_EVALUATION_FAMILIES), 6)
+        novel_parameter_tuples = {
+            (raw, processed, cost)
+            for _appearance, _surface, raw, processed, cost
+            in BROAD_COLD_START_EVALUATION_FAMILIES
+        }
+        self.assertEqual(len(novel_parameter_tuples), 6)
+        for family_index, (appearance, surface, raw, processed, cost) in enumerate(
+            BROAD_COLD_START_EVALUATION_FAMILIES
+        ):
+            family_scenarios = [
+                scenario for scenario in BROAD_COLD_START_EVALUATION_SCENARIOS
+                if scenario.family_id == f"broad-family-{family_index}"
+            ]
+            self.assertEqual(len(family_scenarios), 4)
+            self.assertTrue(all(
+                (scenario.appearance, scenario.surface_hint) == (appearance, surface)
+                for scenario in family_scenarios
+            ))
+            known = [scenario for scenario in family_scenarios if not scenario.expected_novelty]
+            novel = [scenario for scenario in family_scenarios if scenario.expected_novelty]
+            self.assertEqual(
+                {(scenario.raw_effect, scenario.processed_effect, scenario.processing_cost)
+                 for scenario in known},
+                {(-0.10, 0.20, 0.05), (-0.10, -0.20, 0.05)},
+            )
+            self.assertEqual(
+                {(scenario.raw_effect, abs(scenario.processed_effect), scenario.processing_cost)
+                 for scenario in novel},
+                {(raw, processed, cost)},
+            )
 
     def test_broad_hierarchical_sweep_reports_signature_and_seed_breakdowns(self):
         report = evaluate_hierarchical_shrinkage_sweep(
