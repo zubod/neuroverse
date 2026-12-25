@@ -5164,6 +5164,71 @@ Counts below are for 128 rows. Vec-exp, softmax and log-softmax arrays have 128�
 - Next: use a small fixed set of policy-like action dimensions to audit the native last-dimension softmax backward kernel, separating its reduction and elementwise stages. Keep the experiment synthetic and diagnostic-only; do not connect it to policy training or checkpoint evaluation.
 - Next operational journal section: **Section 305**, after the next verified result.
 
+
+---
+
+## Section 305 — 2026-12-25: exact backward-kernel reproduction after isolating FP contraction
+
+### 1. First backward probe and the compiler-mode confound
+
+- Added `experiments/embodied-agent/audit_aten_vec_softmax_backward.py`, implementing the PyTorch v2.16.0 last-dimension backward expressions with the same ATen vector helpers:
+  - Softmax: `vec::map2_reduce_all(grad, output, multiply, add)`, followed by `vec::map2((grad - sum) * output)`.
+  - Log-softmax: `vec::reduce_all(grad, add)`, followed by `vec::map2(grad - exp(output) * sum)`.
+- The first version compiled only with default compiler contraction behavior. Its forward inputs were native PyTorch outputs held fixed while both DEFAULT and AVX2 backward helpers ran, so the test isolated backward math from forward-dispatch differences.
+- That first pass showed the AVX2 helper matched native AVX2 backward, but the DEFAULT helper differed by small float32 amounts. This was not treated as an ATen-kernel scientific conclusion: the helper's compiler floating-point contraction mode had not yet been matched to the native build.
+
+### 2. Controlled FP-contraction ablation
+
+- Added separate `DEFAULT_NO_FMA` and `AVX2_NO_FMA` helper builds using `-ffp-contract=off`, retaining the original DEFAULT and AVX2 builds as the contraction-enabled comparison.
+- **ATen audit Run #93**: GitHub Actions Run ID `51727004970`, commit `21a8170589d3e1b18ddb1fe1fefd44b1af9d5e1e5f73ef9ac292462d0d984d6c`; all 16/16 jobs SUCCESS.
+- Each runner tested 12 last dimensions `2, 3, 4, 5, 6, 8, 10, 12, 16, 24, 32, 64` and batch sizes `1, 4, 16, 128`: 48 fixed cases per runner, 768 runner/case combinations across 16 runners.
+- For every DEFAULT-selected runner, `DEFAULT_NO_FMA` matched native PyTorch softmax-backward and log-softmax-backward outputs bit-for-bit across all 48 cases.
+- For every AVX2-selected runner, the contraction-enabled `AVX2` helper matched native PyTorch softmax-backward and log-softmax-backward outputs bit-for-bit across all 48 cases.
+- Therefore, the native backward paths in this pinned PyTorch CPU build are reproduced when the helper uses the matching contraction behavior: DEFAULT with contraction disabled; AVX2 with contraction enabled. This is an observed equivalence for the tested build/paths, not a claim about every compiler or PyTorch release.
+
+### 3. What happens when the contraction mode is inverted
+
+- Across the eight DEFAULT-selected runner configurations (384 cases):
+  - The contraction-enabled DEFAULT helper differed from native softmax backward in 168/384 cases, with 26,904 output elements differing in aggregate.
+  - It differed from native log-softmax backward in 384/384 cases, with 37,640 output elements differing in aggregate.
+  - The `DEFAULT_NO_FMA` helper had zero differing outputs for both backward operators.
+- Across the eight AVX2-selected runner configurations (384 cases):
+  - The no-contraction `AVX2_NO_FMA` helper differed from native softmax backward in 48/384 cases, with 1,904 output elements differing in aggregate.
+  - It differed from native log-softmax backward in 384/384 cases, with 37,160 output elements differing in aggregate.
+  - The contraction-enabled `AVX2` helper had zero differing outputs for both backward operators.
+- These counts are bitwise mismatch counts; observed maximum absolute errors remained small. The result explains why an apparently source-identical C++ expression can fail to reproduce ATen backward until the target-specific floating-point contraction behavior is matched.
+
+### 4. Artifact integrity
+
+- All 16 Run #93 artifacts were downloaded. Every ZIP passed `zipfile.testzip() == None`; all 16 local SHA-256 digests matched GitHub artifact metadata.
+- Artifact ID — SHA-256:
+
+- `17826255044` — `b4a315459281c0537b3a68d9c8ab3f4eca254709eaaeeeebd63aea5933955b00`
+- `17825990650` — `09d24c9741edd246ca3351b4f481edb6816bbee5e73fc5511956e0a5c5d9fe1c`
+- `17825941592` — `07a123dfae9c4748dff98a1559497af5b0be481e24028901432bb633315ad78a`
+- `17825916755` — `5bacca9a02711a7af54a0a0ebc562c3fd5aeec26921ca37c63fccb92ea732c0f`
+- `17825911880` — `d1bd09d503fb3eb3a36616094fb1812bd217a70a052048bdcc6792656ad3749b`
+- `17825836740` — `5ea26f8b5ac87918757e9930825888d282e2a93ac0d366427d6c578b7947efa4`
+- `17825547311` — `f98f475b73fdc74b0635621dec1c3313ee5fb09858a2cbd6de231d80b035c6f8`
+- `17825456992` — `0cd394d61cd113e1cdcd020ece16f1565ab1cdf1ba3c23a2dbfeaa04a3d5dcb8`
+- `17825423948` — `9cfa54665bb8638c743b5ad9e3ee1999c62735349ee4aa193c2eefa7ae487802`
+- `17825333042` — `23c1e83e234b67504dc96e641967a5637e6e2187d79d28ea25e3a696e7e0a12c`
+- `17825323030` — `d038e87afa6ba8a0a85bda4e28e96ba0d55d7290c4bdcec6839567adca4f36e7`
+- `17825053222` — `21a4348853bc50bb809704c8a4be6457ad7f79b0db32b102ce38c1dd1e42b39f`
+- `17825023482` — `d09788a8165b20ba5f4bea092a207ae5c64bddc0040d54aff70c43fe60a7397b`
+- `17824849747` — `75cf3e70c4bc7a6127d4fadd432a851b5bdcf75b18d907e2e3c7f2cf92c8b20a`
+- `17824844731` — `8e1af99f2f307b73e44d0de44d1d14aca9e7249e3832cf8a7e3c31b3899572e7`
+- `17824813598` — `6ba3cf65312a3ac1354fe3acb221063d0da7898db132e543b0a26472b9b08181`
+
+### 5. Safeguards and next point
+
+- The Embodied Agent workflow completed Environment tests SUCCESS; all conditional PPO jobs, including the explicit PPO training job, were SKIPPED.
+- Work remains on `feature/core-evolution`. Main, Production, browser simulation and original checkpoints remain untouched.
+- No training, optimizer steps, environment steps, checkpoint loads/writes, promotions or acceptance-gate changes occurred.
+- The forward and backward last-dimension softmax/log-softmax paths are now source-faithfully reproduced for the tested float32 inputs when the per-capability compiler contraction behavior is matched. Keep the two separate: forward drift comes from vector math/reduction dispatch; backward reproduction additionally requires matching floating-point contraction.
+- Next: inspect the backward helper's intermediate reduction sums against an independent high-precision reference and map which mismatches arise from the reduction stage versus the elementwise stage. Keep all probes fixed-input and read-only.
+- Next operational journal section: **Section 306**, after the next verified result.
+
 # E. Как формировался архив и как его продолжать
 
 ## E1. Исходная сборка (Runs #1–#360)
