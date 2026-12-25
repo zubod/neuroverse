@@ -1204,7 +1204,7 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 ### Запись OJ-062 — добавлен полный expanded Stage C sweep (ожидает CI)
 
 - В test-only файл `experiments/embodied-agent/test_v3_stage_c_family_generalization.py` добавлен отдельный широкофакторный regression/experiment test, commit `368b52e25aa51a6165aa7f7bc08a03f2b56633258f8dac71a6868043797ec3c0` на `feature/core-evolution`.
-- Полная сетка: 12 held-out scenarios (3 visible signatures × 2 known + 2 novel each), 10 fixed seeds per scenario, 3 noise levels (0.005/0.02/0.04), 3 thresholds (1.0/1.2/1.4), methods online/action-fallback/hierarchical strengths 1/4/8. Ожидается 120 trials per method/grid cell; first encounter 12 (6/6), post-adaptation 108 (54/54); суммарно 16,200 trials.
+- Полная сетка: 12 held-out scenarios (3 visible signatures × 2 known + 2 novel each), 10 fixed seeds per scenario, 3 noise levels (0.005/0.02/0.04), 3 thresholds (1.0/1.2/1.4), methods online/action-fallback/hierarchical strengths 1/4/8. Ожидается 120 trials per method/grid cell; first encounter 12 (6/6), post-adaptation 108 (54/54); суммарно **5,400 trials** (3 noise × 3 thresholds × 5 methods × 120 trials); 16,200 — это максимальное число interaction slots при лимите 3 interactions на trial, а не число отдельных trials.
 - Test печатает полный machine-readable marker `STAGE_C_EXPANDED_HIERARCHICAL_SHRINKAGE_SWEEP=` и утверждает scenario/trial counts, first/post adaptation split, state persistence/reset, interaction budget, и отсутствие скрытых evaluator labels у learner/изменения production predictor.
 - Это evaluator-only тест/эксперимент; production predictor, main/Production, PPO/training, optimizers и checkpoints не меняются.
 - Следующий шаг: проверить CI run для commit `368b52e...`, дождаться результата теста, затем разобрать expanded JSON с доверительными интервалами. Не считать эксперимент завершённым до получения marker и успешных проверок.
@@ -1214,5 +1214,26 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 
 - Embodied Agent workflow ID `51822224005`, commit `368b52e25aa51a6165aa7f7bc08a03f2b56633258f8dac71a6868043797ec3c0`; Environment tests job `160211607017`.
 - На последней проверке job IN_PROGRESS: setup SUCCESS, checkout IN_PROGRESS, остальные steps PENDING. Unit tests и full expanded sweep ещё не запускались.
-- Run #640 — первый CI, который должен исполнить полный 12-scenario × 10-seed expanded grid (16,200 trials). Ждать именно его; не создавать duplicate.
+- Run #640 — первый CI, который должен исполнить полный 12-scenario × 10-seed expanded grid (5,400 trials / до 16,200 interaction slots). Ждать именно его; не создавать duplicate.
 - PPO/Reptile/training jobs не запускались; main/Production, optimizers и checkpoints unchanged.
+
+
+### Запись OJ-064 — Run #640 успешно завершил expanded Stage C sweep; исправлена арифметика trial count
+
+- Embodied Agent Run #640, workflow ID `51822224005`, commit `368b52e25aa51a6165aa7f7bc08a03f2b56633258f8dac71a6868043797ec3c0`; Environment tests job `160211607017`: **SUCCESS**.
+- Unit tests: **153 tests in 16.949s — OK**. Новый `test_expanded_hierarchical_sweep_reports_full_noise_threshold_strength_grid` выполнен и напечатал полный JSON marker `STAGE_C_EXPANDED_HIERARCHICAL_SHRINKAGE_SWEEP=`.
+- Compile PPO v2 candidate scripts — SUCCESS; serverless self-repair main-write guard — SUCCESS; Gymnasium checker для default/meta/held-out tasks — SUCCESS.
+- 29 conditional PPO v2/Reptile/MaskablePPO/training/benchmark jobs SKIPPED по условиям workflow. Это ожидаемые условные jobs, не ошибки; PPO/training/optimizer/checkpoint work не запускался.
+- Важная коррекция арифметики OJ-062/OJ-063: фактическая сетка = 3 noise × 3 thresholds × 5 methods × 120 trials = **5,400 trials**. Число **16,200** — максимум interaction slots при 3 взаимодействиях на trial, а не число trials. По mean_interactions из всех 45 method/cell записей суммарно исполнено **15,636 interactions**.
+- Полный эксперимент подтвердил: 12 held-out scenarios, 10 seeds; в каждой method/cell записи 120 trials (60 known/60 novel), first encounter 12 (6/6), post-adaptation 108 (54/54). Learner не получал hidden family labels или expected novelty labels; state persisted within scenario и reset between scenarios; production predictor не изменялся.
+- Equal-weight средние по 9 noise/threshold cells (это descriptive summary, не pooled confidence interval):
+  - `hierarchical_shrinkage_1`: overall novelty recall 0.1111, FPR 0.0500, early-stop rate 0.0333, MAE 0.0453; post-adaptation detection 0.0802, FPR 0.0185, MAE 0.0383.
+  - `hierarchical_shrinkage_4`: recall 0.1611, FPR 0.0667, early-stop 0.0444, MAE 0.0705; post detection 0.1358, FPR 0.0370, MAE 0.0658.
+  - `hierarchical_shrinkage_8`: recall 0.1889, FPR 0.0833, early-stop 0.0444, MAE 0.0862; post detection 0.1667, FPR 0.0556, MAE 0.0830.
+  - `action_fallback_transition`: recall 0.1167, FPR 0.1111, early-stop 0.0667, MAE 0.0348; post detection/FPR 0.0864/0.0864, MAE 0.0266.
+  - `online_transition`: recall 0.1611, FPR 0.1389, early-stop 0.0333, MAE 0.0360; post detection/FPR 0.0741/0.0741, MAE 0.0253.
+- Interpretation: prior strength increases novelty detection on average, but also increases FPR and prediction error; strength 1 has the lowest hierarchical FPR/MAE, strength 8 the highest recall, with no universal winner. Fallback/online baselines have lower MAE but materially lower post-adaptation novelty detection than stronger hierarchical priors in aggregate. All decisions remain evaluator-only; no production tuning is justified yet.
+- Noise/threshold interactions are substantial: at noise 0.04 and threshold 1.2, hierarchical strengths 1/4/8 post-adaptation novelty detection = 0.1667/0.2222/0.2222, FPR = 0.0556 for all three; at threshold 1.4, FPR=0 for all three but detection falls to 0.1111/0.1111/0.1667. At noise 0.005, threshold 1.0, strength 8 post detection reaches 0.2778 with zero FPR, while strengths 1/4 are 0.1111; at threshold 1.2/1.4 all hierarchical detection is zero. This confirms no robust universal threshold from this synthetic grid.
+- First-encounter estimates are based on only 6 known + 6 novel trials per method/cell and have wide Wilson intervals; post-adaptation denominators are 54 known + 54 novel. Per-cell Wilson intervals are included in the JSON marker. Results remain synthetic, limited to 3 visible signatures and 12 held-out scenarios; do not generalize to real-world novelty detection.
+- Next research step: inspect per-visible-signature results and paired seed-level outcomes to determine whether aggregate differences are driven by one signature or a few seeds; then design a further held-out signature/noise-shift experiment if warranted. Keep evaluator/test-only; do not tune production predictor, run PPO/training/optimizer, or promote checkpoints.
+- Main/Production, browser simulation, V2, source/recovery checkpoints unchanged. Current branch remains `feature/core-evolution`.
