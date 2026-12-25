@@ -1,0 +1,53 @@
+name: NEURO CORE PPO FP32 dispatch smoke audit
+
+on:
+  push:
+    branches:
+      - feature/core-evolution
+    paths:
+      - "experiments/embodied-agent/audit_ppo_fp32_dispatch.py"
+      - ".github/workflows/ppo-fp32-dispatch-audit.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ppo-fp32-dispatch-audit-${{ github.ref }}-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: Actual MaskablePPO FP32 forward/backward across CPU dispatch
+    if: contains(github.event.head_commit.message, '[ppo-fp32-dispatch-audit]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: experiments/embodied-agent
+    steps:
+      - name: Checkout immutable feature branch commit
+        working-directory: .
+        run: |
+          git init --object-format=sha256 "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$GITHUB_SHA"
+          git -C "$GITHUB_WORKSPACE" checkout --detach FETCH_HEAD
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install CPU model dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4"
+          python -m pip install -r requirements.txt
+      - name: Run real MaskablePPO FP32 dispatch smoke audit
+        run: python audit_ppo_fp32_dispatch.py
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neuro-core-ppo-fp32-dispatch-audit-${{ github.sha }}
+          path: experiments/embodied-agent/artifacts/ppo_fp32_dispatch_audit/
+          if-no-files-found: warn
+          retention-days: 30
