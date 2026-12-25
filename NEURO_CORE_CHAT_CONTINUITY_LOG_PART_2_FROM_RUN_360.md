@@ -3796,3 +3796,8 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 
 ---
 
+
+
+## Journal handoff — 2026-12-25
+
+Part 2 is closed as the historical operational journal through Section 337. The active continuation journal is now [`NEURO_CORE_CHAT_CONTINUITY_LOG_PART_3_FROM_RUN_360.md`](NEURO_CORE_CHAT_CONTINUITY_LOG_PART_3_FROM_RUN_360.md). Part 3 begins at Section 330, the post-computation-investigation return to embodied-agent development, and carries the recovery instructions, project decisions, Sections 330–337 and the new Section 338. From this handoff onward, add all new operational entries to Part 3 only. Preserve Part 2 and the full recovery archive as historical sources.
