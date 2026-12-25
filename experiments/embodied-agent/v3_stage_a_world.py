@@ -16,6 +16,7 @@ from v3_stage_a_contract import (
     SimulatorEntity,
     WorldObservation,
     observation_sha256,
+    build_seeded_fixture,
 )
 
 
@@ -66,6 +67,28 @@ class V3StageAWorld:
         self._interaction_count: dict[str, int] = {}
         self._events: list[ReplayEvent] = []
         self._sequence = 0
+
+    @classmethod
+    def from_seed(
+        cls,
+        seed: int,
+        *,
+        entity_count: int = 3,
+        grid_size: int = 32,
+        initial_energy: float = 1.0,
+    ) -> "V3StageAWorld":
+        """Build a reproducible fixture world; this is not a learned environment."""
+        if grid_size != 32:
+            raise ValueError("seeded Stage A fixture currently uses a 32x32 grid")
+        entities = build_seeded_fixture(seed, entity_count=entity_count)
+        agent_location = (seed % grid_size, (seed // grid_size) % grid_size)
+        return cls(
+            world_id=f"v3-stage-a-seed-{seed}",
+            entities=entities,
+            agent_location=agent_location,
+            grid_size=grid_size,
+            initial_energy=initial_energy,
+        )
 
     def _validate_location(self, location: tuple[int, int]) -> tuple[int, int]:
         if not isinstance(location, (tuple, list)) or len(location) != 2:
