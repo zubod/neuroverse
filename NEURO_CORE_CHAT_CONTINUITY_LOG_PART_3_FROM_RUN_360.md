@@ -1524,3 +1524,15 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Next evaluator-only iteration: use sequence-aware observable support (training modes plus profile A already experienced) and a stronger distinct profile B. Preserve M0–M3 as known-like; define M4 as `(raw +0.24, processed +0.02, cost 0.10)` and M5 as `(raw -0.24, processed +0.25, cost 0.01)`. M4 differs from training and profile M3 on processed outcome; M5 differs strongly from M4 and training on raw/processed outcomes. Then both phase-A and phase-B can contain genuinely out-of-support profiles, while labels for B account for profile A already observed. No production changes.
 - Run #660 source-only interim commit failed one stale test assertion because the test still expected hidden-family labels (24 novel) before the synchronized test update; Run #661 on final test commit passed. This was an intermediate test-contract mismatch.
 - No PPO/training/optimizer/checkpoint actions; conditional jobs SKIPPED as expected; Main/Production/recovery unchanged.
+
+
+### Запись OJ-083 — sequence-aware second-mode probe; Run #663 in progress
+
+- Stateful profile generator обновлён после OJ-082. Добавлены отдельные profile values для этой sequence test (общая broad cold-start matrix не меняется):
+  - M0–M3 остаются внутри training support: `(0.08,0.12,0.07)`, `(0.12,0.16,0.08)`, `(0.16,0.20,0.06)`, `(0.20,0.22,0.09)`.
+  - M4 теперь `(+0.24,+0.02,0.10)`; M5 теперь `(-0.24,+0.25,0.01)`. Все raw/processed effects внутри world bounds. M4 отличается от M3 по processed delta более чем на 0.10; M5 отличается от M4 по raw и processed deltas более чем на 0.10.
+- Observable-novelty helper теперь принимает `additional_profiles`: для phase A сравнение идёт с training modes; для phase B — с training modes **и профилем A, который агент уже наблюдал в этой signature family**. Поэтому novelty labels учитывают последовательность, а не только расстояние от исходного training support. M4/M5 остаются out-of-support в фазе B там, где их новый эффект не покрывается профилем A.
+- Ожидаемые counts остаются 48 scenarios =40 observable-known +8 observable-novel; profile A и B имеют по 8 known-like +4 out-of-support scenarios. Grid остаётся 46,080 trials. Цель — проверить, способен ли multi-modal memory обнаружить действительно новый второй mode после first-profile adaptation, сохраняя известные modes.
+- Commits: profile/helper refinement `319c1563982f30f2e8c1c9a8cefe37f27833ba91fe496a3a467ecf254363475b`; sequence-aware test update `d7210d8053c326f0aff1db80fd9db6db2749f98603e8f80c77cc280cc03e3ad5`.
+- **Run #663**, workflow ID `51830207259`, head commit `d7210d8053c326f0aff1db80fd9db6db2749f98603e8f80c77cc280cc03e3ad5`, Environment tests job ожидается: **IN_PROGRESS**. Run #662 относится к промежуточному source commit.
+- Следующее действие: poll #663; проверить 157+ tests, stateful marker, known_pre/known_post FPR, observable novel_A/novel_B recall отдельно для single-mean и multimodal. No production changes.
