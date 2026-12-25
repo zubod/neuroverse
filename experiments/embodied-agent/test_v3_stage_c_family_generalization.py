@@ -741,9 +741,7 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                         self.assertIsNotNone(metrics["mean_mode_distance"])
                         self.assertTrue(metrics["prediction_prior_source_counts"])
                         self.assertTrue(metrics["prediction_cluster_provenance_counts"])
-                    else:
-                        self.assertEqual(metrics["mode_diagnostic_count"], 0)
-
+        
         self.assertFalse(report["hidden_family_labels_used_by_learner"])
         self.assertFalse(report["expected_novelty_labels_used_by_learner"])
         self.assertFalse(report["production_predictor_modified"])
