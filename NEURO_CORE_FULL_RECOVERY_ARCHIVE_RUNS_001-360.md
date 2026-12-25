@@ -5763,6 +5763,30 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 - Изменялись только read-only audit scripts/workflow в feature/core-evolution. Kernel, PPO, optimizer, environment, training recipe, global thread settings, checkpoints, main и Production не изменялись. training_performed=false, optimizer_steps_performed=0, environment_steps_performed=0, checkpoint_modified=false.
 - Следующий этап: отдельная dtype-матрица, начиная с float64, затем float16/bfloat16; сохранить отдельные vector-width и contraction модели, не смешивать их с доказанным float32 результатом.
 
+## Section 316 — 2026-12-25: первый float64 softmax-backward audit
+
+### 1. Run #161
+
+- ATen CPU Kernel Audit Run #161: GitHub Actions ID 51749679312, SUCCESS, 24/24 jobs; commit 88c750289f7f6faf5de98ac856a772ca85308f901b9f0c9eeea7e4e9c8e5e89b.
+- Main Embodied Agent Run #516: ID 51749679469, Environment tests SUCCESS; все 29 conditional PPO/training/прочих jobs SKIPPED.
+- Добавлен отдельный float64 helper path: VecD=Vectorized<double>, стандартный map2_reduce_all, no-FMA и explicit tail-FMA helper с AVX2/AVX-512 double intrinsics. Проверены 17 dimensions (1,2,3,4,5,7,8,9,15,16,17,31,32,33,63,64,65), 10 batch sizes (1,2,3,4,5,8,16,32,64,128), threads 1/2/4. Это 170 shape×batch cases и 510 native comparisons на runner.
+
+### 2. Float64: native path — no-FMA во всей проверенной матрице
+
+- AVX2: 3 sampled runner artifacts — Intel Xeon 6973P-C (17834436813, SHA256 ae198c47e79881b1b2018270d98e5bac4c6c9d884478eba05caf2220b82b47ca), Intel Xeon 6975P-C (17834627395, SHA256 6cf529fec7f51861e4f62f942fe37f6d1338c042c9971d18c1ac8747d5b53035), AMD EPYC 7763 (17834975708, SHA256 ac61a894dc0cabbeceb047217c689ac55a489e8dcee5d8bee025c564b314145a).
+- Во всех трёх AVX2 artifacts no-FMA helper совпал с native для всех 170 cases при каждом thread count 1/2/4: 170/170 на каждый thread. Tail-FMA helper отличался в 31/170 cases; количество и матрица совпали на всех трёх runners.
+- AVX-512: 3 sampled runner artifacts — AMD EPYC 9V45 (17833982415, SHA256 950dadad1bf7cdc4636db468698287400f428582b80c86038a670139ba4d108c), Intel Xeon Platinum 8573C (17834114689, SHA256 98e317a41d759891c2b3f8340a4b131319f353c42611b138fd67be4067cc73c), Intel Xeon Platinum 8573C (17834366440, SHA256 6d4e2fa562c53a69cca321f544aaf6e056317647a0ad96dad4be4d9caa883864).
+- Во всех трёх AVX-512 artifacts no-FMA helper совпал с native 170/170 cases при каждом thread count 1/2/4. Tail-FMA helper отличался в 47/170 cases; матрицы совпали между runners.
+- DEFAULT: два Intel runner artifacts — 17834637367 (SHA256 6eb7e14989bea42b28a7ad051ce46dd784b8658f2b70c2e2b9e0deabb8d544ab) и 17834672248 (SHA256 e1697f0fa0817e406adfdf2592b0b137584a629aa225bf4903fcb559a825305). DEFAULT_NO_FMA совпал с native 170/170 cases для каждого thread count; DEFAULT helper с compiler contraction отличался в 100/170 cases для каждого thread count.
+- Все перечисленные ZIP прошли integrity check; double helper matrices идентичны внутри каждой capability-группы.
+- Итого для проверенного float64 native path: no-FMA helper точно воспроизводит native при 1/2/4 threads на DEFAULT, AVX2 и AVX-512. В отличие от float32, serial tail-FMA модель не требуется и в части cases даёт отличия. Наблюдаемого thread-dependent переключения FMA/no-FMA для float64 в этой матрице нет.
+
+### 3. Ограничения и следующий шаг
+
+- Результат ограничен float64, PyTorch 2.16.0+cpu, указанными dimensions/batches/threads и проверенными runner CPU. Не переносить его на float16/bfloat16, другие версии PyTorch или другие compiler builds без проверки.
+- Следующий шаг: добавить explicit regression assertion, что float64 native всегда совпадает с no-FMA helper на всей матрице, затем перейти к отдельным float16 и bfloat16 helper paths с их opmath/vector-width semantics.
+- Все изменения — только read-only audit scripts/workflow в feature/core-evolution. Kernel, PPO, optimizer, environment, training recipe, global thread settings, checkpoints, main и Production не изменялись. training_performed=false, optimizer_steps_performed=0, environment_steps_performed=0, checkpoint_modified=false.
+
 
 # E. Как формировался архив и как его продолжать
 
