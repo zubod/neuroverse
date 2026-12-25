@@ -4635,6 +4635,30 @@ NEURO CORE будет приближаться к исходной цели не
 - Next operational journal section: **Section 297**, after the first direct VML experiment is implemented and its results are verified.
 
 
+---
+
+## Section 297 — 2026-12-25: correction of the Run #29 Tanh probe's index-125 input label
+
+### 1. Source-to-journal consistency check
+
+- Re-read `audit_aten_tanh_shape_dispatch.py` at the exact Run #29 commit `c46b99c9bbc47b3a27c0a6f17180e82a1712aac62d330b3886acbb4193bd0dda`; the fixed input generator is `((((i * 37 + 17) % 997) - 498) / 503.0)`.
+- For index 125 this formula gives the float64 construction value `0.3101391650099404`, which is stored in the probe tensor as float32 `0.31013917922973633` (bits `0x3e9eca90`).
+- Applying a high-precision/scalar reference Tanh gives approximately `0.300563695489`; float32 NumPy Tanh gives `0.3005637228488922` (bits `0x3e99e37d`). Therefore the value `0.3005637` recorded in Sections 293/295 is the rounded **Tanh output/reference value**, not the input value.
+- This is a label correction only. The actual probe index, one-ULP Torch-vs-reference discrepancy, number of differing values, CPU grouping and other Run #29 conclusions remain unchanged. Do not silently rewrite the earlier sections; use the corrected input/output pair in all subsequent diagnostics.
+
+### 2. Corrected probe identity for future experiments
+
+- Input: index 125, float32 `0.31013917922973633`, bit pattern `0x3e9eca90`.
+- Reference output: approximately `0.3005637`; NumPy float32 output `0.3005637228488922`, bit pattern `0x3e99e37d`.
+- The exact Intel Torch output bit pattern must be taken from the original Run #29 NPZ artifact, not guessed from “one ULP lower”; retrieve and compare the artifact before hardcoding expected bits into a new test.
+- Next direct MKL VML probe must use the exact float32 input bits above, and report input and output separately to avoid repeating the label ambiguity.
+
+### 3. Safeguards
+
+- This was a read-only source/formula calculation; no project code, checkpoint or workflow changed.
+- Next new section: **Section 298**, after the direct MKL VML comparison has been implemented and verified.
+
+
 # E. Как формировался архив и как его продолжать
 
 ## E1. Исходная сборка (Runs #1–#360)
