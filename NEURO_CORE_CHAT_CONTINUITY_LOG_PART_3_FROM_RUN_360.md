@@ -521,7 +521,7 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Run #599 (ID 51792923815) выявил один некорректный test fixture: тест ожидал balanced, хотя validator раньше правильно отклонял группу с одним reading. Fixture исправлен; Run #600 (ID 51793590761) SUCCESS, 134 tests.
 - При добавлении evaluator-only decomposed variant промежуточный Run #607 (ID 51794130675) завершился FAILURE из-за отсутствовавшего импорта OnlineTransitionModel; импорт и TRAINING_SCENARIOS добавлены. Финальный Run #608 прошёл 135 tests, Python compile, serverless self-repair write guard и Gymnasium checker — SUCCESS.
 - Run #608: 1 Environment tests job SUCCESS; все остальные 111 jobs SKIPPED, включая PPO training, Reptile, MaskablePPO, optimizer/benchmark jobs. SKIPPED не является научной неудачей; PPO/training не запускались.
-- Изменения находятся только в feature/core-evolution, финальный HEAD 44fbbb4a8e5ba54804461ce856c9f31f78f4661de9c8bd3bd8f59ac76921bb3f. main SHA при сверке: b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6; main не изменялся.
+- Кодовый CI acceptance anchor находится только в feature/core-evolution: commit 44fbbb4a8e5ba54804461ce856c9f31f78f4661de9c8bd3bd8f59ac76921bb3f; последующие commits обновили только continuity log, recovery summary и roadmap. main SHA при сверке: b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6; main не изменялся.
 - Не менялись production predictor, environment, training recipe, checkpoints, Main, Production, V2 и browser simulation. PPO training, optimizer steps и checkpoint promotion не выполнялись.
 
 ### 5. Интерпретация и следующая точка
