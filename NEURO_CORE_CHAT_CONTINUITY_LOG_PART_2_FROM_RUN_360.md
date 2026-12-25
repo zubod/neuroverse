@@ -1837,3 +1837,70 @@ NEURO CORE будет приближаться к исходной цели не
 - Main, Production, browser simulation и исходные checkpoints не изменялись; promotion не выполнялся.
 - Текущий исследовательский вопрос остаётся открытым: установить конкретную реализацию/dispatch path ATen Tanh, объясняющую единичное Intel AVX2 отличие, затем проверить backward и полный fixed policy graph. До этого не менять training code и не подменять differentiable Tanh на NumPy/libm.
 - Следующий новый раздел оперативного журнала: **Section 295**. Сначала фиксировать подтверждённые результаты в Part 2, затем синхронизировать полный recovery archive новым снимком Part 2.
+
+
+---
+
+## Section 295 — 2026-12-25: полное восстановление логики Runs #440–#450 и связанной ATen audit series
+
+### 1. Что именно означает диапазон Runs #440–#450
+
+- Runs #440–#450 — номера основного workflow `NEURO CORE Embodied Agent` (workflow ID `464239744`), запускавшегося на каждый push в `feature/core-evolution`.
+- Параллельно для исследования CPU численной невоспроизводимости была создана отдельная серия workflow `NEURO CORE ATen CPU Kernel Audit` с собственными номерами #1, #4, #6, #7, #9, #11, #15, #20, #27, #29. Нельзя путать номера этих двух workflow: например, основной Run #450 не равен специализированному ATen Run #29.
+- Основная серия #440–#450 в основном служила проверкой окружения/защитных механизмов и запуском условных diagnostics jobs по commit markers. Фактические матрицы ATen запускались отдельным workflow. Ниже отдельно указаны результаты обоих потоков.
+
+### 2. Основные Embodied Agent Runs #440–#450
+
+| Run | GitHub Actions ID | Commit | Итог / смысл |
+|---:|---|---|---|
+| #440 | `51626588970` | `2d08fe06006ce1fcb9299f57574df0bf4ea0076d81c3d5984398736ff02fcb07` | SUCCESS; четыре conservative OpenBLAS fixed-input jobs. Их научный результат описан в Section 289. |
+| #441 | `51647319951` | `cf0313a1fd20c9ce83c5920a2c40e8bb6bdad6a779ee7566c717d2662e790adc` | SUCCESS; commit добавил read-only ATen CPU kernel/build fingerprint audit. Environment tests SUCCESS; условные PPO jobs SKIPPED. |
+| #442 | `51647358517` | `d4ce5c29c82fed91923d535acf64edf89e64f6dce8edde342b1d376e225f1a5e` | GitHub run conclusion FAILURE. При повторном чтении jobs API видны Environment tests SUCCESS и все перечисленные conditional PPO jobs SKIPPED; failed job в возвращённом списке отсутствует. Commit добавлял отдельный ATen fingerprint job в основной workflow. Причину общего FAILURE по доступным job records достоверно установить не удалось; не приписывать ему научную неудачу и не выдумывать failed step. |
+| #443 | `51648437051` | `30a0906c33685bb97816b3bb0fd6f8995391fa225f1eb5ea089d8d90d489a1bd` | SUCCESS; исправлена установка audit dependencies: PyTorch CPU wheel из официального CPU index, NumPy/threadpoolctl из обычного package index. |
+| #444 | `51648788499` | `fddb53afe6d942b9295e243b46c2e5f47c1e7cc32c1c05fc49af2435dc8d2ba6` | SUCCESS; добавлен read-only synthetic ATen backward audit. |
+| #445 | `51649334908` | `a18c9ffa05b0e873eb245ed3991410ac0b3070377e2c2edb5205b693a0d1a37c` | SUCCESS; добавлено сохранение linear pre-activations, чтобы определить первый расходящийся слой до/после activation. |
+| #446 | `51649604911` | `917c3630bd957a9e6a25ef19ecfd7a1fc047e335a66013753bd8196a94eee5c0` | SUCCESS; добавлено сравнение ATen Tanh с NumPy и scalar libm references. |
+| #447 | `51651109954` | `88164313b07c7ac0a16eed53ceb5b9bc2f063634052b2af8e4b52679fb91e1cb` | SUCCESS; добавлен fixed-input ATen softmax/log-softmax audit. |
+| #448 | `51651698199` | `669a5cb7f927ccfdf36fcc94bf9fb3190e1a34d0c7e42a4a45df2089f234b115` | SUCCESS; добавлен fixed-shape ATen Tanh dispatch audit. |
+| #449 | `51652003946` | `b6508b36ab7fb0454788a4c25b9bbf0d52f55f6f52f94ef01a8a70c35ffdd2eb` | SUCCESS; добавлено сравнение scalar и vector/batched ATen Tanh paths. |
+| #450 | `51652364914` | `8f12d0577c4d28c310efe5eb379f4960fe62b3fcef223dbcd0866e1cedf6b1b4` | SUCCESS; добавлено сравнение ATen Tanh с libc tanhf(float) и tanh(double). |
+
+- Для Runs #441 и #443–#450 GitHub jobs API показывает Environment tests SUCCESS и условные PPO/обучающие jobs SKIPPED; новых PPO optimizer steps эти runs не подтверждают. Для #441, #443–#450 artifacts основного workflow отсутствуют; исключение — #440 с четырьмя artifacts, уже проверенными в Section 289. Run #442 также не предоставил artifacts.
+- Таким образом, commit titles отражают развитие диагностического кода, но не означают, что соответствующий научный тест выполнялся в основном Embodied Agent workflow. Научные результаты нужно связывать с отдельными ATen audit runs.
+
+### 3. Связанная специализированная ATen audit series — восстановленная последовательность
+
+| ATen audit run | ID | Что было проверено / подтверждено |
+|---:|---|---|
+| #4 | `51648468353` | Build/runtime fingerprint; 4/4 jobs. PyTorch 2.16.0+cpu, NumPy 2.4.6, ATen DEFAULT, MKLDNN disabled, один thread. Девять операций MM/matmul/addmm/Linear и scalar reference побитно совпали на AMD и Intel. Backward/policy loss graph ещё не проверялся. |
+| #6 | `51648807321` | Synthetic 25→64→64 Tanh policy/value network, forward/loss/backward; 4/4 jobs побитно совпали, но все runner были AMD. Это intra-AMD повторяемость, не cross-vendor proof. |
+| #7 | `51649065267` | 8-runner synthetic cross-vendor matrix: 6 AMD + 2 Intel. Внутри каждого vendor все 28 массивов совпали; AMD vs Intel logits расходились в 979/1280, max 1.4305115e-6; gradients также расходились. Первый divergence наблюдался в hidden activation после Tanh. |
+| #9 | `51649351176` | Сохранены pre-activations: первые linear outputs policy/value совпали побитно AMD/Intel; первые различия возникли после `torch.tanh`: policy hidden-1 120/8192, value hidden-1 113/8192, max 5.9604645e-8. Это локализовало начало расхождения в activation path, а не в первом GEMM. |
+| #11 | `51649620414` | ATen Tanh сравнен с NumPy и scalar Python `math.tanh`. NumPy/scalar references совпали между AMD/Intel и друг с другом; ATen Tanh различался. Runtime config hashes одинаковы. Это сильное указание на ATen Tanh CPU math/dispatch, но ещё не доказательство конкретного kernel. |
+| #15 | `51650497074` | 16 jobs: DEFAULT и AVX2 dispatch. Межвендорная Tanh-разница сохранилась при обоих режимах. Переключение DEFAULT↔AVX2 на одном CPU не меняло Tanh/logits, но меняло downstream softmax/log-softmax, entropy и gradients. Значит activation и normalization — отдельные источники numeric drift. |
+| #20 | `51651154050` | Изолированный fixed-logits normalization matrix. DEFAULT↔AVX2 менял native softmax/log-softmax/reduction outputs на одном CPU. В DEFAULT единственный Intel runner и AMD совпали по native normalization arrays; NumPy/scalar refs были стабильны, но отличались от ATen. |
+| #27 | `51652023135` | Tanh shape/layout matrix для размеров 1…1024, contiguous/transposed. Первые 125 значений совпали; первый divergence привязан к значению index 125, а не к простому порогу batch/vectorization. |
+| #29 | `51652383877` | 16 jobs: batched Torch Tanh vs 128 one-element Torch calls, NumPy, Python double, libc tanhf(float), libc tanh(double). Batched и one-element Torch совпали на каждом runner. Все AMD совпали с libc/NumPy на 128 значениях; два Intel AVX2 runner совпали между собой, но на index 125 (`x=0.3005637`) Torch отличился на 1 ULP. Точный внутренний ATen kernel не установлен. |
+
+- Для Runs #4, #6, #7, #9, #11, #15, #20, #27 и #29 специализированный audit journal содержит artifact IDs, размеры и SHA-256; в соответствующих sections указаны проверки ZIP integrity, JSON/NPZ parsing и совпадения локального SHA-256 с GitHub digest. Эти данные не следует заменять общим статусом SUCCESS.
+- Исправленная архитектурная оговорка из Section 290 сохраняется: PyTorch CPU wheel собран с MKL (`BLAS_INFO=mkl`, `USE_MKL=ON`), тогда как OpenBLAS 0.3.31 относится к NumPy runtime. Поэтому Run #440, меняя `OPENBLAS_CORETYPE`, не переключал Torch GEMM backend и не доказывал его роль. Первые linear pre-activations совпали; расхождение начиналось после ATen Tanh.
+- Различие между #27 и #29 важно: shape matrix #27 исключила простой размерный порог; #29 затем показал, что batched vs repeated one-element вызовы не объясняют расхождение и свёл probe к одному конкретному float input. Это не доказывает, что scalar C++ `std::tanh(float)` или конкретная vector intrinsic выбрана ATen; эти проверки ещё впереди.
+
+### 4. Полная логика расследования — что установлено и что не установлено
+
+1. Исходная проблема — одинаковые фиксированные веса и входы дают cross-CPU различия в policy logits/gradients ещё до optimizer и rollout. Поэтому seed control и environment determinism сами по себе недостаточны.
+2. Run #440 проверил OpenBLAS env ablation, но из-за PyTorch MKL build этот эксперимент не изолировал Torch GEMM backend. Его корректный отрицательный вывод ограничен тем, что OpenBLAS CORE2/Katmai vs HASWELL не менял проверенный output path.
+3. Синтетическая сеть в ATen Runs #6/#7 показала, что эффект не требует конкретного checkpoint.
+4. Runs #9/#11 показали, что первые linear pre-activations совпадают, а первые межвендорные различия появляются после ATen Tanh; NumPy и scalar reference не воспроизводят эту межвендорную разницу.
+5. Runs #15/#20 отделили дополнительный источник: ATen normalization/reduction path зависит от DEFAULT vs AVX2 даже при одинаковых logits. Это отдельный downstream drift, не причина первого Tanh divergence.
+6. Runs #27/#29 опровергли простую гипотезу о batch threshold и локализовали проверенный Intel AVX2 mismatch до одного значения `0.3005637`, на 1 ULP. Конкретный ATen source registration/kernel и backward effect для этого одного значения ещё не доказаны.
+7. Нельзя объявлять найденным portable fix, заменять differentiable Tanh на NumPy/libm, менять training recipe, acceptance gate или checkpoint. Нужно сначала установить forward implementation, backward semantics и влияние на полный policy graph.
+
+### 5. Точная точка продолжения и safeguards
+
+- Следующая техническая задача: сверить PyTorch 2.16.0 CPU source/dispatch registration для ATen Tanh; затем на том же input проверить 0-D tensor, прямой C++ `std::tanh(float)`, libc `tanhf`/double и ATen. После этого отдельно проверить backward gradient и полный fixed policy graph.
+- Параллельно normalization нужно рассматривать отдельно: изолировать native `log_softmax`, `softmax`, entropy/reduction и backward для DEFAULT/AVX2, не смешивая их с Tanh.
+- Только read-only диагностические эксперименты до получения воспроизводимого объяснения. optimizer steps=0; environment steps=0; training=false; checkpoint_loaded=false; checkpoint_modified=false для перечисленной ATen series.
+- Рабочая ветка — `feature/core-evolution`. Main, Production, browser simulation и original checkpoints не менялись; Reptile не продвигался; DAgger round3 frozen; acceptance gate unchanged; V3 Stage A not started.
+- Основной Run #442 остаётся отдельной инфраструктурной аномалией: workflow conclusion FAILURE при отсутствии failed job в доступном jobs response. Не считать его научным отрицательным результатом; при необходимости отдельно исследовать GitHub check-run/runner logs.
+- Новый следующий раздел после этого восстановления — **Section 296**. Сначала фиксировать подтверждённые результаты в Part 2, затем синхронизировать полный recovery archive новым снимком Part 2.
