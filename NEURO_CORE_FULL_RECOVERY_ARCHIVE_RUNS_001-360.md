@@ -4692,6 +4692,95 @@ NEURO CORE будет приближаться к исходной цели не
 - Next operational journal section: **Section 299**, after a verified direct VML experiment.
 
 
+---
+
+## Section 299 — 2026-12-25: direct oneMKL VML Tanh reproduction confirmed across Intel/AMD; native backward isolated
+
+### 1. Exact implementation and controlled audit setup
+
+- Added the read-only probe `experiments/embodied-agent/audit_aten_tanh_mkl_vml.py`. The ATen audit workflow now pins `torch==2.16.0` from the official CPU wheel index and installs the headers-only `mkl-include==2026.2.0` package. No additional MKL runtime was installed.
+- Re-read the exact PyTorch `v2.16.0` source corresponding to the tested wheel:
+  - `aten/src/ATen/native/cpu/UnaryOpsKernel.cpp`: float32 CPU Tanh is dispatched through `vml::vtanh`.
+  - `aten/src/ATen/cpu/vml.h`: the MKL specialization calls `vmsTanh` with `VML_HA | VML_FTZDAZ_OFF | VML_ERRMODE_IGNORE`.
+  - `aten/src/ATen/native/cpu/BinaryOpsKernel.cpp`: the native CPU Tanh backward kernel computes `grad_output * (1 - output * output)`.
+- The audit found the exported `vmsTanh` symbol in the PyTorch wheel's `torch/lib/libtorch.so`; it did not assume a separate `libmkl_rt.so` was present. The LP64 C API was called using `MKL_INT=int32` and `MKL_INT64` mode.
+- Version handling required one correction: PyTorch's build configuration reports oneMKL release `2026.2`, while the headers package release is `2026.2.0`; the header's internal compile macros report `2026.0.2`. These are different version-label schemes. The initial comparison against the internal macro string incorrectly skipped direct VML in the first attempt. The corrected probe compares the runtime release with the installed `mkl-include` package release, records the internal macro version separately, and then confirms the release match.
+- Exact mode constants read from the matching headers: `VML_HA=2`, `VML_LA=1`, `VML_EP=3`, `VML_FTZDAZ_OFF=1310720`, `VML_ERRMODE_IGNORE=256`.
+
+### 2. Workflow execution and forward result
+
+- **ATen audit Run #48**: GitHub Actions Run ID `51721721602`, commit `88b7148a7c651b0958a9787cec02f610b1d72539986dc41719a1ba3b9b16671f`, 16/16 jobs SUCCESS.
+- **ATen audit Run #50**: GitHub Actions Run ID `51721940145`, commit `c7a221f82266dfeac4682289c29782b1d4973c150ba1ca9f184f5ba2fcddc8d9`, 16/16 jobs SUCCESS. This run replaced the earlier eager-expression backward comparison with a direct call to `torch.ops.aten.tanh_backward`, so the backward result is a native-kernel comparison, not a reconstruction from multiple separate tensor operations.
+- Each run produced 16 artifacts. All 32 ZIPs passed `zipfile.testzip() == None`; all 32 locally calculated SHA-256 digests matched GitHub's artifact metadata. The complete artifact ID/digest manifests are below.
+- Fixed probe identity at index 125: input float32 `0.31013917922973633`, bits `0x3e9eca90`. The comparison covered the full fixed 128-element vector, not only this one value.
+- **Direct VML HA reproduced `torch.tanh` bit-for-bit on all 128 inputs in all 16 runners (16/16), including every Intel and AMD runner.** This is the direct runtime confirmation that the observed PyTorch forward path is oneMKL VML `vmsTanh` in the exact mode used by PyTorch, rather than merely a source-level hypothesis.
+- Six Intel runner jobs covered Xeon 6973P-C (two), Xeon 6975P-C (one), Xeon Platinum 8370C (one), and Xeon Platinum 8573C (two, DEFAULT and AVX2). Ten AMD jobs covered EPYC 9V45 (three), EPYC 9V74 (three), and EPYC 7763 (four).
+- On all six Intel jobs, Torch and direct VML HA returned `0.3005636930465698`, bits `0x3e99e37c`, at index 125. NumPy, libc `tanhf`, and libc double `tanh` cast to float returned `0.3005637228488922`, bits `0x3e99e37d`: exactly one ULP higher, with only 1/128 values differing.
+- On all ten AMD jobs, Torch, direct VML HA, NumPy and libc references agreed across all 128 inputs; index 125 was `0.3005637228488922`, bits `0x3e99e37d`.
+- On the same Xeon Platinum 8573C model, both DEFAULT and AVX2 dispatch produced the same Intel one-ULP Tanh output. This confirms the earlier Run #15 observation: the ATen capability switch itself does not explain this Tanh discrepancy; the direct VML call reproduces it.
+- Changing only VML accuracy mode on Intel showed 37/128 output differences for LA and 127/128 for EP relative to Torch's HA output. On the sampled AMD inputs, LA and EP happened to match HA for all 128 values. These counts are limited to this fixed probe and these runner models; they are not universal accuracy guarantees.
+- Intel's published VML documentation states that HA is bounded by a maximum 1 ULP for the documented function set and that accuracy behavior is processor-specific; therefore the observed one-ULP Intel/AMD difference is within the stated HA bound, not evidence of a failed or incorrectly configured call. References:
+  - `https://www.intel.com/content/www/us/en/docs/onemkl/developer-reference-c/2026-2/v-tanh.html`
+  - `https://www.intel.com/content/www/us/en/docs/onemkl/developer-reference-c/2026-2/vm-data-types-accuracy-modes-and-performance-tips.html`
+  - `https://www.intel.com/content/www/us/en/docs/onemkl/developer-reference-vector-math-performance-accuracy-data/2021-1/overview.html`
+
+### 3. Native Tanh backward result and correction to the first probe
+
+- Run #50 directly compared autograd with the native `aten.tanh_backward` operator using the exact saved forward outputs and fixed `grad_output=0.7`. They matched bit-for-bit on all 16/16 runners.
+- Because VML HA forward output equals Torch forward output on every runner, `aten.tanh_backward` fed the direct VML HA output also matched autograd with 0/128 differing gradients on every runner.
+- On Intel, feeding the alternate VML modes to the native backward kernel gave 20/128 differing gradients for LA and 123/128 for EP. Feeding NumPy/libc Tanh outputs gave 0/128 differing gradients in this fixed probe, even though their forward output differs from Torch at index 125 by one ULP. At index 125 the native backward result remained `0x3f2302e7` for Torch/VML HA and for the reference output.
+- On the sampled AMD runners, all tested forward paths and native backward outputs agreed for this 128-element input.
+- **Correction:** the first version of the probe compared autograd with a sequence of separate eager tensor operations implementing the symbolic derivative. That decomposition differed by 20 values on AVX2 runners because it is not the same execution path as the fused/native TensorIterator kernel. The corrected direct `torch.ops.aten.tanh_backward` comparison establishes that the actual ATen backward kernel and autograd agree exactly. Do not retain the earlier eager-expression 20-value discrepancy as a Tanh backward defect.
+- No optimizer, environment, training, checkpoint, or simulation operations occurred. Both audit reports explicitly record optimizer steps=0, environment steps=0, training=false, checkpoint_loaded=false and checkpoint_modified=false.
+
+### 4. Artifact verification manifests
+
+Run #48 — artifact ID and GitHub SHA-256 digest:
+
+- `17824130121` — `189c92c79472bb10117f08d7ad29bef2f4f67a4d6c30e9b1057f165d57dde4ee`
+- `17823985264` — `867e6814dd0e526751f6328642d0e3d6138dfb1cf532365713fa24ff8c963a3f`
+- `17823905516` — `b6f129b3ace3aadf8ace4b1fd33bcc9d4b4bc07f3c50f46c39804312d332ee44`
+- `17823780909` — `4c950fae1c06eb3aa3263707c1e288ccb2360fcbe30115b65a51c8eb45fb2fda`
+- `17823676757` — `52bd427e6bd6e1a9e725426ccdb5de0221ce50a41156d89d08d0ab2a3c510b90`
+- `17823656838` — `50bac0851e7120b2f8cf6f7472a92749dc2a8b39f78160350081b73c9a403a44`
+- `17823566197` — `60c32d302ec5c84e68d2b30d182f299a7034ea0fc01980dc9dba58af6dae2c7b`
+- `17823556327` — `0a44c870d3dff30fa644c44bf612ec847b2d1a86be3bba0a10fceba4f69689a8`
+- `17823423422` — `cf622588722274381c9960e00189b4c495ab7ae6fbca13fae65a9067bd38c204`
+- `17823277007` — `1bd508b7c92708af2a7e26a947befc85a30e2a55897a338625c913b762d951da`
+- `17823207577` — `263110479318aad85a006fe0921203d76c8bc2bb7cfe4bb2b5732cb6c3ec4772`
+- `17822923043` — `62ad0afd8208dfbceec338a43c492b3ed18a55c1d0f32b6f79e77969e1f3f6a2`
+- `17822803563` — `42b5132faabeaf21ee4cb668591f6c4397e62eab9f975cfb4800322e77766cc1`
+- `17822514110` — `5bb90f25f22774537c0c11007c58cc206b5ca422922dbe6b4611c8b0f19dccc9`
+- `17822504165` — `5bef236c69b205276f2a3d28a08f105cc35a9bf30d4d6e7f6dbac6e7087804db`
+- `17822284931` — `84926d9b4a992e1045f5bf6a42abe441cecda9f440f74b792be47d02f8e08fbc`
+
+Run #50 — artifact ID and GitHub SHA-256 digest:
+
+- `17824061203` — `7afe1d0ae37cc7b175cae4da0f041a26a2a607786f7df909478902d3e3daeb91`
+- `17824055616` — `854425960e25aeb385176d663008431631d9130c3c050b7968ed28cfc5415820`
+- `17824015945` — `332a2d63b639d02229436eef2303e5ed928146f3972ee81319f5db416475e56a`
+- `17823881486` — `0fc9e08e58ba3416988120bacdc2da370bb60e66f9ee7d8adb57d5b20c0719d3`
+- `17823747508` — `77094d4b5e2e5d2cd149ffabe7dddb3c0aaa88a38a9e7280cfb2bfa86bc73419`
+- `17823622978` — `9677183e4b70117c70c2394efea7d516841a4a98f277d3e798878c2611ddc4fb`
+- `17823352898` — `97f43389e499c3f6a855760586da74a14e2e3a4b194d4f7f7dd7f82d6c0fbd44`
+- `17823349106` — `bbb508439c25b0758a099dfbeab23ada9c7442142c94b60c50532b5b4fa162bb`
+- `17823288223` — `c3af6da09c0e63967fef7c0d6ea1300eb8807335b51ef5568478165fadb41bda`
+- `17822978088` — `b0173430a0aa641245aea7b9d37b8153cea92bce595d34ff90b3088afef3012f`
+- `17822913628` — `43f4c0a0932c0741148f796334d07e20031f65b8facb25c3cb02a7aa62f7e8e7`
+- `17822909374` — `7bbafb87fb0a5639ca65c14e5b74579f5683a7676541ff8702ad3a418466474c`
+- `17822893675` — `6862a93e74930afe66c4c99f6cfdff157a34587221c7f1a6b02f6eafbdf793b2`
+- `17822873856` — `343cf2794c1f5061b3e8b6782be0e41f51726425db8ec5b78154a4cb714b3086`
+- `17822739247` — `64a818d5b3fb44f2c3cad5b5ab22215910251c928ff0571ec693ba18b1558825`
+- `17822444413` — `2af9497dcb38e5b239bb0b5670d91ae8e8df47a6fdbda2ee42a063f97a6f5a7b`
+
+### 5. Safeguards and next point
+
+- The ordinary Embodied Agent workflow for commit `fbcf3e497c88c0bd386e3d436d63955a9c348f5de112057d7920956845638dc4` completed Environment tests SUCCESS; all conditional PPO/training jobs were SKIPPED. ATen audit Run #50 itself completed 16/16 SUCCESS.
+- Working branch remains `feature/core-evolution`; current commit after the audit workflow update is `c7a221f82266dfeac4682289c29782b1d4973c150ba1ca9f184f5ba2fcddc8d9`. Main HEAD remains `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`. Main, Production, browser simulation and original checkpoints remain untouched.
+- The ATen Tanh forward source path is now directly confirmed as oneMKL VML `vmsTanh` in PyTorch's HA mode. The Intel/AMD one-ULP difference is processor-specific and within the published HA bound. Do not replace the training path with NumPy/libm or alter training/acceptance/checkpoint state based on this finding.
+- Continue the separate normalization/reduction investigation (softmax, log-softmax, entropy and gradients); do not conflate its DEFAULT/AVX2 behavior with the now-isolated Tanh forward path. No portable training-path change is established or authorized by this diagnostic result.
+- Next operational journal section: **Section 300**, after the next verified diagnostic result.
+
 # E. Как формировался архив и как его продолжать
 
 ## E1. Исходная сборка (Runs #1–#360)
