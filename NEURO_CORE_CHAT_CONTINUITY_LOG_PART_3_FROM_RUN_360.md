@@ -404,3 +404,24 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 
 ---
 
+## Section 339 — 2026-12-25: Part 3 created as the new recovery checkpoint and active journal
+
+### 1. Journal handoff
+
+- Created `NEURO_CORE_CHAT_CONTINUITY_LOG_PART_3_FROM_RUN_360.md` on `feature/core-evolution`; initial creation commit: `20ddca684b87af27a82a74c54efad0a6647ffd47d4b759176b65d3a4ab619507`.
+- Part 3 begins at Section 330, immediately after the agreed stop point for the BF16 CPU FMA/no-FMA numerical investigation and the return to embodied-agent development. It contains the recovery passport, project architecture/lineage decisions, safety boundaries, scientific-recording rules, copied Sections 330–337 and new Section 338.
+- Part 2 is now a historical journal closed through Section 337. Its handoff pointer was committed as `c53e08ad922ad9876212260ca71b8825a25ece09509b3c79bf7ad44949c2e7a2`.
+- The full recovery archive now points to Part 3 as the active journal; pointer commit: `812b3f951d778fdf8f1fad7ebe44fb107bf783c735b9bf0a31c188cfe2e284fa`.
+- The roadmap includes the verified Run #596 noise-sweep result and calibration follow-up; update commit: `2831fd26a91ec4f8e61911a486a2fd268d850f41a470ccc4e8c0439696be0594`.
+- Verified that Part 3 contains Sections 330–339 and Section 338 includes the final expanded noise sweep; Part 2 and the archive contain the Part 3 handoff pointer.
+
+### 2. Rule for future chats and future records
+
+- At the start of a new chat, read Part 3 first, then consult the full recovery archive for older history, and verify current GitHub branch/HEAD, roadmap and latest workflow state.
+- All new continuity records from this point forward go into Part 3 only. Do not append new operational entries to Part 2. Keep the full recovery archive as a historical consolidated recovery source; update its pointer/summary when needed, but do not confuse it with the active journal.
+- Current code validation anchor: Embodied Agent Run #596, commit `4104d9a9ebc39f526ede31f644d43962474a10cdaf0fe5ed7e917c5656943e0e`, SUCCESS, 128 tests; PPO/training/benchmark jobs SKIPPED.
+- Immediate next research task: improve Stage C measurement-noise estimation and uncertainty calibration (separate measurement/aleatoric noise from model uncertainty), then validate on independent mechanic families and held-out combinations. Keep the current prior-only, Bayesian H1/H2 and online transition predictors as controls. Do not start multi-step/neural world-model work or PPO training until independent-family acceptance gates pass.
+- Scope remains `feature/core-evolution`; Main, Production, V2, browser simulation and checkpoints remain unchanged.
+
+---
+
