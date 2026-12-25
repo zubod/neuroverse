@@ -664,7 +664,11 @@ def main():
         native_binary_inspection["compiler_version"] = cv.stdout.splitlines()[0] if cv.stdout else cv.stderr[:500]
     native_library = torch_root / "lib" / "libtorch_cpu.so"
     if native_library.exists():
-        native_binary_inspection["library_sha256"] = hashlib.sha256(native_library.read_bytes()).hexdigest()
+        library_hasher = hashlib.sha256()
+        with native_library.open("rb") as library_stream:
+            for chunk in iter(lambda: library_stream.read(1024 * 1024), b""):
+                library_hasher.update(chunk)
+        native_binary_inspection["library_sha256"] = library_hasher.hexdigest()
         nm = shutil.which("nm")
         objdump = shutil.which("objdump")
         if nm:
