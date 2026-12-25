@@ -9,6 +9,7 @@ name: NEURO CORE ATen CPU Kernel Audit
 # adds libc tanhf and double tanh reference probes
 # adds release-matched direct oneMKL VML Tanh and isolated backward audit
 # calls the native ATen Tanh backward operator directly for exact kernel comparison
+# compiles source-faithful DEFAULT and AVX2 Vec softmax/log-softmax probes
 
 on:
   push:
