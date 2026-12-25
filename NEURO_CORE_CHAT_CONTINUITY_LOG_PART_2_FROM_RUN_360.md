@@ -3434,3 +3434,37 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 - Следующий шаг: дождаться Run #3, проверить все отчёты и только после успешной проверки одинаковых parameter hashes решить, можно ли завершить BF16 investigation как не относящееся к текущему FP32 PPO path.
 
 ---
+
+## Section 327 — 2026-12-25: реальный MaskablePPO FP32 smoke audit прошёл; BF16 issue снята с блокирующих задач агента
+
+### 1. Run #3 и artifact verification
+
+- PPO FP32 dispatch smoke audit Run #3, GitHub Actions ID 51776149528, commit 725464b74ef2d855311cb5550c62accf7725389cd734b816fb4d51159cdbf503, завершился SUCCESS.
+- Artifact ID 17844609309, размер 1,001 bytes, GitHub digest sha256:bf8e7570615274f235d5cf3abc7ee27a579fdee2172ddb631970b2dc96ccb365. ZIP скачан; локальный SHA-256 совпал с GitHub digest; ZIP integrity test прошёл.
+- Embodied Agent Run #531, ID 51776149485, завершился SUCCESS: Environment tests job 160064641738 SUCCESS; 29 conditional PPO/training/прочих jobs SKIPPED. Это не обучение и не новый PPO benchmark.
+
+### 2. Подтверждённый результат реального PPO пути
+
+- Smoke audit использовал реальную MaskablePPO policy архитектуру текущего train_maskable_ppo_v2.py (actor/critic MLP 64×64), вызвал evaluate_actions и backward на одном действительном observation/action-mask sample. Optimizer не запускался.
+- Проверены все три dispatch modes: DEFAULT, AVX2 и AVX-512; capabilities_skipped=[] на runner.
+- После исправления harness все три режима стартовали с одинаковыми policy parameters: общий parameter SHA-256 ee4cdfae1b6da9c9fc110f04920b271929bb339168c1542c63a09b65de01e2ca.
+- Во всех трёх режимах все model parameters, observations, outputs и gradients имели dtype torch.float32; bf16_tensor_count=0; все tensors finite.
+- Между DEFAULT, AVX2 и AVX-512 получено полное побитовое совпадение проверенного sample: одинаковые output SHA-256 79edcf9a72d6e763518cb88c73d6ee40bebb7f75c6373fc785b801c73b5e15e4 и gradient SHA-256 df0d430678b00a5a0868a22c51af1bcde102a7db2ad5ad24ca1347fd304cc516; max_abs_output_delta=0.0; gradient_l2_relative_delta=0.0. Gradient L2 во всех режимах 0.9782097139087441; loss 2.099351644515991.
+- Run #3 summary status=passed; acceptance flags: all tensors FP32=true, BF16 tensors=0, same initial parameters=true. Это bounded forward/backward smoke test на одном sample, а не доказательство побитовой идентичности всего обучения, всех shapes или других сборок.
+
+### 3. Практическое решение по BF16
+
+- Для текущего PPO v2 пути нет обнаруженного BF16/autocast использования; source inspection и runtime smoke audit согласуются: реальный policy path в проверенном sample полностью FP32.
+- Synthetic BF16 FMA/no-FMA divergences из Sections 322–324 остаются достоверным свойством проверенных BF16 ATen kernels и искусственных граничных inputs, но их влияние на текущий FP32 PPO путь не обнаружено.
+- Практическое решение: **не вводить no-FMA режим**, не менять PyTorch kernels, глобальные CPU settings, PPO, optimizer или training recipe. Сохранить FP32 и существующий deterministic/thread configuration. Не продолжать signed-zero/rounding-tie sweep ради текущего агента.
+- BF16 investigation переводится из блокирующих задач в documented/non-blocking limitation. Возвращаться к нему следует только если NEURO CORE реально начнёт использовать BF16/mixed precision или появится runtime evidence, связывающее эту арифметику с регрессией модели.
+
+### 4. Safeguards и возврат к основной цели
+
+- Run #3: training_performed=false, optimizer_steps_performed=0, environment_steps_performed=0, checkpoint_loaded=false, checkpoint_modified=false, production_or_browser_simulation_changed=false.
+- Run #531: только Environment tests SUCCESS; условные PPO/training jobs SKIPPED. Эталонные checkpoints не загружались/не изменялись; promotion не выполнялся.
+- Изменения остались в диагностическом скрипте/workflow и двух журналах на feature/core-evolution. main, Production и browser simulation не менялись.
+- Следующий приоритет — вернуться к стратегическому плану Section 271: развитие автономного агента для исследования расширяющегося мира, обнаружения новизны, формулирования и проверки гипотез, модели мира, планирования, обучения навыкам, переноса и метаобучения. Не подменять эту цель новыми инфраструктурными или численными аудитами.
+- При возобновлении agent work сохранять текущие подтверждённые базовые политики/checkpoints неизменными, работать на feature/core-evolution, начинать с одного узкого модуля/способности и заранее задавать baseline, held-out условия, seeds и acceptance gate. Не запускать новый крупный PPO/Reptile sweep без конкретной проверяемой гипотезы.
+
+---
