@@ -787,3 +787,15 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Следующий исследовательский шаг: не подбирать threshold под эти 3 seeds. Провести evaluator-only paired-seed robustness расширение (например 10–20 deterministic seeds) для cold-start grid, добавить confidence intervals/counts и сохранить fixed train noise=0.005 с eval noise 0.005/0.02/0.04. Проверить held-out семейства/комбинации отдельно; family-c recall=0 требует выяснить, является ли это фундаментальным prior cold-start blind spot. Сначала read-only review стоимости/объёма grid и CI budget, затем добавить тесты; production threshold/predictor не менять.
 - Section 343 пока не закрывать: нужны более широкие seed-level результаты и интерпретация family-c failure.
 - Работа только в `feature/core-evolution`; main/Production, Stage B world, PPO/training, optimizers и checkpoints не менялись.
+
+
+### Запись OJ-021 — read-only review следующего statistical robustness gate
+
+- Статус: **read-only audit завершён; следующий evaluator-only change спроектирован, но ещё не внесён**.
+- Проверен текущий `evaluate_cold_start_novelty_sweep()`: принимает произвольный список уникальных integer seeds, default 5 seeds; test grid пока явно задаёт только 3 seeds `(11, 23, 37)`, поэтому каждая комбинация имеет 12 trials (4 scenarios × 3 seeds), из них 6 known и 6 novel.
+- В report есть point estimates recall/FPR и counts, но нет uncertainty intervals. Малые знаменатели (6 known / 6 novel) означают, что разница в одном trial меняет метрику на 16.7 процентного пункта; нельзя воспринимать текущие decimals как точные оценки.
+- Семейный evaluator использует также 3 seeds, family-a/b по 9 trials (3 scenarios × 3 seeds), family-c по 6 trials (2 scenarios × 3 seeds). Coverage 0.857 при 9 trials нельзя трактовать как надёжную калибровочную оценку.
+- Предлагаемое безопасное расширение: только cold-start evaluator/test — 10 заранее фиксированных seeds, Wilson 95% intervals для novelty recall и false-positive rate; сохранить все исходные scenarios, fixed train noise=0.005, evaluation noise 0.005/0.02/0.04, все 7 sigma thresholds и оба predictor variants. Никаких изменений в production predictor/threshold.
+- Wilson intervals будут описательной оценкой биномиальной неопределённости; сценарии повторяются по seeds и не являются 42 независимыми семействами. Результаты останутся synthetic, малой выборки и не докажут универсальность. При желании можно позднее добавить scenario-stratified analysis.
+- Оценка нагрузки: 4 scenarios × 10 seeds × 3 noise × 7 thresholds × 2 methods = 1,680 trials (против 504 сейчас), при 3-step budget; допустимый небольшой CPU-only evaluator run. Training models остаётся один раз на method, noise shift фиксирован.
+- Следующий шаг: добавить helper для Wilson interval с edge-case tests (0/n, n/n, invalid counts), вывести lower/upper bounds per method/threshold/noise, увеличить CI test seeds до 10 и вывести JSON metrics. Перед запуском нового CI записать commit/run/job IDs. Не запускать PPO/training/optimizers/checkpoint promotion.
