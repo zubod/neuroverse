@@ -577,3 +577,12 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Журнальная запись OJ-001 была добавлена отдельным log-only commit `22ba5e3918fe027575b00f83a3b9e7478389b938a6ad5d9a364bb4ab38449a14`. Настоящая запись добавляется после подтверждённого завершения Run #620; CI run сам не перезапускался.
 - Safeguards: `main`, Production, browser simulation, PPO training, optimizers и checkpoints не менялись.
 
+
+
+### Запись OJ-003 — подготовка read-only аудита family evaluator
+
+- Статус: **PENDING → далее read-only чтение исходников и тестов**.
+- Цель: проверить, что семейства и held-out combinations действительно разделены; learner не получает hidden family labels/true mechanic values; calibration lookup использует только допустимую публичную сигнатуру; unseen family fallback объясняет recall 0.0; тесты проверяют нужные safeguards, а не только форму отчёта.
+- Файлы для чтения: `experiments/embodied-agent/v3_stage_c_eval.py`, `v3_stage_c_comparison.py`, `test_v3_stage_c_family_generalization.py`, а также соответствующий noise-sweep test.
+- Метод: только fetch/read source и тестов; никаких изменений production predictor, среды, training recipe, checkpoints или запуска training.
+- Не повторять Run #620 и его 139 unit tests: он уже завершился SUCCESS на commit `ef0358ec7c6b0badfe1aaff91ac94bcc726b6bbafe54c1c2f9f47e1a932c32ab`.
