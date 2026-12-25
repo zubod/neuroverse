@@ -1,8 +1,13 @@
 """Independent-family and held-out-combination checks for Stage C."""
 import json
 import unittest
+from unittest.mock import patch
 
-from v3_stage_c_comparison import evaluate_family_generalization
+from v3_stage_c_comparison import (
+    evaluate_cold_start_novelty_sweep,
+    evaluate_family_generalization,
+)
+from v3_stage_c_transition_model import OnlineTransitionModel
 
 
 class StageCFamilyGeneralizationTests(unittest.TestCase):
@@ -52,6 +57,63 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
             evaluate_family_generalization(training_noise_std=-0.01)
         with self.assertRaises(ValueError):
             evaluate_family_generalization(seeds=(True,))
+
+
+    def test_learner_update_boundary_excludes_evaluator_and_hidden_metadata(self):
+        original_update = OnlineTransitionModel.update
+        captured = []
+
+        def spy_update(model, before, action, after, measured_outcome=None):
+            captured.append(repr((before, action, after, measured_outcome)))
+            return original_update(model, before, action, after, measured_outcome)
+
+        with patch.object(OnlineTransitionModel, "update", new=spy_update):
+            evaluate_family_generalization(
+                noise_levels=(0.005,),
+                training_noise_std=0.005,
+                seeds=(11,),
+            )
+
+        self.assertTrue(captured)
+        forbidden = (
+            "family_id", "expected_novelty", "raw_effect", "processed_effect",
+            "processing_cost", "filterable-resource", "true_type",
+        )
+        for learner_input in captured:
+            for field in forbidden:
+                self.assertNotIn(field, learner_input)
+
+    def test_cold_start_threshold_sweep_measures_known_controls_and_novel_cases(self):
+        report = evaluate_cold_start_novelty_sweep(
+            noise_levels=(0.005,),
+            sigma_thresholds=(1.4, 3.0),
+            training_noise_std=0.005,
+            seeds=(11, 23, 37),
+        )
+        self.assertEqual(report["predictive_prior_std"], 0.15)
+        self.assertEqual(len(report["evaluation_scenario_ids"]), 4)
+        self.assertFalse(report["hidden_family_labels_used_by_learner"])
+        self.assertFalse(report["expected_novelty_labels_used_by_learner"])
+        for method in ("online_transition", "decomposed_online_transition"):
+            sensitive = report["results"]["0.005"]["1.4"][method]
+            baseline = report["results"]["0.005"]["3.0"][method]
+            self.assertEqual(sensitive["trial_count"], 12)
+            self.assertEqual(sensitive["known_trial_count"], 6)
+            self.assertEqual(sensitive["novel_trial_count"], 6)
+            self.assertAlmostEqual(sensitive["novelty_recall"], 1.0)
+            self.assertAlmostEqual(sensitive["false_positive_rate"], 0.0)
+            self.assertAlmostEqual(baseline["novelty_recall"], 0.0)
+            self.assertAlmostEqual(baseline["false_positive_rate"], 0.0)
+            self.assertLessEqual(sensitive["mean_interactions"], 3)
+            self.assertGreaterEqual(sensitive["mean_false_stop_interaction_cost"], 0.0)
+
+    def test_cold_start_threshold_sweep_rejects_invalid_thresholds(self):
+        with self.assertRaises(ValueError):
+            evaluate_cold_start_novelty_sweep(sigma_thresholds=())
+        with self.assertRaises(ValueError):
+            evaluate_cold_start_novelty_sweep(sigma_thresholds=(1.4, 1.4))
+        with self.assertRaises(ValueError):
+            evaluate_cold_start_novelty_sweep(sigma_thresholds=(0.0,))
 
 
 if __name__ == "__main__":
