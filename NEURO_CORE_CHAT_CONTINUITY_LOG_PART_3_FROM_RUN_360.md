@@ -1160,3 +1160,13 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Исправление по плану: сохранить default single-signature cold-start compatibility (validator требует хотя бы одну сигнатуру; expanded test отдельно проверяет три), использовать переданный набор scenarios во всех trials, добавить в top-level report и per-method metrics корректные `scenario_count`/known/novel scenario counts. Затем rerun CI и проверить точные counts.
 - Compile/self-repair/Gymnasium steps были SKIPPED вследствие остановки unit-test step; это не отдельные failures. 29 conditional PPO/Reptile/MaskablePPO/training/benchmark jobs SKIPPED; PPO/training не запускались.
 - Изменения пока не внесены. Main/Production, PPO/training, optimizers и checkpoints unchanged.
+
+
+### Запись OJ-058 — исправлен контракт expanded held-out evaluator
+
+- Исправление внесено только в `experiments/embodied-agent/v3_stage_c_comparison.py`, commit `e7bef8f29f2762663c890f3fed92e9c86a502f59238890accc9c2a51d0418dc3` на `feature/core-evolution`.
+- Validator теперь сохраняет совместимость старого default single-signature cold-start набора: требует непустую видимую сигнатуру, а multi-signature coverage проверяется отдельным expanded regression test.
+- Главный дефект устранён: hierarchical evaluator теперь действительно итерируется по переданному `evaluation_scenarios`, а не по жёстко заданному `COLD_START_EVALUATION_SCENARIOS`. Это принципиально для проверки всех 12 expanded scenarios и локальной адаптации в каждой из них.
+- Добавлены top-level `scenario_count`, `first_encounter_known_scenario_count`, `first_encounter_novel_scenario_count`; per-method metrics также содержат `scenario_count`, `known_scenario_count`, `novel_scenario_count`.
+- Следующий шаг: проверить workflow, запущенный новым commit; дождаться unit tests, извлечь JSON и убедиться, что expanded test реально обрабатывает 12 scenarios (при 3 seeds: first encounter 12 trials, 6 known/6 novel; post-adaptation 24 trials, 12/12). Run #638 не повторять.
+- Никаких изменений production predictor, main/Production, PPO/training, optimizers или checkpoints.
