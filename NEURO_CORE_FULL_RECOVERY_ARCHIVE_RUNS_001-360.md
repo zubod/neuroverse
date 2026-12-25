@@ -4659,6 +4659,39 @@ NEURO CORE будет приближаться к исходной цели не
 - Next new section: **Section 298**, after the direct MKL VML comparison has been implemented and verified.
 
 
+---
+
+## Section 298 — 2026-12-25: original Run #29 Intel/AMD artifacts re-opened and exact ULP mismatch verified
+
+### 1. Artifact-level verification performed now
+
+- Re-downloaded the original Run #29 artifacts directly from GitHub and inspected the ZIP contents, not only the journal summaries.
+- Intel Xeon 6973P-C, AVX2: artifact ID `17794038569`, expected GitHub SHA-256 `dd03577e14cc76b82dcfe962a15ad9055fdeb95447d32c2995c69a0c3a63460e`; local SHA-256 matched; `zipfile.testzip()=None`; report says PyTorch `2.16.0+cpu`, `training_performed=false`.
+- Intel Xeon 6975P-C, AVX2: artifact ID `17794154671`, expected GitHub SHA-256 `12e4c06ad456d6ab287895131745cfe30a57209ba91093a6c1890b49cc5de6a5`; local SHA-256 matched; `zipfile.testzip()=None`; report identifies Xeon 6975P-C / AVX2.
+- AMD EPYC 9V45, AVX2: artifact ID `17795905414`, expected GitHub SHA-256 `77f418bf64fdc2e765f41a79ac49ddb0b5fe237df00f180d6aea5a4cf41e3883`; local SHA-256 matched; `zipfile.testzip()=None`; report identifies EPYC 9V45 / AVX2.
+
+### 2. Exact original tensor values at index 125
+
+- Fixed input: float32 `0.31013917922973633`, bits `0x3e9eca90`.
+- Both Intel runners (6973P-C and 6975P-C) produced the same Torch output in both batched and one-element-call paths: float32 `0.3005636930465698`, bits `0x3e99e37c`.
+- On both Intel runners, NumPy Tanh, libc `tanhf`, and libc double `tanh` cast to float all produced `0.3005637228488922`, bits `0x3e99e37d`.
+- The AMD EPYC 9V45 runner produced `0.3005637228488922`, bits `0x3e99e37d`, for Torch batched Tanh, NumPy, libc `tanhf`, and libc double cast.
+- Thus the exact one-ULP mismatch is now artifact-verified on two Intel CPU models and absent on the sampled AMD CPU. The batch-vs-one-element Torch equivalence is directly visible in both Intel NPZ files. This is stronger evidence than the previous summary alone.
+
+### 3. MKL runtime observation and limitation
+
+- The Intel artifact's `torch_build_config.txt` reports oneMKL `2026.2`, `BLAS_INFO=mkl`, `USE_MKL=ON`, PyTorch `2.16.0`.
+- Its recorded `mapped_numeric_libraries` includes `libtorch_cpu.so`, `libtorch.so`, `libc10.so`, OpenMP and NumPy's OpenBLAS, but no separate `libmkl*.so` path. `threadpool_info()` likewise reported NumPy OpenBLAS and OpenMP, but no separate MKL pool. This does not prove whether MKL VML was statically linked, hidden, or otherwise resolved; do not assume a directly loadable `libmkl_rt.so` or exported `vmsTanh` symbol.
+- Before implementing direct VML, inspect dynamic symbols and linker/runtime paths on the audit runner. If the VML symbol is not directly accessible, add a version-matched development/header package or another controlled direct-call method; do not silently substitute a different MKL version.
+
+### 4. Safeguards and next point
+
+- All three original artifacts were downloaded read-only and independently checked against the GitHub SHA-256 digest and ZIP integrity. No source, checkpoint or workflow was changed by this inspection.
+- The corrected input/output labeling from Section 297 is now confirmed against the original NPZ tensors.
+- Next: implement the exact direct oneMKL VML reproduction with a verified same-version library/mode, then isolate the local Tanh backward formula. Do not change the training path.
+- Next operational journal section: **Section 299**, after a verified direct VML experiment.
+
+
 # E. Как формировался архив и как его продолжать
 
 ## E1. Исходная сборка (Runs #1–#360)
