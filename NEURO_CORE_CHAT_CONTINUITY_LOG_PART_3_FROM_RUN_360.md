@@ -1199,3 +1199,12 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Наблюдаемые default-sweep результаты показывают trade-off между prior strength, novelty recall, false positives и prediction error; универсальный победитель не установлен. Не переносить результаты default 4-scenario sweep на 12 сценариев.
 - Следующий этап: добавить отдельный широкофакторный expanded sweep с 12 scenarios, 10 seeds и явным JSON marker; evaluator-only, без изменения production predictor.
 - Main/Production, PPO/training, optimizers и checkpoints unchanged.
+
+
+### Запись OJ-062 — добавлен полный expanded Stage C sweep (ожидает CI)
+
+- В test-only файл `experiments/embodied-agent/test_v3_stage_c_family_generalization.py` добавлен отдельный широкофакторный regression/experiment test, commit `368b52e25aa51a6165aa7f7bc08a03f2b56633258f8dac71a6868043797ec3c0` на `feature/core-evolution`.
+- Полная сетка: 12 held-out scenarios (3 visible signatures × 2 known + 2 novel each), 10 fixed seeds per scenario, 3 noise levels (0.005/0.02/0.04), 3 thresholds (1.0/1.2/1.4), methods online/action-fallback/hierarchical strengths 1/4/8. Ожидается 120 trials per method/grid cell; first encounter 12 (6/6), post-adaptation 108 (54/54); суммарно 16,200 trials.
+- Test печатает полный machine-readable marker `STAGE_C_EXPANDED_HIERARCHICAL_SHRINKAGE_SWEEP=` и утверждает scenario/trial counts, first/post adaptation split, state persistence/reset, interaction budget, и отсутствие скрытых evaluator labels у learner/изменения production predictor.
+- Это evaluator-only тест/эксперимент; production predictor, main/Production, PPO/training, optimizers и checkpoints не меняются.
+- Следующий шаг: проверить CI run для commit `368b52e...`, дождаться результата теста, затем разобрать expanded JSON с доверительными интервалами. Не считать эксперимент завершённым до получения marker и успешных проверок.
