@@ -145,11 +145,18 @@ def main():
 
     current_cap = torch.backends.cpu.get_cpu_capability()
     torch_root = Path(torch.__file__).parent
-    variants_by_dim = {}
     compile_reports = {}
     arrays = {}
     shapes_report = {}
-    dims = (2, 3, 4, 5, 7, 8, 9, 10, 16, 32, 64)
+    # Fill the gaps around the earlier shape sweep and retain its anchor dimensions.
+    dims = (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17, 24, 32, 48, 64)
+    rows = 128
+    layout_specs = {
+        "contiguous": lambda d: (d, 1),
+        "row_padded": lambda d: (d + 3, 1),
+        "transposed_storage": lambda d: (1, rows),
+        "column_stride_2": lambda d: (d * 2, 2),
+    }
 
     with tempfile.TemporaryDirectory(prefix="aten-vec-softmax-") as td:
         tmp = Path(td)
@@ -163,26 +170,49 @@ def main():
                 libraries[capability] = load_variant(so)
 
         for dim in dims:
-            vals = [(((i * 37 + 17) % 997) - 997 // 2) / 503.0 for i in range(128 * dim)]
-            logits = torch.tensor(vals, dtype=torch.float32).reshape(128, dim)
-            x = logits.numpy().copy()
-            torch_probs = torch.softmax(logits, dim=-1).numpy()
-            torch_logp = torch.log_softmax(logits, dim=-1).numpy()
+            vals = [(((i * 37 + 17) % 997) - 997 // 2) / 503.0 for i in range(rows * dim)]
+            base = torch.tensor(vals, dtype=torch.float32).reshape(rows, dim)
+            x = base.numpy().copy()
+            contiguous_torch_probs = torch.softmax(base, dim=-1).numpy().copy()
+            contiguous_torch_logp = torch.log_softmax(base, dim=-1).numpy().copy()
             variants = {cap: run_variant(lib, x) for cap, lib in libraries.items()}
-            variants_by_dim[dim] = variants
-            arrays[f"dim{dim}_fixed_logits"] = x
-            arrays[f"dim{dim}_torch_softmax_current"] = torch_probs
-            arrays[f"dim{dim}_torch_logsoftmax_current"] = torch_logp
+
+            for name, value in {
+                "fixed_logits": x,
+                "torch_softmax_contiguous": contiguous_torch_probs,
+                "torch_logsoftmax_contiguous": contiguous_torch_logp,
+            }.items():
+                arrays[f"dim{dim}_{name}"] = value
+
+            layout_report = {}
+            for layout_name, stride_fn in layout_specs.items():
+                strides = stride_fn(dim)
+                layout_tensor = torch.empty_strided((rows, dim), strides, dtype=torch.float32)
+                layout_tensor.copy_(base)
+                layout_probs = torch.softmax(layout_tensor, dim=-1)
+                layout_logp = torch.log_softmax(layout_tensor, dim=-1)
+                probs_np = layout_probs.contiguous().numpy().copy()
+                logp_np = layout_logp.contiguous().numpy().copy()
+                layout_report[layout_name] = {
+                    "input_strides": list(layout_tensor.stride()),
+                    "input_is_contiguous": bool(layout_tensor.is_contiguous()),
+                    "softmax_vs_contiguous": stats(probs_np, contiguous_torch_probs),
+                    "logsoftmax_vs_contiguous": stats(logp_np, contiguous_torch_logp),
+                    "softmax_equals_contiguous": bool(np.array_equal(probs_np, contiguous_torch_probs)),
+                    "logsoftmax_equals_contiguous": bool(np.array_equal(logp_np, contiguous_torch_logp)),
+                }
+                arrays[f"dim{dim}_{layout_name}_torch_softmax"] = probs_np
+                arrays[f"dim{dim}_{layout_name}_torch_logsoftmax"] = logp_np
 
             comparisons = {}
             for cap, values in variants.items():
                 comparisons[cap] = {
                     "softmax_equals_current_torch_when_selected": bool(
-                        current_cap != cap or np.array_equal(values["softmax"], torch_probs)),
+                        current_cap != cap or np.array_equal(values["softmax"], contiguous_torch_probs)),
                     "logsoftmax_equals_current_torch_when_selected": bool(
-                        current_cap != cap or np.array_equal(values["logsoftmax"], torch_logp)),
-                    "softmax_vs_current_torch": stats(values["softmax"], torch_probs),
-                    "logsoftmax_vs_current_torch": stats(values["logsoftmax"], torch_logp),
+                        current_cap != cap or np.array_equal(values["logsoftmax"], contiguous_torch_logp)),
+                    "softmax_vs_current_torch": stats(values["softmax"], contiguous_torch_probs),
+                    "logsoftmax_vs_current_torch": stats(values["logsoftmax"], contiguous_torch_logp),
                     "vec_exp_sha256": digest(values["vec_exp"]),
                     "softmax_sha256": digest(values["softmax"]),
                     "logsoftmax_sha256": digest(values["logsoftmax"]),
@@ -195,18 +225,20 @@ def main():
                 for name in ("vec_exp", "softmax_sum", "logsoftmax_sum", "softmax", "logsum", "logsoftmax"):
                     cross[name] = stats(variants["DEFAULT"][name], variants["AVX2"][name])
             shapes_report[str(dim)] = {
-                "input_shape": [128, dim],
+                "input_shape": [rows, dim],
                 "comparisons_to_native_torch": comparisons,
                 "default_vs_avx2": cross,
+                "input_layouts": layout_report,
             }
 
     np.savez_compressed(out / "aten_vec_softmax_dispatch_tensors.npz", **arrays)
     report = {
-        "audit": "read-only C++ reproduction of PyTorch Vec softmax and log-softmax paths across last-dimension sizes",
+        "audit": "read-only C++ reproduction of PyTorch Vec softmax/log-softmax across dimensions and input layouts",
         "cpu_model": next((line.split(":", 1)[1].strip() for line in Path("/proc/cpuinfo").read_text().splitlines() if line.lower().startswith("model name")), platform.processor()),
         "torch_version": torch.__version__,
         "current_cpu_capability": current_cap,
         "tested_last_dimensions": list(dims),
+        "tested_input_layouts": list(layout_specs),
         "compiler": shutil.which("g++"),
         "compile": compile_reports,
         "compiled_variants": sorted(libraries),
@@ -222,6 +254,10 @@ def main():
         dim: {
             "softmax": data["default_vs_avx2"].get("softmax", {}).get("different_values"),
             "logsoftmax": data["default_vs_avx2"].get("logsoftmax", {}).get("different_values"),
+            "noncontiguous_layouts_bitwise_equal": all(
+                item["softmax_equals_contiguous"] and item["logsoftmax_equals_contiguous"]
+                for name, item in data["input_layouts"].items() if name != "contiguous"
+            ),
         }
         for dim, data in shapes_report.items()
     }
@@ -229,7 +265,7 @@ def main():
         "cpu_model": report["cpu_model"],
         "current_cpu_capability": current_cap,
         "compiled_variants": report["compiled_variants"],
-        "shape_diff_counts": summary,
+        "shape_layout_summary": summary,
         "training_performed": False,
     }, sort_keys=True))
 
