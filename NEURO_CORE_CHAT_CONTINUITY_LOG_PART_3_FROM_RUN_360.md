@@ -1100,3 +1100,10 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 
 - Environment tests job ID `160208101547`: setup и checkout SHA-256 feature branch SUCCESS; Set up Python IN_PROGRESS; dependency installation, unit tests, compile, self-repair guard и Gymnasium checker PENDING.
 - Unit tests ещё не запускались. Продолжать наблюдение того же Run #636; не создавать duplicate workflow и не считать код проверенным.
+
+
+### Запись OJ-052 — повторный poll Run #636 без продвижения
+
+- Environment tests job `160208101547` всё ещё IN_PROGRESS на шаге Set up Python; setup и checkout остаются SUCCESS; dependency installation/unit tests/compile/self-repair/Gymnasium всё ещё PENDING.
+- Повторный poll того же workflow показал прежнее состояние. Ошибок тестов нет, поскольку unit tests ещё не стартовали; duplicate run не создавался.
+- Следующее действие: продолжить наблюдать Run #636, затем извлечь unit test count и persistent adaptation sweep JSON после завершения job.
