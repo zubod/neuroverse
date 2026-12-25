@@ -1290,3 +1290,10 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Commits: scenario mechanics `588cfa124f241122a68fde53cd895168f2a95feab52a693db3aeb8cf8617a029`; test/assertions `978832d3e379437447b04e4e8cc67e63eb286ea0a3c3326ad687c9e95712d104`.
 - Следующий CI должен проверить изменённую сетку и напечатать marker `STAGE_C_BROAD_SIGNATURE_SEED_SWEEP=`. До его SUCCESS считать broad heterogeneous experiment pending; Run #641 не подменять им.
 - Только evaluator/tests на `feature/core-evolution`; Main/Production, PPO/training/optimizer и checkpoints unchanged.
+
+
+### Дополнение OJ-067 — Run #642 CI стартовал
+
+- Embodied Agent workflow ID `51823314523`, commit `978832d3e379437447b04e4e8cc67e63eb286ea0a3c3326ad687c9e95712d104`; Environment tests job `160215086512`: IN_PROGRESS.
+- Job setup и checkout SUCCESS; Set up Python IN_PROGRESS; dependency install, unit tests, compile, self-repair guard, Gymnasium checker PENDING.
+- ATen CPU Kernel Audit run `51823314405` SKIPPED (не связан с evaluator tests). Не запускать duplicate; дождаться Run #642.
