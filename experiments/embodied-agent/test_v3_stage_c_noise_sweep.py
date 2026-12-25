@@ -19,6 +19,21 @@ class V3StageCNoiseSweepTests(unittest.TestCase):
                 self.assertLessEqual(metrics["mean_interactions"], 3)
                 self.assertGreaterEqual(metrics["mean_false_stop_interaction_cost"], 0.0)
 
+    def test_fixed_training_noise_sweep_exposes_noise_shift(self):
+        report = evaluate_noise_sweep(
+            noise_levels=(0.005, 0.02, 0.04),
+            seeds=(11, 23, 37, 53, 71),
+            training_noise_std=0.005,
+        )
+        self.assertEqual(report["training_noise_mode"], "fixed")
+        self.assertEqual(report["training_noise_std"], 0.005)
+        print("STAGE_C_NOISE_SHIFT=" + json.dumps(report["results"], sort_keys=True))
+        for level in ("0.005", "0.02", "0.04"):
+            for metrics in report["results"][level].values():
+                self.assertEqual(metrics["trial_count"], 30)
+                self.assertLessEqual(metrics["mean_interactions"], 3)
+                self.assertGreaterEqual(metrics["mean_false_stop_interaction_cost"], 0.0)
+
     def test_online_model_preserves_baseline_gate_at_reference_noise(self):
         report = evaluate_noise_sweep(
             noise_levels=(0.005,),
