@@ -132,10 +132,19 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                         metrics["false_positive_count"],
                     )
         for method in ("online_transition", "decomposed_online_transition"):
-            sensitive = report["results"]["0.005"]["1.4"][method]
+            sensitive = report["results"]["0.005"]["1.45"][method]
+            lower_threshold = report["results"]["0.005"]["1.4"][method]
             baseline = report["results"]["0.005"]["3.0"][method]
             self.assertAlmostEqual(sensitive["novelty_recall"], 1.0)
             self.assertAlmostEqual(sensitive["false_positive_rate"], 0.0)
+            self.assertEqual(sensitive["false_positive_count"], 0)
+            self.assertEqual(sensitive["known_trial_count"], 20)
+            self.assertEqual(sensitive["novel_trial_count"], 20)
+            self.assertAlmostEqual(lower_threshold["novelty_recall"], 1.0)
+            self.assertAlmostEqual(lower_threshold["false_positive_rate"], 0.1)
+            self.assertEqual(lower_threshold["false_positive_count"], 2)
+            self.assertEqual(lower_threshold["false_positive_detection_step_counts"], {"3": 2})
+            self.assertEqual(lower_threshold["false_positive_early_stop_count"], 0)
             self.assertAlmostEqual(baseline["novelty_recall"], 0.0)
             self.assertAlmostEqual(baseline["false_positive_rate"], 0.0)
 
