@@ -488,3 +488,45 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Аудит только read-only. Код, tests, environment, training recipe, checkpoints, Main, Production и browser simulation не менялись.
 - Training/optimizer/environment steps не выполнялись; checkpoint_modified=false.
 - Следующая точка: **Section 342** — только после реализации изолированного calibration probe и проверки его тестами/CI.
+
+
+## Section 342 — 2026-12-25: isolated variance decomposition and matched Stage C comparison
+
+### 1. Реализация и границы эксперимента
+
+- Добавлены изолированные файлы v3_stage_c_calibration_probe.py и test_v3_stage_c_calibration_probe.py. Оценщик разделяет within-transition measurement variance по повторным независимым sensor readings и between-transition variance по групповым средним с поправкой на measurement component; отдельно сохраняет pooled Welford variance для сравнения.
+- Synthetic evaluator использует H1/H2 с одинаковым public signature и различающимися истинными sample_processed effects. В каждом noise sweep — 40 переходов на механику (80 групп всего), 12 sensor readings на один уже совершённый переход. Повторных world actions нет; скрытые метки и truth остаются evaluator-only и не передаются estimate_variance_components().
+- Проверены noise std 0.005 и 0.02, а также отдельный shift measurement noise 0.005 → 0.02. Probe явно сообщает hidden_mechanic_labels_used_by_estimator=false, world_actions_repeated_for_sensor_replicates=false, predictor_modified=false, training_performed=false, optimizer_steps=0, checkpoint_modified=false.
+- В v3_stage_c_comparison.py добавлен evaluator-only decomposed_online_transition: модель получает средние повторных измерений, а её uncertainty заменяется на sqrt(measurement_variance + between_transition_variance) с сохранением uncertainty floor. Существующий production OnlineTransitionModel не менялся. Сравнение включает prior-only, Bayesian H1/H2, исходный online transition и decomposed online transition на одинаковых шести сценариях, пяти seeds и лимите трёх interactions (30 trials на predictor/noise level).
+- В обоих comparison reports добавлены mean_false_stop_interaction_cost и total_false_stop_interaction_cost. Единица — потерянные оставшиеся interaction slots при ошибочной остановке на known/non-novel scenario; это не энергетическая цена и не оценка долгосрочной полезности.
+
+### 2. Подтверждённые результаты variance probe
+
+- Финальный CI Run #608 (ID 51794150395, commit 44fbbb4a8e5ba54804461ce856c9f31f78f4661de9c8bd3bd8f59ac76921bb3f) SUCCESS; Environment tests job 160122156600 прошёл все шаги.
+- При noise std 0.005 оценка measurement std = 0.0050403, between-transition std = 0.201295, pooled std = 0.200201, decomposed predictive std = 0.201358.
+- При noise std 0.02 measurement std = 0.0199668, between-transition std = 0.202409, pooled std = 0.202233, decomposed predictive std = 0.203392.
+- В отдельном noise shift probe измерительная компонента изменилась с 0.005139 (истинное 0.005) до 0.020121 (истинное 0.02), в то время как between-transition std оставался около 0.201–0.202. Это показывает recovery measurement component в данном synthetic design, но не доказывает online adaptation novelty policy к изменившемуся шуму.
+- Pooled и decomposed 95% intervals оба покрыли 100% held-out readings в данном симметричном H1/H2 mixture; decomposed widths были около 0.788 против pooled около 0.784. Это широкие консервативные интервалы; probe доказывает разделение компонентов, но не улучшение interval sharpness/coverage.
+
+### 3. Matched comparison: decomposed uncertainty vs current Stage C
+
+- При noise std 0.005: decomposed online — novelty recall 1.0, false-positive rate 0, interval coverage 0.857, mean 95% width 0.4551, MAE 0.08159, false-stop cost 0; исходный online — те же recall/FPR/coverage, width 0.4607, MAE 0.08234, false-stop cost 0.
+- При noise std 0.02: decomposed online — recall 1.0 против 0.60 у исходного online; FPR 0 у обоих; coverage 0.857 против 0.872; width 0.4510 против 0.4938; MAE 0.08809 против 0.09378; среднее число interactions 2.333 против 2.600; false-stop cost 0 у обоих.
+- При noise std 0.04: decomposed online — recall 0.80 против 0.20 у исходного online; FPR 0 у обоих; coverage 0.851 против 0.814; width 0.4576 против 0.5290; MAE 0.09929 против 0.11025; mean interactions 2.467 против 2.867; false-stop cost 0 у обоих.
+- В этом benchmark decomposed variant сохранил нулевой false-positive rate и уменьшил under-detection при noise 0.02/0.04, одновременно показав более узкие intervals и меньший MAE. Это promising evaluator-only result, не доказательство generalization или статистической значимости.
+- Bayesian H1/H2 сохранял recall 1.0, но его false-positive rate возрастал от 0.5 при noise 0.005 до 0.85 при 0.02 и 1.0 при 0.04; mean false-stop interaction cost рос соответственно от 0.5 до 1.05 и 1.4. Prior-only сохранял FPR 0, но recall оставался 0. Это подчёркивает разницу между безопасным отказом от исследования и полезным обнаружением новизны.
+
+### 4. CI, промежуточные ошибки и safeguards
+
+- Run #599 (ID 51792923815) выявил один некорректный test fixture: тест ожидал balanced, хотя validator раньше правильно отклонял группу с одним reading. Fixture исправлен; Run #600 (ID 51793590761) SUCCESS, 134 tests.
+- При добавлении evaluator-only decomposed variant промежуточный Run #607 (ID 51794130675) завершился FAILURE из-за отсутствовавшего импорта OnlineTransitionModel; импорт и TRAINING_SCENARIOS добавлены. Финальный Run #608 прошёл 135 tests, Python compile, serverless self-repair write guard и Gymnasium checker — SUCCESS.
+- Run #608: 1 Environment tests job SUCCESS; все остальные 111 jobs SKIPPED, включая PPO training, Reptile, MaskablePPO, optimizer/benchmark jobs. SKIPPED не является научной неудачей; PPO/training не запускались.
+- Изменения находятся только в feature/core-evolution, финальный HEAD 44fbbb4a8e5ba54804461ce856c9f31f78f4661de9c8bd3bd8f59ac76921bb3f. main SHA при сверке: b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6; main не изменялся.
+- Не менялись production predictor, environment, training recipe, checkpoints, Main, Production, V2 и browser simulation. PPO training, optimizer steps и checkpoint promotion не выполнялись.
+
+### 5. Интерпретация и следующая точка
+
+- Section 342 завершает запланированный isolated synthetic calibration probe и matched-noise comparison для одной synthetic mechanic family. Он показывает, что повторные sensor readings могут отделить measurement component от between-transition variation, а evaluator-only decomposed uncertainty в текущем benchmark снижает under-detection при высоком noise без роста false positives.
+- Ограничения остаются существенными: одна mechanic family; H1/H2 mixture; synthetic Gaussian sensor noise; пять evaluation seeds; matched train/evaluation noise для predictor comparison. Noise shift проверял recovery estimator, но не policy adaptation после смены шума. Интервалы probe широкие и покрыли все held-out readings; независимые families, held-out combinations и реальные embodied environments не проверены.
+- Не переносить decomposed uncertainty в production OnlineTransitionModel, не продвигать checkpoints и не запускать PPO/training. Следующий шаг — расширить evaluator на независимые mechanic families и held-out combinations, добавить train-noise/evaluation-noise shift (например 0.005 → 0.02/0.04), paired seeds и per-family calibration/novelty/false-stop metrics. Сохранить исходный online, Bayesian H1/H2 и prior-only controls.
+- Следующая запись Part 3: Section 343, только после нового подтверждённого результата.
