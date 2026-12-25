@@ -53,6 +53,14 @@ Introduce one new object/mechanic not present in V2. Example: a filterable resou
 
 Use multiple hidden variants so memorizing one answer is insufficient. Include control worlds where the same visible object has a different hidden property.
 
+**Verified simulator update — 2026-12-25 (Stage B environment only):**
+- Added `v3_stage_b_filter_world.py`, an isolated filterable-resource experiment on top of the V3 generic action contract.
+- Each resource has simulator-only raw effect, processed effect and processing cost. Agent-facing observations expose only the same unclassified visible object, current affordances and measured energy changes after interactions.
+- The experiment is bounded: at most one raw sample, one processing action and one processed sample. Dynamic affordances remove unavailable actions; stale/repeated experiments are rejected.
+- Matched control tests prove that different hidden variants can have identical initial observations but produce different measured consequences. Snapshots and replay logs are checked for hidden-field leakage; deterministic replay is tested.
+- Embodied Agent Run #555, GitHub Actions ID 51778842197, SUCCESS: 88 unit tests passed; compile checks, serverless self-repair write guard and Gymnasium checker passed. PPO/training/benchmark jobs were SKIPPED.
+- This verifies the Stage B **simulator and experiment interface only**. No autonomous hypothesis generation, Bayesian/learned update, experiment selection policy, transfer evaluation or agent training has been implemented yet.
+
 ### Stage C — world-model prediction and uncertainty
 
 Add a learned predictive model that estimates:
