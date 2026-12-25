@@ -5,14 +5,19 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from v3_stage_c_comparison import (
+    evaluate_action_fallback_sweep,
     evaluate_cold_start_novelty_sweep,
     evaluate_family_generalization,
     _run_trial,
     _summarize_false_positive_trials,
     COLD_START_EVALUATION_SCENARIOS,
     _wilson_interval,
+    _ActionLevelFallbackModel,
+    _train_model,
+    FAMILY_TRAINING_SCENARIOS,
 )
 from v3_stage_c_transition_model import OnlineTransitionModel
+from v3_stage_c_eval import _action_for, _build_world
 
 
 class StageCFamilyGeneralizationTests(unittest.TestCase):
@@ -207,6 +212,55 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
         self.assertAlmostEqual(summary["mean_false_positive_detection_step"], 2.0)
         self.assertEqual(summary["false_positive_detection_step_counts"], {"1": 1, "3": 1})
 
+    def test_action_level_fallback_uses_only_pooled_public_action_statistics(self):
+        base = _train_model(0.005, seed=2991, scenarios=FAMILY_TRAINING_SCENARIOS)
+        fallback = _ActionLevelFallbackModel(base)
+        self.assertEqual(
+            set(fallback._action_fallback_stats),
+            {"sample_raw", "process", "sample_processed"},
+        )
+        scenario = COLD_START_EVALUATION_SCENARIOS[0]
+        world = _build_world(scenario)
+        before = world.observation()
+        action = _action_for(world, "sample_raw")
+        local_prediction = base.predict(before, action)
+        fallback_prediction = fallback.predict(before, action)
+        expected_mean = fallback._action_fallback_stats["sample_raw"][0]
+        self.assertEqual(local_prediction.predicted_energy_delta, 0.0)
+        self.assertAlmostEqual(fallback_prediction.predicted_energy_delta, expected_mean)
+        self.assertNotEqual(fallback_prediction.predicted_energy_delta, local_prediction.predicted_energy_delta)
+        self.assertFalse(any("family" in key for key in fallback._action_fallback_stats))
+
+    def test_action_fallback_sweep_reports_paired_cold_start_metrics(self):
+        report = evaluate_action_fallback_sweep(
+            noise_levels=(0.005, 0.02, 0.04),
+            sigma_thresholds=(0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5),
+            training_noise_std=0.005,
+            seeds=(11, 23, 37, 53, 71, 89, 101, 131, 151, 181),
+        )
+        print("STAGE_C_ACTION_FALLBACK_SWEEP=" + json.dumps(report["results"], sort_keys=True))
+        self.assertEqual(report["seed_count"], 10)
+        self.assertEqual(report["action_fallback_tokens"], ["process", "sample_processed", "sample_raw"])
+        self.assertFalse(report["hidden_family_labels_used_by_learner"])
+        self.assertFalse(report["expected_novelty_labels_used_by_learner"])
+        self.assertFalse(report["production_predictor_modified"])
+        for level in ("0.005", "0.02", "0.04"):
+            for threshold in ("0.9", "1.0", "1.1", "1.2", "1.3", "1.4", "1.5"):
+                for method in ("online_transition", "action_fallback_transition"):
+                    metrics = report["results"][level][threshold][method]
+                    self.assertEqual(metrics["trial_count"], 40)
+                    self.assertEqual(metrics["known_trial_count"], 20)
+                    self.assertEqual(metrics["novel_trial_count"], 20)
+                    self.assertLessEqual(metrics["novelty_recall_wilson_95"]["lower"], metrics["novelty_recall"])
+                    self.assertGreaterEqual(metrics["novelty_recall_wilson_95"]["upper"], metrics["novelty_recall"])
+                    self.assertLessEqual(metrics["false_positive_rate_wilson_95"]["lower"], metrics["false_positive_rate"])
+                    self.assertGreaterEqual(metrics["false_positive_rate_wilson_95"]["upper"], metrics["false_positive_rate"])
+                    self.assertLessEqual(metrics["mean_interactions"], 3)
+                    self.assertEqual(
+                        sum(metrics["false_positive_detection_step_counts"].values()),
+                        metrics["false_positive_count"],
+                    )
+
     def test_wilson_interval_handles_boundaries_and_rejects_invalid_counts(self):
         zero = _wilson_interval(0, 20)
         full = _wilson_interval(20, 20)
@@ -222,6 +276,10 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                 _wilson_interval(successes, trials)
         with self.assertRaises(ValueError):
             _wilson_interval(1, 4, z=0.0)
+
+    def test_action_fallback_sweep_rejects_duplicate_seeds(self):
+        with self.assertRaises(ValueError):
+            evaluate_action_fallback_sweep(seeds=(11, 11))
 
     def test_cold_start_threshold_sweep_rejects_invalid_thresholds(self):
         with self.assertRaises(ValueError):
