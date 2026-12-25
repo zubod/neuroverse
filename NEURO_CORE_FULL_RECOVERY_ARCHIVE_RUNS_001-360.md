@@ -4596,6 +4596,45 @@ NEURO CORE будет приближаться к исходной цели не
 - Новый следующий раздел после этого восстановления — **Section 296**. Сначала фиксировать подтверждённые результаты в Part 2, затем синхронизировать полный recovery archive новым снимком Part 2.
 
 
+---
+
+## Section 296 — 2026-12-25: source-level narrowing of ATen Tanh to oneMKL VML
+
+### 1. Exact upstream source inspected
+
+- Read the tagged PyTorch `v2.16.0` source corresponding to the audit wheel version `2.16.0+cpu`, not only current `main`:
+  - `aten/src/ATen/native/cpu/UnaryOpsKernel.cpp`
+  - `aten/src/ATen/cpu/vml.h`
+  - `aten/src/ATen/native/cpu/BinaryOpsKernel.cpp`
+- In `UnaryOpsKernel.cpp`, the Tanh CPU implementation is generated through `STATIC_IMPLEMENT_COMPLEX_KERNEL_WITH_AVX512(tanh)`. Despite the macro's historical name, the underlying dispatch macro uses `AT_DISPATCH_FLOATING_AND_COMPLEX_TYPES_AND2`, so it includes float32.
+- The generated iterator lambda sends contiguous inputs to `vml::vtanh`; for non-contiguous strides it copies values into a contiguous temporary buffer and still calls `vml::vtanh`. Therefore the ordinary float32 CPU Tanh forward path is not a direct scalar `std::tanh` implementation in this source.
+- In `aten/src/ATen/cpu/vml.h`, the source explicitly states: if MKL is available, the wrapper calls MKL VML; otherwise it uses SLEEF. Under `AT_MKL_ENABLED()`, the float specialization for Tanh expands to `vmsTanh` and passes `VML_HA | VML_FTZDAZ_OFF | VML_ERRMODE_IGNORE`.
+- The audit's captured PyTorch build configuration reports `USE_MKL=ON` / `BLAS_INFO=mkl`, and runtime pool inspection identifies oneMKL. Therefore the strongest source-supported hypothesis is that the observed float32 `torch.tanh` values are produced by oneMKL VML `vmsTanh` in high-accuracy mode, with FTZ/DAZ disabled and errors ignored. This is now a narrower and more actionable hypothesis than generic “ATen Tanh/SLEEF vector dispatch”; it is not yet a direct runtime proof that `vmsTanh` itself reproduces the one-ULP Intel result.
+- Source links inspected: `https://github.com/pytorch/pytorch/blob/v2.16.0/aten/src/ATen/native/cpu/UnaryOpsKernel.cpp`, `https://github.com/pytorch/pytorch/blob/v2.16.0/aten/src/ATen/cpu/vml.h`, `https://github.com/pytorch/pytorch/blob/v2.16.0/aten/src/ATen/native/cpu/BinaryOpsKernel.cpp`.
+
+### 2. Consequences for interpreting earlier runs
+
+- The Run #15 finding that `ATEN_CPU_CAPABILITY=default` vs `avx2` did not change Tanh outputs on the same CPU is consistent with the wrapper forwarding both builds to the same MKL VML entry point. It does not establish that the internal MKL CPU-specific implementation is identical across AMD and Intel.
+- Run #440's `OPENBLAS_CORETYPE=CORE2` ablation did not control PyTorch's MKL VML implementation. OpenBLAS was the NumPy runtime; PyTorch itself used MKL. Thus the OpenBLAS negative result is not evidence against MKL VML.
+- Run #29 compared Torch output with libc `tanhf`, libc double `tanh`, NumPy and Python math, but did not call MKL `vmsTanh` independently. The 1-ULP difference at input index 125 (`x=0.3005637`) therefore remains unassigned between MKL VML's implementation/dispatch and any other wrapper/build-specific effect.
+- In `BinaryOpsKernel.cpp`, float Tanh backward computes `grad_output * (1 - forward_output * forward_output)`. A one-ULP forward-output difference can therefore affect the local derivative as well as downstream forward values. Existing synthetic policy backward audits show aggregate gradient divergence, but do not yet isolate this one input and its local derivative.
+
+### 3. Next diagnostic experiment — direct VML reproduction
+
+1. Add a read-only direct MKL VML probe for the exact 128 fixed inputs, with particular attention to index 125 (`0.3005637`). Call the same `vmsTanh` C API and exact mode tuple used by PyTorch (`VML_HA | VML_FTZDAZ_OFF | VML_ERRMODE_IGNORE`); record the loaded MKL library path/version and whether direct VML is bitwise identical to `torch.tanh`.
+2. Compare direct VML, Torch, libc `tanhf`, libc double `tanh`, NumPy and Python math on both AMD and Intel. Do not infer direct VML equivalence from build flags alone.
+3. If exact-mode VML reproduces Torch's Intel one-ULP result, vary only VML accuracy mode (HA/LA/EP) in a separate diagnostic call to see whether the mismatch is mode-specific. Keep the PyTorch production path unchanged.
+4. Add an isolated local-backward probe for the exact forward output and fixed `grad_output`: compare ATen autograd against the source formula `dy * (1 - y*y)`, using both Torch's forward `y` and the direct VML/reference outputs. Then rerun the fixed synthetic policy graph to measure downstream impact.
+5. Keep normalization/softmax/reduction as a separate branch of the reproducibility investigation; do not conflate its DEFAULT/AVX2 effects with the first Tanh divergence.
+
+### 4. Safeguards and current status
+
+- This section is a source-level investigation only; no code or model behavior was changed and no new workflow was launched.
+- The exact direct VML reproduction and isolated local backward remain NOT RUN. The source path is a strong hypothesis, not a confirmed runtime finding.
+- All existing safeguards remain: feature branch only; no Main/Production/browser simulation/original checkpoint changes; no optimizer or environment steps; no training; no checkpoint writes; no promotion; acceptance gate unchanged; DAgger round3 frozen; V3 Stage A not started.
+- Next operational journal section: **Section 297**, after the first direct VML experiment is implemented and its results are verified.
+
+
 # E. Как формировался архив и как его продолжать
 
 ## E1. Исходная сборка (Runs #1–#360)
