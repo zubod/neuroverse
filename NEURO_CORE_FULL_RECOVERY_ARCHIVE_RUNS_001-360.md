@@ -5727,6 +5727,42 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 - В artifacts: training_performed=false, optimizer_steps_performed=0, environment_steps_performed=0, checkpoint_modified=false. Promotion не выполнялся.
 - Следующий этап: расширить batch-size sweep вокруг наблюдаемого переключения serial/OpenMP path (добавить промежуточные размеры batch) и сохранить path classification по dim×batch×thread. После этого рассмотреть отдельную dtype-матрицу float64/float16/bfloat16, не переносить float32 выводы на другие dtype без проверки.
 
+## Section 315 — 2026-12-25: batch-size path classification и наблюдаемые serial/OpenMP transitions
+
+### 1. Run #158
+
+- ATen CPU Kernel Audit Run #158: GitHub Actions ID 51748740845, SUCCESS, 24/24 jobs, 24 artifacts; commit 3aea355873cbed4082ad211f8e7957cde19824d499ff644c8dc1ddefda51e943.
+- Main Embodied Agent Run #514: ID 51748741054, Environment tests SUCCESS; все 29 conditional PPO/training/прочих jobs SKIPPED.
+- Sweep расширен до 10 batch sizes: 1, 2, 3, 4, 5, 8, 16, 32, 64, 128; 26 last dimensions; thread counts 1/2/4. В report добавлен path_classification_by_shape с метками both_exact, tail_fma_only, no_fma_only, unmatched.
+- Все 24 jobs и artifacts завершились штатно. AVX-512 gate: 6 из 8 jobs выполнили тесты, 2 пропущены из-за отсутствия avx512f.
+
+### 2. Независимая воспроизводимость
+
+- Скачаны и проверены 4 AVX2 artifacts с четырёх runner CPU: Intel Xeon 6973P-C (17833916587, 25,836,270 bytes, SHA256 7496b20ab4d080e58771d512807d32426b819852b35907c01d99710265e55028), AMD EPYC 9V45 (17834011965, SHA256 731782ee645026b2bd66517558c24cbcffb62df056a7215c0d780b11a3bf1778), AMD EPYC 9V74 (17834167970, SHA256 c56063117136162a7c444d25d0b2961c2472edd3f5f52e201e506b704c6ba16a), AMD EPYC 9V45 (17834650023, SHA256 eb186147abdbb609d15a62dc768c05cfe921c0e67e577f0629e25cadd611e139).
+- Скачаны и проверены 3 AVX-512 artifacts: AMD EPYC 9V74 (17834710233, 35,959,775 bytes, SHA256 7577919bd310083b7ea174f4830b00720858c51c20c80dd4d69201c4a1afd63c), AMD EPYC 9V74 (17834371968, SHA256 5a898577c26ed9e431e109f784a550760423332e068004341eb62b75b39b8425), Intel Xeon 6975P-C (17834002049, SHA256 a4c00e66c7adce23ff5c42b6674c6181ff7be709c6f0e15372646e3919a67ab3).
+- Все 7 ZIP прошли CRC/integrity check. Внутри каждой capability-группы backward/OpenMP matrices и path_classification_by_shape идентичны между sampled runners.
+
+### 3. Регрессионная модель подтверждена на расширенной матрице
+
+- AVX2: serial_tail_fma_cases=260, mismatches=0; native_either_path_cases=780, mismatches=0. tail-FMA совпадения по thread counts: 1/2/4 = 260/177/177; no-FMA: 173/256/256.
+- AVX-512: serial_tail_fma_cases=260, mismatches=0; native_either_path_cases=780, mismatches=0. tail-FMA: 260/190/190; no-FMA: 187/257/257.
+- На всех sampled AVX2 и AVX-512 artifacts каждый однопоточный native result совпал с tail-FMA helper. Для каждого native result при 1/2/4 threads совпал хотя бы один helper — tail-FMA или no-FMA. Ни одного unmatched случая.
+- Для thread counts 2 и 4 первый batch с классификацией no_fma_only точно совпал с первым batch, где native backward result перестал совпадать с однопоточным. Это наблюдение одинаково для thread2/thread4 и всех sampled runners внутри каждой ISA-группы.
+- Важно: это первый *численно наблюдаемый* batch, где worker/no-FMA signature становится уникальной. Для размеров, где оба helper варианта дают одинаковый результат, нельзя по одним числам утверждать, что внутренний dispatch ещё не переключился.
+
+### 4. Первый наблюдаемый worker/no-FMA batch
+
+- AVX2: dim9 → 64; dim10 → 4; dim11 → 16; dim12 → 3; dim15 → 16; dim17 → 2; dim23 → 2; dim25 → 16; dim31 → 2; dim33 → 32; dim47 → 4; dim49 → 16; dim63 → 2; dim65 → 16.
+- AVX-512: dim17 → 2; dim23 → 2; dim24 → 8; dim25 → 4; dim31 → 2; dim33 → 32; dim47 → 3; dim49 → 2; dim63 → 3; dim65 → 32.
+- Для остальных проверенных dimensions в диапазоне batch 1–128 уникальный no-FMA signature не наблюдался. Это не доказывает отсутствия parallel dispatch: для этих конкретных входов обе арифметические модели могут совпадать.
+
+### 5. Forward/backward distinction и safeguards
+
+- Forward softmax/log-softmax thread sweep: 540 сравнений на AVX2 и 540 на AVX-512, zero differing values в обеих группах. Наблюдаемая thread-dependent numerical divergence относится к backward path, не к forward sweep.
+- Все результаты относятся к PyTorch 2.16.0+cpu, float32, проверенным dimensions/batches/threads и runner CPU. Не переносить выводы на float64/float16/bfloat16 или другие сборки без отдельной проверки.
+- Изменялись только read-only audit scripts/workflow в feature/core-evolution. Kernel, PPO, optimizer, environment, training recipe, global thread settings, checkpoints, main и Production не изменялись. training_performed=false, optimizer_steps_performed=0, environment_steps_performed=0, checkpoint_modified=false.
+- Следующий этап: отдельная dtype-матрица, начиная с float64, затем float16/bfloat16; сохранить отдельные vector-width и contraction модели, не смешивать их с доказанным float32 результатом.
+
 
 # E. Как формировался архив и как его продолжать
 
