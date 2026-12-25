@@ -811,3 +811,11 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Изменения: comparison commit `56d6eeded205e68da5b60896dc8810ee7c3a6c6c73212b44b56ab2ccd6eb0778`; test/current code SHA `223dff0f5cd5dba3ea3966c0f05701adca49013ad3331e6f5c39585a15cbff1a`.
 - Следующий шаг: проверить push workflow для commit `223dff0f5cd5dba3ea3966c0f05701adca49013ad3331e6f5c39585a15cbff1a`; дождаться CI, проверить Wilson bounds и 10-seed metrics. Не rerun-ить Run #626.
 - Изменения только evaluator/test files в feature branch; production predictor/threshold, Stage B world, main/Production, PPO/training, optimizers и checkpoints не менялись.
+
+
+### Запись OJ-023 — Run #628 запущен для 10-seed Wilson robustness grid
+
+- Статус: **IN_PROGRESS**.
+- Embodied Agent Run #628, GitHub Actions ID `51818675538`, head commit `223dff0f5cd5dba3ea3966c0f05701adca49013ad3331e6f5c39585a15cbff1a`.
+- Сопутствующий ATen CPU Kernel Audit Run #364 ID `51818675505` завершился SKIPPED (не относится к текущему эксперименту).
+- Следующее действие: проверить jobs Run #628, дождаться Environment tests, извлечь test count и `STAGE_C_COLD_START_SWEEP=` JSON с Wilson bounds. Не rerun-ить.
