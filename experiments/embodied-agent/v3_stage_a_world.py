@@ -49,8 +49,9 @@ class V3StageAWorld:
         self.state_version = 0
         self.agent_location = self._validate_location(agent_location)
         self.energy = float(initial_energy)
-        self._entities = {entity.entity_id: entity for entity in entities}
-        if len(self._entities) != len(tuple(self._entities.values())):
+        entity_list = tuple(entities)
+        self._entities = {entity.entity_id: entity for entity in entity_list}
+        if len(self._entities) != len(entity_list):
             raise ValueError("entity IDs must be unique")
         self._locations = {
             entity.entity_id: self._validate_location(
@@ -79,17 +80,15 @@ class V3StageAWorld:
 
     def _observed_entities(self):
         observed = []
+        from v3_stage_a_contract import EntityRelation, ObservedEntity
         for entity_id, simulator_entity in sorted(self._entities.items()):
             location = self._locations[entity_id]
             relations = []
             for other_id, other_location in sorted(self._locations.items()):
                 if other_id != entity_id and self._distance(location, other_location) <= 1:
-                    from v3_stage_a_contract import EntityRelation
                     relations.append(EntityRelation("near", other_id))
-            observed.append(simulator_entity.observe(tuple(relations)))
-            # The simulator's exact location is projected from the live world state.
-            from v3_stage_a_contract import ObservedEntity
-            observed[-1] = ObservedEntity(
+            # Explicit public projection from the live world state.
+            observed.append(ObservedEntity(
                 entity_id=entity_id,
                 type_token=simulator_entity.observed_type_token,
                 visible_attributes=dict(simulator_entity.visible_attributes),
@@ -97,7 +96,7 @@ class V3StageAWorld:
                 relations=tuple(relations),
                 affordances=simulator_entity.affordances,
                 confidence=simulator_entity.confidence,
-            )
+            ))
         return tuple(observed)
 
     def observation(self) -> WorldObservation:
@@ -113,10 +112,12 @@ class V3StageAWorld:
         ]
         for entity_id in nearby:
             actions.append(GenericAction("inspect", version, target_entity_id=entity_id))
-            actions.append(GenericAction(
-                "interact", version, target_entity_id=entity_id,
-                parameters={"interaction": "generic"},
-            ))
+            for affordance in self._entities[entity_id].affordances:
+                if affordance != "inspect":
+                    actions.append(GenericAction(
+                        "interact", version, target_entity_id=entity_id,
+                        parameters={"interaction": affordance},
+                    ))
         actions.append(GenericAction("wait", version))
         return WorldObservation(
             world_id=self.world_id,
