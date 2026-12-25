@@ -5955,7 +5955,7 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
   - **DEFAULT**, artifact `17841565503`, CPU AMD EPYC 9V45: vector width 16; 24/24 native outputs совпали с no-FMA helper, 0/24 с FMA; helpers различались во всех 24 случаях. No-FMA sum в synthetic cancellation case равен `inf`, FMA sum конечен.
 - Все три representative ZIP прошли `ZipFile.testzip() == None`; локальные SHA-256 совпали с GitHub artifact digests:
   - AVX2 `f2d99a8b323eda47fd8ee0b4b7eaf7a3de22fb7f8b0357b6b0f90c9c04d7ffeb`.
-  - DEFAULT `d0ab56253ee549d213601963269a4c2df7b560213c2d531eb1d6724b88e52`.
+  - DEFAULT `d0ab56253ee549d213601963269a4c2df7b560213c2d531992eb1d6724b88e52`.
   - AVX-512 `5a39ef3afdecc9ac54cc4802fbf1d4a69a13fbef7ae6effea5142eabc4dcd83b`.
 - Each inspected JSON report additionally records `checkpoint_loaded=false`, `checkpoint_modified=false`, `optimizer_steps_performed=0`, `environment_steps_performed=0`. These are audit-only runs.
 
