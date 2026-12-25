@@ -1308,3 +1308,10 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Fix commit на `feature/core-evolution`: `55180b7c9cc6fd9b59a2d03a111d997d8bf36e56e05f8f4408210234911860f0` (`Keep heterogeneous Stage C scenarios within world bounds`). Production predictor, Main/Production, PPO/training/optimizer и checkpoints не менялись.
 - Run #642 sweep marker был напечатан, но job завершился failure; считать полный heterogeneous sweep невалидированным до успешного CI повторного запуска на fix commit и проверки marker/метрик.
 - Проверка workflow runs по fix commit пока не вернула новый run ни для `push`, ни для `pull_request`; требуется повторно проверить Actions и при необходимости инициировать только допустимый CI retry. Не запускать training или optimizer.
+
+
+### Дополнение OJ-068 — Run #647 запущен на исправленном commit
+
+- После push fix commit `55180b7c9cc6fd9b59a2d03a111d997d8bf36e56e05f8f4408210234911860f0` GitHub Actions создал Embodied Agent workflow **Run #647**, ID `51823708055`; Environment tests job `160216336049` сейчас **IN_PROGRESS**.
+- Это новый CI на исправленном наборе сценариев; Run #642 не перезапускался и остаётся историческим failure. ATen CPU Kernel Audit run `51823707954` ожидаемо SKIPPED.
+- Продолжить polling только Run #647/job `160216336049`; после завершения проверить unit tests, compile, self-repair guard, Gymnasium checker и полный marker `STAGE_C_BROAD_SIGNATURE_SEED_SWEEP=`. Heterogeneous sweep остаётся pending до CI SUCCESS.
