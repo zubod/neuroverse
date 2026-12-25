@@ -15,7 +15,7 @@ class V3StageCNoiseSweepTests(unittest.TestCase):
         self.assertEqual(report["noise_levels"], [0.0025, 0.005, 0.01, 0.02, 0.04])
         for level in ("0.0025", "0.005", "0.01", "0.02", "0.04"):
             for metrics in report["results"][level].values():
-                self.assertEqual(metrics["trial_count"], 18)
+                self.assertEqual(metrics["trial_count"], 30)
                 self.assertLessEqual(metrics["mean_interactions"], 3)
 
     def test_online_model_preserves_baseline_gate_at_reference_noise(self):
