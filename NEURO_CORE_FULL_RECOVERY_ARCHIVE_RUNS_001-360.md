@@ -6042,9 +6042,60 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 
 ---
 
+## Section 325 — 2026-12-25: восстановление контекста и практический переход от BF16-диагностики к проверке реального PPO-пути
+
+### 1. Восстановление журналов и контрольной точки
+
+- Восстановление выполнено по двум основным документам: NEURO_CORE_CHAT_CONTINUITY_LOG_PART_2_FROM_RUN_360.md и NEURO_CORE_FULL_RECOVERY_ARCHIVE_RUNS_001-360.md.
+- Правила ведения сохранены: добавлять только датированные последовательные Sections; фиксировать точные run/commit/artifact IDs, статусы и метрики; разделять подготовку, запуск, завершение и проверку; не реконструировать отсутствующие данные; не считать workflow SUCCESS научным подтверждением.
+- Стратегическая цель NEURO CORE из Section 271 остаётся главным ориентиром: автономное освоение меняющегося мира, исследование, гипотезы, модель мира, планирование, обучение, перенос и калибровка. PPO/DAgger/Reptile — инструменты, а не конечная цель.
+- Рабочая ветка — feature/core-evolution. main, Production, browser simulation и эталонные checkpoints защищены; promotion не выполнялся.
+- На момент начала практического этапа branch HEAD был 0f1436666e3c6e69a6c36c84557bd205742761ed27a59ccee45bb8ddc7b820bc. В рамках текущей работы добавлены только диагностические файлы/документация; latest code commit на момент записи — 7101a702e833c46e81a7065118c2ee444ecca95acfc9db67c5b77e2d9fc37b0d.
+
+### 2. Последняя подтверждённая BF16-контрольная точка
+
+- Run #183: overflow/cancellation FMA divergence подтверждена на AVX2/AVX-512 против FMA helper и DEFAULT против no-FMA helper.
+- Run #189: subnormal-product cancellation воспроизведена; native AVX2/AVX-512 следует FMA helper, DEFAULT — no-FMA helper.
+- Run #192, GitHub Actions ID 51768239099, commit af594ed1e79e4ee1bfd442ed47321f67ea74ae56b3dfd6b4e1d23068051b4a3e: SUCCESS, 24/24 jobs. BF16 minimum-subnormal input operands 2^-133 с normal multipliers также воспроизвели divergence; AVX2/AVX-512 native=FMA 24/24, DEFAULT native=no-FMA 24/24; helper outputs различались 24/24. В inspected reports: training=false, optimizer_steps=0, environment_steps=0, checkpoint_loaded=false, checkpoint_modified=false.
+- Main Embodied Agent Run #529, ID 51768239403: Environment tests SUCCESS; 29 conditional PPO/training/прочих jobs SKIPPED. Это не обучение.
+- Runs #193/#194 (IDs 51768894477 / 51768912559) были documentation pushes и получили conclusion SKIPPED в ATen audit workflow; это не научные неудачи и не новые BF16 measurements.
+
+### 3. Проверка применимости к текущему агенту — исходный код
+
+- В experiments/embodied-agent/train_maskable_ppo_v2.py make_maskable_ppo() создаёт MaskablePPO с MLP pi=[64,64], vf=[64,64] и device=cpu; configure_determinism() фиксирует intra/inter-op threads и включает deterministic algorithms / MKLDNN deterministic.
+- В том же тренере сбор observations явно приводит их к np.float32. environment_v2.py объявляет 25-dimensional observation space с dtype np.float32.
+- В просмотренных файлах PPO v2 и DAgger не обнаружено явного bfloat16, BF16 autocast или преобразования policy weights/observations в BF16. Это сильное свидетельство, что текущий проверенный PPO training path использует FP32, но source inspection само по себе ещё не заменяет runtime verification.
+- Поэтому пока нет доказательства, что synthetic BF16 backward divergence из Sections 322–324 затрагивает фактические вычисления NEURO CORE.
+
+### 4. Практическое решение и ограничение дальнейшего расследования
+
+- Не вводить глобальный no-FMA режим, не менять PyTorch kernels, глобальные CPU flags, PPO/optimizer или training recipe: это было бы несоразмерным вмешательством без подтверждённого BF16 use в агенте.
+- Не продолжать полный перебор всех BF16 rounding/subnormal комбинаций. Существующие synthetic probes сохранить как regression evidence и закрыть глубокое исследование на текущем уровне, если runtime-проверка подтвердит отсутствие BF16 в реальном PPO path.
+- Выполнить один bounded smoke audit реального MaskablePPO policy forward + backward на одинаковой инициализации в CPU dispatch modes DEFAULT, AVX2 и AVX-512 (если runner поддерживает ISA). Проверить dtype параметров/наблюдений/outputs/gradients, finite values, одинаковый initial parameter hash и величину численных расхождений outputs/gradient norm.
+- Smoke audit не делает optimizer step, не вызывает environment.step(), не сохраняет/изменяет checkpoints и не выполняет training. Это проверка фактического вычислительного пути, а не доказательство качества обучения.
+- Если все tensors остаются FP32 и BF16 tensors отсутствуют, принять простое решение: оставить текущий FP32 режим без изменений; BF16 FMA/no-FMA divergence документировать как ограничение synthetic BF16 ATen path, не блокирующее разработку агента. Вернуться к BF16 только если будущая архитектура реально включит BF16.
+- Если runtime audit обнаружит BF16 tensors или другой низкоточный путь, изолировать конкретную операцию и только затем рассмотреть локальную reference/fallback стратегию. Не менять глобальные настройки PyTorch.
+
+### 5. Диагностические изменения и запуски
+
+- Добавлен workflow .github/workflows/ppo-fp32-dispatch-audit.yml, commit f6c403622b39ebf43a78dac763bdd943bb6bb67ba57982d3d67f8e3e7d939e86.
+- Добавлен experiments/embodied-agent/audit_ppo_fp32_dispatch.py, commit 7101a702e833c46e81a7065118c2ee444ecca95acfc9db67c5b77e2d9fc37b0d. Скрипт запускает отдельные процессы для поддерживаемых CPU capabilities, чтобы ATEN_CPU_CAPABILITY применялся до импорта PyTorch; использует настоящую модель MaskablePPO и делает policy evaluate_actions + backward.
+- PPO FP32 dispatch smoke audit Run #2, ID 51775884772, и общий Embodied Agent Run #530, ID 51775884856, созданы на commit 7101a702e833c46e81a7065118c2ee444ecca95acfc9db67c5b77e2d9fc37b0d; на момент записи оба имеют status in_progress, итог и artifact ещё не получены.
+- ATen workflow Run #196, ID 51775884751, для этого push завершился skipped из-за отсутствия своего trigger marker; это ожидаемо.
+- До завершения Run #2 не объявлять runtime-проверку успешной и не закрывать BF16 issue окончательно.
+
+### 6. Safeguards
+
+- Все изменения — диагностические и документационные, только в feature/core-evolution.
+- Нет optimizer steps, environment steps, training, checkpoint writes или promotion в рамках нового smoke audit по его протоколу; фактическое выполнение будет подтверждено только итоговым artifact.
+- main, Production, browser simulation и immutable reference checkpoints не изменялись.
+- Следующий шаг: дождаться Run #2 и Run #530, проверить job conclusions и audit artifact; затем внести отдельную подтверждённую запись с результатом и принять решение о возврате к развитию агента.
+
+---
+
 # E. Как формировался архив и как его продолжать
 
-## E1. Исходная сборка (Runs #1–#360); оперативная Part 2 snapshot synchronised through Section 310
+## E1. Исходная сборка (Runs #1–#360); оперативная Part 2 snapshot synchronised through Section 325
 
 1. За основу взят полный исходный журнал непрерывности проекта; его исторические разделы включены в архив без сокращения. Архивный commit исходной сборки: ab78ea7e658ca587f9ef7f82dc62587b888c53a09ed8551c0974d1729fb63888.
 2. Отдельно создан паспорт восстановления GitHub Actions Runs #1–#360: учтены статусы runs/jobs, различия success/failure/cancelled/skipped, связи run → job → artifact, ключевые конфигурации, seeds, метрики, ошибки, исправления и выводы.
