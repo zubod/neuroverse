@@ -3151,3 +3151,27 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 - Следующий шаг: добавить assertion, что FMA-compiled и no-FMA helper outputs для Half/BFloat16 совпадают побитово на всей матрице; затем расширить набор deterministic inputs, чтобы проверить, не скрывает ли текущая выборка редкие округлительные расхождения.
 - Все изменения — только read-only audit scripts/workflow в feature/core-evolution. Kernel, PPO, optimizer, environment, training recipe, global thread settings, checkpoints, main и Production не изменялись. training_performed=false, optimizer_steps_performed=0, environment_steps_performed=0, checkpoint_modified=false. No promotion.
 
+## Section 319 — 2026-12-25: Half/BFloat16 FMA/no-FMA agreement assertion passed
+
+### 1. Run #173
+
+- ATen CPU Kernel Audit Run #173: GitHub Actions ID 51752282282, SUCCESS, 24/24 jobs, 24 artifacts; commit 901f76cbf7cfd9a074e58c2e181c9a905d32f6121bb8e45d2dcf6962fd9aecf4.
+- Main Embodied Agent Run #522: ID 51752282419, Environment tests SUCCESS; все 29 conditional PPO/training/прочих jobs SKIPPED.
+- Добавлена обязательная FMA/no-FMA agreement assertion для float16 и bfloat16: helper outputs должны быть побитово одинаковыми для каждой формы, batch и thread count. Assertions прошли во всех 24 jobs.
+
+### 2. Проверенные summary values
+
+- На каждый dtype проверяются 17 dimensions × 10 batches × 3 thread counts = 510 comparisons на runner.
+- Sample AVX2 artifact 17835378353 (Intel Xeon 6973P-C): 30,211,945 bytes, SHA256 499a3cbc88897859e9aa07ca855067e6415a1e104ca5660936ccc32e3180f382.
+- Sample AVX-512 artifact 17835129483 (AMD EPYC 9V45): 41,056,155 bytes, SHA256 5eeb2df66f7b9ee709f6a66f19507a2aa75170ad4e744a885f58360c9e51bf94.
+- Sample DEFAULT artifact 17835139516 (AMD EPYC 9V45): 29,628,676 bytes, SHA256 3c534a5217ec44fe540443f6bde176e3d6ddd5961de796f29900e5ff0cb780b2.
+- Во всех трёх sampled artifacts, для обоих dtype:
+  - no-FMA helper vs native: cases=510, matches_by_thread={1:170, 2:170, 4:170}, mismatches=0.
+  - FMA/no-FMA helper agreement: cases=510, matches_by_thread={1:170, 2:170, 4:170}, mismatches=0.
+- Таким образом, в этой матрице оба helper варианта дают одинаковый 16-bit результат и оба совпадают с native. Это означает, что округление float opmath результата до Half/BFloat16 скрывает различия FMA/no-FMA для проверенных входов. Это не доказывает, что native kernel внутри использует конкретно один из этих двух arithmetic paths.
+
+### 3. Следующий шаг и safeguards
+
+- Следующий этап: расширить low-precision matrix несколькими независимыми deterministic input patterns и seeded random patterns, чтобы проверить, не скрывает ли текущая выборка редкие расхождения около Half/BFloat16 rounding boundaries.
+- ZIP samples прошли integrity check. Все изменения — только read-only audit scripts/workflow в feature/core-evolution. Kernel, PPO, optimizer, environment, training recipe, global thread settings, checkpoints, main и Production не изменялись. training_performed=false, optimizer_steps_performed=0, environment_steps_performed=0, checkpoint_modified=false. No promotion.
+
