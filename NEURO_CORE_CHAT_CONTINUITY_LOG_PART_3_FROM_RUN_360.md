@@ -691,3 +691,11 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Несколько read-only polls job `160197583892` подтвердили одинаковое состояние: Set up job SUCCESS, checkout SUCCESS, Set up Python IN_PROGRESS; dependency installation и все тестовые/compile/guard/checker steps PENDING.
 - Это задержка на setup/runner stage; unit tests ещё не стартовали. Не объявлять failure и не запускать дубликат.
 - Следующий шаг: продолжить наблюдение за тем же Run #624 и получить логи после завершения job.
+
+
+### Запись OJ-013 — Run #624 перешёл к установке зависимостей
+
+- Статус: **IN_PROGRESS**.
+- Последний подтверждённый job state для `160197583892`: Set up job SUCCESS, checkout SUCCESS, Set up Python SUCCESS, Install dependencies IN_PROGRESS; unit tests и последующие проверки PENDING.
+- Это прогресс того же workflow #624, не новый запуск. Никакие тесты повторно не стартовали.
+- Следующая точка восстановления: продолжить наблюдать Run #624 / job `160197583892`; после завершения извлечь 143+ test results и `STAGE_C_COLD_START_SWEEP=` JSON, затем проверить все noise × threshold outcomes. Не закрывать Section 343 до этого анализа.
