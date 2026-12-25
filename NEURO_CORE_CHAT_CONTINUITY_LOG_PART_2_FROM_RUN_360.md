@@ -2785,3 +2785,106 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 - No training, optimizer steps, environment steps, checkpoint loads/writes, promotions or acceptance-gate changes occurred.
 - Next: use the captured AVX2 disassembly to trace the exact branch conditions and arithmetic sequence selected at thread counts 1 versus 2/4 for dimensions 10 and 12. Compare the selected path with the C++ FMA/no-FMA helpers. Keep the work diagnostic-only.
 - Next operational journal section: **Section 310**, after the next verified result.
+
+---
+
+## Section 310 — 2026-12-25: восстановление основного workflow Runs #451–#501 и актуализация контрольной точки
+
+### 1. Объём и метод сверки
+
+- Повторно проверен GitHub Actions API репозитория zubod/neuroverse для основной workflow NEURO CORE Embodied Agent (workflow ID 464239744), диапазон #450–#501 включительно.
+- Найдены все 52 runs диапазона; ни один номер внутри диапазона не отсутствует. Run #450 уже разобран в Sections 294–295. Новая сверка добавляет основной workflow Runs #451–#501 (51 запуск).
+- Все 51 run #451–#501 имеют status completed и conclusion success. Это conclusion всего workflow; его нельзя трактовать как доказательство выполнения PPO или научного эксперимента.
+- В jobs API дополнительно проверены Runs #451, #460, #470, #480, #490 и #501. В них Environment tests завершались SUCCESS; условные PPO/обучающие jobs были SKIPPED. Run #501 проверен отдельно полностью: 100 jobs в ответе API, Environment tests SUCCESS, четыре ATen CPU kernel/build fingerprint jobs SUCCESS, остальные 95 jobs SKIPPED. Failed jobs отсутствуют.
+- Run #451 включал четыре успешных ATen CPU kernel/build fingerprint jobs. Для Runs #451 и #501 GitHub API показывает по четыре небольших audit artifacts. Их metadata зафиксированы ниже, но сами ZIP здесь не скачивались и локальный SHA-256/ZIP integrity не пересчитывались; не считать их независимо проверенными.
+- Для Run #501: ID 51733680163, commit 3abb5e11aafbc87a31d2a8961189ff5b58d10462b2be93b7dc12a22a453d0b50. Четыре artifact IDs: 17827994263, 17827914065, 17827857505, 17827119417.
+- Для Run #451: ID 51721394299, commit ab6eaacd596d07bb938d33cff799439ec6db9cd2631b6576d116dc2faa96a53a. Четыре artifact IDs: 17823920155, 17823895544, 17823293823, 17823162266.
+- Не путать номера основного Embodied Agent workflow (#451–#501) с независимыми номерами специализированного ATen CPU Kernel Audit workflow (#48, #50, #55, #69, #71, #75, #79, #84, #93, #97, #102, #106, #109, #111, #113, #126 и др.). Научные выводы принадлежат конкретным ATen audit runs, а не автоматически одноимённым push-triggered Embodied Agent runs.
+
+### 2. Основной workflow — полный ledger Runs #451–#501
+
+Все строки ниже — GitHub Actions run ID, полный head commit SHA и commit subject. Все 51 workflow runs завершились SUCCESS; для научного статуса см. разделы 3–4.
+
+| Run | GitHub Actions ID | Head commit SHA | Commit subject |
+|---:|---:|---|---|
+| 451 | 51721394299 | ab6eaacd596d07bb938d33cff799439ec6db9cd2631b6576d116dc2faa96a53a | Add read-only direct oneMKL VML Tanh audit |
+| 452 | 51721414049 | d72b050eef0efc55046b6633c3e59f55394b58d6a0ca9e7742721d397efdd1fd | Normalize oneMKL header/runtime version check |
+| 453 | 51721551550 | 2e407fe85392b9322e4692d788c81cc08ef6173574ef071c81219dd5130a2286 | Bound VML header discovery to known include roots |
+| 454 | 51721598181 | 96b19980e256911db999437ec41a92b9c11fc5ffd1764f18bc3bcde1c5ad9a0b | Use package metadata for bounded VML header discovery |
+| 455 | 51721712378 | 6ab2193b877b166e52e508a0f63430d52bd0f8c60651d7c155cf72c752354867 | Repair VML probe and compare matching package release |
+| 456 | 51721926816 | fbcf3e497c88c0bd386e3d436d63955a9c348f5de112057d7920956845638dc4 | Use actual ATen Tanh backward kernel for local gradient audit |
+| 457 | 51722465839 | 0e2f789bc387d73e206f7738079585e7f845cde6ad7ec4682d3a63fa4cfd7900 | Add read-only direct oneMKL VML log audit |
+| 458 | 51722482099 | 8548a5dc94a7df9de04b8a2df9660969bd166c1f0cc490816a03236e751da253 | Keep direct VML manual log-softmax comparison on ATen tensor path |
+| 459 | 51723167700 | a7d066aa3a243248dd66158767e53e719dabbbadc765d3a0e5487f01c6958a41 | Add read-only source-faithful vector softmax probe |
+| 460 | 51723190059 | d8790a26122dfb7d9353e448984443182b71d90356e06e897066477db7eacca4 | Keep separate softmax and log-softmax reduction outputs |
+| 461 | 51723216501 | de26adae67f993dedf045281a9e4515a926c683fa358a3dc273a70c5ab829318 | Separate log-softmax sum and log-sum buffers |
+| 462 | 51723381131 | 7a90accc46f326fdca8035aa7884063d1cef3dd9658b9cc7e0818645f40803aa | Limit C++ vector probe to exact softmax and log-softmax kernels |
+| 463 | 51723404407 | ca448db6b1d9f364804e0fea653a307177ca8c22a9148a873b20b1d1338e51cf | Clarify vector probe scope to softmax and log-softmax only |
+| 464 | 51723587330 | 580775368a9f477722ee8f3bc2fc23c85a9e96ba34dca48381a0bc27a311d4ff | Add fixed-input ATen sum reduction isolation probe |
+| 465 | 51723657546 | 11f1deb018b0b30b8cee29a4e5640321a139d5ee51bbc6afaf5b470500312e39 | Remove stale entropy symbol binding from vector softmax probe |
+| 466 | 51723980113 | 21198e3704c7ba9b1d87e8b3c91a0bfa | Add fixed NumPy entropy-product sum isolation probe |
+| 467 | 51724404151 | bba9cd2f6024bc8a0991794e3fe8c56b9ff949bd8a2ff44180f7c091ca8e6b53 | Expand vector softmax audit across last-dimension sizes |
+| 468 | 51725691499 | b1c14819a9b1665cc1852ee387104014798ee52f1853fe5784169cde82108b35 | Extend softmax audit to gap dimensions and strided inputs |
+| 469 | 51725742901 | 920f8e612f698ac8eaed9c38064ae249e5c1964acd22f362c5d5b272cdbe0ed6 | Execute expanded softmax layout matrix |
+| 470 | 51726122296 | ad294b5dc62f81ef98d8215d81e24b4b07e7d7780002a02e6d8aeb8c990f57b0 | Add action-vector batch and CPU thread sweeps |
+| 471 | 51726141621 | 53ee226ab9e149e457c631ba0737266ca85a0f91e6bdcefb44600de3cd2c3b61 | Execute action-vector batch/thread audit |
+| 472 | 51726560509 | 736da9fef921ed5dda4c0cc77efd3350b86ae3d9f82a7b2d5406b063eed32ac9 | Add source-faithful ATen softmax backward audit |
+| 473 | 51726589775 | bf8e8da41585c5670806f32df642d794ff226207ef3a00db0b7b4d70fbfe1552 | Keep softmax backward input variants distinct |
+| 474 | 51726609068 | d3468b0825e54f0b4609ea28b820ab746b3f45ce6850f7617a7db1ee55acb5df | Execute ATen softmax backward audit |
+| 475 | 51726992326 | 3351fd91767fdae0a5c60badec087eb802b1b470bd7238647ca4fa3447ef855c | Isolate floating-point contraction in backward kernel audit |
+| 476 | 51727005201 | 21a8170589d3e1b18ddb1fe1fefd44b1af9d5e1e5f73ef9ac292462d0d984d6c | Rerun backward audit with FP contraction ablation |
+| 477 | 51727559779 | 138db4251a286dbfe03d33f8d7b5c9c8289d30bc4de52b0fa2dc79ed8f88efcd | Separate backward reduction and elementwise contraction stages |
+| 478 | 51727583619 | 0966716b28902438d025c6a2eae72fbf26fd62194a5a82ada6148edb08bc2a00 | Run isolated backward reduction/elementwise audit |
+| 479 | 51728257038 | c1eb8b6c55af631fa0c6a50eb8c86f1dce5c7aee82122cdd13f2a033bc8585b7 | Add strided grad/output layout audit for backward kernels |
+| 480 | 51728301038 | 7abd21fb782cc36d60e9b3e51452ab94370b986714656400e742e3f709905416 | Run backward strided layouts at every tested batch size |
+| 481 | 51728334172 | 82bf7084c41cc87efea7f661eedb466ad84c1418b2235377a4f55da4757658b5 | Run backward input stride normalization audit |
+| 482 | 51728837472 | 08c8daa22911f72367b67cd6c8ff7823f3eb167bba2a0310e6d12c3ac4e594b7 | Add native backward thread-count invariance sweep |
+| 483 | 51728853732 | d3c6ef2900d76b370087c3ae75369d60d4de7258e280afae5ada359ad593d0d2 | Run backward thread-count audit |
+| 484 | 51729603490 | f7f58d112aa39d4dd5d6354d18e439c27c37645a1ec6080b1da47736b502192f | Add OpenMP-parallel C++ backward path probe |
+| 485 | 51729648483 | 098f14f1fb54fdd3ae3cbc51681a55bd2283ee7808fffff5b53fdd0eb701c043 | Compare ATen backward OpenMP path with source-equivalent helper |
+| 486 | 51729675585 | d0cf815a2ecc3176e80c18a34db56b55cb9b9946c6cf2d184c52345ed5a7393e | Run ATen OpenMP backward context comparison |
+| 487 | 51730397859 | a34de65400928b3276a7e4032d87382d6cf40598b728979cb84a7e0b1b7d7581 | Add exact ATen parallel_for helper reproduction |
+| 488 | 51730427346 | f6dd51cfeed9962c97b3f8ad834804ee2ac713af5afa4375e9eb55d1b066b163 | Run exact ATen parallel_for backward comparison |
+| 489 | 51730938951 | 4df8251950d6ed33a3e45bef9f04e188c47bfb015e95d3af9ee4146a11d85443 | Mirror ATen backward template and irange exactly |
+| 490 | 51730956757 | f12f2b535b48508a4170f941e1b97d7dc04c8f63d336bb70ea4a8588d5228d71 | Rerun exact ATen backward template clone |
+| 491 | 51731873891 | 895cee46589c91982719850c49ef265c32dbbdf6318c027b807d3a556e7cb1fa | Inspect shipped ATen backward kernel binary symbols |
+| 492 | 51731897130 | d23cd140f6e00db5b107d1cfda743b52bbc3f8243b9545b682cadddd892b8580 | Stream hash for large CPU runtime binary |
+| 493 | 51731916746 | 6328f4d5b0b25fa071343852cff3573614514da379e874fde1b128732ae65898 | Run native ATen backward binary inspection |
+| 494 | 51732311528 | 66b7484a56b42159f86d665b8983b728e71d8049db06865393743eca43cbee76 | Fix JSON newline in binary inspection artifact |
+| 495 | 51732332434 | d79855bdb2df20611f30b30ebb6e5846e45cd08f21e8e23924655959b0fb6bc7 | Rerun binary inspection after JSON serialization fix |
+| 496 | 51732426559 | c790fe239305789035573ffbc8beff50181541bd36e83efc32dfa6ccae9534f9 | Prioritize actual softmax backward kernel symbols in disassembly |
+| 497 | 51732445122 | 31e3db147aa0aae8d2cd08b244d7547238233361a6c626d03091c9bc082da605 | Rerun targeted ATen backward symbol disassembly |
+| 498 | 51733110974 | 29e1fb02214bc72c03b856713e5fe3815339d73be38984328608a06bc79d756b | Disassemble sized native kernel and float vector symbols |
+| 499 | 51733129632 | b56c014f0427268e2266f3eba8a885e4d43ddba84d41e21742ecf9b71a2d1aff | Rerun size-bounded native kernel disassembly |
+| 500 | 51733661647 | 8625eb56e07fd9fbf59939a215460d26fe7f3d6d4c872c133a76f7aba3a4b697 | Capture full AVX2 kernel branch context in disassembly |
+| 501 | 51733680163 | 3abb5e11aafbc87a31d2a8961189ff5b58d10462b2be93b7dc12a22a453d0b50 | Rerun full native kernel branch disassembly |
+
+### 3. Содержательная последовательность и подтверждённые результаты
+
+- Runs #451–#456: direct oneMKL VML Tanh probe, исправление сверки версий PyTorch oneMKL runtime и mkl-include headers, ограничение поиска заголовков известными include roots, использование package metadata, исправление probe и отдельный вызов фактического ATen Tanh backward kernel.
+- Runs #457–#458: direct oneMKL VML Ln probe и сохранение manual log-softmax сравнения на ATen tensor path.
+- Runs #459–#466: source-faithful C++ vector softmax/log-softmax probe; отдельные buffers для softmax и log-softmax reductions; изоляция fixed-input sum и entropy-product reductions.
+- Runs #467–#471: расширение размерностей, strided layouts, action-vector batch sizes и CPU thread-count matrix.
+- Runs #472–#483: backward kernels, FP-contraction ablation, разделение reduction/elementwise stages, strided grad/output layouts и native thread-count sensitivity.
+- Runs #484–#490: OpenMP, ATen parallel_for и source-shaped template-clone comparisons. Generic OpenMP и standalone parallel_for replicas не воспроизвели native thread-dependent output; source-shaped clone воспроизвёл native result при соответствующем FMA/no-FMA режиме.
+- Runs #491–#501: inspection shipped libtorch_cpu.so symbols, исправление streaming/hash и JSON serialization, выбор фактических backward kernel symbols, size-bounded disassembly и расширение branch context.
+- Подробные численные результаты, конфигурации, artifact manifests и ограничения уже записаны в Sections 296–309; этот раздел добавляет недостающую связку между push-triggered основными Runs #451–#501 и отдельной ATen audit series, не дублируя их научные таблицы.
+- Ключевой подтверждённый итог Section 299: direct oneMKL VML HA reproduces torch.tanh bit-for-bit на всех 128 fixed inputs во всех 16 runner jobs; Intel sample имеет 1-ULP difference от libc/NumPy на index 125, AMD sample совпадает с reference.
+- Ключевой подтверждённый итог Section 300: direct oneMKL vmsLn HA reproduces torch.log(exp_sum) bit-for-bit; manual log-softmax vendor split объясняется logarithm path, а native softmax/log-softmax/entropy отдельно зависят от DEFAULT vs AVX2.
+- Ключевой итог Sections 301–308: source-faithful C++ helpers reproduce DEFAULT/AVX2 softmax paths; backward FP contraction effects локализованы по стадиям; strided inputs нормализуются без изменения результатов; AVX2 native softmax backward меняется между 1 и 2/4 threads только для ограниченных shapes, тогда как generic parallel replicas этого не воспроизводят.
+- Ключевой итог Section 309: один и тот же libtorch_cpu.so SHA-256 на 16 runners; AVX2 backward symbol содержит FMA и non-FMA vector sequences, а также parallel-state calls. Точная branch-to-thread mapping ещё не доказана.
+
+### 4. Последние workflow runs и artifacts
+
+- Последний основной Embodied Agent run на момент этой сверки — #501, ID 51733680163, conclusion SUCCESS, commit 3abb5e11aafbc87a31d2a8961189ff5b58d10462b2be93b7dc12a22a453d0b50. Run #501 выполнил Environment tests и четыре ATen CPU kernel/build fingerprint jobs; 95 остальных jobs были SKIPPED. Artifact IDs и GitHub digests присутствуют в API; ZIP integrity и локальные SHA-256 для этих четырёх небольших artifacts в этой сверке не проверялись.
+- Последний специализированный ATen CPU Kernel Audit run с реальной матрицей — #126, ID 51733680082, commit тот же 3abb5e11aafbc87a31d2a8961189ff5b58d10462b2be93b7dc12a22a453d0b50, 16/16 jobs SUCCESS. Все 16 крупных artifacts скачаны, ZIP integrity прошла, локальные SHA-256 совпали с GitHub digest; манифест уже приведён в Section 309.
+- ATen audit Runs #127 и #128: IDs 51734327403 и 51734356476, оба conclusion SKIPPED, artifacts отсутствуют. Это документационные push-triggered runs, не scientific failures и не дополнительные эксперименты.
+- Последний зафиксированный commit в основной последовательности Run #501 — 3abb5e11aafbc87a31d2a8961189ff5b58d10462b2be93b7dc12a22a453d0b50. После него audit workflow #127/#128 были вызваны отдельными документационными commits; их skipped status не меняет результат Run #126.
+
+### 5. Точка продолжения и safeguards
+
+- Следующий технический шаг остаётся тем же, что в Section 309: по сохранённому disassembly установить точные условия ветвления AVX2 softmax-backward kernel и доказать, какая арифметическая последовательность выбирается при native thread counts 1 против 2/4 для affected dimensions 10 и 12.
+- Сопоставить найденные ветви с FMA-enabled и -ffp-contract=off helpers; не объявлять OpenMP причиной без прямого доказательства.
+- Не менять kernel, training recipe, global thread settings, acceptance gates или checkpoints на основании одной только disassembly. Сначала получить точный branch-to-thread mapping и повторяемую проверку.
+- Рабочая ветка остаётся feature/core-evolution. Main, Production, browser simulation и original checkpoints не изменялись; promotion не выполнялся. PPO/optimizer/environment training steps не подтверждены Runs #451–#501; conditional training jobs были skipped в проверенных representative runs, а Run #501 полностью проверен.
+- Следующий operational journal section: **Section 311** после следующего проверенного результата. Сначала обновлять Part 2, затем синхронизировать полный recovery archive.
