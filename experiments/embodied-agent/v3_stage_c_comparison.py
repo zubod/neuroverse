@@ -812,12 +812,17 @@ def evaluate_hierarchical_shrinkage_sweep(
     training_noise_std: float = 0.005,
     seeds=(11, 23, 37, 53, 71, 89, 101, 131, 151, 181),
     evaluation_scenarios=COLD_START_EVALUATION_SCENARIOS,
+    episodes_per_replication: int = 1,
 ) -> dict:
-    """Evaluate first exposure and repeated-episode adaptation on held-out signatures."""
+    """Evaluate independent replications with sequential within-replication adaptation."""
     levels = tuple(float(v) for v in noise_levels)
     thresholds = tuple(float(v) for v in sigma_thresholds)
     strengths = tuple(float(v) for v in prior_strengths)
     seed_list = tuple(seeds)
+    if (isinstance(episodes_per_replication, bool)
+            or not isinstance(episodes_per_replication, int)
+            or episodes_per_replication < 1):
+        raise ValueError("episodes_per_replication must be a positive integer")
     if (not levels or any(not math.isfinite(v) or v < 0 for v in levels)
             or len(set(levels)) != len(levels)):
         raise ValueError("noise_levels must be unique, finite and non-negative")
@@ -861,20 +866,23 @@ def evaluate_hierarchical_shrinkage_sweep(
                 trial_method = method if method in ("online_transition", "action_fallback_transition") else "hierarchical_shrinkage_transition"
                 trials = []
                 for scenario in scenarios:
-                    # Keep adaptation local to this scenario; do not pool state across
-                    # distinct hidden mechanics that happen to share a visible signature.
-                    scenario_model = deepcopy(template)
-                    for episode_index, seed in enumerate(seed_list):
-                        trial = _run_trial(
-                            trial_method,
-                            scenario,
-                            seed=seed,
-                            trained_online=scenario_model,
-                            noise_std=level,
-                            copy_trained_online=False,
-                        )
-                        trial["adaptation_episode_index"] = episode_index
-                        trials.append(trial)
+                    # Reset state for every independent replication and scenario.
+                    # Only sequential episodes inside one replication share adaptation.
+                    for replication_seed in seed_list:
+                        scenario_model = deepcopy(template)
+                        for episode_index in range(episodes_per_replication):
+                            episode_seed = replication_seed + episode_index * 1000003
+                            trial = _run_trial(
+                                trial_method,
+                                scenario,
+                                seed=episode_seed,
+                                trained_online=scenario_model,
+                                noise_std=level,
+                                copy_trained_online=False,
+                            )
+                            trial["adaptation_episode_index"] = episode_index
+                            trial["replication_seed"] = replication_seed
+                            trials.append(trial)
 
                 known = [trial for trial in trials if not trial["expected_novelty"]]
                 novel = [trial for trial in trials if trial["expected_novelty"]]
@@ -952,13 +960,24 @@ def evaluate_hierarchical_shrinkage_sweep(
                         "post_adaptation_metrics": detailed_group_metrics(signature_repeated),
                     }
 
-                per_seed_metrics = []
-                for seed in seed_list:
-                    seed_trials = [x for x in trials if x["seed"] == seed]
-                    per_seed_metrics.append({
-                        "seed": seed,
-                        "adaptation_episode_index": seed_list.index(seed),
-                        **detailed_group_metrics(seed_trials),
+                per_replication_metrics = []
+                for replication_seed in seed_list:
+                    replication_trials = [
+                        x for x in trials if x["replication_seed"] == replication_seed
+                    ]
+                    per_replication_metrics.append({
+                        "replication_seed": replication_seed,
+                        **detailed_group_metrics(replication_trials),
+                    })
+
+                per_adaptation_episode_metrics = []
+                for episode_index in range(episodes_per_replication):
+                    episode_trials = [
+                        x for x in trials if x["adaptation_episode_index"] == episode_index
+                    ]
+                    per_adaptation_episode_metrics.append({
+                        "adaptation_episode_index": episode_index,
+                        **detailed_group_metrics(episode_trials),
                     })
 
                 by_method[method] = {
@@ -977,13 +996,17 @@ def evaluate_hierarchical_shrinkage_sweep(
                     "mean_interactions": mean(x["interactions"] for x in trials),
                     "prediction_interval_coverage": interval_hits / interval_count if interval_count else None,
                     "mean_absolute_prediction_error": sum(x["absolute_error_sum"] for x in trials) / interval_count if interval_count else None,
-                    "episodes_per_scenario": len(seed_list),
+                    "episodes_per_scenario": len(seed_list) * episodes_per_replication,
+                    "episodes_per_replication": episodes_per_replication,
+                    "replication_count": len(seed_list),
                     "model_state_persisted_within_scenario": True,
                     "model_state_reset_between_scenarios": True,
+                    "model_state_reset_between_replications": True,
                     "first_encounter_metrics": subset_metrics(first_trials, first_known, first_novel),
                     "post_adaptation_metrics": subset_metrics(repeated_trials, repeated_known, repeated_novel),
                     "per_visible_signature": per_visible_signature,
-                    "per_seed_metrics": per_seed_metrics,
+                    "per_replication_metrics": per_replication_metrics,
+                    "per_adaptation_episode_metrics": per_adaptation_episode_metrics,
                 }
             by_threshold[str(threshold)] = by_method
         results[str(level)] = by_threshold
@@ -991,11 +1014,13 @@ def evaluate_hierarchical_shrinkage_sweep(
     return {
         "training_noise_std": float(training_noise_std),
         "seed_count": len(seed_list),
+        "replication_count": len(seed_list),
+        "episodes_per_replication": episodes_per_replication,
         "scenario_count": len(scenarios),
         "first_encounter_known_scenario_count": sum(not item.expected_novelty for item in scenarios),
         "first_encounter_novel_scenario_count": sum(item.expected_novelty for item in scenarios),
         "prior_strengths": list(strengths),
-        "episodes_per_scenario": len(seed_list),
+        "episodes_per_scenario": len(seed_list) * episodes_per_replication,
         "results": results,
         "hidden_family_labels_used_by_learner": False,
         "expected_novelty_labels_used_by_learner": False,
