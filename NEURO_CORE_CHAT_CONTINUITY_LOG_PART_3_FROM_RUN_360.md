@@ -1170,3 +1170,12 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Добавлены top-level `scenario_count`, `first_encounter_known_scenario_count`, `first_encounter_novel_scenario_count`; per-method metrics также содержат `scenario_count`, `known_scenario_count`, `novel_scenario_count`.
 - Следующий шаг: проверить workflow, запущенный новым commit; дождаться unit tests, извлечь JSON и убедиться, что expanded test реально обрабатывает 12 scenarios (при 3 seeds: first encounter 12 trials, 6 known/6 novel; post-adaptation 24 trials, 12/12). Run #638 не повторять.
 - Никаких изменений production predictor, main/Production, PPO/training, optimizers или checkpoints.
+
+
+### Запись OJ-059 — CI Run #639 запущен для исправленного evaluator
+
+- Embodied Agent workflow run ID `51821892496`, head commit `e7bef8f29f2762663c890f3fed92e9c86a502f59238890accc9c2a51d0418dc3`; Environment tests job ID `160210547331`.
+- На последнем poll: setup и checkout SUCCESS; Set up Python IN_PROGRESS; dependencies/unit tests/compile/self-repair/Gymnasium PENDING. Unit tests ещё не запускались.
+- Run #639 относится к исправлению OJ-058; не запускать дубликат и не rerun-ить Run #638.
+- Последующий journal-only commit `d93030867502011c90309f6fa6379038d83269a89aede3385d992e3793e2065e` создал только ATen CPU Kernel Audit run `51821909326` со статусом SKIPPED; отдельного Embodied Agent run для него не найдено.
+- Следующее действие: продолжить polling именно Run #639 / job `160210547331`; после завершения проверить unit tests и JSON expanded sweep. Main/Production, PPO/training, optimizers и checkpoints unchanged.
