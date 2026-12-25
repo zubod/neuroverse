@@ -70,6 +70,13 @@ Use multiple hidden variants so memorizing one answer is insufficient. Include c
 
 ### Stage C — world-model prediction and uncertainty
 
+**Verified initial predictor baseline — 2026-12-25:**
+- Added `v3_stage_c_transition_model.py`, an online empirical one-step model. Before an action it predicts the energy consequence, next energy, and next public affordance set with explicit uncertainty/confidence; after the action it updates running statistics and transition counts from the observed result.
+- Numeric prediction surprise and unexpected public-affordance transitions both register as novelty. Outcome models are keyed by the action and visible entity signature; affordance transitions are additionally conditioned on current affordances. Simulator-only properties are never read.
+- Embodied Agent Run #577, GitHub Actions ID 51780918062, SUCCESS: 113 tests passed; compile checks, self-repair write guard and Gymnasium checker passed. PPO/training/benchmark jobs were SKIPPED.
+- Intermediate Runs #575/#576 exposed an ordering bug in structural-novelty accounting (the counter was checked before the novelty flag was assigned). The order was corrected; Run #577 passed the full suite including the new structural-transition test.
+- This is an empirical online predictor baseline, **not** a neural or multi-step world model. It has not yet been benchmarked on held-out variants/noise against the Bayesian hypothesis baseline.
+
 Add a learned predictive model that estimates:
 - Next-state changes conditional on current entities and action.
 - Resource/need consequences and delayed effects.
