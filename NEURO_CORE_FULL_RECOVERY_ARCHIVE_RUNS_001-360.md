@@ -5229,6 +5229,75 @@ Counts below are for 128 rows. Vec-exp, softmax and log-softmax arrays have 128�
 - Next: inspect the backward helper's intermediate reduction sums against an independent high-precision reference and map which mismatches arise from the reduction stage versus the elementwise stage. Keep all probes fixed-input and read-only.
 - Next operational journal section: **Section 306**, after the next verified result.
 
+
+---
+
+## Section 306 — 2026-12-25: backward reduction and elementwise stages separated
+
+### 1. Controlled stage-isolation probe
+
+- Extended `experiments/embodied-agent/audit_aten_vec_softmax_backward.py` with separate C++ elementwise-only functions for softmax and log-softmax backward. Both compiler variants receive the exact same precomputed reduction sum, so this comparison changes only the elementwise implementation's floating-point contraction mode.
+- Added independent float64 references for the two reduction sums:
+  - Softmax backward sum: float64 accumulation of float32 `grad × output`, rounded once to float32.
+  - Log-softmax backward sum: float64 accumulation of float32 `grad`, rounded once to float32.
+- **ATen audit Run #97**: GitHub Actions Run ID `51727583526`, commit `0966716b28902438d025c6a2eae72fbf26fd62194a5a82ada6148edb08bc2a00`; all 16/16 jobs SUCCESS.
+- The matrix remains 12 last dimensions × 4 batch sizes = 48 fixed cases per runner, across 16 runner artifacts.
+
+### 2. Softmax backward: contraction effect is in the reduction stage
+
+- With the same reduction sum supplied to both elementwise-only variants, DEFAULT FMA vs no-FMA softmax elementwise outputs were bitwise identical across all 16 artifact sets: zero differing values.
+- The same-sum AVX2 FMA vs no-FMA softmax elementwise outputs were also bitwise identical: zero differing values.
+- The reduction sums themselves did change with contraction:
+  - DEFAULT FMA vs no-FMA: 5,600 differing row-sum values in the aggregate across the 16 artifacts.
+  - AVX2 FMA vs no-FMA: 928 differing row-sum values in the aggregate across the 16 artifacts.
+- Therefore, for this fixed-input matrix, the softmax-backward contraction effect is localized to the `grad × output` reduction stage. Once the same sum is supplied, the elementwise `(grad - sum) × output` stage is invariant to the contraction flag.
+
+### 3. Log-softmax backward: contraction effect is in the elementwise stage
+
+- Log-softmax backward reduction is a sum of `grad` values. Its output was bitwise identical between FMA and no-FMA builds for every tested row: zero FMA-dependent reduction-sum differences.
+- With the same reduction sum supplied to both elementwise-only variants:
+  - DEFAULT FMA vs no-FMA elementwise outputs differed at 74,720 elements in the aggregate; maximum absolute difference `1.1920928955078125e-7`.
+  - AVX2 FMA vs no-FMA elementwise outputs differed at 74,912 elements in the aggregate; maximum absolute difference `5.960464477539063e-8`.
+- Thus the log-softmax-backward contraction effect is localized to the elementwise `grad - exp(output) × sum` expression, not its reduction sum. This directly separates the two sources rather than inferring them from final gradients alone.
+
+### 4. Float64 reduction reference checks
+
+- The selected DEFAULT/no-FMA softmax-backward sum differed from the float64 reference at 7,000 row sums across the DEFAULT-selected runner set; maximum absolute difference `5.960464477539063e-8`.
+- The selected AVX2/FMA softmax-backward sum differed from the float64 reference at 6,368 row sums across the AVX2-selected runner set; maximum absolute difference `4.470348358154297e-8`.
+- The selected DEFAULT/no-FMA log-softmax-backward sum differed from the float64 reference at 6,328 row sums; maximum absolute difference `4.76837158203125e-7`.
+- The selected AVX2/FMA log-softmax-backward sum differed from the float64 reference at 5,488 row sums; maximum absolute difference `2.384185791015625e-7`.
+- These are expected finite-precision reduction differences against a high-precision reference, not failures of the native-kernel reproduction. The matched C++ helper continues to reproduce native PyTorch backward outputs bit-for-bit.
+
+### 5. Artifact integrity
+
+- All 16 Run #97 artifacts were downloaded. Every ZIP passed `zipfile.testzip() == None`; all 16 local SHA-256 digests matched GitHub artifact metadata.
+- Artifact ID — SHA-256:
+
+- `17826335477` — `ee14ca20a707ca3821eae85ceb1faf14e86967891bebdd2d9c485d15b015bc0d`
+- `17826290910` — `6b9710cd9dd98b0e4eb0efd6352c72f32cdf261b249733dc27b09478a1c77098`
+- `17826091828` — `af0b6026265eb06c6b2251c8fb91d7735176133126531dbbfde0828b70d9fbbe`
+- `17825962299` — `6db0184167f699ae451e182b37075db12fd5fa4d426a5b1367d076d3267a3ef2`
+- `17825912935` — `ef86eb05899404d6b4a0d69c570b141ab08236a38aed060e7879858936d46880`
+- `17825893034` — `2caca5d849ebb004d8b9da1117c78def4c0ee4e38525ffa2e3e61b5d5fe7830d`
+- `17825733006` — `04539e3e452731aba113a8afbc37da5246b9ef1d811f859bc239687346e61f00`
+- `17825629219` — `1592ec9c8fa064261e5a52ff11082297b00d5e932ed74b9f3a9d3564a0777609`
+- `17825522453` — `b4aeb93ecb3be7730e0e1dffb101f71a70aa937af0fd3de10184097c90920d7f`
+- `17825442445` — `b2cc6e8dff8bfe76aeddac71a22b22614294a270c46a8fbd96755cdef489b314`
+- `17825277976` — `60e9f703386c3aa0cc766e662b2bbc22dfd06b3b1228d624de06253c8f492cdc`
+- `17825268159` — `0f9d65ddb30c6329ef24f4d3d9e456ae72770ba6b1c964ada0db2e69cd32b5d1`
+- `17825109531` — `e97da151489b45d8257fbbfd9d46dbb7e558a5bf84f9e93c0e0c21cad8dc3c4e`
+- `17825088867` — `3983e0f72914b1aed5c076d20f4790a94e68edde70f70ec6d7eb593192371b81`
+- `17824709797` — `65fda6e04e80c42490a0abb001e87d39fdb862647c6265d35d666d8f4b61d342`
+- `17824709788` — `87a223c1f833ebc5afc7edc8ab8ba662e1667c532c58fb1922c541f4c8d9548a`
+
+### 6. Safeguards and next point
+
+- The Embodied Agent workflow completed Environment tests SUCCESS; all conditional PPO jobs, including the explicit PPO training job, were SKIPPED.
+- Work remains on `feature/core-evolution`. Main, Production, browser simulation and original checkpoints remain untouched.
+- No training, optimizer steps, environment steps, checkpoint loads/writes, promotions or acceptance-gate changes occurred.
+- Next: audit non-contiguous `grad` and forward-output tensors for the backward API, confirming whether the CPU wrapper's contiguous copies normalize layout before the backward last-dimension kernel. Keep the tests synthetic and read-only.
+- Next operational journal section: **Section 307**, after the next verified result.
+
 # E. Как формировался архив и как его продолжать
 
 ## E1. Исходная сборка (Runs #1–#360)
