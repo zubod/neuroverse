@@ -1107,3 +1107,9 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Environment tests job `160208101547` всё ещё IN_PROGRESS на шаге Set up Python; setup и checkout остаются SUCCESS; dependency installation/unit tests/compile/self-repair/Gymnasium всё ещё PENDING.
 - Повторный poll того же workflow показал прежнее состояние. Ошибок тестов нет, поскольку unit tests ещё не стартовали; duplicate run не создавался.
 - Следующее действие: продолжить наблюдать Run #636, затем извлечь unit test count и persistent adaptation sweep JSON после завершения job.
+
+
+### Запись OJ-053 — Run #636 остаётся на Python setup; unit tests ещё не начались
+
+- Latest poll после OJ-052: Run #636 / job `160208101547` всё ещё IN_PROGRESS; Set up job, checkout SUCCESS; Set up Python IN_PROGRESS; все дальнейшие steps PENDING.
+- Зафиксировано отсутствие unit test execution и отсутствие CI failure. Продолжить только этот run; не повторять предыдущие acceptance runs.
