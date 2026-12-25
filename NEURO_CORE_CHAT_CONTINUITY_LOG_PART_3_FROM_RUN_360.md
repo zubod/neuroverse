@@ -868,3 +868,11 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Test-only commit/current branch code-test SHA `7bde7b730f145ba5dc0f974c28b8fe7f0a2633575ff0b7aaaa872499dca6dccf`.
 - Следующий шаг: проверить новый push workflow для commit `7bde7b730f145ba5dc0f974c28b8fe7f0a2633575ff0b7aaaa872499dca6dccf`; Run #628 остаётся неуспешной validation попыткой и не rerun-ится.
 - No production/threshold changes; main/Production, Stage B, PPO/training, optimizers и checkpoints не менялись.
+
+
+### Запись OJ-029 — Run #629 создан для проверки исправленного 10-seed acceptance
+
+- Статус: **IN_PROGRESS**.
+- Embodied Agent Run #629, GitHub Actions ID `51818901717`, head commit `7bde7b730f145ba5dc0f974c28b8fe7f0a2633575ff0b7aaaa872499dca6dccf`.
+- Сопутствующий ATen CPU Kernel Audit Run #371 ID `51818901600` завершился SKIPPED.
+- Следующее действие: проверить Environment tests job Run #629, дождаться unit tests, compile, self-repair guard и Gymnasium checker. Не rerun-ить Run #628.
