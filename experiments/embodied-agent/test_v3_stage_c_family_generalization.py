@@ -337,6 +337,84 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                     self.assertGreaterEqual(metrics["false_positive_rate_wilson_95"]["upper"], metrics["false_positive_rate"])
                     self.assertLessEqual(metrics["mean_interactions"], 3)
 
+    def test_hierarchical_sweep_persists_state_across_episodes_but_reports_first_exposure(self):
+        report = evaluate_hierarchical_shrinkage_sweep(
+            noise_levels=(0.005,),
+            sigma_thresholds=(1.0,),
+            prior_strengths=(1.0, 8.0),
+            training_noise_std=0.005,
+            seeds=(11, 23, 37),
+        )
+        self.assertEqual(report["episodes_per_scenario"], 3)
+        for method in ("hierarchical_shrinkage_1", "hierarchical_shrinkage_8"):
+            metrics = report["results"]["0.005"]["1.0"][method]
+            self.assertTrue(metrics["model_state_persisted_within_scenario"])
+            self.assertTrue(metrics["model_state_reset_between_scenarios"])
+            self.assertEqual(metrics["episodes_per_scenario"], 3)
+            first = metrics["first_encounter_metrics"]
+            self.assertEqual(first["trial_count"], 4)
+            self.assertEqual(first["known_trial_count"], 2)
+            self.assertEqual(first["novel_trial_count"], 2)
+            repeated = metrics["post_adaptation_metrics"]
+            self.assertEqual(repeated["trial_count"], 8)
+            self.assertEqual(repeated["known_trial_count"], 4)
+            self.assertEqual(repeated["novel_trial_count"], 4)
+
+        with self.assertRaises(ValueError):
+            evaluate_hierarchical_shrinkage_sweep(
+                noise_levels=(0.005,), sigma_thresholds=(1.0,),
+                prior_strengths=(1.0,), seeds=(11,),
+            )
+
+    def test_run_trial_can_reuse_online_model_state_across_episodes(self):
+        class FakeWorld:
+            def __init__(self):
+                self.step_count = 0
+
+            def observation(self):
+                return {"step": self.step_count}
+
+            def step(self, action):
+                self.step_count += 1
+                return SimpleNamespace(
+                    observation={"step": self.step_count},
+                    outcome={"energy_delta": 0.0},
+                )
+
+        class PersistentPredictor:
+            def __init__(self):
+                self.update_count = 0
+
+            def predict(self, before, action):
+                return SimpleNamespace(
+                    predicted_energy_delta=0.0,
+                    energy_uncertainty=0.1,
+                )
+
+            def update(self, before, action, after, measured):
+                self.update_count += 1
+                return {
+                    "affordance_prediction_error": None,
+                    "novelty_detected": False,
+                }
+
+        predictor = PersistentPredictor()
+        known = COLD_START_EVALUATION_SCENARIOS[0]
+        with patch("v3_stage_c_comparison._build_world", side_effect=lambda scenario: FakeWorld()):
+            with patch("v3_stage_c_comparison._action_for", side_effect=lambda world, token: token):
+                for seed in (11, 23):
+                    _run_trial(
+                        "online_transition", known, seed=seed,
+                        trained_online=predictor, noise_std=0.0,
+                        copy_trained_online=False,
+                    )
+                self.assertEqual(predictor.update_count, 6)
+                _run_trial(
+                    "online_transition", known, seed=37,
+                    trained_online=predictor, noise_std=0.0,
+                )
+                self.assertEqual(predictor.update_count, 6)
+
     def test_action_fallback_sweep_rejects_duplicate_seeds(self):
         with self.assertRaises(ValueError):
             evaluate_action_fallback_sweep(seeds=(11, 11))
