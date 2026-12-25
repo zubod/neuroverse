@@ -276,6 +276,7 @@ def main():
         cpp = tmp / "softmax_backward_probe.cpp"
         cpp.write_text(CPP)
         libraries = {}
+        openmp_libraries = {}
         for capability in ("DEFAULT", "AVX2"):
             for no_fma_contract in (False, True):
                 suffix = "_NO_FMA" if no_fma_contract else ""
@@ -286,6 +287,14 @@ def main():
                 )
                 if compile_reports[variant]["ok"]:
                     libraries[variant] = load_variant(so)
+                openmp_variant = variant + "_OPENMP"
+                openmp_so = tmp / f"softmax_backward_{openmp_variant.lower()}.so"
+                compile_reports[openmp_variant] = compile_variant(
+                    cpp, openmp_so, capability, torch_root,
+                    no_fma_contract=no_fma_contract, openmp=True
+                )
+                if compile_reports[openmp_variant]["ok"]:
+                    openmp_libraries[variant] = load_variant(openmp_so)
 
         for dim in dims:
             dim_report = {}
@@ -420,6 +429,41 @@ def main():
                 }
             report_shapes[str(dim)] = dim_report
 
+    # Compare PyTorch's OpenMP parallel_for execution context with a
+    # source-equivalent OpenMP helper using the same ATen Vec operations.
+    openmp_report = {}
+    torch.set_num_threads(1)
+    for dim in dims:
+        dim_openmp = {}
+        for rows in batches:
+            vals = [(((i * 37 + 17) % 997) - 997 // 2) / 503.0 for i in range(rows * dim)]
+            grad_vals = [((((i * 53 + 29) % 991) - 495) / 997.0) for i in range(rows * dim)]
+            logits = torch.tensor(vals, dtype=torch.float32).reshape(rows, dim)
+            grad = torch.tensor(grad_vals, dtype=torch.float32).reshape(rows, dim)
+            soft_output = torch.softmax(logits, dim=-1).numpy().copy()
+            grad_np = grad.numpy().copy()
+            per_batch = {}
+            for thread_count in thread_counts:
+                torch.set_num_threads(thread_count)
+                native = torch.ops.aten._softmax_backward_data(
+                    grad, torch.from_numpy(soft_output), -1, torch.float32
+                ).contiguous().numpy().copy()
+                helper_results = {}
+                for variant, lib in openmp_libraries.items():
+                    helper = run_openmp_softmax_variant(lib, grad_np, soft_output, thread_count)
+                    helper_results[variant] = {
+                        "native_vs_openmp_helper": stats(native, helper["grad_input"]),
+                        "matches_native": bool(np.array_equal(native, helper["grad_input"])),
+                        "sum_sha256": digest(helper["sum"]),
+                        "grad_sha256": digest(helper["grad_input"]),
+                    }
+                    arrays[f"openmp_{variant.lower()}_dim{dim}_rows{rows}_threads{thread_count}_sum"] = helper["sum"]
+                    arrays[f"openmp_{variant.lower()}_dim{dim}_rows{rows}_threads{thread_count}_grad"] = helper["grad_input"]
+                per_batch[str(thread_count)] = helper_results
+            dim_openmp[str(rows)] = per_batch
+        openmp_report[str(dim)] = dim_openmp
+    torch.set_num_threads(1)
+
     # Thread-count sweep uses identical contiguous grad/output values and
     # changes only the native ATen worker count for the backward operator.
     torch.set_num_threads(1)
@@ -470,6 +514,11 @@ def main():
         "backward_input_layout_sweep": layout_report,
         "tested_backward_thread_counts": list(thread_counts),
         "backward_thread_count_sweep": thread_report,
+        "openmp_helper_compiled_variants": sorted(openmp_libraries),
+        "openmp_helper_compile": {
+            key: value for key, value in compile_reports.items() if key.endswith("_OPENMP")
+        },
+        "openmp_helper_thread_sweep": openmp_report,
         "compiler": shutil.which("g++"),
         "compile": compile_reports,
         "compiled_variants": sorted(libraries),
