@@ -2,7 +2,7 @@ name: NEURO CORE ATen CPU Kernel Audit
 # isolated diagnostic rerun after package-index correction
 # includes per-layer pre-activation snapshots for divergence localization
 # compares ATen tanh against NumPy and scalar math references
-# tests default and AVX2 CPU dispatch
+# tests default, AVX2 and CPUID-gated AVX512 CPU dispatch
 # includes isolated softmax/log-softmax reference comparison
 # adds Tanh vectorization threshold and layout probes
 # compares one-element ATen calls with a batched vector call
@@ -38,7 +38,7 @@ jobs:
       fail-fast: false
       matrix:
         probe_slot: [a, b, c, d, e, f, g, h]
-        capability: [default, avx2]
+        capability: [default, avx2, avx512]
     steps:
       - name: Checkout SHA-256 feature branch commit
         run: |
@@ -66,6 +66,17 @@ jobs:
           MKL_NUM_THREADS: "1"
           ATEN_KERNEL_AUDIT_OUTPUT: artifacts/aten_cpu_kernel_audit/cap_${{ matrix.capability }}/slot_${{ matrix.probe_slot }}
         run: |
+          if [[ "${ATEN_CPU_CAPABILITY}" == "avx512" ]]; then
+            cpu_flags="$(awk -F: '/^flags/ {print $2; exit}' /proc/cpuinfo)"
+            for required_flag in avx512f avx512cd avx512dq avx512bw avx512vl; do
+              if ! grep -qw "${required_flag}" <<< "${cpu_flags}"; then
+                echo "::notice::AVX-512 probe skipped; CPU lacks ${required_flag}"
+                mkdir -p "${ATEN_KERNEL_AUDIT_OUTPUT}"
+                printf '{"audit":"read-only AVX-512 capability gate","status":"skipped","reason":"CPU lacks %s","training_performed":false}\\n' "${required_flag}" > "${ATEN_KERNEL_AUDIT_OUTPUT}/avx512_skipped.json"
+                exit 0
+              fi
+            done
+          fi
           python -m py_compile audit_aten_cpu_kernels.py audit_aten_tanh_mkl_vml.py audit_aten_log_mkl_vml.py audit_aten_vec_softmax_dispatch.py audit_aten_vec_softmax_backward.py
           python audit_aten_cpu_kernels.py
           python audit_aten_cpu_backward_kernels.py
