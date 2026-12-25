@@ -30,6 +30,9 @@ class V3StageBFilterWorld(V3StageAWorld):
         entity_list = tuple(entities)
         if len(entity_list) != 1:
             raise ValueError("Stage B filter experiment requires exactly one target entity")
+        required_affordances = {"inspect", "sample_raw", "process", "sample_processed"}
+        if not required_affordances.issubset(set(entity_list[0].affordances)):
+            raise ValueError("filter entity must declare all Stage B experiment affordances")
         hidden = entity_list[0].hidden_properties
         for field in self.REQUIRED_HIDDEN_FIELDS:
             value = hidden.get(field)
