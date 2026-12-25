@@ -1582,3 +1582,15 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - ATen CPU Kernel Audit для этих commits был SKIPPED, ожидаемо; он не является acceptance test.
 - Пока не объявлять ablation завершённой: код и тесты отправлены, но CI и экспериментальные marker/metrics ещё не подтверждены. Не запускались PPO/training/optimizer/checkpoint actions; production predictor, Main/Production и recovery checkpoints не изменялись.
 - Следующий шаг: дождаться Run 51834208759, проверить unit suite и marker STAGE_C_STATEFUL_SIGNATURE_SWITCH_SWEEP=; извлечь метрики для восьми методов, отдельно сравнить mixture vs nearest-base prediction vs provenance-aware fallback по фазам, репликациям и сигнатурам. Если CI падает — исправлять по фактическому traceback, не объявлять sweep завершённым.
+
+
+### Запись OJ-087 — provenance test assertion corrected; final ablation CI rerun queued
+
+- Во время статического аудита выяснено, что visible signature в OnlineTransitionModel сериализуется как JSON object string с ключами type_token и visible_attributes, а не как строка с гарантированным символом '/'. Тестовая проверка provenance исправлена на разбор JSON и точную проверку этих двух ключей; production/evaluator logic не менялась.
+- Test correction commit: 6f13bebfafcd28e69e0bff6b8c5e97be7b702b26b8cc49491cc6b144fe71de67.
+- Дополнительно уточнён docstring _ModeCluster: provenance хранит только сериализованную видимую сигнатуру, никогда hidden family identity. Commit: 4cc7b32f51d6575a545f6cbd9696c6837d8e50bbc1f846660562b8fc1580c44c.
+- CI на исправленном test commit: Embodied Agent Run ID 51834299374, Environment tests job 160250086265, IN_PROGRESS при записи.
+- Финальный текущий head commit CI: Embodied Agent Run ID 51834345963, Environment tests job 160250224578, QUEUED при записи. Он содержит source, tests и исправленную JSON provenance assertion; использовать его как основной acceptance run.
+- Более ранние Run 51834159652 (source-only) и 51834208759 (до исправления JSON assertion) ещё выполнялись при последней проверке; их результаты не заменяют acceptance по финальному head. Run 51834208759 использует устаревшую тестовую assertion и не должен приниматься как результат финальной версии.
+- Run 51834299239 / 51834345935 для ATen CPU Kernel Audit не являются acceptance checks; первый SKIPPED, второй был IN_PROGRESS. Не запускались PPO/training/optimizer/checkpoint actions; Main/Production, production predictor и recovery checkpoints не изменялись.
+- Следующий шаг: дождаться Run 51834345963, извлечь unit-test результат и stateful sweep marker. Проверить ожидаемые 61,440 trials и сравнить восемь методов, уделяя особое внимание nearest-base prediction и provenance source breakdowns. Если появятся ошибки — исправлять по фактическим логам и продолжать журнал.
