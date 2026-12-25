@@ -835,7 +835,12 @@ def main():
                         },
                         "matching_instruction_lines": instruction_lines[:160],
                         "parallel_region_branches": parallel_region_branches,
-                        "disassembly_excerpt": dis_lines[:700],
+                        "disassembly_excerpt": (
+                            dis_lines
+                            if "softmax_backward_lastdim_kernel_impl" in record["symbol"]
+                            and "log_softmax" not in record["symbol"]
+                            else dis_lines[:700]
+                        ),
                         "stderr": dis.stderr[-1000:],
                     }
 
