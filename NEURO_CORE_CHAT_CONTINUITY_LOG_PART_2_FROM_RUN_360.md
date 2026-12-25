@@ -3695,3 +3695,34 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 - Preserve V2, checkpoints, Main, Production and browser simulation. Continue all prototype work on feature/core-evolution.
 
 ---
+
+## Section 335 — 2026-12-25: Stage C online one-step transition predictor and structural novelty detection passed CI
+
+### 1. Initial predictive transition model
+
+- Added experiments/embodied-agent/v3_stage_c_transition_model.py. OnlineTransitionModel predicts before acting: measured energy delta, next energy, next public affordance set and next state version.
+- Numeric outcomes are modeled by per-action/per-visible-entity running statistics (Welford updates) with explicit prior uncertainty and a non-zero uncertainty floor. Public affordance transitions are tracked separately and conditioned on action token, visible entity signature and current affordances.
+- After an action, update() compares predicted and measured energy delta, reports prediction error and normalized surprise, updates outcome statistics and learns the next public affordance set.
+- Novelty is detected both from sufficiently large numeric prediction surprise and from a mismatch between predicted and observed public affordances. Hidden simulator properties are never part of the model input or model summary.
+
+### 2. Tests and CI
+
+- Added experiments/embodied-agent/test_v3_stage_c_transition_model.py. Tests cover prior uncertainty, repeated-context outcome prediction, next-affordance prediction, unseen hidden-variant surprise, structural affordance novelty, prediction/affordance errors, hidden-field isolation, illegal action rejection and state-version checks.
+- Embodied Agent Run #573 (ID 51780517669) SUCCESS: 112 tests; initial predictor baseline and validation passed.
+- Structural novelty extension initially caused Runs #575/#576 to fail with UnboundLocalError because the novelty counter was checked before the combined numeric/structural novelty flag was assigned. The counter update was moved after flag computation.
+- Final Embodied Agent Run #577 (ID 51780918062), head commit 52fc6b470fe902d52b67473eb49ffabb11dd2f55f06a03e7ceba52337829dee4, SUCCESS: 113 tests passed; compile checks, self-repair write guard and Gymnasium checker passed.
+- Run #577 PPO/training/benchmark jobs were SKIPPED. No training rollouts, optimizer steps or checkpoint changes occurred.
+
+### 3. Interpretation and limits
+
+- Verified: the first online one-step predictor can forecast a measured scalar consequence and a public affordance transition, update from prediction error, represent uncertainty and flag numeric or structural surprise.
+- This remains a statistical per-visible-context baseline. It is not a neural world model, does not yet predict arbitrary multi-step world dynamics, and has not been evaluated against the Bayesian baseline on a held-out transition benchmark.
+- The prior/floor and surprise thresholds are initial engineering defaults; they require calibration across more seeds, noise levels and mechanic families.
+
+### 4. Next step
+
+- Build a held-out Stage C evaluation harness: train the empirical predictor on selected known variants, evaluate one-step energy/affordance predictions on held-out variants and seeds, and measure absolute error, uncertainty coverage, surprise recall, structural-transition accuracy and energy cost.
+- Compare against a simple prior-only predictor and the Stage B Bayesian hypothesis baseline. Require improvement or a clearly justified uncertainty advantage before adding a neural predictor or multi-step rollout model.
+- Continue on feature/core-evolution only. V2, checkpoints, Main, Production and browser simulation remain unchanged.
+
+---
