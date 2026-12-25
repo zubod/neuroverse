@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from v3_stage_c_comparison import (
     evaluate_action_fallback_sweep,
+    evaluate_hierarchical_shrinkage_sweep,
     evaluate_cold_start_novelty_sweep,
     evaluate_family_generalization,
     _run_trial,
@@ -13,6 +14,7 @@ from v3_stage_c_comparison import (
     COLD_START_EVALUATION_SCENARIOS,
     _wilson_interval,
     _ActionLevelFallbackModel,
+    _HierarchicalShrinkageModel,
     _train_model,
     FAMILY_TRAINING_SCENARIOS,
 )
@@ -276,6 +278,64 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                 _wilson_interval(successes, trials)
         with self.assertRaises(ValueError):
             _wilson_interval(1, 4, z=0.0)
+
+    def test_hierarchical_shrinkage_transitions_smoothly_from_prior_to_local(self):
+        base = _train_model(0.005, seed=2991, scenarios=FAMILY_TRAINING_SCENARIOS)
+        model = _HierarchicalShrinkageModel(base, prior_strength=4.0)
+        scenario = COLD_START_EVALUATION_SCENARIOS[0]
+        world = _build_world(scenario)
+        observation = world.observation()
+        action = _action_for(world, "sample_raw")
+        token = model._action_token(action)
+        signature = model._visible_signature(observation, action)
+        prior_mean = model._action_fallback_stats[token][0]
+        prior_prediction = model.predict(observation, action)
+        self.assertAlmostEqual(prior_prediction.predicted_energy_delta, prior_mean)
+        model._outcomes[(token, signature)].update(0.30)
+        one_observation = model.predict(observation, action)
+        expected_one = 0.2 * 0.30 + 0.8 * prior_mean
+        self.assertAlmostEqual(one_observation.predicted_energy_delta, expected_one)
+        model._outcomes[(token, signature)].update(0.30)
+        model._outcomes[(token, signature)].update(0.30)
+        model._outcomes[(token, signature)].update(0.30)
+        four_observations = model.predict(observation, action)
+        expected_four = 0.5 * 0.30 + 0.5 * prior_mean
+        self.assertAlmostEqual(four_observations.predicted_energy_delta, expected_four)
+        self.assertGreater(four_observations.predicted_energy_delta, one_observation.predicted_energy_delta)
+        self.assertFalse(any("family" in str(key) for key in model._action_fallback_stats))
+
+    def test_hierarchical_shrinkage_sweep_reports_controlled_metrics(self):
+        report = evaluate_hierarchical_shrinkage_sweep(
+            noise_levels=(0.005, 0.02, 0.04),
+            sigma_thresholds=(1.0, 1.2, 1.4),
+            prior_strengths=(1.0, 4.0, 8.0),
+            training_noise_std=0.005,
+            seeds=(11, 23, 37, 53, 71, 89, 101, 131, 151, 181),
+        )
+        print("STAGE_C_HIERARCHICAL_SHRINKAGE_SWEEP=" + json.dumps(report["results"], sort_keys=True))
+        self.assertEqual(report["seed_count"], 10)
+        self.assertEqual(report["prior_strengths"], [1.0, 4.0, 8.0])
+        self.assertFalse(report["hidden_family_labels_used_by_learner"])
+        self.assertFalse(report["expected_novelty_labels_used_by_learner"])
+        self.assertFalse(report["production_predictor_modified"])
+        for level in ("0.005", "0.02", "0.04"):
+            for threshold in ("1.0", "1.2", "1.4"):
+                for method in (
+                    "online_transition",
+                    "action_fallback_transition",
+                    "hierarchical_shrinkage_1",
+                    "hierarchical_shrinkage_4",
+                    "hierarchical_shrinkage_8",
+                ):
+                    metrics = report["results"][level][threshold][method]
+                    self.assertEqual(metrics["trial_count"], 40)
+                    self.assertEqual(metrics["known_trial_count"], 20)
+                    self.assertEqual(metrics["novel_trial_count"], 20)
+                    self.assertLessEqual(metrics["novelty_recall_wilson_95"]["lower"], metrics["novelty_recall"])
+                    self.assertGreaterEqual(metrics["novelty_recall_wilson_95"]["upper"], metrics["novelty_recall"])
+                    self.assertLessEqual(metrics["false_positive_rate_wilson_95"]["lower"], metrics["false_positive_rate"])
+                    self.assertGreaterEqual(metrics["false_positive_rate_wilson_95"]["upper"], metrics["false_positive_rate"])
+                    self.assertLessEqual(metrics["mean_interactions"], 3)
 
     def test_action_fallback_sweep_rejects_duplicate_seeds(self):
         with self.assertRaises(ValueError):
