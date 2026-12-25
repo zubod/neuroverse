@@ -835,3 +835,10 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Последний подтверждённый state job `160200266324`: Set up job SUCCESS, checkout SUCCESS, Set up Python SUCCESS, Install dependencies IN_PROGRESS; unit tests и последующие проверки PENDING.
 - Это прогресс существующего Run #628, повторный запуск не выполнялся.
 - Resume: продолжить наблюдать job `160200266324`; после завершения извлечь unit results и `STAGE_C_COLD_START_SWEEP=` output.
+
+
+### Запись OJ-026 — Run #628 unit tests запущены
+
+- Статус: **IN_PROGRESS**.
+- Job `160200266324`: setup, checkout, Python setup и dependency installation завершились SUCCESS; `Run unit tests` теперь IN_PROGRESS; compile, self-repair guard и Gymnasium checker ещё PENDING.
+- Следующий шаг: дождаться завершения текущего unit test step, получить итоговый job conclusion и логи с 10-seed Wilson grid. Не запускать повторные тесты.
