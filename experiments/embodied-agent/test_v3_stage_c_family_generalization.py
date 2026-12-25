@@ -1,5 +1,6 @@
 """Independent-family and held-out-combination checks for Stage C."""
 import json
+import math
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -24,6 +25,8 @@ from v3_stage_c_comparison import (
     _ActionLevelFallbackModel,
     _HierarchicalShrinkageModel,
     _train_model,
+    _train_multimodal_model,
+    ACTION_SEQUENCE,
     FAMILY_TRAINING_SCENARIOS,
 )
 from v3_stage_c_transition_model import OnlineTransitionModel
@@ -492,6 +495,66 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                 {(raw, processed, cost)},
             )
 
+    def test_multimodal_prediction_ablation_uses_pre_observation_prediction_and_tracks_provenance(self):
+        base = _train_model(
+            0.005, seed=2991, scenarios=FAMILY_TRAINING_SCENARIOS
+        )
+        nearest = _train_multimodal_model(
+            0.005, seed=2991, prediction_mode="nearest_base_prediction",
+            scenarios=FAMILY_TRAINING_SCENARIOS,
+        )
+        provenance = _train_multimodal_model(
+            0.005, seed=2991, provenance_aware=True,
+            scenarios=FAMILY_TRAINING_SCENARIOS,
+        )
+        scenario = STATEFUL_SIGNATURE_SWITCH_EVALUATION_SCENARIOS[0]
+        world = _build_world(scenario)
+        observation = world.observation()
+        token = ACTION_SEQUENCE[0]
+        action = _action_for(world, token)
+        signature = base._visible_signature(observation, action)
+
+        base_prediction = _ActionLevelFallbackModel(base).predict(observation, action)
+        clusters = nearest._clusters_for_prediction(token, signature)
+        summaries = nearest._cluster_summaries(clusters)
+        expected_index = min(
+            range(len(summaries)),
+            key=lambda index: abs(
+                base_prediction.predicted_energy_delta - summaries[index][0]
+            ),
+        )
+        prediction = nearest.predict(observation, action)
+        self.assertAlmostEqual(
+            prediction.predicted_energy_delta, summaries[expected_index][0]
+        )
+        self.assertEqual(
+            nearest._last_prediction_diagnostics["prediction_selected_cluster_index"],
+            expected_index,
+        )
+        self.assertEqual(
+            nearest._last_prediction_diagnostics["prediction_mode"],
+            "nearest_base_prediction",
+        )
+
+        all_prior_clusters = [
+            cluster
+            for action_clusters in nearest._prior_mode_clusters_by_action.values()
+            for cluster in action_clusters
+        ]
+        self.assertTrue(all(cluster.provenance for cluster in all_prior_clusters))
+        self.assertTrue(all(
+            isinstance(source, str) and "/" in source
+            for cluster in all_prior_clusters for source in cluster.provenance
+        ))
+
+        provenance_prediction = provenance.predict(observation, action)
+        self.assertTrue(math.isfinite(provenance_prediction.predicted_energy_delta))
+        self.assertIn(
+            provenance._last_prediction_diagnostics["prediction_prior_source"],
+            {"signature_prior", "action_pooled_fallback"},
+        )
+        self.assertTrue(provenance.provenance_aware)
+
     def test_stateful_signature_switch_tracks_second_mechanic_and_known_return(self):
         scenarios = STATEFUL_SIGNATURE_SWITCH_EVALUATION_SCENARIOS
         phase_by_id = STATEFUL_SIGNATURE_SWITCH_PHASE_BY_SCENARIO_ID
@@ -586,6 +649,7 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
             persist_state_within_family=True,
             scenario_phase_by_id=phase_by_id,
             include_multimodal_method=True,
+            include_multimodal_ablation_methods=True,
         )
         print("STAGE_C_STATEFUL_SIGNATURE_SWITCH_SWEEP=" + json.dumps(report, sort_keys=True))
         self.assertEqual(report["scenario_count"], 48)
@@ -598,6 +662,7 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
         self.assertEqual(report["episodes_per_scenario"], 40)
         self.assertTrue(report["persist_state_within_family"])
         self.assertTrue(report["multimodal_method_included"])
+        self.assertTrue(report["multimodal_ablation_methods_included"])
         self.assertEqual(report["scenario_phase_count"], 4)
         self.assertEqual(
             report["first_encounter_scope"],
@@ -619,6 +684,8 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                     "hierarchical_shrinkage_4",
                     "hierarchical_shrinkage_8",
                     "multimodal_transition",
+                    "multimodal_nearest_prediction",
+                    "multimodal_provenance_transition",
                 ):
                     metrics = report["results"][noise][threshold][method]
                     self.assertEqual(metrics["trial_count"], 1920)
@@ -665,6 +732,16 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                         self.assertEqual(episode["known_trial_count"], 200)
                         self.assertEqual(episode["novel_trial_count"], 40)
                     self.assertLessEqual(metrics["mean_interactions"], 3)
+                    if method in {
+                        "multimodal_transition", "multimodal_nearest_prediction",
+                        "multimodal_provenance_transition",
+                    }:
+                        self.assertGreater(metrics["mode_diagnostic_count"], 0)
+                        self.assertIsNotNone(metrics["mean_mode_distance"])
+                        self.assertTrue(metrics["prediction_prior_source_counts"])
+                        self.assertTrue(metrics["prediction_cluster_provenance_counts"])
+                    else:
+                        self.assertEqual(metrics["mode_diagnostic_count"], 0)
 
         self.assertFalse(report["hidden_family_labels_used_by_learner"])
         self.assertFalse(report["expected_novelty_labels_used_by_learner"])
