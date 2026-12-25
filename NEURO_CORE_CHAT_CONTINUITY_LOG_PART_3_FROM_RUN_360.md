@@ -631,3 +631,13 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Следующее действие: проверить автозапущенный GitHub Actions run для commit `c794798f8012d984acbdd5a904b44f072f207e8624b7ecc281d18aed582afa52`; дождаться завершения и извлечь метрики. Не повторять Run #620.
 - До CI confirmation не считать cold-start sweep прошедшим; Section 343 остаётся открытым.
 - Safeguards: evaluator/test files only; main, Production, Stage B world, production predictor, PPO/training, optimizers и checkpoints не менялись.
+
+
+### Запись OJ-007 — Run #622 создан и выполняется
+
+- Статус: **IN_PROGRESS**.
+- Push workflow для code/test commit `c794798f8012d984acbdd5a904b44f072f207e8624b7ecc281d18aed582afa52`: Embodied Agent Run #622, GitHub Actions ID `51817553396`.
+- Environment tests job ID `160196682558`: `in_progress`; setup job и checkout SHA-256 feature branch завершились SUCCESS; Set up Python выполнялся; dependency install, unit tests, compile, self-repair guard и Gymnasium checker ещё PENDING на момент записи.
+- Сопутствующий ATen CPU Kernel Audit Run #342 ID `51817553333` — `SKIPPED` (ожидаемо, не относится к текущему эксперименту).
+- Следующее действие: повторно запросить статус job `160196682558`; не запускать повторные тесты и не создавать ручной rerun, пока исходный Run #622 выполняется.
+- Результаты cold-start threshold sweep пока отсутствуют; Section 343 не завершён.
