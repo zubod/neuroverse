@@ -58,6 +58,26 @@ extern "C" void logsoftmax_backward_probe(
         grad_input_row, grad_row, output_row, dim);
   }
 }
+
+extern "C" void softmax_backward_elementwise_probe(
+    const float* grad, const float* output, const float* sum,
+    float* grad_input, int32_t rows, int32_t dim) {
+  for (int32_t r = 0; r < rows; ++r) {
+    at::vec::map2(
+        [value = sum[r]](Vec x, Vec y) { return (x - Vec(value)) * y; },
+        grad_input + r * dim, grad + r * dim, output + r * dim, dim);
+  }
+}
+
+extern "C" void logsoftmax_backward_elementwise_probe(
+    const float* grad, const float* output, const float* sum,
+    float* grad_input, int32_t rows, int32_t dim) {
+  for (int32_t r = 0; r < rows; ++r) {
+    at::vec::map2(
+        [value = sum[r]](Vec x, Vec y) { return x - (y.exp() * Vec(value)); },
+        grad_input + r * dim, grad + r * dim, output + r * dim, dim);
+  }
+}
 """
 
 
@@ -102,7 +122,10 @@ def compile_variant(source: Path, output: Path, capability: str, torch_root: Pat
 def load_variant(path: Path):
     lib = ctypes.CDLL(str(path))
     ptr = ctypes.POINTER(ctypes.c_float)
-    for name in ("softmax_backward_probe", "logsoftmax_backward_probe"):
+    for name in (
+        "softmax_backward_probe", "logsoftmax_backward_probe",
+        "softmax_backward_elementwise_probe", "logsoftmax_backward_elementwise_probe",
+    ):
         fn = getattr(lib, name)
         fn.restype = None
         fn.argtypes = [ptr, ptr, ptr, ptr, ctypes.c_int32, ctypes.c_int32]
@@ -124,6 +147,20 @@ def run_variant(lib, grad: np.ndarray, output: np.ndarray) -> dict:
         "logsoftmax_backward_sum": log_sum,
         "logsoftmax_backward": log_grad,
     }
+
+
+def run_elementwise_variant(lib, grad: np.ndarray, soft_output: np.ndarray,
+                            log_output: np.ndarray, soft_sum: np.ndarray,
+                            log_sum: np.ndarray) -> dict:
+    rows, dim = grad.shape
+    soft_grad = np.empty_like(grad)
+    log_grad = np.empty_like(grad)
+    ptr = lambda a: a.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
+    lib.softmax_backward_elementwise_probe(
+        ptr(grad), ptr(soft_output), ptr(soft_sum), ptr(soft_grad), rows, dim)
+    lib.logsoftmax_backward_elementwise_probe(
+        ptr(grad), ptr(log_output), ptr(log_sum), ptr(log_grad), rows, dim)
+    return {"softmax_backward": soft_grad, "logsoftmax_backward": log_grad}
 
 
 def native_backward(logits: torch.Tensor, grad: torch.Tensor, log_mode: bool):
@@ -177,6 +214,32 @@ def main():
                 grad_np = grad.numpy().copy()
                 variants_soft = {cap: run_variant(lib, grad_np, soft_output) for cap, lib in libraries.items()}
                 variants_log = {cap: run_variant(lib, grad_np, log_output) for cap, lib in libraries.items()}
+                soft_sum_reference = np.sum(
+                    grad_np.astype(np.float64) * soft_output.astype(np.float64), axis=-1
+                ).astype(np.float32)
+                log_sum_reference = np.sum(
+                    grad_np.astype(np.float64), axis=-1
+                ).astype(np.float32)
+                elementwise_contract = {}
+                for base_cap in ("DEFAULT", "AVX2"):
+                    no_fma_key = base_cap + "_NO_FMA"
+                    if base_cap in libraries and no_fma_key in libraries:
+                        fixed_soft_sum = variants_soft[no_fma_key]["softmax_backward_sum"]
+                        fixed_log_sum = variants_log[no_fma_key]["logsoftmax_backward_sum"]
+                        fma_elementwise = run_elementwise_variant(
+                            libraries[base_cap], grad_np, soft_output, log_output,
+                            fixed_soft_sum, fixed_log_sum)
+                        no_fma_elementwise = run_elementwise_variant(
+                            libraries[no_fma_key], grad_np, soft_output, log_output,
+                            fixed_soft_sum, fixed_log_sum)
+                        elementwise_contract[base_cap] = {
+                            "softmax_same_sum_fma_vs_no_fma": stats(
+                                fma_elementwise["softmax_backward"],
+                                no_fma_elementwise["softmax_backward"]),
+                            "logsoftmax_same_sum_fma_vs_no_fma": stats(
+                                fma_elementwise["logsoftmax_backward"],
+                                no_fma_elementwise["logsoftmax_backward"]),
+                        }
                 cap_results = {}
                 for cap in libraries:
                     soft = variants_soft[cap]
@@ -193,6 +256,10 @@ def main():
                             current_cap != base_cap or np.array_equal(log["logsoftmax_backward"], native_log_grad)),
                         "softmax_backward_sum_sha256": digest(soft["softmax_backward_sum"]),
                         "logsoftmax_backward_sum_sha256": digest(log["logsoftmax_backward_sum"]),
+                        "softmax_backward_sum_vs_float64_reference": stats(
+                            soft["softmax_backward_sum"], soft_sum_reference),
+                        "logsoftmax_backward_sum_vs_float64_reference": stats(
+                            log["logsoftmax_backward_sum"], log_sum_reference),
                         "softmax_backward_sha256": digest(soft["softmax_backward"]),
                         "logsoftmax_backward_sha256": digest(log["logsoftmax_backward"]),
                     }
@@ -220,12 +287,15 @@ def main():
                 arrays[f"{key}_grad"] = grad_np
                 arrays[f"{key}_softmax_output"] = soft_output
                 arrays[f"{key}_logsoftmax_output"] = log_output
+                arrays[f"{key}_softmax_backward_sum_float64_reference"] = soft_sum_reference
+                arrays[f"{key}_logsoftmax_backward_sum_float64_reference"] = log_sum_reference
                 arrays[f"{key}_native_softmax_backward"] = native_soft_grad
                 arrays[f"{key}_native_logsoftmax_backward"] = native_log_grad
                 dim_report[str(rows)] = {
                     "shape": [rows, dim],
                     "selected_capability": current_cap,
                     "comparisons": cap_results,
+                    "same_sum_elementwise_contraction_effect": elementwise_contract,
                     "default_vs_avx2": cross,
                 }
             report_shapes[str(dim)] = dim_report
