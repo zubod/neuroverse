@@ -1220,7 +1220,7 @@ def main():
                             f"helpers_differ={fma_no_fma_different}"
                         )
                 else:
-                    if not native_matches_no_fma or not native_matches_fma or fma_no_fma_different:
+                    if not native_matches_no_fma or native_matches_fma or not fma_no_fma_different:
                         raise RuntimeError(
                             f"BF16 extreme DEFAULT no-FMA expectation failed: case={case_name}, "
                             f"rows={rows}, threads={thread_count}, "
