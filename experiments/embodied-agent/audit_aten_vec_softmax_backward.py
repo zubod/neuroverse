@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# [cpu-aten-kernel-audit] compare exact ATen parallel_for helper behavior
 # [cpu-aten-kernel-audit] compare ATen parallel_for with OpenMP helper
 # [cpu-aten-kernel-audit] backward intra-op thread-count sweep
 # [cpu-aten-kernel-audit] backward input stride normalization matrix
