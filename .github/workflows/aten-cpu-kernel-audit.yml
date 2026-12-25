@@ -11,6 +11,7 @@ name: NEURO CORE ATen CPU Kernel Audit
 # calls the native ATen Tanh backward operator directly for exact kernel comparison
 # compiles source-faithful DEFAULT and AVX2 Vec softmax/log-softmax probes (entropy is audited separately)
 # adds a fixed-input ATen sum reduction probe for entropy-path decomposition
+# corrects the C++ helper binding after narrowing it to softmax/log-softmax
 
 on:
   push:
