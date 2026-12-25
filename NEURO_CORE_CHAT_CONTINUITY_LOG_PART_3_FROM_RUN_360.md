@@ -1255,3 +1255,10 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 
 - Poll workflow `51822813951`: Environment tests job `160213466860` IN_PROGRESS; setup SUCCESS, checkout SUCCESS, Set up Python IN_PROGRESS; dependency install, unit tests, compile, self-repair guard, Gymnasium checker ещё PENDING.
 - Unit tests ещё не запускались. Продолжать polling того же job; duplicate не создавать.
+
+
+### Дополнение OJ-065 — polling Run #641, 2026-12-25
+
+- Повторная проверка workflow `51822813951`, job `160213466860`: Set up Python SUCCESS, Install dependencies SUCCESS, Unit tests IN_PROGRESS; compile, self-repair write guard, Gymnasium checker ещё PENDING.
+- Попытка получить job logs пока вернула GitHub/Azure Blob 404 `BlobNotFound`; это недоступность архива логов на текущем этапе, не свидетельство провала тестов.
+- Повторный fetch job steps подтвердил, что unit tests всё ещё IN_PROGRESS. Не создавать повторный workflow; продолжить polling этого же Run #641 и повторить получение logs после завершения шага.
