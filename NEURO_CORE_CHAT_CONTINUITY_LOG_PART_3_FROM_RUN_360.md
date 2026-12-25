@@ -1536,3 +1536,18 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Commits: profile/helper refinement `319c1563982f30f2e8c1c9a8cefe37f27833ba91fe496a3a467ecf254363475b`; sequence-aware test update `d7210d8053c326f0aff1db80fd9db6db2749f98603e8f80c77cc280cc03e3ad5`.
 - **Run #663**, workflow ID `51830207259`, head commit `d7210d8053c326f0aff1db80fd9db6db2749f98603e8f80c77cc280cc03e3ad5`, Environment tests job ожидается: **IN_PROGRESS**. Run #662 относится к промежуточному source commit.
 - Следующее действие: poll #663; проверить 157+ tests, stateful marker, known_pre/known_post FPR, observable novel_A/novel_B recall отдельно для single-mean и multimodal. No production changes.
+
+
+
+### Запись OJ-084 — Run #663 SUCCESS; sequence-aware multimodal baseline подтверждён, trade-off novelty recall/FPR
+
+- Embodied Agent Run #663, workflow ID `51830207259`, head commit `d7210d8053c326f0aff1db80fd9db6db2749f98603e8f80c77cc280cc03e3ad5`, Environment tests job `160237029942`: **SUCCESS**.
+- Unit suite: **157 tests in 90.828s — OK**. PPO v2 candidate compile, self-repair main-write guard и Gymnasium default/meta/held-out checker — SUCCESS. Conditional PPO/Reptile/training jobs SKIPPED по условиям workflow; обучения/optimizer/checkpoint actions не было.
+- Подтверждён marker `STAGE_C_STATEFUL_SIGNATURE_SWITCH_SWEEP=`; multimodal method включён. Grid: 48 scenarios (40 observable-known / 8 observable-novel) × 5 independent replications × 8 episodes × 2 noise × 2 thresholds × 6 methods = **46,080 trials**. Per method/cell 1,920 trials. Learner не получает hidden-family или expected-novelty labels; state persists within family; `production_predictor_modified=false`.
+- Equal-weight means across 4 noise/threshold cells:
+  - `multimodal_transition`: overall FPR **0.0119**, novelty detection **0.2539**, MAE **0.1139**; known_pre FPR **0.0125**, novel_A detection **0.2547**, novel_B detection **0.2531**, known_post FPR **0.0000**.
+  - `hierarchical_shrinkage_8`: overall FPR **0.4359**, novelty detection **0.6586**, MAE **0.1150**; known_pre FPR **0.3250**, novel_A detection **0.7297**, novel_B detection **0.5875**, known_post FPR **0.3932**.
+  - Other single-mean methods show the same high-FPR / higher-recall trade-off (overall FPR 0.4359–0.4920; detection 0.6164–0.6586).
+- Interpretation: multimodal memory strongly suppresses false novelty alarms during known-mode switching and return to known controls, but currently detects only about one quarter of observable-novel trials. This is a material precision/recall trade-off, not a universal win. It is not ready for production; investigate cluster creation/assignment and whether novelty score should distinguish “new cluster admitted” from “novelty confidently detected”. Do not tune against hidden labels.
+- Next step: evaluator-only audit of multimodal novelty score/cluster assignment per noise, threshold, phase, profile and replication; verify first encounter and post-adaptation separately, and inspect confidence/coverage. Keep the same scenario labels and test grid unless an independently demonstrated labeling defect is found. No production predictor changes.
+- Branch `feature/core-evolution` only. Main/Production, browser simulation, V2, source/recovery checkpoints unchanged. No PPO/training/optimizer/checkpoint actions.
