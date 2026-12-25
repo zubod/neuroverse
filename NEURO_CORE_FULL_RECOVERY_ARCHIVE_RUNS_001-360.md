@@ -5937,6 +5937,41 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 - Изменялись только read-only audit scripts/workflow в feature/core-evolution. Kernel, PPO, optimizer, environment, training recipe, global thread settings, checkpoints, main и Production не изменялись. training_performed=false, optimizer_steps_performed=0, environment_steps_performed=0, checkpoint_modified=false. No promotion.
 
 
+## Section 322 — 2026-12-25: BF16 overflow/cancellation boundary — FMA path verified across ISA
+
+### 1. Workflow and source state
+
+- ATen CPU Kernel Audit Run #183, GitHub run ID `51766171465`, завершён: **SUCCESS, 24/24 jobs completed successfully**. Использован исправленный тестовый commit `41e4ac2116efdfd853709c5790494b5b88a57f661a51819de3cebca2a1012554` на `feature/core-evolution`.
+- Предыдущий Run #183 attempt с некорректным DEFAULT assertion не является научным отрицательным результатом; условие было исправлено. В текущем успешном прогоне DEFAULT проверяется против no-FMA helper, а AVX2/AVX-512 — против FMA helper.
+- Отдельный Main Embodied Agent Run #526, ID `51766171422`: 1 Environment tests job SUCCESS; 29 условных PPO/training/прочих jobs SKIPPED. Это не запуск обучения и не результат PPO-эксперимента.
+
+### 2. BF16 extreme test design and results
+
+- Добавлены четыре синтетические позиции BF16 max-value product overflow с cancellation между vector chunks: `tail_one`, `full_second_vector`, `tail_after_two_vectors`, `full_third_vector`.
+- Для каждой позиции проверены batch rows 1 и 128, thread counts 1/2/4: **24 сравнения на capability runner**. Это намеренно ненормализованный backward-вход (`output_is_normalized=false`), специально изолирующий поведение float32 accumulation; это не утверждение о частоте такого случая в обычной модели.
+- Представительные успешно завершённые артефакты подтвердили:
+  - **AVX2**, artifact `17841580097`, CPU AMD EPYC 9V45: vector width 16; 24/24 native outputs побитово совпали с FMA helper, 0/24 с no-FMA; FMA/no-FMA helpers различались во всех 24 случаях. В FMA helper первый row sum конечен (`3.3895313892515355e+38`), no-FMA sum — `inf`.
+  - **AVX-512**, artifact `17841152347`, CPU AMD EPYC 9V74: vector width 32; 24/24 native outputs совпали с FMA helper, 0/24 с no-FMA; helpers различались во всех 24 случаях.
+  - **DEFAULT**, artifact `17841565503`, CPU AMD EPYC 9V45: vector width 16; 24/24 native outputs совпали с no-FMA helper, 0/24 с FMA; helpers различались во всех 24 случаях. No-FMA sum в synthetic cancellation case равен `inf`, FMA sum конечен.
+- Все три representative ZIP прошли `ZipFile.testzip() == None`; локальные SHA-256 совпали с GitHub artifact digests:
+  - AVX2 `f2d99a8b323eda47fd8ee0b4b7eaf7a3de22fb7f8b0357b6b0f90c9c04d7ffeb`.
+  - DEFAULT `d0ab56253ee549d213601963269a4c2df7b560213c2d531eb1d6724b88e52`.
+  - AVX-512 `5a39ef3afdecc9ac54cc4802fbf1d4a69a13fbef7ae6effea5142eabc4dcd83b`.
+- Each inspected JSON report additionally records `checkpoint_loaded=false`, `checkpoint_modified=false`, `optimizer_steps_performed=0`, `environment_steps_performed=0`. These are audit-only runs.
+
+### 3. Interpretation and limits
+
+- The targeted test now demonstrates a real, bitwise-visible FMA vs separate multiply/add divergence at BF16 extreme exponent values. For this PyTorch build, AVX2 and AVX-512 native paths follow the FMA helper; DEFAULT follows the no-FMA helper. This agrees with the prior binary inspection and resolves the earlier moderate-range equality caveat.
+- The divergence is caused by float32 intermediate overflow/cancellation: separate multiplication can overflow to infinity before the cancelling add, while fused multiply-add evaluates product-plus-add with a single final rounding and preserves the finite result in this constructed case.
+- Scope is limited to this build, these BF16 synthetic patterns, vector widths/capabilities and tested thread counts. It does not imply that every BF16 workload or all CPUs behave identically; no claim is made about normalized training distributions.
+
+### 4. Safeguards and next step
+
+- Only the audit script/workflow and documentation on `feature/core-evolution` were changed. PyTorch kernels, PPO, optimizer, environment, training configuration, checkpoints, `main`, and Production remain untouched; no promotion performed.
+- Next useful audit: construct controlled BF16 subnormal/underflow and near-overflow rounding boundaries (including signed zero/Inf behavior), retain this overflow/cancellation test as a regression check, and compare native results against FMA/no-FMA references across the same ISA/thread matrix.
+
+---
+
 # E. Как формировался архив и как его продолжать
 
 ## E1. Исходная сборка (Runs #1–#360); оперативная Part 2 snapshot synchronised through Section 310
