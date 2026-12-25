@@ -373,9 +373,9 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                 self.assertEqual(replication["known_trial_count"], 6)
                 self.assertEqual(replication["novel_trial_count"], 6)
             for episode in metrics["per_adaptation_episode_metrics"]:
-                self.assertEqual(episode["trial_count"], 4)
-                self.assertEqual(episode["known_trial_count"], 2)
-                self.assertEqual(episode["novel_trial_count"], 2)
+                self.assertEqual(episode["trial_count"], 12)
+                self.assertEqual(episode["known_trial_count"], 6)
+                self.assertEqual(episode["novel_trial_count"], 6)
 
         with self.assertRaises(ValueError):
             evaluate_hierarchical_shrinkage_sweep(
