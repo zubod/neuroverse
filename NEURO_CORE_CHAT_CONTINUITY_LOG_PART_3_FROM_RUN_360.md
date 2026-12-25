@@ -1,0 +1,406 @@
+# NEURO CORE — журнал непрерывности Part 3 (контрольная точка восстановления после исследования вычислений)
+
+> **Назначение:** третий оперативный журнал непрерывного чата NEURO CORE. Он фиксирует продолжение проекта с момента завершения отдельного расследования численных различий BF16 CPU FMA / no-FMA и перехода обратно к развитию embodied agents и world-model. Это самостоятельная контрольная точка для быстрого восстановления логики в новом чате.
+>
+> **Имя предыдущего оперативного журнала:** `NEURO_CORE_CHAT_CONTINUITY_LOG_PART_2_FROM_RUN_360.md`.
+> **Имя текущего журнала:** `NEURO_CORE_CHAT_CONTINUITY_LOG_PART_3_FROM_RUN_360.md`.
+> **Рабочая ветка:** `feature/core-evolution` в репозитории `zubod/neuroverse`.
+> **Язык журнала:** русский; имена файлов, классов, функций, метрик, веток, commit SHA и workflow IDs сохранять дословно.
+> **Статус:** Part 3 — активный журнал для всех новых записей. Part 2 остаётся историческим источником до контрольной точки Section 337; не добавлять туда новые текущие записи. Единый recovery archive сохраняется отдельно и не заменяет оперативный журнал.
+
+## 0. Контрольная точка и причина разделения журналов
+
+Работа над численной проблемой вычислений была ограничена практическим расследованием различий BF16 CPU FMA vs no-FMA. Механизм численных расхождений был подтверждён, но практическая значимость для поведения/результатов агента не была доказана. Пользователь согласовал прекратить углублённое расследование этой темы и вернуться к развитию автономного агента. Не менять PyTorch kernels, глобальные CPU settings или аппаратно-зависимые вычислительные параметры ради продолжения старого расследования без отдельного основания и разрешения.
+
+**Начало записей Part 3 — Section 330 от 2026-12-25:** V3 Stage A contract CI прошёл, затем последовательно выполнены Stage A (world executor/replay), Stage B (unknown-mechanic experiment + Bayesian hypothesis baseline), Stage C (online one-step transition model), held-out evaluation и matched predictor comparison. Таким образом, Part 3 начинает историю с момента, когда вычислительная проблема была закрыта как отдельная ветка исследования и работа вернулась к агентам.
+
+## 1. Краткий паспорт проекта — обязательно восстановить перед продолжением
+
+### 1.1 Цель NEURO CORE
+
+NEURO CORE — автономный embodied agent, а не обычный чат-бот и не просто policy, максимизирующая reward. Агент должен:
+- наблюдать мир через ограниченный публичный observation, не читая скрытые свойства симулятора;
+- самостоятельно выбирать цели, задачи и действия в рамках среды;
+- строить и сравнивать гипотезы о неизвестных объектах/механиках;
+- безопасно выбирать эксперименты, предсказывать последствия до действия и сравнивать прогноз с измеренным результатом;
+- обновлять модель мира по prediction error, распознавать novelty и uncertainty;
+- переносить найденные правила и навыки на новые контексты;
+- сохранять опыт и навыки между разными задачами/жизнями с корректным разделением личной памяти, reusable skills и наследуемых priors.
+
+Это исследовательский проект. Нельзя называть текущий Stage A/B/C прототип готовым автономным агентом, сознанием или готовой языковой моделью.
+
+### 1.2 Архитектурное решение о жизнях и lineage
+
+Каждый персонаж/контролируемый организм — отдельная жизнь с собственной генетикой, опытом, навыками и возрастными стадиями. После смерти агент **не переносится в уже существующего потомка**. Он ожидает рождения нового потомка в одной из подходящих ветвей lineage и начинает управление только с новорождённым. Если доступно несколько новорождённых в разных подходящих ветвях, выбор делается по ранее согласованным критериям lineage/eligibility; нельзя смешивать личную память умершей жизни с личной памятью уже живущего потомка. Разделять:
+- personal lifetime memory;
+- reusable learned skills / world knowledge;
+- inherited priors / lineage-level information.
+
+### 1.3 Текущая техническая стадия
+
+- Stage A: изолированный детерминированный world executor, public observation contract, generic actions, affordances, state versioning, replay.
+- Stage B: unknown-mechanic filter world, bounded experiments, Bayesian finite-hypothesis learner, novelty detection, noisy held-out evaluation.
+- Stage C: empirical online one-step transition model, uncertainty, numeric/structural novelty, held-out evaluation и matched controls.
+- Stage C **не является neural world model и не является multi-step model**. Это статистическая модель одного шага по видимому контексту.
+- Stage D (следующий логический этап): улучшить uncertainty calibration и robustness; расширить validation на noise levels, independent seeds и разные mechanic families; затем active exploration / hypothesis testing.
+- Stage E: transfer, continual learning и lineage memory separation.
+
+### 1.4 Защищённые границы и разрешения
+
+Все новые исследования и код — только в `feature/core-evolution`.
+Без отдельного явного разрешения запрещено:
+- менять `main`, Production или live website;
+- продвигать/перезаписывать V2, recovery или source checkpoints;
+- менять browser simulation;
+- запускать PPO/training/optimizer updates или менять checkpoints без обоснованного acceptance milestone и соответствующего разрешения;
+- менять глобальные CPU settings или PyTorch kernels ради старого BF16/FMA исследования.
+
+Пользователь разрешил обычные безопасные, обратимые изменения кода, read-only аудиты, тесты и небольшие изолированные эксперименты без отдельного согласования каждого шага. Продолжать автономно, не останавливаться на каждом промежуточном действии и не присылать подробные отчёты без необходимости. Не делать рискованных/необратимых действий. Сохранять резервные копии при изменениях с риском и фиксировать только проверенные результаты.
+
+### 1.5 Правила научной достоверности
+
+- GitHub Actions SUCCESS означает, что workflow/tests прошли; это не доказывает научную гипотезу.
+- Skipped jobs — не провал. Отдельно проверять итог run и conclusion существенных jobs.
+- Отделять инфраструктурную ошибку, ошибку теста/валидатора, воспроизводимость и собственно научный результат.
+- Не выдавать подготовленный код или запущенный, но незавершённый workflow за проверенный результат.
+- Для benchmark использовать matched scenarios, одинаковые seeds/noise/action budget, held-out variants и независимые повторения.
+- Показывать MAE вместе с interval coverage и interval width; полное покрытие широким интервалом само по себе не означает хороший predictor.
+- Фиксировать false positives, false negatives, safe-stop behavior, interaction count, energy/survival cost, affordance accuracy.
+- Не делать вывод о значимом преимуществе по малой разнице без доверительных интервалов/достаточной выборки.
+- Скрытые simulator truth/parameters не должны попадать в observation, learner input, replay или отчёт.
+- Записывать отрицательные результаты, промежуточные ошибки и исправления; не переписывать историю задним числом.
+- Перед существенной работой перечитать Part 3, актуальный roadmap и при необходимости единый recovery archive; проверить текущую ветку, HEAD, workflow и артефакты GitHub.
+- В каждом новом чате восстановить: текущий active journal, roadmap, текущий branch/run status, последний проверенный commit и следующий конкретный шаг.
+
+### 1.6 Источники и связанные файлы
+
+- Активный журнал: `NEURO_CORE_CHAT_CONTINUITY_LOG_PART_3_FROM_RUN_360.md`.
+- Исторический журнал: `NEURO_CORE_CHAT_CONTINUITY_LOG_PART_2_FROM_RUN_360.md` (до Section 337).
+- Полный recovery archive: `NEURO_CORE_FULL_RECOVERY_ARCHIVE_RUNS_001-360.md` (исторический полный контекст Runs #1–#360 плюс более поздние восстановительные снимки; название файла историческое, фактическое содержимое расширено).
+- Roadmap: `experiments/embodied-agent/OPEN_WORLD_WORLD_MODEL_ROADMAP.md`.
+- Stage A/B/C implementation and tests live under `experiments/embodied-agent/`.
+- Repository: `https://github.com/zubod/neuroverse`.
+- Branch: `feature/core-evolution`.
+
+### 1.7 Предыдущая численная проблема — что не делать заново без новых данных
+
+BF16 CPU FMA/no-FMA numerical difference mechanism was confirmed. The practical impact on the agent's learning/outcomes was not established. The agreed decision was to stop deep numeric analysis and prioritize agent development. Do not restart a broad CPU-kernel investigation, do not claim the issue was proven harmless, and do not modify kernels/global settings. Reopen only if a reproducible agent-level regression directly implicates this difference.
+
+---
+
+## 2. История после вычислительной контрольной точки
+
+Ниже без сокращения перенесены записи Sections 330–337 из Part 2. Это сохраняет фактическую последовательность работ и проверенные CI results. Новые записи после создания Part 3 добавляются только сюда.
+
+## Section 330 — 2026-12-25: V3 Stage A contract CI passed; 69 tests and Gymnasium environment checks successful
+
+### 1. Final validation run
+
+- Main Embodied Agent Run #535, GitHub Actions ID 51776855543, head commit 0cdec0d08bdb2980e513de6ce9aa0be72ea222869ffb5de3df76fa831b883a22, conclusion SUCCESS.
+- Environment tests job ID 160066906693 завершился SUCCESS. Все шаги job прошли: dependency install, unit tests, py_compile, serverless self-repair write guard, Gymnasium environment checker.
+- Unit test suite: 69 tests ran in 6.644 seconds; result OK. Это включает полный существующий V1/V2/transfer/PPO helper regression suite и 12 новых V3 Stage A contract tests.
+- Compile check прошёл для v3_stage_a_contract.py, environment.py, environment_v2.py и перечисленных PPO/DAgger/Reptile diagnostic/training scripts.
+- Gymnasium checker вывел GYMNASIUM_ENVIRONMENT_CHECK_PASSED_FOR_DEFAULT_META_AND_HELD_OUT_TASKS.
+- Run #535 был validation-only: conditional PPO training/adaptation jobs не запускались. Не считать его новым training или policy benchmark.
+
+### 2. Что подтверждено
+
+- Hidden simulator properties не попадают в публичный observation serializer и replay outcome; reserved private keys/prefixes и visible/hidden name collisions отклоняются.
+- Unknown type tokens и generic parameterized interaction tokens проходят контракт без добавления отдельного action type для каждого нового объекта.
+- Проверены relation target integrity, action preconditions, state-version matching, deterministic fixture generation, canonical serialization и replay event hashing.
+- Все существующие V1/V2 tests также прошли в том же 69-test suite; это regression evidence, что текущий V2 contract не был сломан добавлением изолированного V3 schema module.
+
+### 3. Ограничения результата
+
+- Это подтверждает только schema/contract skeleton и тесты. Полноценный V3 Gymnasium world, simulator transition rules, generic action executor, event replay engine и unknown-mechanic experiment ещё не реализованы.
+- Ни одной новой policy не обучали; ни один checkpoint не загружали, не меняли и не продвигали. Main, Production и browser simulation не менялись.
+- Следующий этап: реализовать минимальный isolated V3 world state + deterministic seeded reset + observation projection + versioned action executor/replay, используя текущий контракт. Сначала unit tests и hidden-state leakage tests; policy training — только после их прохождения.
+
+---
+
+## Section 331 — 2026-12-25: V3 Stage A deterministic world executor, seeded fixtures and replay verified
+
+### 1. Stage A implementation
+
+- Added experiments/embodied-agent/v3_stage_a_world.py. It is an isolated V3 prototype; V1/V2 and browser simulation are not imported for state transitions or modified.
+- The world executor supports versioned move/inspect/interact/wait actions, grid-boundary checks, nearby-target preconditions, affordance-based interaction legality, public observation projection and measured public outcomes.
+- Generic interactions accept parameterized scalar inputs while keeping a generic action type; new mechanic affordances do not require a new action enum per object.
+- Added deterministic from_seed fixture construction (currently 32×32 contract fixture worlds), event-log recording, canonical pre-action observation hashes, replay() and verify_replay().
+- Replay outcomes support nested JSON-compatible public data. Recursive validation rejects reserved hidden_/true_/internal_/simulator_ keys at any depth. SimulatorEntity.hidden_properties and true_type remain simulator-only and are not serialized into observations, snapshots or replay logs.
+- Added/expanded test_v3_stage_a_world.py and test_v3_stage_a_contract.py for visible/hidden separation, nested private-field rejection, movement and stale-action rejection, inspection, parameterized generic interactions, illegal affordances, deterministic seeded worlds and replay equivalence.
+
+### 2. CI findings and verified result
+
+- Intermediate Embodied Agent Run #539 (ID 51777978397) failed in 2 world tests because ReplayEvent initially restricted measured_outcome to scalar values while inspection correctly returned a nested visible_attributes mapping. This was a real test failure, not hidden-state leakage.
+- Fixed the boundary by adding recursive JSON-value validation for measured outcomes, preserving scalar-only validation for observation/agent attribute maps and rejecting reserved private keys recursively.
+- Embodied Agent Run #540 (ID 51778011000) SUCCESS: 78 tests, compile checks, self-repair write guard and Gymnasium checker passed.
+- Embodied Agent Run #542 (ID 51778125542) SUCCESS: replay verification test passed; 78 tests; Gymnasium checker passed.
+- Embodied Agent Run #543 (ID 51778219327) SUCCESS: nested hidden-key rejection test passed; 78 tests.
+- Embodied Agent Run #545 (ID 51778264961) SUCCESS: deterministic seeded-world factory test passed; 79 tests; compile, write-guard and Gymnasium checks passed.
+- Final parameterized-interaction validation: Embodied Agent Run #547 (ID 51778355463), head commit 6b5c51d4301d508047179aee6cd156b08835d9e3d816411265c1f023b1b75f6c, SUCCESS. 79 tests passed; compile checks, self-repair write guard and Gymnasium checker passed.
+- Run #547 conditional PPO/training/benchmark jobs were all SKIPPED. No training, optimizer steps, environment training rollouts or checkpoint changes occurred.
+
+### 3. Stage A completion boundary
+
+- Verified: object-centric observation contract, simulator/observation separation, generic versioned actions, affordance/precondition checks, deterministic seeded contract worlds, public event logs, nested-safe serialization and deterministic replay verification.
+- Not yet implemented: full ecology/resource dynamics, hidden-mechanic transition rules, unknown-mechanic experiment protocol, learned world model, active hypothesis selection, V3 policy or training. Do not describe the current prototype as an open-world agent yet.
+- V2, V2 policies/checkpoints, Main, Production and browser simulation remain unchanged. All work remains on feature/core-evolution.
+
+### 4. Next stage — Stage B
+
+- Begin one isolated unknown-mechanic experiment, following OPEN_WORLD_WORLD_MODEL_ROADMAP.md: filterable resource with raw/processed outcomes and multiple hidden variants plus matched controls sharing the same visible appearance.
+- Keep true effect and processing cost simulator-only. Agent-facing outcomes should expose only measured consequences; no labels or helper metadata may reveal the hidden rule.
+- Define bounded experiments, explicit preconditions and survival/resource costs; test whether observations distinguish variants and whether the same visible object can yield different outcomes across control worlds.
+- Keep this environment separate from V2 and the generic Stage A contract. First implement simulator and leakage/control tests; only after those pass add hypothesis-learning logic. Do not train PPO or promote checkpoints at this stage.
+
+---
+
+## Section 332 — 2026-12-25: Stage B unknown filter-mechanic simulator and matched controls passed CI
+
+### 1. Stage A extension hooks
+
+- Refactored experiments/embodied-agent/v3_stage_a_world.py with overridable _available_affordances() and _handle_interaction() hooks. Base Stage A behavior remains registration-only; subclasses can expose state-dependent public affordances and simulator-side outcomes without changing generic action types.
+- Action legality now checks the current dynamic affordance set, so a previously available interaction is rejected once its preconditions/state no longer permit it.
+- Replay constructs self.__class__ rather than hardcoding V3StageAWorld, allowing isolated derived environments to replay using their own deterministic interaction logic.
+
+### 2. Stage B filter-mechanic prototype
+
+- Added experiments/embodied-agent/v3_stage_b_filter_world.py. It models one unfamiliar filterable resource with simulator-only raw_effect, processed_effect and processing_cost.
+- The agent sees an unclassified object with stable visible attributes and public affordances: sample_raw, process, sample_processed. Hidden effect values and hidden type labels are never emitted.
+- Outcomes expose measured energy_delta/energy_after only. The bounded sequence allows at most one raw sample, one processing action and one processed sample; dynamic affordances remove consumed options and stale/repeated interactions are rejected.
+- Multiple control variants can share the same world ID, entity ID, visible type token, visible attributes, location and initial agent state while differing in hidden effect/cost values. Tests confirm identical initial observations but different measured consequences.
+- Added experiments/embodied-agent/test_v3_stage_b_filter_world.py: matched-control observation equality, raw/processed outcome measurement, processing cost measurement, bounded affordances, different hidden variants, hidden-state serialization checks, deterministic replay, hidden-parameter bounds and required-affordance validation.
+- Updated .github/workflows/embodied-agent.yml to compile Stage B module and execute its tests in the existing validation job.
+
+### 3. Verified results
+
+- Final Stage A implementation validation: Embodied Agent Run #547, ID 51778355463, SUCCESS; 79 tests passed; compile, self-repair write guard and Gymnasium checker passed.
+- Stage B validation: Embodied Agent Run #555, ID 51778842197, head commit ddd968591afbf5b9f84eed451a6e07126842dd6021a82775b57961df99d631e7, SUCCESS; 88 tests passed; compile, self-repair write guard and Gymnasium checker passed.
+- Run #555 PPO, Reptile, DAgger, training and benchmark jobs were all SKIPPED. No optimizer steps, training rollouts or checkpoint writes occurred.
+
+### 4. Honest capability boundary and next work
+
+- Confirmed: isolated Stage A contract/executor, seeded test worlds, public event replay, generic parameterized interactions, hidden-property isolation and Stage B bounded unknown-mechanic simulator with matched controls.
+- Not yet confirmed/implemented: an agent independently proposing hypotheses, choosing a discriminating experiment, predicting its outcome, updating calibrated beliefs, selecting the next experiment by information gain/resource cost, or transferring a discovered rule to held-out worlds. The current Stage B code is a testable simulator, not autonomous discovery.
+- Next step: implement a small explicit hypothesis state and experiment planner over the Stage B action/outcome stream. Keep simulator truth inaccessible to the learner; compare predictions before actions with measured outcomes; evaluate on held-out hidden variants and matched visible controls. Begin with deterministic baseline inference/tests before training any policy.
+- V2, V2 checkpoints, Main, Production and browser simulation remain unchanged. No promotion or integration performed.
+
+---
+
+## Section 333 — 2026-12-25: первый Bayesian hypothesis-and-experiment loop прошёл CI; out-of-model novelty останавливает эксперименты
+
+### 1. Hypothesis model and planner
+
+- Added experiments/embodied-agent/v3_stage_b_hypothesis.py. The learner receives only GenericAction, WorldObservation and measured public outcomes; it has no simulator/world reference and never reads hidden properties.
+- MechanicHypothesis defines a finite explicit candidate set over raw effect, processed effect and processing cost. HypothesisBelief maintains a Bayesian posterior using measured energy_delta and a configurable measurement sigma.
+- ExperimentPlanner ranks only currently legal interaction actions by expected information value minus expected downside. It evaluates the full raw→process→processed sequence so it preserves the raw sample when that sequence has higher total information value.
+- Verified default sequence: sample_raw first (splits four hypotheses into two pairs), process second (unlocks processed sample), sample_processed third (distinguishes the remaining pair). For matching variants, posterior confidence exceeds 0.999 after the final measured outcome.
+- Out-of-model detection compares the measured consequence with all current candidate predictions. If minimum prediction residual exceeds novelty_threshold, it flags novelty, leaves posterior weights unchanged and planner.choose() returns None. This avoids silently forcing an unfamiliar effect/cost into the nearest known hypothesis.
+
+### 2. Validation
+
+- Added experiments/embodied-agent/test_v3_stage_b_hypothesis.py: 8 tests for information scoring, raw-first sequence, posterior narrowing, matched visible controls, processing as an information-enabling step, current-action legality, invalid evidence, duplicate hypotheses and held-out novelty stop.
+- Embodied Agent Run #559 (ID 51779262856), SUCCESS: 96 tests, compile checks, self-repair write guard and Gymnasium checker passed for the initial Bayesian planner.
+- Added novelty detection and two held-out tests: unfamiliar raw effect and unfamiliar processing cost must be flagged; the posterior must remain unchanged and the planner must stop.
+- Final Embodied Agent Run #561 (ID 51779463379), head commit 6b43f6b888d813d71404ff67ac8dc0f8e1c14f62d6387f136dd4f47bb0575ff0, SUCCESS. 98 tests passed; compile checks, self-repair write guard and Gymnasium checker passed.
+- Run #561 PPO, Reptile, DAgger, training and benchmark jobs were SKIPPED. No training rollouts, optimizer steps or checkpoint changes occurred.
+
+### 3. Honest capability boundary
+
+- Verified: a deterministic, finite-hypothesis Bayesian baseline can choose a bounded discriminating experiment sequence, update beliefs from measured outcomes, identify the included H1/H3 variants and stop safely on tested out-of-model outcomes.
+- Not verified: arbitrary hypothesis generation, general causal rule induction, noisy/stochastic calibration, learned world-model prediction, multi-step planning beyond the fixed experiment template, transfer to held-out mechanic combinations, or autonomous neural-policy learning.
+- This is the first tested research loop for discovery, not yet the final NEURO CORE cognitive architecture or language model.
+
+### 4. Next step
+
+- Expand the baseline into a held-out evaluation harness: use hidden variants absent from the learner's candidate set, multiple independent seeds and controlled measurement noise. Measure novelty detection, posterior calibration, experiment information gained, energy cost and safe-stop behavior.
+- Then introduce a learned predictive model that predicts outcomes before action and updates from prediction error, while retaining the deterministic Bayesian baseline as a control. Do not start PPO training until the held-out protocol and acceptance thresholds are defined.
+- Continue on feature/core-evolution only. V2, checkpoints, Main, Production and browser simulation remain unchanged.
+
+---
+
+## Section 334 — 2026-12-25: held-out noisy evaluation and posterior calibration gates passed
+
+### 1. Evaluation harness
+
+- Added experiments/embodied-agent/v3_stage_b_eval.py. The evaluator owns scenario truth, but the learner receives only public observations, generic actions and noisy measured energy outcomes. Evaluation reports omit raw_effect, processed_effect, processing_cost and true_type.
+- Evaluation suite contains 4 known hypotheses × 3 independent seeds plus 2 held-out hidden variants × 3 seeds = 18 trials.
+- Controlled Gaussian measurement noise uses standard deviation 0.005. Per-trial metrics include action sequence, experiment count, novelty/stop state, posterior confidence/entropy, information gain, prediction error, actual energy cost and final energy.
+- Aggregate metrics include known-hypothesis accuracy, multiclass Brier score, posterior confidence, held-out novelty recall, safe-stop rate, mean information gain, prediction error, energy cost and experiment count.
+
+### 2. Acceptance gates and result
+
+- Known-hypothesis accuracy: 1.0 across the 12 known-variant trials.
+- Mean known Brier score: <0.001; mean known posterior confidence: >0.999.
+- Held-out novelty recall: 1.0 across the 6 held-out trials; unfamiliar raw effect was rejected after the first experiment, and unfamiliar processed effect after the processed sample.
+- Safe-stop rate: 1.0. No held-out outcome was silently forced into a known candidate hypothesis.
+- Embodied Agent Run #566 (ID 51779857027) SUCCESS: 105 tests; initial noisy held-out evaluation passed.
+- Calibration gate final validation: Embodied Agent Run #568 (ID 51780061960), head commit 70fa29fec7f9aa732827464333bfaa70eca81c7250bb260ad1b89d1cfcff02d2, SUCCESS. 105 tests passed; compile checks, self-repair write guard and Gymnasium checker passed.
+- Run #568 PPO/training/benchmark jobs were SKIPPED. No training rollouts, optimizer steps or checkpoint changes occurred.
+
+### 3. Interpretation and limits
+
+- The finite Bayesian baseline is now evaluated under controlled observation noise and held-out parameter variants. It distinguishes the four included candidate rules, detects the two tested out-of-set variants and halts safely.
+- This does not establish general novelty detection, calibrated probabilities for arbitrary worlds, causal rule induction, or transfer to a new mechanic family. The evaluation uses two held-out variants and a small fixed noise level.
+- The learner remains a deterministic Bayesian hypothesis engine, not a neural world model, autonomous language model or trained policy.
+
+### 4. Next stage
+
+- Move to Stage C by building a compact predictive transition model that predicts measured outcomes and next observable state before actions, carries explicit uncertainty, and updates from prediction error.
+- Keep the Bayesian baseline as a control. Evaluate one-step and multi-step prediction on unseen hidden variants, noise levels and independent seeds; report calibration, prediction error and energy/survival cost. Do not start PPO training until the predictor beats the baseline on held-out acceptance gates.
+- Preserve V2, checkpoints, Main, Production and browser simulation. Continue all prototype work on feature/core-evolution.
+
+---
+
+## Section 335 — 2026-12-25: Stage C online one-step transition predictor and structural novelty detection passed CI
+
+### 1. Initial predictive transition model
+
+- Added experiments/embodied-agent/v3_stage_c_transition_model.py. OnlineTransitionModel predicts before acting: measured energy delta, next energy, next public affordance set and next state version.
+- Numeric outcomes are modeled by per-action/per-visible-entity running statistics (Welford updates) with explicit prior uncertainty and a non-zero uncertainty floor. Public affordance transitions are tracked separately and conditioned on action token, visible entity signature and current affordances.
+- After an action, update() compares predicted and measured energy delta, reports prediction error and normalized surprise, updates outcome statistics and learns the next public affordance set.
+- Novelty is detected both from sufficiently large numeric prediction surprise and from a mismatch between predicted and observed public affordances. Hidden simulator properties are never part of the model input or model summary.
+
+### 2. Tests and CI
+
+- Added experiments/embodied-agent/test_v3_stage_c_transition_model.py. Tests cover prior uncertainty, repeated-context outcome prediction, next-affordance prediction, unseen hidden-variant surprise, structural affordance novelty, prediction/affordance errors, hidden-field isolation, illegal action rejection and state-version checks.
+- Embodied Agent Run #573 (ID 51780517669) SUCCESS: 112 tests; initial predictor baseline and validation passed.
+- Structural novelty extension initially caused Runs #575/#576 to fail with UnboundLocalError because the novelty counter was checked before the combined numeric/structural novelty flag was assigned. The counter update was moved after flag computation.
+- Final Embodied Agent Run #577 (ID 51780918062), head commit 52fc6b470fe902d52b67473eb49ffabb11dd2f55f06a03e7ceba52337829dee4, SUCCESS: 113 tests passed; compile checks, self-repair write guard and Gymnasium checker passed.
+- Run #577 PPO/training/benchmark jobs were SKIPPED. No training rollouts, optimizer steps or checkpoint changes occurred.
+
+### 3. Interpretation and limits
+
+- Verified: the first online one-step predictor can forecast a measured scalar consequence and a public affordance transition, update from prediction error, represent uncertainty and flag numeric or structural surprise.
+- This remains a statistical per-visible-context baseline. It is not a neural world model, does not yet predict arbitrary multi-step world dynamics, and has not been evaluated against the Bayesian baseline on a held-out transition benchmark.
+- The prior/floor and surprise thresholds are initial engineering defaults; they require calibration across more seeds, noise levels and mechanic families.
+
+### 4. Next step
+
+- Build a held-out Stage C evaluation harness: train the empirical predictor on selected known variants, evaluate one-step energy/affordance predictions on held-out variants and seeds, and measure absolute error, uncertainty coverage, surprise recall, structural-transition accuracy and energy cost.
+- Compare against a simple prior-only predictor and the Stage B Bayesian hypothesis baseline. Require improvement or a clearly justified uncertainty advantage before adding a neural predictor or multi-step rollout model.
+- Continue on feature/core-evolution only. V2, checkpoints, Main, Production and browser simulation remain unchanged.
+
+---
+
+## Section 336 — 2026-12-25: Stage C held-out one-step transition evaluation passed
+
+### 1. Evaluation design
+
+- Added experiments/embodied-agent/v3_stage_c_eval.py. The empirical transition model is trained online on two known variants (H1/H2), then evaluated on H1/H2, two shifted variants (H3/H4) and two moderate held-out variants.
+- Evaluation uses 3 independent seeds per scenario (18 trials total) and controlled Gaussian measurement noise with standard deviation 0.005.
+- Before each action, the model predicts energy delta/uncertainty and next public affordances; after action, the harness compares noisy measured outcome and observed affordance transition. Held-out trial outputs omit hidden simulator parameters.
+- Metrics include pooled 95% prediction-interval coverage, absolute prediction error, affordance accuracy, novelty recall, false-positive rate, safe-stop rate, energy cost and experiment count.
+
+### 2. Verified results
+
+- Strong shifted variants H3/H4: novelty detected at the first raw sample in all 6 trials; no follow-up experiments were executed after the surprise.
+- Known plus moderate held-out variants: false-positive rate 0.0. Moderate shifts remained within the model's wider uncertainty interval and were not incorrectly labeled as strong novelty.
+- Safe-stop rate: 1.0; public affordance transition accuracy: 1.0.
+- Pooled prediction-interval coverage: 36/42 = 0.857. Coverage is pooled over individual predictions, not averaged equally by episode.
+- Embodied Agent Run #583 (ID 51781559960), head commit eb230f23d7b27a4ce6964fc18d2d99fbdc73b07a9f9ead54b09f9853a009aac3, SUCCESS. 119 tests passed; compile checks, self-repair write guard and Gymnasium checker passed.
+- Run #583 PPO/training/benchmark jobs were SKIPPED. No policy training, optimizer steps or checkpoint changes occurred.
+
+### 3. Evaluation corrections and limits
+
+- Run #582 initially failed because prediction-interval coverage was averaged equally per trial. That underweighted longer episodes and yielded 0.667. The evaluator now pools individual interval hits/counts; Run #583 passed with 0.857 coverage.
+- This is still a small synthetic benchmark: two training variants, two strong shifted variants, two moderate held-out variants and one controlled noise level. It does not establish broad world-model generalization.
+- The online predictor is empirical and one-step. It is not a neural model and does not yet predict multi-step world trajectories, arbitrary object interactions or delayed causal effects.
+
+### 4. Next step
+
+- Compare the Stage C predictor against the Stage B Bayesian hypothesis model and a prior-only baseline on the same held-out scenarios. Measure which model gives better error/calibration/novelty trade-offs at equal interaction cost.
+- Then extend to multi-step prediction and delayed outcomes while preserving explicit uncertainty and replayability. Only after a stable held-out advantage should a compact learned/neural predictor be considered.
+- Keep all work on feature/core-evolution. V2, checkpoints, Main, Production and browser simulation remain unchanged.
+
+---
+
+## Section 337 — 2026-12-25: matched Stage C predictor comparison completed
+
+### 1. Matched evaluation design
+
+- Added `experiments/embodied-agent/v3_stage_c_comparison.py` and `test_v3_stage_c_comparison.py`.
+- Compared three predictors on the same six evaluation scenarios (known H1/H2, shifted H3/H4, and two moderate held-out variants), three seeds per scenario, Gaussian measurement noise std 0.005, and a maximum budget of three interactions per trial (18 trials per method).
+- `prior_only`: zero-mean prediction with fixed prior uncertainty 0.15 and no online updates.
+- `bayesian_h1_h2`: Stage B Bayesian baseline restricted to H1/H2; predictive intervals use the candidate-mixture variance plus declared measurement-noise variance.
+- `online_transition`: Stage C empirical transition model trained on H1/H2 using the same training noise configuration as the Stage C evaluation harness.
+- All methods use the same fixed legal interaction sequence. Each method may stop after its own novelty decision; actual interaction count and energy cost are reported so early stopping is visible rather than hidden.
+- Prediction error and interval coverage are pooled over individual predictions, not averaged equally by trial. The report also includes mean 95% interval width, novelty recall, false-positive rate, novelty decision accuracy, safe early stopping, affordance accuracy where implemented, interaction count and energy cost. Reports omit hidden simulator parameters.
+
+### 2. Verified results
+
+- Embodied Agent Run #589 (ID 51784276227), head commit `7330100e4fcc18b05d1900f63d688456cc8d2d74efba6ecb504c41bb7c61b482`, SUCCESS. 124 unit tests passed; Python compile checks, serverless self-repair write guard and Gymnasium checker passed.
+- Pooled mean absolute prediction error: online transition 0.08234; Bayesian H1/H2 0.08341; prior-only 0.10658. The online model's numerical-error advantage over the Bayesian baseline is small (about 0.00107 absolute) and is not yet a statistically established generalization advantage.
+- 95% prediction-interval coverage: online 0.857 (36/42 predictions), Bayesian 0.750, prior-only 1.000. Mean 95% interval widths were respectively 0.4607, 0.2256 and 0.5880. The online model improves coverage over the Bayesian baseline but uses wider intervals; the prior-only model's full coverage comes with the widest prior interval and no useful novelty recall.
+- Novelty recall: online 1.0; Bayesian 1.0; prior-only 0.0. False-positive rate on known plus moderate held-out cases: online 0.0; Bayesian 0.5; prior-only 0.0. Bayesian false positives came from classifying moderate held-out changes as out-of-set novelty; the prior-only baseline avoids false positives by failing to detect the strong shifts.
+- Novelty decision accuracy: online 1.0; Bayesian 0.667; prior-only 0.667. Safe early-stop rate on strong novel trials: online 1.0; Bayesian 1.0; prior-only 0.0. Public affordance-transition accuracy was 1.0 for the online model; the other two baselines do not implement an affordance predictor.
+- Mean interactions per trial: online 2.333; Bayesian 2.0; prior-only 3.0. Mean accumulated energy cost: online 0.1283; Bayesian 0.1167; prior-only 0.1783. The Bayesian baseline's lower cost is partly caused by its false-positive early stops, so it is not evidence of superior decision quality.
+
+### 3. Interpretation and limits
+
+- The online transition model is the strongest balanced novelty/transition baseline in this small benchmark: it detected every strong shift, produced no false positives on the tested moderate variants, predicted public affordance changes correctly, and slightly reduced pooled scalar prediction error versus both controls.
+- The scalar MAE difference versus Bayesian is small, and the online model's wider intervals show that uncertainty calibration/sharpness remains unresolved. The prior-only model's 1.0 interval coverage is not meaningful in isolation because its interval is broad and it detects none of the novel cases.
+- This is not a broad generalization claim: six synthetic scenario variants, three seeds, one noise level and one mechanic family were tested. No confidence interval or significance claim is made for the small MAE difference. The Bayesian baseline is a finite H1/H2 hypothesis model; the online model is an empirical one-step statistical predictor, not a neural or multi-step world model.
+- Run #589 PPO/training/benchmark jobs were SKIPPED. No training rollouts, optimizer steps or checkpoint changes occurred.
+
+### 4. Next step
+
+- Expand Stage C validation across multiple noise levels, more independent seeds and additional mechanic families; report per-family prediction error, interval coverage and interval width, novelty precision/recall, false-stop cost and affordance accuracy.
+- Investigate uncertainty calibration and conditioning predictions on accumulated public evidence before adding multi-step rollouts. Preserve the current empirical predictor and Bayesian/prior controls as baselines.
+- Do not start a neural world-model or PPO training run on the strength of this small benchmark alone. Require a stable held-out advantage across independent families and noise conditions first.
+- Continue on `feature/core-evolution` only. V2, checkpoints, Main, Production and browser simulation remain unchanged.
+
+---
+
+## Section 338 — 2026-12-25: expanded Stage C noise robustness sweep passed CI
+
+### 1. Expanded evaluation
+
+- Expanded `evaluate_noise_sweep()` in `experiments/embodied-agent/v3_stage_c_comparison.py` to five measurement-noise levels: 0.0025, 0.005, 0.01, 0.02 and 0.04.
+- Each noise level uses six scenario variants and five evaluation seeds (30 trials per method per noise level). Each trial has a maximum budget of three generic interactions.
+- Compared prior-only, Bayesian H1/H2 and online transition predictors. The online model is separately trained on H1/H2 at each noise level; the Bayesian baseline retains fixed measurement sigma 0.01 and novelty threshold 0.025 rather than being retuned for each test level.
+- Reports include pooled MAE, 95% interval coverage and mean interval width, novelty recall, false-positive rate, novelty decision accuracy, safe early stopping, public affordance accuracy, interaction count and energy cost. The evaluator report omits hidden simulator parameters.
+
+### 2. Verified CI result
+
+- Embodied Agent Run #596, GitHub Actions ID 51785321230, head commit `4104d9a9ebc39f526ede31f644d43962474a10cdaf0fe5ed7e917c5656943e0e`, SUCCESS.
+- Environment tests job ID 160094026680 SUCCESS. 128 tests ran in 7.271 seconds; result OK. Python compile checks, serverless self-repair write guard and Gymnasium environment checker passed.
+- All conditional PPO/training/benchmark jobs in Run #596 were SKIPPED. No training rollouts, optimizer steps, policy updates or checkpoint changes occurred.
+- ATen CPU Kernel Audit Run #300 (ID 51785321140) was SKIPPED; this was not a new CPU-kernel experiment.
+
+### 3. Verified noise-sweep results
+
+Values below are for the Stage C `online_transition` model, 30 trials per noise level:
+
+| Measurement noise std | Novelty recall | False-positive rate | 95% interval coverage | Mean absolute prediction error |
+|---:|---:|---:|---:|---:|
+| 0.0025 | 1.00 | 0.00 | 0.857 | 0.08078 |
+| 0.005 | 1.00 | 0.00 | 0.857 | 0.08228 |
+| 0.01 | 1.00 | 0.00 | 0.857 | 0.08528 |
+| 0.02 | 0.60 | 0.00 | 0.872 | 0.09378 |
+| 0.04 | 0.20 | 0.00 | 0.814 | 0.11025 |
+
+- Online model public affordance accuracy was 1.0 at all five noise levels.
+- At noise 0.02, safe early-stop rate on strong novel trials was 0.60; at noise 0.04 it was 0.20. No false positives were observed in the tested scenarios.
+- Bayesian H1/H2 novelty recall remained 1.0 at every noise level, but false-positive rate rose from 0.50 at 0.0025/0.005 to 0.60 at 0.01, 0.85 at 0.02 and 1.00 at 0.04. Its 95% interval coverage fell from 0.75 at low noise to 0.31 at noise 0.04.
+- Prior-only recall remained 0.0 at every level; it avoided false positives but did not detect the strong novel variants. Its broad prior interval gave coverage 1.0 through noise 0.02 and 0.978 at noise 0.04; this is not evidence of a useful predictive model.
+- Online model's interval width increased from 0.4588 at noise 0.0025 to 0.5290 at noise 0.04, reflecting a cautious uncertainty range. At high noise the model still avoids false alarms, but misses more true novelty.
+
+### 4. Interpretation and limits
+
+- Stage C is robust on this synthetic mechanic family at noise std up to 0.01 under the tested protocol: it retained full novelty recall, zero false positives and 1.0 affordance accuracy.
+- At higher noise the model degrades conservatively: recall falls to 0.60 at 0.02 and 0.20 at 0.04 while false-positive rate remains zero. This is a false-negative / under-detection problem, not an overconfident false-alarm problem.
+- The Bayesian finite H1/H2 baseline becomes over-sensitive under mismatch between its fixed sigma/threshold and increased observation noise. This comparison does not prove Stage C is universally superior; it identifies a clear calibration weakness in the fixed Bayesian baseline under this noise sweep.
+- The sweep still uses one synthetic mechanic family, six scenario variants, five seeds and fixed action sequence. It does not establish transfer to independent mechanic families, long-horizon prediction or real embodied environments. No statistical confidence intervals were calculated for recall/MAE differences.
+- The online predictor remains empirical and one-step; no neural model, multi-step rollout model or autonomous language model has been trained.
+
+### 5. Next step and acceptance gates
+
+- Improve Stage C uncertainty calibration / noise awareness so high measurement noise does not suppress novelty detection excessively. Candidate approaches: estimate measurement noise from repeated residuals, separate aleatoric measurement noise from model uncertainty, and calibrate novelty thresholds using only training/validation data (never evaluation hidden truth).
+- Add independent mechanic families and held-out combinations, with paired seeds and a small set of preregistered noise levels. Keep prior-only and Bayesian H1/H2 controls.
+- Report per-family MAE, interval coverage and width, novelty precision/recall, false-stop cost, affordance accuracy, action count and energy cost. Use bootstrap/confidence intervals when comparing methods.
+- Do not add multi-step rollout or neural model until uncertainty calibration and generalization are validated across independent mechanic families. Do not launch PPO training on the strength of this single-family synthetic sweep.
+- Continue on `feature/core-evolution` only. Main, Production, V2, browser simulation and checkpoints remain unchanged.
+
+---
+
