@@ -5865,6 +5865,44 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 - Следующий этап: расширить low-precision matrix несколькими независимыми deterministic input patterns и seeded random patterns, чтобы проверить, не скрывает ли текущая выборка редкие расхождения около Half/BFloat16 rounding boundaries.
 - ZIP samples прошли integrity check. Все изменения — только read-only audit scripts/workflow в feature/core-evolution. Kernel, PPO, optimizer, environment, training recipe, global thread settings, checkpoints, main и Production не изменялись. training_performed=false, optimizer_steps_performed=0, environment_steps_performed=0, checkpoint_modified=false. No promotion.
 
+## Section 320 — 2026-12-25: расширенная low-precision matrix и ISA-различия worker code
+
+### 1. Run #176
+
+- ATen CPU Kernel Audit Run #176: GitHub Actions ID 51752945815, SUCCESS, 24/24 jobs, 24 artifacts; commit fa46bfe39c9410dc664b09f5e92a68b1fa1fdabfd48173617cc6b5d80903fc08.
+- Main Embodied Agent Run #523: ID 51752945848, Environment tests SUCCESS; все 29 conditional PPO/training/прочих jobs SKIPPED.
+- Low-precision input matrix расширена до четырёх независимых patterns: modular-baseline, alternate-modular, seeded-normal и alternating-high-range.
+- На каждый dtype: 17 dimensions × 10 batches × 4 patterns × 3 thread counts = 2,040 comparisons на runner.
+
+### 2. Результат FMA/no-FMA agreement
+
+- Для float16 и bfloat16 обязательные assertions прошли во всех 24 jobs:
+  - no-FMA helper vs native: cases=2040, matches_by_thread={1:680, 2:680, 4:680}, mismatches=0.
+  - FMA/no-FMA helper outputs: cases=2040, matches_by_thread={1:680, 2:680, 4:680}, mismatches=0.
+- Sample AVX2 artifact 17835691469 (AMD EPYC 9V45): 31,572,686 bytes, SHA256 efd0622387f7cd049b8a43090176c262c82ac37b36c9885160029d6bda5830cb.
+- Sample AVX-512 artifact 17835892392 (AMD EPYC 9V74): 42,434,835 bytes, SHA256 b24f5b10352ca8149b7e342c496613640bf3a53c7136b63801f5404bf6efe763.
+- Sample DEFAULT artifact 17835922289 (AMD EPYC 7763): 31,009,445 bytes, SHA256 4c00cfe8241ca22de9dc14494b46ee9b047a65a45e37ba9fc6c6363996718092.
+- Все три ZIP прошли integrity check. В каждом sampled artifact FMA/no-FMA helper sum_sha256 также совпадал во всех 680 shape×batch×pattern cases на каждом thread count. Sum equality пока проанализирована на sampled artifacts, но ещё не закреплена отдельной assertion.
+
+### 3. Native binary observation
+
+- В binary inspection того же libtorch_cpu.so (SHA256 a5c589a3f16b1784c8b340f1a94b1568da1342c88cf0badf94a07356c1f016e0) найдены outlined worker lambda для Half и BFloat16.
+- AVX2 softmax worker lambda:
+  - Half, symbol 0x7364300, size 0x0c2e: vfmadd=5, vaddps=18, vmulps=8, vsubps=4.
+  - BFloat16, symbol 0x7365a70, size 0x0dec: vfmadd=5, vaddps=18, vmulps=8, vsubps=4.
+- AVX-512 softmax worker lambda:
+  - Half, symbol 0x7fb2bc0, size 0x0388: vfmadd=0, vaddps=0, vmulps=4, vsubps=4.
+  - BFloat16, symbol 0x7fb39b0, size 0x04af: vfmadd=0, vaddps=0, vmulps=4, vsubps=4.
+- DEFAULT worker symbols 0x40c9150 (Half) и 0x40c73c0 (BFloat16) не содержат посчитанных vector FMA/AVX arithmetic instructions в captured excerpt.
+- Caveat: AVX-512 worker may call a separately emitted map2_reduce_all function; its disassembly was not yet included in selected_disassembly_symbols. Поэтому counts выше описывают captured worker lambda body, но пока не доказывают отсутствие FMA во всей вызываемой reduction chain.
+- Несмотря на наличие пяти FMA instructions в AVX2 worker lambda, все четыре input patterns дали bit-identical native/FMA-helper/no-FMA-helper Half и BFloat16 outputs. В этих тестах различие внутреннего arithmetic path не проявилось в итоговых 16-bit tensors.
+
+### 4. Следующий шаг и safeguards
+
+- Добавить assertion о bitwise equality FMA/no-FMA helper sum arrays и расширить native disassembly selection для Half/BFloat16 map2_reduce_all symbols, особенно AVX-512.
+- После этого подготовить более прицельные rounding-boundary inputs, если они способны выявить observable 16-bit divergence.
+- Все изменения — только read-only audit scripts/workflow в feature/core-evolution. Kernel, PPO, optimizer, environment, training recipe, global thread settings, checkpoints, main и Production не изменялись. training_performed=false, optimizer_steps_performed=0, environment_steps_performed=0, checkpoint_modified=false. No promotion.
+
 
 # E. Как формировался архив и как его продолжать
 
