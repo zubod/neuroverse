@@ -412,3 +412,149 @@ def evaluate_noise_sweep(
         "bayesian_novelty_threshold": 0.025,
         "results": results,
     }
+
+
+FAMILY_TRAINING_SCENARIOS = (
+    TransitionScenario("family-a-train-H1", -0.10, 0.20, 0.05, False,
+                      appearance="amber", surface_hint="rough", family_id="family-a"),
+    TransitionScenario("family-a-train-H2", -0.10, -0.20, 0.05, False,
+                      appearance="amber", surface_hint="rough", family_id="family-a"),
+    TransitionScenario("family-b-train-H1", 0.12, -0.16, 0.04, False,
+                      appearance="blue", surface_hint="smooth", family_id="family-b"),
+    TransitionScenario("family-b-train-H2", 0.12, 0.16, 0.04, False,
+                      appearance="blue", surface_hint="smooth", family_id="family-b"),
+)
+
+FAMILY_EVALUATION_SCENARIOS = (
+    TransitionScenario("family-a-known-H1", -0.10, 0.20, 0.05, False,
+                      appearance="amber", surface_hint="rough", family_id="family-a"),
+    TransitionScenario("family-a-known-H2", -0.10, -0.20, 0.05, False,
+                      appearance="amber", surface_hint="rough", family_id="family-a"),
+    TransitionScenario("family-a-heldout-combination", 0.08, 0.11, 0.08, True,
+                      appearance="amber", surface_hint="rough", family_id="family-a"),
+    TransitionScenario("family-b-known-H1", 0.12, -0.16, 0.04, False,
+                      appearance="blue", surface_hint="smooth", family_id="family-b"),
+    TransitionScenario("family-b-known-H2", 0.12, 0.16, 0.04, False,
+                      appearance="blue", surface_hint="smooth", family_id="family-b"),
+    TransitionScenario("family-b-heldout-combination", -0.05, -0.11, 0.07, True,
+                      appearance="blue", surface_hint="smooth", family_id="family-b"),
+    TransitionScenario("family-c-unseen-H1", 0.15, 0.24, 0.06, True,
+                      appearance="violet", surface_hint="crystalline", family_id="family-c"),
+    TransitionScenario("family-c-unseen-H2", 0.15, -0.24, 0.06, True,
+                      appearance="violet", surface_hint="crystalline", family_id="family-c"),
+)
+
+
+def evaluate_family_generalization(
+    *,
+    noise_levels=(0.005, 0.02, 0.04),
+    training_noise_std: float = 0.005,
+    seeds=(11, 23, 37, 53, 71),
+) -> dict:
+    """Evaluate two trained public-signature families and held-out/unseen mechanics."""
+    levels = tuple(float(level) for level in noise_levels)
+    seed_list = tuple(seeds)
+    if not levels or any(not math.isfinite(level) or level < 0.0 for level in levels):
+        raise ValueError("noise_levels must be non-empty, finite and non-negative")
+    if len(set(levels)) != len(levels):
+        raise ValueError("noise_levels must be unique")
+    if (isinstance(training_noise_std, bool)
+            or not isinstance(training_noise_std, (int, float))
+            or not math.isfinite(training_noise_std)
+            or training_noise_std < 0.0):
+        raise ValueError("training_noise_std must be finite and non-negative")
+    if not seed_list or any(isinstance(seed, bool) or not isinstance(seed, int) for seed in seed_list):
+        raise ValueError("at least one integer evaluation seed is required")
+
+    trained_online = _train_model(
+        float(training_noise_std), seed=1991, scenarios=FAMILY_TRAINING_SCENARIOS
+    )
+    trained_decomposed, calibrated_uncertainty = _train_decomposed_online_model(
+        float(training_noise_std), seed=1992, scenarios=FAMILY_TRAINING_SCENARIOS
+    )
+    results = {}
+    for level in levels:
+        per_method = {}
+        for method, model in (
+            ("online_transition", trained_online),
+            ("decomposed_online_transition", trained_decomposed),
+        ):
+            trials = [
+                _run_trial(
+                    method,
+                    scenario,
+                    seed=seed,
+                    trained_online=model,
+                    noise_std=level,
+                    calibrated_uncertainty_by_action=calibrated_uncertainty,
+                )
+                for scenario in FAMILY_EVALUATION_SCENARIOS
+                for seed in seed_list
+            ]
+            family_metrics = {}
+            for family_id in ("family-a", "family-b", "family-c"):
+                family_trials = [
+                    trial for trial in trials
+                    if next(
+                        scenario.family_id for scenario in FAMILY_EVALUATION_SCENARIOS
+                        if scenario.scenario_id == trial["scenario_id"]
+                    ) == family_id
+                ]
+                novel = [trial for trial in family_trials if trial["expected_novelty"]]
+                known = [trial for trial in family_trials if not trial["expected_novelty"]]
+                interval_count = sum(trial["interval_count"] for trial in family_trials)
+                interval_hits = sum(trial["interval_hit_count"] for trial in family_trials)
+                family_metrics[family_id] = {
+                    "trial_count": len(family_trials),
+                    "novelty_recall": (
+                        mean(float(trial["novelty_detected"]) for trial in novel) if novel else None
+                    ),
+                    "false_positive_rate": (
+                        mean(float(trial["novelty_detected"]) for trial in known) if known else None
+                    ),
+                    "mean_false_stop_interaction_cost": (
+                        mean(trial["false_stop_interaction_cost"] for trial in known) if known else None
+                    ),
+                    "prediction_interval_coverage": (
+                        interval_hits / interval_count if interval_count else None
+                    ),
+                    "mean_95_interval_width": (
+                        sum(trial["interval_width_sum"] for trial in family_trials) / interval_count
+                        if interval_count else None
+                    ),
+                    "mean_absolute_prediction_error": (
+                        sum(trial["absolute_error_sum"] for trial in family_trials) / interval_count
+                        if interval_count else None
+                    ),
+                    "affordance_accuracy": (
+                        sum(trial["affordance_hits"] for trial in family_trials)
+                        / sum(trial["affordance_count"] for trial in family_trials)
+                        if sum(trial["affordance_count"] for trial in family_trials) else None
+                    ),
+                    "mean_interactions": mean(trial["interactions"] for trial in family_trials),
+                }
+            per_method[method] = {
+                "trial_count": len(trials),
+                "mean_false_stop_interaction_cost": mean(
+                    trial["false_stop_interaction_cost"]
+                    for trial in trials if not trial["expected_novelty"]
+                ),
+                "mean_interactions": mean(trial["interactions"] for trial in trials),
+                "families": family_metrics,
+            }
+        results[str(level)] = per_method
+
+    return {
+        "training_noise_std": float(training_noise_std),
+        "training_family_count": 2,
+        "evaluation_family_count": 3,
+        "training_scenario_ids": [s.scenario_id for s in FAMILY_TRAINING_SCENARIOS],
+        "evaluation_scenario_ids": [s.scenario_id for s in FAMILY_EVALUATION_SCENARIOS],
+        "seed_count": len(seed_list),
+        "interaction_budget": len(ACTION_SEQUENCE),
+        "calibration_repeats_per_transition": 12,
+        "results": results,
+        "hidden_family_labels_used_by_learner": False,
+        "heldout_combinations_used_for_training": False,
+        "production_predictor_modified": False,
+    }
