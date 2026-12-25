@@ -42,6 +42,18 @@ class V3StageCComparisonTests(unittest.TestCase):
         self.assertAlmostEqual(prior["mean_interactions"], 3.0)
         self.assertAlmostEqual(prior["mean_false_stop_interaction_cost"], 0.0)
 
+    def test_decomposed_uncertainty_variant_uses_matched_budget(self):
+        report = evaluate_predictor_comparison(seeds=(11, 23, 37), noise_std=0.005)
+        decomposed = report["methods"]["decomposed_online_transition"]
+        self.assertEqual(decomposed["trial_count"], 18)
+        self.assertEqual(report["calibration_repeats_per_transition"], 12)
+        self.assertEqual(
+            report["decomposed_uncertainty_components"],
+            ["measurement_noise", "between_transition_variation"],
+        )
+        self.assertLessEqual(decomposed["mean_interactions"], 3)
+        self.assertGreaterEqual(decomposed["mean_false_stop_interaction_cost"], 0.0)
+
     def test_report_does_not_leak_simulator_truth_and_is_reproducible(self):
         first = evaluate_predictor_comparison(seeds=(101, 202))
         second = evaluate_predictor_comparison(seeds=(101, 202))
