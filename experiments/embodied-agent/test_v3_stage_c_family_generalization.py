@@ -432,6 +432,59 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                     self.assertTrue(metrics["model_state_reset_between_scenarios"])
                     self.assertLessEqual(metrics["mean_interactions"], 3)
 
+    def test_broad_hierarchical_sweep_reports_signature_and_seed_breakdowns(self):
+        report = evaluate_hierarchical_shrinkage_sweep(
+            noise_levels=(0.005, 0.02, 0.04),
+            sigma_thresholds=(1.0, 1.2, 1.4),
+            prior_strengths=(1.0, 4.0, 8.0),
+            training_noise_std=0.005,
+            seeds=(11, 23, 37, 53, 71, 89, 101, 131, 151, 181),
+            evaluation_scenarios=BROAD_COLD_START_EVALUATION_SCENARIOS,
+        )
+        print("STAGE_C_BROAD_SIGNATURE_SEED_SWEEP=" + json.dumps(report, sort_keys=True))
+        self.assertEqual(report["scenario_count"], 24)
+        self.assertEqual(report["first_encounter_known_scenario_count"], 12)
+        self.assertEqual(report["first_encounter_novel_scenario_count"], 12)
+        self.assertEqual(report["seed_count"], 10)
+        self.assertEqual(len(BROAD_COLD_START_EVALUATION_SCENARIOS), 24)
+        for level in ("0.005", "0.02", "0.04"):
+            for threshold in ("1.0", "1.2", "1.4"):
+                for method in (
+                    "online_transition",
+                    "action_fallback_transition",
+                    "hierarchical_shrinkage_1",
+                    "hierarchical_shrinkage_4",
+                    "hierarchical_shrinkage_8",
+                ):
+                    metrics = report["results"][level][threshold][method]
+                    self.assertEqual(metrics["trial_count"], 240)
+                    self.assertEqual(metrics["known_trial_count"], 120)
+                    self.assertEqual(metrics["novel_trial_count"], 120)
+                    self.assertEqual(metrics["first_encounter_metrics"]["trial_count"], 24)
+                    self.assertEqual(metrics["first_encounter_metrics"]["known_trial_count"], 12)
+                    self.assertEqual(metrics["first_encounter_metrics"]["novel_trial_count"], 12)
+                    self.assertEqual(metrics["post_adaptation_metrics"]["trial_count"], 216)
+                    self.assertEqual(metrics["post_adaptation_metrics"]["known_trial_count"], 108)
+                    self.assertEqual(metrics["post_adaptation_metrics"]["novel_trial_count"], 108)
+                    self.assertEqual(len(metrics["per_visible_signature"]), 6)
+                    self.assertEqual(len(metrics["per_seed_metrics"]), 10)
+                    for signature in metrics["per_visible_signature"].values():
+                        self.assertEqual(signature["trial_count"], 40)
+                        self.assertEqual(signature["known_trial_count"], 20)
+                        self.assertEqual(signature["novel_trial_count"], 20)
+                        self.assertEqual(signature["first_encounter_metrics"]["trial_count"], 4)
+                        self.assertEqual(signature["post_adaptation_metrics"]["trial_count"], 36)
+                    for seed_metrics in metrics["per_seed_metrics"]:
+                        self.assertEqual(seed_metrics["trial_count"], 24)
+                        self.assertEqual(seed_metrics["known_trial_count"], 12)
+                        self.assertEqual(seed_metrics["novel_trial_count"], 12)
+                    self.assertTrue(metrics["model_state_persisted_within_scenario"])
+                    self.assertTrue(metrics["model_state_reset_between_scenarios"])
+                    self.assertLessEqual(metrics["mean_interactions"], 3)
+        self.assertFalse(report["hidden_family_labels_used_by_learner"])
+        self.assertFalse(report["expected_novelty_labels_used_by_learner"])
+        self.assertFalse(report["production_predictor_modified"])
+
     def test_run_trial_can_reuse_online_model_state_across_episodes(self):
         class FakeWorld:
             def __init__(self):
