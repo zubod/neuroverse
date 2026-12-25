@@ -1042,3 +1042,14 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Все 29 conditional PPO/Reptile/MaskablePPO/training/benchmark jobs завершились SKIPPED; это ожидаемое условное поведение, не провал. PPO training не запускался.
 - Следующее действие: получить job logs для `160204229039`, извлечь точное число тестов и JSON `STAGE_C_HIERARCHICAL_SHRINKAGE_SWEEP=`; до извлечения метрик эксперимент не считать полностью проанализированным.
 - Изменения кода и production model не выполнялись; main/Production/checkpoints не затронуты.
+
+
+### Запись OJ-046 — Run #634 SUCCESS; hierarchical sweep дал идентичные варианты
+
+- Статус: **CI SUCCESS; 149 tests; метрики извлечены; требуется read-only аудит отсутствия эффекта shrinkage strength**.
+- Run #634 ID `51819916469`, commit `3186259480bc78f99b767dd4f3f4bab9585e309ce2b40682c937f09b9b1569e2`; Environment tests job `160204229039` SUCCESS. Unit suite: 149 tests in 8.437 s, OK. Compile, serverless self-repair main-write guard, Gymnasium checker SUCCESS. Все 29 conditional PPO/Reptile/MaskablePPO/training/benchmark jobs SKIPPED.
+- Извлечён `STAGE_C_HIERARCHICAL_SHRINKAGE_SWEEP=`: 3 noise levels (0.005/0.02/0.04) × 3 thresholds (1.0/1.2/1.4) × 5 methods × 40 trials = 1,800 trials.
+- Критическое наблюдение: `hierarchical_shrinkage_1`, `hierarchical_shrinkage_4`, `hierarchical_shrinkage_8` и `action_fallback_transition` имеют полностью идентичные detection/MAE/coverage/interactions metrics во всех 9 noise-threshold cells. Следовательно, изменяемый shrinkage strength не повлиял на результаты; нельзя утверждать, что hierarchical blending улучшает predictor.
+- Action fallback vs online baseline показывает tradeoff: при noise 0.02 / threshold1.2 recall 0.60/FPR0.05 vs online 1.00/0.75; при noise0.04 / threshold1.4 recall0.45/FPR0.05 vs online0.70/0.50. При noise0.04 / threshold1.0 fallback имеет 16 FP, 12 ранних ложных остановок; online имеет 16 FP, 2 ранних остановки. Никакого production selection.
+- Следующее действие: read-only audit class `_HierarchicalShrinkageModel`, factory/dispatch и state update path, чтобы выяснить, почему strengths 1/4/8 идентичны fallback. Проверить, создаются ли вообще объекты shrinkage и применяется ли local bucket статистика; не менять production model и не повторять Run #634.
+- Все изменения остаются evaluator/test-only; main/Production, PPO/training, optimizers и checkpoints не затронуты.
