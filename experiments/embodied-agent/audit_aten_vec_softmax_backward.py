@@ -24,6 +24,7 @@ import torch
 
 CPP = r"""
 #include <ATen/cpu/vec/vec.h>
+#include <ATen/Parallel.h>
 #include <ATen/cpu/vec/functional.h>
 #include <algorithm>
 #include <cstdint>
@@ -85,6 +86,26 @@ extern "C" void logsoftmax_backward_elementwise_probe(
         [value = sum[r]](Vec x, Vec y) { return x - (y.exp() * Vec(value)); },
         grad_input + r * dim, grad + r * dim, output + r * dim, dim);
   }
+}
+
+extern "C" void softmax_backward_aten_parallel_probe(
+    const float* grad, const float* output, float* sum_out,
+    float* grad_input, int32_t rows, int32_t dim) {
+  at::parallel_for(0, rows, 0, [&](int64_t begin, int64_t end) {
+    for (int64_t r = begin; r < end; ++r) {
+      const float* grad_row = grad + r * dim;
+      const float* output_row = output + r * dim;
+      float* grad_input_row = grad_input + r * dim;
+      const float sum = at::vec::map2_reduce_all<float>(
+          [](Vec x, Vec y) { return x * y; },
+          [](Vec x, Vec y) { return x + y; },
+          grad_row, output_row, dim);
+      sum_out[r] = sum;
+      at::vec::map2(
+          [sum](Vec x, Vec y) { return (x - Vec(sum)) * y; },
+          grad_input_row, grad_row, output_row, dim);
+    }
+  });
 }
 
 extern "C" void softmax_backward_openmp_probe(
@@ -181,13 +202,16 @@ def load_variant(path: Path):
     for name in (
         "softmax_backward_probe", "logsoftmax_backward_probe",
         "softmax_backward_elementwise_probe", "logsoftmax_backward_elementwise_probe",
-        "softmax_backward_openmp_probe",
+        "softmax_backward_openmp_probe", "softmax_backward_aten_parallel_probe",
     ):
         fn = getattr(lib, name)
         fn.restype = None
         fn.argtypes = [ptr, ptr, ptr, ptr, ctypes.c_int32, ctypes.c_int32]
     lib.softmax_backward_openmp_probe.argtypes = [
         ptr, ptr, ptr, ptr, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32
+    ]
+    lib.softmax_backward_aten_parallel_probe.argtypes = [
+        ptr, ptr, ptr, ptr, ctypes.c_int32, ctypes.c_int32
     ]
     return lib
 
@@ -207,6 +231,16 @@ def run_variant(lib, grad: np.ndarray, output: np.ndarray) -> dict:
         "logsoftmax_backward_sum": log_sum,
         "logsoftmax_backward": log_grad,
     }
+
+
+def run_aten_parallel_softmax_variant(lib, grad: np.ndarray, output: np.ndarray):
+    rows, dim = grad.shape
+    sums = np.empty((rows,), dtype=np.float32)
+    grad_input = np.empty_like(grad)
+    ptr = lambda a: a.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
+    lib.softmax_backward_aten_parallel_probe(
+        ptr(grad), ptr(output), ptr(sums), ptr(grad_input), rows, dim)
+    return {"sum": sums, "grad_input": grad_input}
 
 
 def run_openmp_softmax_variant(lib, grad: np.ndarray, output: np.ndarray, threads: int):
@@ -433,6 +467,7 @@ def main():
     # Compare PyTorch's OpenMP parallel_for execution context with a
     # source-equivalent OpenMP helper using the same ATen Vec operations.
     openmp_report = {}
+    aten_parallel_report = {}
     torch.set_num_threads(1)
     for dim in dims:
         dim_openmp = {}
@@ -463,6 +498,40 @@ def main():
                 per_batch[str(thread_count)] = helper_results
             dim_openmp[str(rows)] = per_batch
         openmp_report[str(dim)] = dim_openmp
+    torch.set_num_threads(1)
+
+    # Reuse ATen's actual parallel_for template in the C++ helper. This
+    # distinguishes a generic OpenMP runtime effect from PyTorch's exact
+    # serial-vs-parallel template/inlining path.
+    for dim in dims:
+        dim_parallel = {}
+        for rows in batches:
+            vals = [(((i * 37 + 17) % 997) - 997 // 2) / 503.0 for i in range(rows * dim)]
+            grad_vals = [((((i * 53 + 29) % 991) - 495) / 997.0) for i in range(rows * dim)]
+            logits = torch.tensor(vals, dtype=torch.float32).reshape(rows, dim)
+            grad = torch.tensor(grad_vals, dtype=torch.float32).reshape(rows, dim)
+            soft_output = torch.softmax(logits, dim=-1).numpy().copy()
+            grad_np = grad.numpy().copy()
+            per_batch = {}
+            for thread_count in thread_counts:
+                torch.set_num_threads(thread_count)
+                native = torch.ops.aten._softmax_backward_data(
+                    grad, torch.from_numpy(soft_output), -1, torch.float32
+                ).contiguous().numpy().copy()
+                helper_results = {}
+                for variant, lib in openmp_libraries.items():
+                    helper = run_aten_parallel_softmax_variant(lib, grad_np, soft_output)
+                    helper_results[variant] = {
+                        "native_vs_aten_parallel_helper": stats(native, helper["grad_input"]),
+                        "matches_native": bool(np.array_equal(native, helper["grad_input"])),
+                        "sum_sha256": digest(helper["sum"]),
+                        "grad_sha256": digest(helper["grad_input"]),
+                    }
+                    arrays[f"atenparallel_{variant.lower()}_dim{dim}_rows{rows}_threads{thread_count}_sum"] = helper["sum"]
+                    arrays[f"atenparallel_{variant.lower()}_dim{dim}_rows{rows}_threads{thread_count}_grad"] = helper["grad_input"]
+                per_batch[str(thread_count)] = helper_results
+            dim_parallel[str(rows)] = per_batch
+        aten_parallel_report[str(dim)] = dim_parallel
     torch.set_num_threads(1)
 
     # Thread-count sweep uses identical contiguous grad/output values and
@@ -520,6 +589,7 @@ def main():
             key: value for key, value in compile_reports.items() if key.endswith("_OPENMP")
         },
         "openmp_helper_thread_sweep": openmp_report,
+        "aten_parallel_helper_thread_sweep": aten_parallel_report,
         "compiler": shutil.which("g++"),
         "compile": compile_reports,
         "compiled_variants": sorted(libraries),
