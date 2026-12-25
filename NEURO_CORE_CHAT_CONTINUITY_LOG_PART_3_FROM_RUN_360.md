@@ -1208,3 +1208,11 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Test печатает полный machine-readable marker `STAGE_C_EXPANDED_HIERARCHICAL_SHRINKAGE_SWEEP=` и утверждает scenario/trial counts, first/post adaptation split, state persistence/reset, interaction budget, и отсутствие скрытых evaluator labels у learner/изменения production predictor.
 - Это evaluator-only тест/эксперимент; production predictor, main/Production, PPO/training, optimizers и checkpoints не меняются.
 - Следующий шаг: проверить CI run для commit `368b52e...`, дождаться результата теста, затем разобрать expanded JSON с доверительными интервалами. Не считать эксперимент завершённым до получения marker и успешных проверок.
+
+
+### Запись OJ-063 — expanded full-grid Run #640 запущен
+
+- Embodied Agent workflow ID `51822224005`, commit `368b52e25aa51a6165aa7f7bc08a03f2b56633258f8dac71a6868043797ec3c0`; Environment tests job `160211607017`.
+- На последней проверке job IN_PROGRESS: setup SUCCESS, checkout IN_PROGRESS, остальные steps PENDING. Unit tests и full expanded sweep ещё не запускались.
+- Run #640 — первый CI, который должен исполнить полный 12-scenario × 10-seed expanded grid (16,200 trials). Ждать именно его; не создавать duplicate.
+- PPO/Reptile/training jobs не запускались; main/Production, optimizers и checkpoints unchanged.
