@@ -5817,6 +5817,30 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 - Only read-only audit scripts/workflow changed in feature/core-evolution. No ATen/PyTorch kernel, PPO, optimizer, environment, training recipe, global thread settings, checkpoints, main or Production changes.
 - training_performed=false, optimizer_steps_performed=0, environment_steps_performed=0, checkpoint_modified=false. No promotion.
 
+## Section 318 — 2026-12-25: float16/BFloat16 source-faithful helper matrix
+
+### 1. Run #170
+
+- ATen CPU Kernel Audit Run #170: GitHub Actions ID 51751496192, SUCCESS, 24/24 jobs, 24 artifacts; commit cf501202ac69bfec7e0ed6495eb0562f512128d90a5cb55edd2397e1379b6ac1.
+- Main Embodied Agent Run #521: ID 51751496359, Environment tests SUCCESS; все 29 conditional PPO/training/прочих jobs SKIPPED.
+- Добавлены source-faithful Half и BFloat16 helpers, использующие map2_reduce_all<at::Half>/map2_reduce_all<c10::BFloat16> и float opmath Vectorized path. Для входов/выходов используется raw uint16 view, сравнение native/helper выполняется побитово.
+- Матрица: 17 dimensions (1,2,3,4,5,7,8,9,15,16,17,31,32,33,63,64,65), 10 batch sizes (1,2,3,4,5,8,16,32,64,128), threads 1/2/4. Это 170 shape×batch cases и 510 native comparisons на dtype и runner.
+
+### 2. Проверенный результат для float16 и bfloat16
+
+- Добавлена обязательная no-FMA helper assertion для обоих dtype. Run #170 завершился SUCCESS 24/24, следовательно assertion прошёл на всех выполнявшихся CPU jobs.
+- В sampled AVX2 artifact 17835211105 (AMD EPYC 9V45, SHA256 08afbd629282447676ca2faaf72195a338307840dbe32c72816da2a6e1515aaa), DEFAULT artifact 17834444120 (AMD EPYC 9V45, SHA256 1e1f65ffc7fd8ebfecf7bcd478a34f854e8545c74ffaa50deb83e20d178a1b50), AVX-512 artifact 17835645056 (Intel Xeon Platinum 8370C, SHA256 304254bb6d3c0eecb8d999b187bb44d7347404469284d6a50674a5dc540acd7e) и AVX-512 artifact 17834727917 (Intel Xeon Platinum 8573C, SHA256 62af73c83c56cc4eafd4457ab544641a7421ed6fe872aea1e1c42d7a99368ab9):
+  - float16: no-FMA helper совпал с native 510/510 comparisons, matches_by_thread={1:170, 2:170, 4:170}, mismatches=0.
+  - bfloat16: no-FMA helper совпал с native 510/510 comparisons, matches_by_thread={1:170, 2:170, 4:170}, mismatches=0.
+- Дополнительная проверка тех же artifacts: обычный FMA-compiled helper тоже совпал с native 510/510 для каждого dtype. Его output был побитово идентичен no-FMA helper output во всех 170 shape×batch cases и на каждом thread count.
+- Поэтому корректный вывод не в том, что native Half/BFloat16 обязательно выполняет no-FMA. Для проверенных входов FMA/no-FMA arithmetic differences полностью исчезли после округления результата в 16-bit dtype; по итоговым Half/BFloat16 output нельзя определить, какой contraction path выбрал native kernel. No-FMA helper является точной моделью, но не уникальной.
+- Выбранные ZIP artifacts прошли CRC/integrity check. Run #170 full workflow — 24/24 success.
+
+### 3. Следующий шаг и safeguards
+
+- Следующий шаг: добавить assertion, что FMA-compiled и no-FMA helper outputs для Half/BFloat16 совпадают побитово на всей матрице; затем расширить набор deterministic inputs, чтобы проверить, не скрывает ли текущая выборка редкие округлительные расхождения.
+- Все изменения — только read-only audit scripts/workflow в feature/core-evolution. Kernel, PPO, optimizer, environment, training recipe, global thread settings, checkpoints, main и Production не изменялись. training_performed=false, optimizer_steps_performed=0, environment_steps_performed=0, checkpoint_modified=false. No promotion.
+
 
 # E. Как формировался архив и как его продолжать
 
