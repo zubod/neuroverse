@@ -1319,6 +1319,82 @@ def main():
         bf16_underflow_report[case_name] = case_report
     torch.set_num_threads(1)
 
+    # Diagnostic-only BF16 subnormal-input probe. Unlike the preceding
+    # case, the BF16 gradient operands themselves are minimum subnormals.
+    # Multipliers are normal BF16 values chosen so the exact products again
+    # straddle the float32 subnormal cancellation boundary. This exposes
+    # input-conversion/DAZ behavior without assuming a platform-specific mode.
+    bf16_input_subnormal_cases = (
+        ("tail_one", bf16_vector_width + 1, bf16_vector_width),
+        ("full_second_vector", 2 * bf16_vector_width, bf16_vector_width),
+        ("tail_after_two_vectors", 2 * bf16_vector_width + 1, 2 * bf16_vector_width),
+        ("full_third_vector", 3 * bf16_vector_width, 2 * bf16_vector_width),
+    )
+    bf16_input_subnormal_report = {}
+    bf16_input_subnormal_summary = {
+        "capability": current_cap,
+        "vector_width": bf16_vector_width,
+        "cases": 0,
+        "native_matches_fma": 0,
+        "native_matches_no_fma": 0,
+        "fma_no_fma_different": 0,
+        "bf16_input_min_subnormal": "2^-133",
+        "normal_multipliers": "2^-16 and 1.5 * 2^-16",
+        "pass_fail_assertions": False,
+    }
+    bf16_input_min_subnormal = 2.0 ** -133
+    bf16_input_multiplier_first = 2.0 ** -16
+    bf16_input_multiplier_second = 1.5 * (2.0 ** -16)
+    for case_name, dim, placement in bf16_input_subnormal_cases:
+        case_report = {}
+        for rows in (1, 128):
+            grad_input_subnormal = torch.zeros((rows, dim), dtype=torch.bfloat16)
+            output_input_subnormal = torch.zeros_like(grad_input_subnormal)
+            grad_input_subnormal[:, 0] = -bf16_input_min_subnormal
+            output_input_subnormal[:, 0] = bf16_input_multiplier_first
+            grad_input_subnormal[:, placement] = bf16_input_min_subnormal
+            output_input_subnormal[:, placement] = bf16_input_multiplier_second
+            grad_bits = grad_input_subnormal.view(torch.uint16).numpy().copy()
+            output_bits = output_input_subnormal.view(torch.uint16).numpy().copy()
+            rows_report = {}
+            for thread_count in thread_counts:
+                torch.set_num_threads(thread_count)
+                native = torch.ops.aten._softmax_backward_data(
+                    grad_input_subnormal, output_input_subnormal, -1, torch.bfloat16
+                ).contiguous()
+                native_bits = native.view(torch.uint16).numpy().copy()
+                fma_helper = run_lowp_variant(
+                    libraries[current_cap], "bfloat16", grad_bits, output_bits
+                )
+                no_fma_helper = run_lowp_variant(
+                    libraries[bf16_no_fma_key], "bfloat16", grad_bits, output_bits
+                )
+                native_matches_fma = bool(np.array_equal(native_bits, fma_helper["grad_input_bits"]))
+                native_matches_no_fma = bool(np.array_equal(native_bits, no_fma_helper["grad_input_bits"]))
+                fma_no_fma_different = not np.array_equal(
+                    fma_helper["grad_input_bits"], no_fma_helper["grad_input_bits"]
+                )
+                bf16_input_subnormal_summary["cases"] += 1
+                bf16_input_subnormal_summary["native_matches_fma"] += int(native_matches_fma)
+                bf16_input_subnormal_summary["native_matches_no_fma"] += int(native_matches_no_fma)
+                bf16_input_subnormal_summary["fma_no_fma_different"] += int(fma_no_fma_different)
+                arrays[f"bf16_input_subnormal_{case_name}_native_rows{rows}_threads{thread_count}"] = native_bits
+                arrays[f"bf16_input_subnormal_{case_name}_fma_rows{rows}_threads{thread_count}"] = fma_helper["grad_input_bits"]
+                arrays[f"bf16_input_subnormal_{case_name}_nofma_rows{rows}_threads{thread_count}"] = no_fma_helper["grad_input_bits"]
+                rows_report[str(thread_count)] = {
+                    "native_matches_fma": native_matches_fma,
+                    "native_matches_no_fma": native_matches_no_fma,
+                    "fma_no_fma_different": fma_no_fma_different,
+                    "fma_sum_first_row": str(float(fma_helper["sum"][0])),
+                    "no_fma_sum_first_row": str(float(no_fma_helper["sum"][0])),
+                    "native_sha256": digest(native_bits),
+                    "fma_helper_sha256": digest(fma_helper["grad_input_bits"]),
+                    "no_fma_helper_sha256": digest(no_fma_helper["grad_input_bits"]),
+                }
+            case_report[str(rows)] = rows_report
+        bf16_input_subnormal_report[case_name] = case_report
+    torch.set_num_threads(1)
+
     # Thread-count sweep uses identical contiguous grad/output values and
     # changes only the native ATen worker count for the backward operator.
     torch.set_num_threads(1)
@@ -1592,6 +1668,8 @@ def main():
         "bf16_extreme_summary": bf16_extreme_summary,
         "bf16_underflow_report": bf16_underflow_report,
         "bf16_underflow_summary": bf16_underflow_summary,
+        "bf16_input_subnormal_report": bf16_input_subnormal_report,
+        "bf16_input_subnormal_summary": bf16_input_subnormal_summary,
         "native_binary_inspection": native_binary_inspection,
         "compiler": shutil.which("g++"),
         "compile": compile_reports,
@@ -1634,6 +1712,7 @@ def main():
         "lowp_fma_no_fma_agreement_summary": lowp_fma_no_fma_agreement_summary,
         "bf16_extreme_summary": bf16_extreme_summary,
         "bf16_underflow_summary": bf16_underflow_summary,
+        "bf16_input_subnormal_summary": bf16_input_subnormal_summary,
         "training_performed": False,
     }, sort_keys=True))
 
