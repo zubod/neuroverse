@@ -752,6 +752,31 @@ CROSSED_COLD_START_EVALUATION_SCENARIOS = (
 )
 
 
+def _is_observably_novel_mechanic_profile(
+    raw_effect: float,
+    processed_effect: float,
+    processing_cost: float,
+    *,
+    tolerance: float = 0.10,
+) -> bool:
+    """Compare visible outcome deltas with every mode present in training."""
+    known_modes = {
+        "sample_raw": [item.raw_effect for item in FAMILY_TRAINING_SCENARIOS],
+        "process": [-item.processing_cost for item in FAMILY_TRAINING_SCENARIOS],
+        "sample_processed": [item.processed_effect for item in FAMILY_TRAINING_SCENARIOS],
+    }
+    candidate_modes = {
+        "sample_raw": (float(raw_effect),),
+        "process": (-float(processing_cost),),
+        "sample_processed": (float(processed_effect), -float(processed_effect)),
+    }
+    return any(
+        min(abs(candidate - known) for known in known_modes[action]) > tolerance
+        for action, candidates in candidate_modes.items()
+        for candidate in candidates
+    )
+
+
 def _build_stateful_signature_switch_scenarios():
     scenarios = []
     phase_by_scenario_id = {}
@@ -786,8 +811,14 @@ def _build_stateful_signature_switch_scenarios():
                 phase_by_scenario_id[scenario_id] = phase
 
         add_pair("known_pre", "known-pre", -0.10, 0.20, 0.05, False)
-        add_pair("novel_a", "novel-a", *mechanic_profiles[0], True)
-        add_pair("novel_b", "novel-b", *mechanic_profiles[1], True)
+        add_pair(
+            "novel_a", "novel-a", *mechanic_profiles[0],
+            _is_observably_novel_mechanic_profile(*mechanic_profiles[0]),
+        )
+        add_pair(
+            "novel_b", "novel-b", *mechanic_profiles[1],
+            _is_observably_novel_mechanic_profile(*mechanic_profiles[1]),
+        )
         add_pair("known_post", "known-post", -0.10, 0.20, 0.05, False)
 
     return tuple(scenarios), phase_by_scenario_id
