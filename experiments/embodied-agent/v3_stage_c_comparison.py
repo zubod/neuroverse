@@ -105,10 +105,13 @@ def _run_trial(
     trained_online,
     noise_std: float,
     calibrated_uncertainty_by_action: dict[tuple[str, str], float] | None = None,
+    copy_trained_online: bool = True,
 ) -> dict:
     world = _build_world(scenario)
     rng = random.Random(seed)
-    online = deepcopy(trained_online) if method in ("online_transition", "decomposed_online_transition", "action_fallback_transition", "hierarchical_shrinkage_transition") else None
+    online = (
+        deepcopy(trained_online) if copy_trained_online else trained_online
+    ) if method in ("online_transition", "decomposed_online_transition", "action_fallback_transition", "hierarchical_shrinkage_transition") else None
     bayes = (
         HypothesisBelief(
             hypotheses=BAYESIAN_HYPOTHESES,
@@ -736,7 +739,7 @@ def evaluate_hierarchical_shrinkage_sweep(
     training_noise_std: float = 0.005,
     seeds=(11, 23, 37, 53, 71, 89, 101, 131, 151, 181),
 ) -> dict:
-    """Compare local-only, pooled, and shrinkage priors on held-out signatures."""
+    """Evaluate first exposure and repeated-episode adaptation on held-out signatures."""
     levels = tuple(float(v) for v in noise_levels)
     thresholds = tuple(float(v) for v in sigma_thresholds)
     strengths = tuple(float(v) for v in prior_strengths)
@@ -757,6 +760,8 @@ def evaluate_hierarchical_shrinkage_sweep(
     if (not seed_list or any(isinstance(v, bool) or not isinstance(v, int) for v in seed_list)
             or len(set(seed_list)) != len(seed_list)):
         raise ValueError("seeds must be unique integers")
+    if len(seed_list) < 2:
+        raise ValueError("at least two seeds are required to measure repeated-episode adaptation")
 
     base = _train_model(float(training_noise_std), seed=2991, scenarios=FAMILY_TRAINING_SCENARIOS)
     methods = [("online_transition", base), ("action_fallback_transition", _ActionLevelFallbackModel(base))]
@@ -769,17 +774,56 @@ def evaluate_hierarchical_shrinkage_sweep(
         for threshold in thresholds:
             by_method = {}
             for method, trained in methods:
-                model = deepcopy(trained)
-                model.novelty_sigma_threshold = threshold
-                trials = [
-                    _run_trial(method if method in ("online_transition", "action_fallback_transition") else "hierarchical_shrinkage_transition",
-                               scenario, seed=seed, trained_online=model, noise_std=level)
-                    for scenario in COLD_START_EVALUATION_SCENARIOS for seed in seed_list
-                ]
+                template = deepcopy(trained)
+                template.novelty_sigma_threshold = threshold
+                trial_method = method if method in ("online_transition", "action_fallback_transition") else "hierarchical_shrinkage_transition"
+                trials = []
+                for scenario in COLD_START_EVALUATION_SCENARIOS:
+                    # Keep adaptation local to this scenario; do not pool state across
+                    # distinct hidden mechanics that happen to share a visible signature.
+                    scenario_model = deepcopy(template)
+                    for episode_index, seed in enumerate(seed_list):
+                        trial = _run_trial(
+                            trial_method,
+                            scenario,
+                            seed=seed,
+                            trained_online=scenario_model,
+                            noise_std=level,
+                            copy_trained_online=False,
+                        )
+                        trial["adaptation_episode_index"] = episode_index
+                        trials.append(trial)
+
                 known = [trial for trial in trials if not trial["expected_novelty"]]
                 novel = [trial for trial in trials if trial["expected_novelty"]]
+                first_trials = [trial for trial in trials if trial["adaptation_episode_index"] == 0]
+                repeated_trials = [trial for trial in trials if trial["adaptation_episode_index"] > 0]
+                first_known = [trial for trial in first_trials if not trial["expected_novelty"]]
+                first_novel = [trial for trial in first_trials if trial["expected_novelty"]]
+                repeated_known = [trial for trial in repeated_trials if not trial["expected_novelty"]]
+                repeated_novel = [trial for trial in repeated_trials if trial["expected_novelty"]]
                 interval_count = sum(trial["interval_count"] for trial in trials)
                 interval_hits = sum(trial["interval_hit_count"] for trial in trials)
+
+                def subset_metrics(subset, known_subset, novel_subset):
+                    fp_count = sum(bool(x["novelty_detected"]) for x in known_subset)
+                    novel_count = sum(bool(x["novelty_detected"]) for x in novel_subset)
+                    subset_interval_count = sum(x["interval_count"] for x in subset)
+                    return {
+                        "trial_count": len(subset),
+                        "known_trial_count": len(known_subset),
+                        "novel_trial_count": len(novel_subset),
+                        "false_positive_rate": fp_count / len(known_subset) if known_subset else None,
+                        "false_positive_rate_wilson_95": _wilson_interval(fp_count, len(known_subset)) if known_subset else None,
+                        "novelty_detection_rate": novel_count / len(novel_subset) if novel_subset else None,
+                        "novelty_detection_rate_wilson_95": _wilson_interval(novel_count, len(novel_subset)) if novel_subset else None,
+                        "mean_absolute_prediction_error": (
+                            sum(x["absolute_error_sum"] for x in subset) / subset_interval_count
+                            if subset_interval_count else None
+                        ),
+                        "mean_interactions": mean(x["interactions"] for x in subset) if subset else None,
+                    }
+
                 by_method[method] = {
                     "trial_count": len(trials),
                     "known_trial_count": len(known),
@@ -793,6 +837,11 @@ def evaluate_hierarchical_shrinkage_sweep(
                     "mean_interactions": mean(x["interactions"] for x in trials),
                     "prediction_interval_coverage": interval_hits / interval_count if interval_count else None,
                     "mean_absolute_prediction_error": sum(x["absolute_error_sum"] for x in trials) / interval_count if interval_count else None,
+                    "episodes_per_scenario": len(seed_list),
+                    "model_state_persisted_within_scenario": True,
+                    "model_state_reset_between_scenarios": True,
+                    "first_encounter_metrics": subset_metrics(first_trials, first_known, first_novel),
+                    "post_adaptation_metrics": subset_metrics(repeated_trials, repeated_known, repeated_novel),
                 }
             by_threshold[str(threshold)] = by_method
         results[str(level)] = by_threshold
@@ -801,6 +850,7 @@ def evaluate_hierarchical_shrinkage_sweep(
         "training_noise_std": float(training_noise_std),
         "seed_count": len(seed_list),
         "prior_strengths": list(strengths),
+        "episodes_per_scenario": len(seed_list),
         "results": results,
         "hidden_family_labels_used_by_learner": False,
         "expected_novelty_labels_used_by_learner": False,
