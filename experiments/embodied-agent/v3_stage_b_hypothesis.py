@@ -114,7 +114,16 @@ class HypothesisBelief:
             return float(hypothesis.processed_effect)
         raise ValueError(f"unsupported evidence interaction: {interaction}")
 
+    def expected_outcome(self, interaction: str) -> float:
+        """Posterior mean prediction for a candidate experiment."""
+        return sum(
+            self._weights[item.hypothesis_id] * self._prediction(item, interaction)
+            for item in self.hypotheses
+        )
+
     def update(self, action: GenericAction, measured_outcome: Mapping[str, Any]) -> None:
+        if self.novelty_detected:
+            return
         if not isinstance(action, GenericAction):
             raise TypeError("action must be GenericAction")
         if not isinstance(measured_outcome, Mapping):
