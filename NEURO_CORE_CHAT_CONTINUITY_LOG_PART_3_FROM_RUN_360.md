@@ -699,3 +699,22 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Последний подтверждённый job state для `160197583892`: Set up job SUCCESS, checkout SUCCESS, Set up Python SUCCESS, Install dependencies IN_PROGRESS; unit tests и последующие проверки PENDING.
 - Это прогресс того же workflow #624, не новый запуск. Никакие тесты повторно не стартовали.
 - Следующая точка восстановления: продолжить наблюдать Run #624 / job `160197583892`; после завершения извлечь 143+ test results и `STAGE_C_COLD_START_SWEEP=` JSON, затем проверить все noise × threshold outcomes. Не закрывать Section 343 до этого анализа.
+
+
+### Запись OJ-014 — Run #624 SUCCESS; полный cold-start threshold grid извлечён
+
+- Статус: **CI SUCCESS; полный grid получен; найдено несоответствие метрики false-stop cost, требуется read-only аудит до выводов**.
+- Run #624 ID `51817835025`, commit `42a389ab48d9b2981e0d75a192b8e7601fbe8f7851410f8d082eec25a34c2395`. Environment tests job `160197583892`: SUCCESS; 142 tests за 4.707 s; Python compile SUCCESS; self-repair main-write guard SUCCESS; Gymnasium checker SUCCESS.
+- Все остальные 29 conditional jobs, включая PPO training, PPO/Reptile/MaskablePPO experiments и benchmarks, завершились SKIPPED. Ни PPO training, ни optimizer updates, ни checkpoint changes не выполнялись.
+- Из логов извлечены обе строки `STAGE_C_COLD_START_SWEEP=` и `STAGE_C_FAMILY_GENERALIZATION=`; результаты cold-start sweep — 3 eval noise × 7 thresholds × 2 methods × 12 trials (6 known + 6 novel на комбинацию).
+- Cold-start sweep — одинаковые результаты у online и decomposed variants:
+  - Noise 0.005: threshold 1.25 → recall 1.0 / FPR 1.0; thresholds 1.4, 1.45, 1.5 → recall 1.0 / FPR 0; threshold 1.6 → recall 0.5 / FPR 0; 2.0 и 3.0 → recall 0 / FPR 0.
+  - Noise 0.02: threshold 1.25 → recall 1.0 / FPR 0.667; 1.4 → 1.0 / 0.333; 1.45 → 0.833 / 0.333; 1.5 → 0.667 / 0.167; 1.6 → 0.5 / 0; 2.0 и 3.0 → 0 / 0.
+  - Noise 0.04: threshold 1.25 → recall 0.833 / FPR 0.5; 1.4 → 0.667 / 0.5; 1.45 и 1.5 → 0.667 / 0.333; 1.6 → 0.5 / 0.167; 2.0 и 3.0 → 0 / 0.
+- Таким образом, порог 1.4 не является устойчивым решением: при noise 0.005 даёт recall 1/FPR 0, но при noise 0.02 FPR=0.333, при noise 0.04 FPR=0.5. Более консервативный threshold 1.6 убирает FPR при noise 0.02, но recall снижается до 0.5; при noise 0.04 FPR=0.167 и recall=0.5. При threshold 2.0/3.0 ложных срабатываний нет, но novelty recall=0.
+- Prediction interval coverage по cold-start grid: 1.0 при noise 0.005 и 0.02; при noise 0.04 около 0.969 для thresholds 1.25–1.5 и 0.972 для 1.6–3.0. Mean 95% interval width остаётся 0.588 на всех порогах, что подтверждает threshold sweep не меняет predictive uncertainty.
+- Family-generalization повторно подтверждён: family-a/b при noise 0.005 recall=1/FPR=0; при noise 0.02 family-b recall=0.667; при noise 0.04 family-a/b recall=0.667; family-c recall=0 на всех уровнях. Family-c FPR/cost/affordance остаются null, так как в этом отдельном split не было known controls. Affordance accuracy для family-a/b =1.
+- **Обнаружено противоречие в cold-start metrics:** при некоторых thresholds FPR > 0, но `mean_false_stop_interaction_cost` и `total_false_stop_interaction_cost` во всех случаях равны 0. Это не позволяет заключать, что ложные novelty triggers не вызывают лишних остановок. Требуется read-only audit определения `false_stop_interaction_cost`, порядка взаимодействий/early stop и evaluator aggregation. Не интерпретировать zero cost как подтверждённую безопасность.
+- Также оба predictor variants дали полностью идентичные cold-start detection metrics в этом grid; это не доказывает превосходство decomposed estimator.
+- Следующий шаг: read-only audit source для false-positive/false-stop cost semantics; определить, является ли нулевой cost ожидаемым следствием того, что novelty trigger не прекращает trial, либо ошибкой подсчёта/неполной метрикой. Затем добавить контрольные тесты на сценарий, где ложное обнаружение должно реально стоить interaction, если такая цена соответствует intended policy.
+- Section 343 остаётся открытым. Production predictor и default threshold не менять; main/Production, PPO/training, optimizers и checkpoints не трогать.
