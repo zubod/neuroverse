@@ -46,9 +46,9 @@ jobs:
           python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4"
           python -m pip install -r requirements.txt
       - name: Run unit tests
-        run: python -m unittest -v test_environment.py test_environment_v2.py test_transfer.py test_reptile.py test_boundary_feedback.py test_fixed_state_probe.py test_ppo_imitation.py test_maskable_ppo_v2.py test_maskable_transfer.py test_maskable_dagger.py test_maskable_reptile.py test_v3_stage_a_contract.py
+        run: python -m unittest -v test_environment.py test_environment_v2.py test_transfer.py test_reptile.py test_boundary_feedback.py test_fixed_state_probe.py test_ppo_imitation.py test_maskable_ppo_v2.py test_maskable_transfer.py test_maskable_dagger.py test_maskable_reptile.py test_v3_stage_a_contract.py test_v3_stage_a_world.py
       - name: Compile PPO v2 candidate scripts
-        run: python -m py_compile v3_stage_a_contract.py environment.py environment_v2.py train_ppo_v2.py train_ppo_v2_no_bc.py train_maskable_ppo_v2.py train_maskable_transfer.py train_maskable_dagger_v2.py train_maskable_reptile_v2.py diagnose_ppo_v2_inference_temperature.py verify_ppo_v2_bc_same_runner_reproducibility.py diagnose_ppo_v2_inference_temperature.py diagnose_ppo_v2_action_preferences.py diagnose_maskable_ppo_v2_action_preferences.py diagnose_maskable_dagger_fixed_state.py diagnose_ppo_v2_same_runner_reproducibility.py verify_ppo_v2_no_bc_cross_process_reproducibility.py
+        run: python -m py_compile v3_stage_a_contract.py v3_stage_a_world.py environment.py environment_v2.py train_ppo_v2.py train_ppo_v2_no_bc.py train_maskable_ppo_v2.py train_maskable_transfer.py train_maskable_dagger_v2.py train_maskable_reptile_v2.py diagnose_ppo_v2_inference_temperature.py verify_ppo_v2_bc_same_runner_reproducibility.py diagnose_ppo_v2_inference_temperature.py diagnose_ppo_v2_action_preferences.py diagnose_maskable_ppo_v2_action_preferences.py diagnose_maskable_dagger_fixed_state.py diagnose_ppo_v2_same_runner_reproducibility.py verify_ppo_v2_no_bc_cross_process_reproducibility.py
       - name: Validate serverless self-repair write guard
         working-directory: .
         run: |
