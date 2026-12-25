@@ -143,65 +143,74 @@ def main():
     torch.backends.mkldnn.enabled = False
     torch.use_deterministic_algorithms(True)
 
-    vals = [(((i * 37 + 17) % 997) - 997 // 2) / 503.0 for i in range(128 * 10)]
-    logits = torch.tensor(vals, dtype=torch.float32).reshape(128, 10)
-    x = logits.numpy().copy()
     current_cap = torch.backends.cpu.get_cpu_capability()
-    torch_probs = torch.softmax(logits, dim=-1).numpy()
-    torch_logp = torch.log_softmax(logits, dim=-1).numpy()
-
     torch_root = Path(torch.__file__).parent
-    variants = {}
+    variants_by_dim = {}
     compile_reports = {}
+    arrays = {}
+    shapes_report = {}
+    dims = (2, 3, 4, 5, 7, 8, 9, 10, 16, 32, 64)
+
     with tempfile.TemporaryDirectory(prefix="aten-vec-softmax-") as td:
         tmp = Path(td)
         source = tmp / "vec_softmax_probe.cpp"
         source.write_text(CPP)
+        libraries = {}
         for capability in ("DEFAULT", "AVX2"):
             so = tmp / f"vec_probe_{capability.lower()}.so"
             compile_reports[capability] = compile_variant(source, so, capability, torch_root)
             if compile_reports[capability]["ok"]:
-                variants[capability] = run_variant(load_variant(so), x)
+                libraries[capability] = load_variant(so)
 
-    arrays = {}
-    for cap, values in variants.items():
-        for name, a in values.items():
-            arrays[f"{cap.lower()}_{name}"] = a
-    arrays.update({
-        "torch_softmax_current": torch_probs,
-        "torch_logsoftmax_current": torch_logp,
-        "fixed_logits": x,
-    })
+        for dim in dims:
+            vals = [(((i * 37 + 17) % 997) - 997 // 2) / 503.0 for i in range(128 * dim)]
+            logits = torch.tensor(vals, dtype=torch.float32).reshape(128, dim)
+            x = logits.numpy().copy()
+            torch_probs = torch.softmax(logits, dim=-1).numpy()
+            torch_logp = torch.log_softmax(logits, dim=-1).numpy()
+            variants = {cap: run_variant(lib, x) for cap, lib in libraries.items()}
+            variants_by_dim[dim] = variants
+            arrays[f"dim{dim}_fixed_logits"] = x
+            arrays[f"dim{dim}_torch_softmax_current"] = torch_probs
+            arrays[f"dim{dim}_torch_logsoftmax_current"] = torch_logp
+
+            comparisons = {}
+            for cap, values in variants.items():
+                comparisons[cap] = {
+                    "softmax_equals_current_torch_when_selected": bool(
+                        current_cap != cap or np.array_equal(values["softmax"], torch_probs)),
+                    "logsoftmax_equals_current_torch_when_selected": bool(
+                        current_cap != cap or np.array_equal(values["logsoftmax"], torch_logp)),
+                    "softmax_vs_current_torch": stats(values["softmax"], torch_probs),
+                    "logsoftmax_vs_current_torch": stats(values["logsoftmax"], torch_logp),
+                    "vec_exp_sha256": digest(values["vec_exp"]),
+                    "softmax_sha256": digest(values["softmax"]),
+                    "logsoftmax_sha256": digest(values["logsoftmax"]),
+                }
+                for name, value in values.items():
+                    arrays[f"dim{dim}_{cap.lower()}_{name}"] = value
+
+            cross = {}
+            if "DEFAULT" in variants and "AVX2" in variants:
+                for name in ("vec_exp", "softmax_sum", "logsoftmax_sum", "softmax", "logsum", "logsoftmax"):
+                    cross[name] = stats(variants["DEFAULT"][name], variants["AVX2"][name])
+            shapes_report[str(dim)] = {
+                "input_shape": [128, dim],
+                "comparisons_to_native_torch": comparisons,
+                "default_vs_avx2": cross,
+            }
+
     np.savez_compressed(out / "aten_vec_softmax_dispatch_tensors.npz", **arrays)
-
-    comparisons = {}
-    for cap, values in variants.items():
-        comparisons[cap] = {
-            "softmax_equals_current_torch_when_selected": bool(
-                current_cap != cap or np.array_equal(values["softmax"], torch_probs)),
-            "logsoftmax_equals_current_torch_when_selected": bool(
-                current_cap != cap or np.array_equal(values["logsoftmax"], torch_logp)),
-            "softmax_vs_current_torch": stats(values["softmax"], torch_probs),
-            "logsoftmax_vs_current_torch": stats(values["logsoftmax"], torch_logp),
-            "vec_exp_sha256": digest(values["vec_exp"]),
-            "softmax_sha256": digest(values["softmax"]),
-            "logsoftmax_sha256": digest(values["logsoftmax"]),
-        }
-    cross = {}
-    if "DEFAULT" in variants and "AVX2" in variants:
-        for name in ("vec_exp", "softmax_sum", "logsoftmax_sum", "softmax", "logsum", "logsoftmax"):
-            cross[name] = stats(variants["DEFAULT"][name], variants["AVX2"][name])
     report = {
-        "audit": "read-only C++ reproduction of PyTorch Vec softmax and log-softmax paths",
+        "audit": "read-only C++ reproduction of PyTorch Vec softmax and log-softmax paths across last-dimension sizes",
         "cpu_model": next((line.split(":", 1)[1].strip() for line in Path("/proc/cpuinfo").read_text().splitlines() if line.lower().startswith("model name")), platform.processor()),
         "torch_version": torch.__version__,
         "current_cpu_capability": current_cap,
-        "input_shape": list(x.shape),
+        "tested_last_dimensions": list(dims),
         "compiler": shutil.which("g++"),
         "compile": compile_reports,
-        "compiled_variants": sorted(variants),
-        "comparisons": comparisons,
-        "default_vs_avx2": cross,
+        "compiled_variants": sorted(libraries),
+        "shapes": shapes_report,
         "training_performed": False,
         "optimizer_steps_performed": 0,
         "environment_steps_performed": 0,
@@ -209,11 +218,18 @@ def main():
         "checkpoint_modified": False,
     }
     (out / "aten_vec_softmax_dispatch_audit.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+    summary = {
+        dim: {
+            "softmax": data["default_vs_avx2"].get("softmax", {}).get("different_values"),
+            "logsoftmax": data["default_vs_avx2"].get("logsoftmax", {}).get("different_values"),
+        }
+        for dim, data in shapes_report.items()
+    }
     print(json.dumps({
         "cpu_model": report["cpu_model"],
         "current_cpu_capability": current_cap,
         "compiled_variants": report["compiled_variants"],
-        "default_vs_avx2": cross,
+        "shape_diff_counts": summary,
         "training_performed": False,
     }, sort_keys=True))
 
