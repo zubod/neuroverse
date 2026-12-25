@@ -2252,3 +2252,70 @@ Run #71 artifact ID and SHA-256:
   4. Native entropy: capability-dependent upstream softmax/log-softmax values; the same fixed entropy-shaped product summed identically across capabilities in this probe.
 - Next: expand the source-faithful vector softmax/log-softmax probe over multiple last-dimension sizes (especially small action-like dimensions and vector-width boundaries) to map when the DEFAULT/AVX2 difference appears. Keep all work diagnostic-only; do not modify the training path, checkpoints, or acceptance gates.
 - Next operational journal section: **Section 302**, after the next verified diagnostic result.
+
+
+---
+
+## Section 302 — 2026-12-25: DEFAULT/AVX2 softmax drift mapped across 11 last-dimension sizes
+
+### 1. Shape-matrix audit
+
+- Expanded `experiments/embodied-agent/audit_aten_vec_softmax_dispatch.py` to test contiguous 128-row inputs with last dimensions `2, 3, 4, 5, 7, 8, 9, 10, 16, 32, 64`.
+- Each runner compiles the source-faithful DEFAULT and AVX2 C++ variants once, then evaluates both variants for every dimension. For every dimension, the matching C++ variant reproduced native `torch.softmax` and `torch.log_softmax` bit-for-bit on the runner's selected capability.
+- **ATen audit Run #75**: GitHub Actions Run ID `51724410532`, commit `36b68df3dd4e1b50867f1d41bf9f3f4bb62e1ec9c3e7ba657a58e2116a94cbd3`, 16/16 jobs SUCCESS. The matrix covered eight CPU/capability combinations across five CPU models: AMD EPYC 7763, 9V45, 9V74 and Intel Xeon 6975P-C, Xeon Platinum 8573C.
+- All 16 runners produced identical DEFAULT-vs-AVX2 difference counts for every tested dimension. Both C++ variants matched their corresponding native PyTorch output for all 11 dimensions on all 16 runners.
+
+### 2. Exact DEFAULT-vs-AVX2 differing element counts
+
+Counts below are for 128 rows; softmax/log-softmax/Vec-exp arrays have `128 × dim` elements, and the sum/log-sum arrays have 128 elements.
+
+| Last dimension | Vec exp | Softmax sum | Log-softmax sum | Log(sum) | Softmax output | Log-softmax output |
+|---:|---:|---:|---:|---:|---:|---:|
+| 2 | 21 | 0 | 0 | 0 | 21 | 0 |
+| 3 | 27 | 12 | 12 | 12 | 27 | 24 |
+| 4 | 31 | 0 | 0 | 0 | 31 | 0 |
+| 5 | 24 | 0 | 0 | 0 | 0 | 0 |
+| 7 | 29 | 0 | 0 | 0 | 0 | 0 |
+| 8 | 23 | 30 | 30 | 18 | 235 | 96 |
+| 9 | 53 | 62 | 62 | 66 | 505 | 279 |
+| 10 | 22 | 104 | 104 | 48 | 675 | 188 |
+| 16 | 48 | 65 | 65 | 56 | 754 | 705 |
+| 32 | 76 | 74 | 74 | 12 | 1388 | 273 |
+| 64 | 615 | 90 | 90 | 17 | 3678 | 686 |
+
+- Maximum absolute output differences remained small but increased in the intermediate row sums with larger dimensions. At dim 64, DEFAULT-vs-AVX2 max absolute differences were `3.814697265625e-6` for the sums, `2.384185791015625e-7` for log(sum), `7.450580596923828e-9` for softmax output and `4.76837158203125e-7` for log-softmax output.
+- The result is not a simple “dimension ≥ 8” threshold:
+  - Dims 5 and 7 had different vector-exp intermediates but identical sums and final softmax/log-softmax outputs.
+  - Dims 2 and 4 had softmax output differences while log-softmax remained bitwise identical.
+  - Drift becomes much larger for dims 8–64, but its exact propagation depends on the input shape and reduction result.
+- This reinforces the earlier source-level conclusion: different vector exp implementations and reduction order can produce an intermediate difference that either cancels during normalization or propagates into the final distribution. A dimension alone does not determine the final drift.
+
+### 3. Artifact verification
+
+- All 16 Run #75 artifacts were downloaded; every ZIP passed `zipfile.testzip() == None`; all 16 local SHA-256 values matched GitHub artifact metadata.
+- Artifact ID and GitHub SHA-256 digest:
+
+- `17825041185` — `abe3f6b91ee40f222760a5194f8a21db3fd751589841511c9ed6b8588b120129`
+- `17824995460` — `8586aae2e4f7769b4343797829a8046bfc52cb07766c9cbc006da4f1f64931ef`
+- `17824975527` — `cbfa28499ccd6a626b9eec81a21c6ca667872308d516e86a18db704848d8ec1b`
+- `17824841228` — `968a83b673048d4c14ceb47dafaf897886c069a70bcda59f4ba26f2c230bbf80`
+- `17824776710` — `820e83ceed7771f43c9969feae9003d44e6b0d5c4deda4f6abdc77ae9beed369`
+- `17824746129` — `8dc54c6b0a485c7eb7738fe1d06ad04f171ca0e5b6e1ed3ee32aa536ff61dc3b`
+- `17824717723` — `d6d5f9b83bcbee4ca0d510c5f760f3875d69db742ea8ae1f6ecf38ba832704d7`
+- `17824702665` — `c8b61e0ab1574597bc5b3ab937dbdafe36633a254f44ad516ce10525556a3d57`
+- `17824631454` — `70a6d0e1c197288e33a3d034b3116a569edf2537f52091aa803b46e2c5ccf407`
+- `17824626982` — `6bc9fd49d51c49114b16a421782f61f6f10dd43bda9759c1e5a3c92989ce844d`
+- `17824319533` — `51701ca016fc352b10ba51dac8e07d7274c0ecb083eea5c88b09e86124a5bfa1`
+- `17823998243` — `20b76c49f9009c9956d1c9660b323ad924fb48d35b81efabd8f935b857b64f67`
+- `17823944307` — `80dda2856842f8e7c4997c519942306bbe864e38e46f03ab8f5dd2c8bf5467a6`
+- `17823904554` — `75b7836a605832fdf55757af8c83e766f552474d69942848b296dbf5a0688c07`
+- `17823723979` — `c468f2630b76987235958527676d54a939b9d896d6606cfabaa15c4fa277b906`
+- `17823519578` — `576b90e02fd03608ecfbce43568191f38ad7f556fdd4d8b62a86e0699a5cf8ec`
+
+### 4. Safeguards and next point
+
+- The Embodied Agent workflow for commit `bba9cd2f6024bc8a0991794e3fe8c56b9ff949bd8a2ff44180f7c091ca8e6b53` completed Environment tests SUCCESS; all conditional PPO/training jobs were SKIPPED. ATen audit Run #75 completed 16/16 SUCCESS.
+- Current branch is `feature/core-evolution`, commit `36b68df3dd4e1b50867f1d41bf9f3f4bb62e1ec9c3e7ba657a58e2116a94cbd3`. Main HEAD remains `b7a7cb35ba3e14569bee860c4360b1983ed38072eb8a69d972e52b6556ba4ff6`. Main, Production, browser simulation and original checkpoints remain untouched.
+- No training, optimizer steps, environment steps, checkpoint loads/writes, promotions or acceptance-gate changes occurred.
+- Next: add dimensions around the remaining gaps (especially 6, 11–12, 15–17, 24 and 48) and compare contiguous versus strided layouts. Continue to keep all changes in the diagnostic-only path.
+- Next operational journal section: **Section 303**, after the next verified diagnostic result.
