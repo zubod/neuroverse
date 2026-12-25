@@ -135,6 +135,7 @@ def _run_trial(
         "novelty_detected": novelty_detected,
         "interactions": len(actions),
         "stopped_after_novelty": novelty_detected and len(actions) < len(ACTION_SEQUENCE),
+        "false_stop_interaction_cost": (len(ACTION_SEQUENCE) - len(actions) if novelty_detected and not scenario.expected_novelty else 0),
         "mean_absolute_prediction_error": mean(errors) if errors else 0.0,
         "interval_hit_count": sum(interval_hits),
         "interval_count": len(interval_hits),
@@ -198,6 +199,11 @@ def evaluate_predictor_comparison(
                 mean(float(trial["stopped_after_novelty"]) for trial in novel)
                 if novel else None
             ),
+            "mean_false_stop_interaction_cost": (
+                mean(trial["false_stop_interaction_cost"] for trial in non_novel)
+                if non_novel else None
+            ),
+            "total_false_stop_interaction_cost": sum(trial["false_stop_interaction_cost"] for trial in non_novel),
             "mean_absolute_prediction_error": (
                 sum(trial["absolute_error_sum"] for trial in trials) / absolute_error_count
                 if absolute_error_count else None
