@@ -61,6 +61,10 @@ class V3StageCNoiseSweepTests(unittest.TestCase):
             evaluate_noise_sweep(noise_levels=(0.005, -0.01))
         with self.assertRaises(ValueError):
             evaluate_noise_sweep(noise_levels=(0.005, 0.005))
+        with self.assertRaises(ValueError):
+            evaluate_noise_sweep(noise_levels=(0.005,), training_noise_std=-0.01)
+        with self.assertRaises(ValueError):
+            evaluate_noise_sweep(noise_levels=(0.005,), training_noise_std=True)
 
 
 if __name__ == "__main__":
