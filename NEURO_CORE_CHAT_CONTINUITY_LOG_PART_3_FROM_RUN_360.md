@@ -997,3 +997,11 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Commits: implementation `2bce5d33fc2f265f030d014b95ec3b3a9797a21db32bc80df25991e19c2e4feb`; test commit/current code-test SHA `3186259480bc78f99b767dd4f3f4bab9585e309ce2b40682c937f09b9b1569e2`.
 - Следующий шаг: проверить push workflow для commit `3186259480bc78f99b767dd4f3f4bab9585e309ce2b40682c937f09b9b1569e2`, дождаться CI, проверить hierarchical metrics и regression tests. Не rerun-ить Run #632.
 - Изменения только evaluator/test files в feature branch; production predictor/threshold, Stage B world, main/Production, PPO/training, optimizers и checkpoints unchanged.
+
+
+### Запись OJ-041 — Run #634 создан для hierarchical shrinkage sweep
+
+- Статус: **IN_PROGRESS**.
+- Embodied Agent Run #634, GitHub Actions ID `51819916469`, head commit `3186259480bc78f99b767dd4f3f4bab9585e309ce2b40682c937f09b9b1569e2`.
+- Сопутствующий ATen CPU Kernel Audit Run #389 ID `51819916341` завершился SKIPPED.
+- Следующее действие: проверить Environment tests job, дождаться 149+ tests и извлечь `STAGE_C_HIERARCHICAL_SHRINKAGE_SWEEP=`. Не rerun-ить Run #632.
