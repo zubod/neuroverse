@@ -6543,3 +6543,13 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 - The five-level sweep trains and evaluates at the same noise level, so it is matched-noise robustness evidence, not evidence of noise-shift adaptation.
 - Next bounded task: build an isolated calibration probe with repeated independent sensor readings for the same underlying transition, estimate within-transition measurement variance separately from between-transition/mechanic variance, then compare calibration and novelty costs against frozen baselines. No production/model/training/checkpoint change has been made.
 - Part 3 remains the sole active operational journal; Part 1/2 remain historical. The archive is a recovery source and pointer, not a second operational log.
+
+
+## Recovery update — 2026-12-25: Section 342 calibration probe and decomposed Stage C evaluator
+
+- Active Part 3 now includes Section 342. It records the isolated repeated-reading variance probe, matched-noise predictor comparison, false-stop interaction cost metric, CI history and remaining limitations.
+- Final validation anchor: Embodied Agent Run #608, GitHub Actions ID 51794150395, commit 44fbbb4a8e5ba54804461ce856c9f31f78f4661de9c8bd3bd8f59ac76921bb3f, SUCCESS. Environment tests job 160122156600 passed all steps; 135 unit tests, Python compile, self-repair write guard and Gymnasium checker passed. The other 111 workflow jobs were SKIPPED, including all PPO/Reptile/MaskablePPO training and benchmark jobs.
+- Probe recovered measurement std 0.00504 at true noise 0.005 and 0.01997 at true noise 0.02, while between-transition std remained about 0.201–0.202. The separate 0.005 → 0.02 noise-shift probe tracked the measurement component, but did not test online novelty-policy adaptation.
+- Evaluator-only decomposed online variant, at equal three-interaction cap and five seeds × six scenarios, retained zero false positives and improved novelty recall versus the existing online predictor at noise 0.02 (1.0 vs 0.60) and 0.04 (0.80 vs 0.20); it also reduced interval width and MAE in this synthetic family. This is not a generalization or significance claim.
+- The calibration probe's pooled and decomposed 95% intervals both covered 100% of held-out readings but remained broad; the decomposition did not demonstrate improved interval sharpness in that probe. One synthetic mechanic family only; independent families, held-out combinations and predictor train/evaluation noise shift remain untested.
+- Production predictor, environment, training recipe, checkpoints, Main, Production, V2 and browser simulation remain unchanged. No PPO training, optimizer steps or checkpoint promotion occurred. Continue only on feature/core-evolution.
