@@ -914,13 +914,13 @@ def evaluate_hierarchical_shrinkage_sweep(
                         "novelty_recall_wilson_95": _wilson_interval(sum(bool(x["novelty_detected"]) for x in group_novel), len(group_novel)) if group_novel else None,
                         "false_positive_rate": mean(float(x["novelty_detected"]) for x in group_known) if group_known else None,
                         "false_positive_rate_wilson_95": _wilson_interval(sum(bool(x["novelty_detected"]) for x in group_known), len(group_known)) if group_known else None,
-                        **_summarize_false_positive_trials(group_known) if group_known else {
+                        **(_summarize_false_positive_trials(group_known) if group_known else {
                             "false_positive_count": 0,
                             "false_positive_early_stop_count": 0,
                             "false_positive_early_stop_rate": 0.0,
                             "mean_false_positive_detection_step": None,
                             "false_positive_detection_step_counts": {},
-                        },
+                        }),
                         "mean_interactions": mean(x["interactions"] for x in group_trials) if group_trials else None,
                         "prediction_interval_coverage": group_hits / group_intervals if group_intervals else None,
                         "mean_absolute_prediction_error": group_error / group_intervals if group_intervals else None,
