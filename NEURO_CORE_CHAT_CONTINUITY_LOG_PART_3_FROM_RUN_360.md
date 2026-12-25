@@ -554,3 +554,26 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - При незавершённом действии оставлять явную запись `IN_PROGRESS/PENDING` с точным следующим действием.
 - При ошибке записывать причину и исправление отдельными строками; не стирать историю неудачной попытки.
 - После каждого значимого изменения журнала проверять, что commit записи находится в `feature/core-evolution`. Recovery Archive и roadmap обновлять после подтверждённого исследовательского этапа, но активный Part 3 вести непрерывно.
+
+
+### Запись OJ-002 — Run #620 завершён: CI SUCCESS и извлечены family-generalization metrics
+
+- Статус: **CI завершён успешно; анализ метрик начат, Section 343 пока не закрывать**.
+- Run #620: GitHub Actions ID `51816621833`; тестируемый commit `ef0358ec7c6b0badfe1aaff91ac94bcc726b6bbafe54c1c2f9f47e1a932c32ab`; branch `feature/core-evolution`.
+- Environment tests job ID `160193724927`: `completed / success`. Все 8 основных шагов завершены успешно: setup, checkout, Python setup, dependencies, unit tests, py_compile, self-repair write guard, Gymnasium checker.
+- Unit suite: **139 tests**, 5.768 s, без ошибок. Py_compile завершился без ошибки; `SELF_REPAIR_MAIN_WRITE_GUARD_PASSED` и `GYMNASIUM_ENVIRONMENT_CHECK_PASSED_FOR_DEFAULT_META_AND_HELD_OUT_TASKS` присутствуют в логах.
+- Все conditional PPO/MaskablePPO/Reptile/training/benchmark jobs завершились `SKIPPED`; в частности PPO training explicit commit trigger — SKIPPED. Никакого PPO training или optimizer run этим workflow не подтверждено.
+- Из job log извлечена строка `STAGE_C_FAMILY_GENERALIZATION=`. Эксперимент: training noise std 0.005; evaluation noise std 0.005 / 0.02 / 0.04; 3 seeds; 24 trials на метод и noise level; family-a=9 trials, family-b=9, family-c=6; методы `online_transition` и `decomposed_online_transition`.
+- Per-family результаты (recall; FPR; 95% interval coverage; MAE):
+  - Noise 0.005, обе модели: family-a 1.00; 0.00; 0.857; MAE 0.0867 online / 0.0858 decomposed. family-b 1.00; 0.00; 0.857; MAE 0.0730 / 0.0722. family-c 0.00 recall; FPR неприменим (нет known/non-novel cases); coverage 1.00; MAE 0.1511.
+  - Noise 0.02, обе модели: family-a recall 1.00, FPR 0, coverage 0.857; family-b recall 0.667, FPR 0, coverage 0.870; family-c recall 0, coverage 1.00. MAE online/decomposed: family-a 0.0945/0.0941; family-b 0.0786/0.0793; family-c 0.1542.
+  - Noise 0.04, обе модели: family-a recall 0.667, FPR 0, coverage 0.870; family-b recall 0.667, FPR 0, coverage 0.913; family-c recall 0, coverage 0.944. MAE online/decomposed: family-a 0.1033/0.1033; family-b 0.0881/0.0889; family-c 0.1584.
+- В family-c обе модели не распознали novelty ни в одном из 6 trials на каждом noise level (recall 0.0). У family-c FPR и false-stop cost = null, потому что в этой группе нет known/non-novel контрольных сценариев; нельзя трактовать null как нулевой FPR.
+- На family-a/b при noise 0.005 обе модели дали recall 1.0; при noise 0.02 recall family-b упал до 0.667; при noise 0.04 recall family-a/b упал до 0.667. FPR на family-a/b остался 0. Это ограниченные synthetic результаты с тремя seeds, не доказательство статистической значимости или реального переноса.
+- Decomposed variant не показывает универсального превосходства: при noise 0.02 на family-b его MAE немного выше online (0.07935 против 0.07858), а при noise 0.04 различия малы и разнонаправленны. Не заявлять, что decomposition исправила generalization.
+- Предварительная интерпретация: текущий predictor умеет обнаруживать изменения в известных видимых семействах, но при полностью новой видимой сигнатуре family-c остаётся prior-only и пропускает novelty. Это указывает на проблему cold-start novelty policy / prior uncertainty для новых contexts, которую нужно отдельно исследовать. Нельзя автоматически повышать uncertainty без оценки последствий для false positives и false-stop cost.
+- Метрики подтверждены CI job log, но требуется read-only аудит evaluator и source contracts (особенно learner-visible inputs, held-out split, calibration key, unknown-family fallback) перед закрытием Section 343.
+- Следующий шаг: source audit + проверка тестовых assertions/семантики family-c; затем отдельный узкий evaluator-only experiment для cold-start novelty calibration, сохраняя equal budget и FPR/false-stop controls.
+- Журнальная запись OJ-001 была добавлена отдельным log-only commit `22ba5e3918fe027575b00f83a3b9e7478389b938a6ad5d9a364bb4ab38449a14`. Настоящая запись добавляется после подтверждённого завершения Run #620; CI run сам не перезапускался.
+- Safeguards: `main`, Production, browser simulation, PPO training, optimizers и checkpoints не менялись.
+
