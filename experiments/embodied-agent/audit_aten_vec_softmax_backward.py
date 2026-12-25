@@ -1590,6 +1590,8 @@ def main():
         "lowp_fma_no_fma_agreement_summary": lowp_fma_no_fma_agreement_summary,
         "bf16_extreme_report": bf16_extreme_report,
         "bf16_extreme_summary": bf16_extreme_summary,
+        "bf16_underflow_report": bf16_underflow_report,
+        "bf16_underflow_summary": bf16_underflow_summary,
         "native_binary_inspection": native_binary_inspection,
         "compiler": shutil.which("g++"),
         "compile": compile_reports,
@@ -1631,6 +1633,7 @@ def main():
         "lowp_no_fma_summary": lowp_no_fma_summary,
         "lowp_fma_no_fma_agreement_summary": lowp_fma_no_fma_agreement_summary,
         "bf16_extreme_summary": bf16_extreme_summary,
+        "bf16_underflow_summary": bf16_underflow_summary,
         "training_performed": False,
     }, sort_keys=True))
 
