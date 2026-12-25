@@ -842,3 +842,19 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Статус: **IN_PROGRESS**.
 - Job `160200266324`: setup, checkout, Python setup и dependency installation завершились SUCCESS; `Run unit tests` теперь IN_PROGRESS; compile, self-repair guard и Gymnasium checker ещё PENDING.
 - Следующий шаг: дождаться завершения текущего unit test step, получить итоговый job conclusion и логи с 10-seed Wilson grid. Не запускать повторные тесты.
+
+
+### Запись OJ-027 — Run #628 обнаружил устаревшее acceptance assertion, полный 10-seed grid получен
+
+- Статус: **unit test step FAILED по одному устаревшему ожиданию; evaluator/Wilson calculations исполнились и вывели полный grid; требуется обновить acceptance point**.
+- Run #628 ID `51818675538`, commit `223dff0f5cd5dba3ea3966c0f05701adca49013ad3331e6f5c39585a15cbff1a`; Environment tests job `160200266324`.
+- Unit test suite: **144 tests, 1 failure**, 6.865 s. Единственная ошибка: `test_cold_start_threshold_sweep_measures_known_controls_and_novel_cases` по-прежнему требовал FPR=0 при noise 0.005 / threshold 1.4. 10-seed output показал FPR=0.1 (2/20 known controls), поэтому прежнее ожидание от 3-seed test больше не верно. Wilson helper test прошёл; learner-boundary и false-alarm/early-stop regression tests прошли.
+- Извлечён полный 10-seed grid; оба methods совпали по detection counts в каждой комбинации:
+  - noise 0.005: threshold 1.25 recall 1.0/FPR 0.95; 1.4 recall 1.0/FPR 0.10; 1.45 и 1.5 recall 1.0/FPR 0; 1.6 recall 0.5/FPR 0; 2.0–3.0 recall 0/FPR 0.
+  - noise 0.02: threshold 1.25 recall 0.95/FPR 0.65; 1.4 recall 0.85/FPR 0.40; 1.45 recall 0.75/FPR 0.30; 1.5 recall 0.70/FPR 0.25; 1.6 recall 0.50/FPR 0.10; 2.0–3.0 recall 0/FPR 0.
+  - noise 0.04: threshold 1.25 recall 0.75/FPR 0.50; 1.4 recall 0.70/FPR 0.50; 1.45 recall 0.65/FPR 0.45; 1.5 recall 0.55/FPR 0.35; 1.6 recall 0.50/FPR 0.25; 2.0 recall 0.15/FPR 0.05; 3.0 recall 0/FPR 0.
+- При noise 0.005 threshold 1.45 — корректная zero-FPR/high-recall acceptance point на 10 seeds (20 known + 20 novel): recall=1.0, FPR=0.0. Threshold 1.4 даёт recall=1.0, но 2/20 false positives; их detection step — только 3/3, early-stop count=0. Все false positives в полном grid остаются на последнем действии, early-stop rate=0.
+- Wilson 95% intervals рассчитаны. Пример для noise 0.005 / threshold 1.45: recall 20/20, CI [0.839, 1.000]; FPR 0/20, CI [0.000, 0.161]. Нулевой observed FPR при 20 controls не означает доказанный true FPR=0.
+- Следующий шаг: заменить stale assertion на threshold 1.45 и отдельно зафиксировать ожидаемое поведение threshold 1.4 (FPR 2/20, all detections at final step, no early stop); повторно запустить только новый commit CI. Не повторять Run #628.
+- CI не завершил последующие compile/self-repair/Gymnasium steps, так как unit-test command завершился с exit code 1. Job summary может показывать wrapper conclusion отдельно от step failure; считать run validation неполной/неуспешной до исправления.
+- Main/Production, production predictor/threshold, Stage B world, PPO/training, optimizers и checkpoints не менялись.
