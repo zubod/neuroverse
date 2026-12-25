@@ -6321,6 +6321,38 @@ The size-bounded `nm -S` and `objdump` inspection identified three compiled soft
 
 ---
 
+## Section 333 — 2026-12-25: первый Bayesian hypothesis-and-experiment loop прошёл CI; out-of-model novelty останавливает эксперименты
+
+### 1. Hypothesis model and planner
+
+- Added experiments/embodied-agent/v3_stage_b_hypothesis.py. The learner receives only GenericAction, WorldObservation and measured public outcomes; it has no simulator/world reference and never reads hidden properties.
+- MechanicHypothesis defines a finite explicit candidate set over raw effect, processed effect and processing cost. HypothesisBelief maintains a Bayesian posterior using measured energy_delta and a configurable measurement sigma.
+- ExperimentPlanner ranks only currently legal interaction actions by expected information value minus expected downside. It evaluates the full raw→process→processed sequence so it preserves the raw sample when that sequence has higher total information value.
+- Verified default sequence: sample_raw first (splits four hypotheses into two pairs), process second (unlocks processed sample), sample_processed third (distinguishes the remaining pair). For matching variants, posterior confidence exceeds 0.999 after the final measured outcome.
+- Out-of-model detection compares the measured consequence with all current candidate predictions. If minimum prediction residual exceeds novelty_threshold, it flags novelty, leaves posterior weights unchanged and planner.choose() returns None. This avoids silently forcing an unfamiliar effect/cost into the nearest known hypothesis.
+
+### 2. Validation
+
+- Added experiments/embodied-agent/test_v3_stage_b_hypothesis.py: 8 tests for information scoring, raw-first sequence, posterior narrowing, matched visible controls, processing as an information-enabling step, current-action legality, invalid evidence, duplicate hypotheses and held-out novelty stop.
+- Embodied Agent Run #559 (ID 51779262856), SUCCESS: 96 tests, compile checks, self-repair write guard and Gymnasium checker passed for the initial Bayesian planner.
+- Added novelty detection and two held-out tests: unfamiliar raw effect and unfamiliar processing cost must be flagged; the posterior must remain unchanged and the planner must stop.
+- Final Embodied Agent Run #561 (ID 51779463379), head commit 6b43f6b888d813d71404ff67ac8dc0f8e1c14f62d6387f136dd4f47bb0575ff0, SUCCESS. 98 tests passed; compile checks, self-repair write guard and Gymnasium checker passed.
+- Run #561 PPO, Reptile, DAgger, training and benchmark jobs were SKIPPED. No training rollouts, optimizer steps or checkpoint changes occurred.
+
+### 3. Honest capability boundary
+
+- Verified: a deterministic, finite-hypothesis Bayesian baseline can choose a bounded discriminating experiment sequence, update beliefs from measured outcomes, identify the included H1/H3 variants and stop safely on tested out-of-model outcomes.
+- Not verified: arbitrary hypothesis generation, general causal rule induction, noisy/stochastic calibration, learned world-model prediction, multi-step planning beyond the fixed experiment template, transfer to held-out mechanic combinations, or autonomous neural-policy learning.
+- This is the first tested research loop for discovery, not yet the final NEURO CORE cognitive architecture or language model.
+
+### 4. Next step
+
+- Expand the baseline into a held-out evaluation harness: use hidden variants absent from the learner's candidate set, multiple independent seeds and controlled measurement noise. Measure novelty detection, posterior calibration, experiment information gained, energy cost and safe-stop behavior.
+- Then introduce a learned predictive model that predicts outcomes before action and updates from prediction error, while retaining the deterministic Bayesian baseline as a control. Do not start PPO training until the held-out protocol and acceptance thresholds are defined.
+- Continue on feature/core-evolution only. V2, checkpoints, Main, Production and browser simulation remain unchanged.
+
+---
+
 # E. Как формировался архив и как его продолжать
 
 ## E1. Исходная сборка (Runs #1–#360); оперативная Part 2 snapshot synchronised through Section 332
