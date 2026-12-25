@@ -796,8 +796,8 @@ def main():
         no_fma_key = current_cap + "_NO_FMA"
         path_reproduction_summary = {
             "capability": current_cap,
-            "serial_tail_fma_cases": 0,
-            "serial_tail_fma_mismatches": 0,
+            "tail_fma_helper_cases_at_one_thread": 0,
+            "tail_fma_helper_mismatches_at_one_thread": 0,
             "native_either_path_cases": 0,
             "native_either_path_mismatches": 0,
             "tail_fma_matches_by_thread": {"1": 0, "2": 0, "4": 0},
@@ -931,9 +931,29 @@ def main():
                     if not (tail_matches or no_fma_matches):
                         double_path_reproduction_summary["native_either_path_mismatches"] += 1
                     if thread_count == "1":
-                        double_path_reproduction_summary["serial_tail_fma_cases"] += 1
+                        double_path_reproduction_summary["tail_fma_helper_cases_at_one_thread"] += 1
                         if not tail_matches:
-                            double_path_reproduction_summary["serial_tail_fma_mismatches"] += 1
+                            double_path_reproduction_summary["tail_fma_helper_mismatches_at_one_thread"] += 1
+
+    double_no_fma_key = current_cap + "_NO_FMA"
+    double_no_fma_summary = {
+        "capability": current_cap,
+        "cases": 0,
+        "mismatches": 0,
+        "matches_by_thread": {"1": 0, "2": 0, "4": 0},
+    }
+    for dim, rows_map in double_parallel_report.items():
+        for rows, threads_map in rows_map.items():
+            for thread_count, results in threads_map.items():
+                matches = results[double_no_fma_key]["matches_native"]
+                double_no_fma_summary["cases"] += 1
+                double_no_fma_summary["matches_by_thread"][thread_count] += int(matches)
+                if not matches:
+                    double_no_fma_summary["mismatches"] += 1
+                    raise RuntimeError(
+                        f"Float64 native {current_cap} path diverged from no-FMA helper: "
+                        f"dim={dim}, rows={rows}, threads={thread_count}"
+                    )
 
     # Thread-count sweep uses identical contiguous grad/output values and
     # changes only the native ATen worker count for the backward operator.
@@ -1189,6 +1209,7 @@ def main():
         "double_tested_last_dimensions": list(double_dims),
         "double_aten_parallel_helper_thread_sweep": double_parallel_report,
         "double_path_reproduction_summary": double_path_reproduction_summary,
+        "double_no_fma_summary": double_no_fma_summary,
         "native_binary_inspection": native_binary_inspection,
         "compiler": shutil.which("g++"),
         "compile": compile_reports,
@@ -1224,6 +1245,7 @@ def main():
         "path_reproduction_summary": path_reproduction_summary,
         "double_tested_last_dimensions": list(double_dims),
         "double_path_reproduction_summary": double_path_reproduction_summary,
+        "double_no_fma_summary": double_no_fma_summary,
         "training_performed": False,
     }, sort_keys=True))
 
