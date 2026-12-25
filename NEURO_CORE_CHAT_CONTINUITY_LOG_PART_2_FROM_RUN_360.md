@@ -2409,3 +2409,67 @@ Counts below are for 128 rows. Vec-exp, softmax and log-softmax arrays have 128�
 - No training, optimizer steps, environment steps, checkpoint loads/writes, promotions or acceptance-gate changes occurred.
 - Next: investigate whether the DEFAULT/AVX2 difference persists for action-vector dimensions under batch sizes representative of the policy's inference path (including one-row and small-batch inputs). Keep this read-only and separate from any training or acceptance decision.
 - Next operational journal section: **Section 304**, after the next verified result.
+
+
+---
+
+## Section 304 — 2026-12-25: action-vector batch sizes and native CPU thread-count audit
+
+### 1. Audit design
+
+- Extended `experiments/embodied-agent/audit_aten_vec_softmax_dispatch.py` with a batch-size sweep for action-vector-like last dimensions `2, 3, 4, 6, 8, 10, 12, 16, 24, 32, 64`.
+- For each dimension, evaluated batch sizes `1, 2, 4, 8, 16, 32, 128` using prefixes of the same deterministic 128-row input. Both DEFAULT and AVX2 source-faithful C++ helpers were compared with native PyTorch.
+- Added a native PyTorch intra-op thread-count sweep for dimensions `2, 4, 8, 10, 16, 32, 64`, batch sizes `1, 4, 16, 128`, and thread counts `1, 2, 4`.
+- The audit remains fixed-input and read-only; it does not load a policy checkpoint, execute an environment, or perform optimizer/training work.
+
+### 2. Run result
+
+- **ATen audit Run #84**: GitHub Actions Run ID `51726128400`, workflow commit `1de94ce50fe094d523bcc194ceb3e65f065dd13835e1d916d632181d05f218b0`; all 16/16 jobs SUCCESS.
+- Coverage: six CPU models — AMD EPYC 9V74, EPYC 7763, EPYC 9V45, Intel Xeon 6975P-C, Xeon Platinum 8370C and Xeon Platinum 8573C — with DEFAULT and AVX2 selected-capability configurations represented.
+- Every runner compiled both C++ variants. For every tested dimension and batch size, the selected-capability C++ softmax/log-softmax output matched native PyTorch bit-for-bit.
+
+### 3. Batch-size invariance
+
+- Across all 16 runners × 11 dimensions × 7 batch sizes:
+  - Native softmax output was bitwise identical to the corresponding prefix of the 128-row reference batch.
+  - Native log-softmax output was bitwise identical to the corresponding prefix of the 128-row reference batch.
+  - There were zero batch-prefix mismatches and zero selected-capability C++-versus-native mismatches.
+- DEFAULT-vs-AVX2 difference counts were also identical across all 16 runners for every dimension and batch size. The count grows with the number of rows because additional independent rows are included; the values for any given row do not change when the batch is enlarged.
+- Example: for dim 10, DEFAULT-vs-AVX2 softmax/log-softmax differences were 0/4 at batch 1, 20/4 at batch 4, 80/32 at batch 16, 172/48 at batch 32, and 675/188 at batch 128. These are counts of bitwise-different output elements, not error magnitudes.
+
+### 4. Intra-op thread-count invariance
+
+- Across all 16 runners × 7 dimensions × 4 batch sizes, native PyTorch outputs with 2 and 4 intra-op threads were bitwise identical to the corresponding 1-thread outputs.
+- There were zero softmax mismatches and zero log-softmax mismatches across thread counts 1, 2 and 4.
+- This is consistent with the last-dimension kernel's row-wise work partition: each row's reduction is local to that row, so changing the number of rows assigned to workers does not alter the per-row reduction order for the tested float32 inputs.
+- The result is bounded to the tested dimensions, batch sizes, PyTorch 2.16.0 CPU build, and thread counts. It does not prove every ATen reduction or every CPU kernel is thread-count invariant.
+
+### 5. Artifact integrity
+
+- All 16 Run #84 artifacts were downloaded. Every ZIP passed `zipfile.testzip() == None`; all 16 local SHA-256 digests matched GitHub artifact metadata.
+- Artifact ID — SHA-256:
+
+- `17825940039` — `34c609f025238e98300d0f0cd1ba678f10cda32027a39c818c510a9b33ec49c8`
+- `17825860014` — `c4fa1a4019a5322718a7bf2c619880c6532ad577c117b2a83dc10e45c37f73a2`
+- `17825795012` — `17352ba5a0406cf9a1d77857dc80094cdeee5987c54b1d71f42591fbfd9cb91f`
+- `17825670469` — `4d7929312ded5d70717b35a97987be268cfd12312dcd6a4943f54ff23583cf3a`
+- `17825610964` — `a8b9c29a03d5ef8786f60f4f9676bd6bcbd02d2052b56f9d80d68aaf0de957e2`
+- `17825576336` — `a81f868da0dbf0818d82218d3ad350fe9c9a17e0c39160c0c33cbdba30ab426c`
+- `17825357863` — `1affbffcd663bde2c39a72feacb3fb77d448473d244c35f44beffdcf06a728cc`
+- `17825331940` — `e0f1879857b9332213985561ab8351359d7f902f52d71134a583cd92cd1377c9`
+- `17825296440` — `3de37242112b3a3f8e5bf8e2b4f60182536f9a25b5bf2ec1dd5559ea2381824e`
+- `17825232109` — `c2294fea04286c90f036bbaca58e794b9ed9e399673a5e14e41ca2c74d368de1`
+- `17825138976` — `f7abc56c72b7597d2f001a263dbce2c12f96f188aa3184e476170476b8d1c897`
+- `17825078258` — `7c5ce8f85f9cb06524728e9e63588deaedc48835d85aae439e286d5c2df672e6`
+- `17824992339` — `f4ae39224c56b13d3c490dbb452c4d269b6626942cf5eca81bb45550f357f8ce`
+- `17824904011` — `c816cd089733112f85cf1775bbe15bc53825de477e45d4f377e5c0265f29de06`
+- `17824518736` — `41871411259954665a111ea8a79bd19d857f59c8c00a31323b580ddee1f18ffd`
+- `17824483986` — `88214d8390d68a93d88af1662a36f1f607c0e3a2324ce80c3f5e2f4882c7d5bd`
+
+### 6. Safeguards and next point
+
+- The Embodied Agent workflow completed Environment tests SUCCESS; all conditional PPO jobs, including the explicit PPO training job, were SKIPPED.
+- Current working branch is `feature/core-evolution`; Main remains unchanged. Production, browser simulation and original checkpoints remain untouched.
+- No training, optimizer steps, environment steps, checkpoint loads/writes, promotions or acceptance-gate changes occurred.
+- Next: use a small fixed set of policy-like action dimensions to audit the native last-dimension softmax backward kernel, separating its reduction and elementwise stages. Keep the experiment synthetic and diagnostic-only; do not connect it to policy training or checkpoint evaluation.
+- Next operational journal section: **Section 305**, after the next verified result.
