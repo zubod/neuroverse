@@ -10,6 +10,7 @@ from v3_stage_c_comparison import (
     _run_trial,
     _summarize_false_positive_trials,
     COLD_START_EVALUATION_SCENARIOS,
+    _wilson_interval,
 )
 from v3_stage_c_transition_model import OnlineTransitionModel
 
@@ -92,7 +93,7 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
             noise_levels=(0.005, 0.02, 0.04),
             sigma_thresholds=(1.25, 1.4, 1.45, 1.5, 1.6, 2.0, 3.0),
             training_noise_std=0.005,
-            seeds=(11, 23, 37),
+            seeds=(11, 23, 37, 53, 71, 89, 101, 131, 151, 181),
         )
         print("STAGE_C_COLD_START_SWEEP=" + json.dumps(report["results"], sort_keys=True))
         self.assertEqual(report["predictive_prior_std"], 0.15)
@@ -103,9 +104,15 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
             for threshold in ("1.25", "1.4", "1.45", "1.5", "1.6", "2.0", "3.0"):
                 for method in ("online_transition", "decomposed_online_transition"):
                     metrics = report["results"][level][threshold][method]
-                    self.assertEqual(metrics["trial_count"], 12)
-                    self.assertEqual(metrics["known_trial_count"], 6)
-                    self.assertEqual(metrics["novel_trial_count"], 6)
+                    self.assertEqual(metrics["trial_count"], 40)
+                    self.assertEqual(metrics["known_trial_count"], 20)
+                    self.assertEqual(metrics["novel_trial_count"], 20)
+                    self.assertEqual(set(metrics["novelty_recall_wilson_95"]), {"lower", "upper"})
+                    self.assertEqual(set(metrics["false_positive_rate_wilson_95"]), {"lower", "upper"})
+                    self.assertLessEqual(metrics["novelty_recall_wilson_95"]["lower"], metrics["novelty_recall"])
+                    self.assertGreaterEqual(metrics["novelty_recall_wilson_95"]["upper"], metrics["novelty_recall"])
+                    self.assertLessEqual(metrics["false_positive_rate_wilson_95"]["lower"], metrics["false_positive_rate"])
+                    self.assertGreaterEqual(metrics["false_positive_rate_wilson_95"]["upper"], metrics["false_positive_rate"])
                     self.assertGreaterEqual(metrics["novelty_recall"], 0.0)
                     self.assertLessEqual(metrics["novelty_recall"], 1.0)
                     self.assertGreaterEqual(metrics["false_positive_rate"], 0.0)
@@ -190,6 +197,22 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
         self.assertAlmostEqual(summary["false_positive_early_stop_rate"], 0.5)
         self.assertAlmostEqual(summary["mean_false_positive_detection_step"], 2.0)
         self.assertEqual(summary["false_positive_detection_step_counts"], {"1": 1, "3": 1})
+
+    def test_wilson_interval_handles_boundaries_and_rejects_invalid_counts(self):
+        zero = _wilson_interval(0, 20)
+        full = _wilson_interval(20, 20)
+        middle = _wilson_interval(10, 20)
+        self.assertEqual(zero["lower"], 0.0)
+        self.assertGreater(zero["upper"], 0.0)
+        self.assertLess(full["lower"], 1.0)
+        self.assertEqual(full["upper"], 1.0)
+        self.assertLess(middle["lower"], 0.5)
+        self.assertGreater(middle["upper"], 0.5)
+        for successes, trials in ((0, 0), (-1, 4), (5, 4), (True, 4), (1, True)):
+            with self.assertRaises(ValueError):
+                _wilson_interval(successes, trials)
+        with self.assertRaises(ValueError):
+            _wilson_interval(1, 4, z=0.0)
 
     def test_cold_start_threshold_sweep_rejects_invalid_thresholds(self):
         with self.assertRaises(ValueError):
