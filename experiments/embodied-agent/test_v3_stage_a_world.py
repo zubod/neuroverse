@@ -115,6 +115,20 @@ class V3StageAWorldTests(unittest.TestCase):
         self.assertEqual(first.snapshot(), first.replay().snapshot())
         self.assertEqual(run(), run())
 
+    def test_seeded_world_factory_is_reproducible(self):
+        first = V3StageAWorld.from_seed(12345, entity_count=5)
+        second = V3StageAWorld.from_seed(12345, entity_count=5)
+        different = V3StageAWorld.from_seed(54321, entity_count=5)
+        self.assertEqual(first.observation().to_dict(), second.observation().to_dict())
+        self.assertEqual(
+            [entity.hidden_properties for entity in first._initial_entities],
+            [entity.hidden_properties for entity in second._initial_entities],
+        )
+        self.assertNotEqual(
+            first.observation().to_dict(),
+            different.observation().to_dict(),
+        )
+
     def test_world_rejects_out_of_bounds_entities(self):
         entity = SimulatorEntity(
             entity_id="outside", true_type="t", observed_type_token="unknown",
