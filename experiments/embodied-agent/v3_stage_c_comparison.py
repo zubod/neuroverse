@@ -216,6 +216,7 @@ def _run_trial(
     return {
         "scenario_id": scenario.scenario_id,
         "seed": seed,
+        "actions": list(actions),
         "expected_novelty": scenario.expected_novelty,
         "novelty_detected": novelty_detected,
         "novelty_detection_step": len(actions) if novelty_detected else None,
