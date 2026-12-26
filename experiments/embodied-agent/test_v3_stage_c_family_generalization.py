@@ -1005,10 +1005,19 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                                     noise_std=noise,
                                     copy_trained_online=False,
                                 )
+                                detection_step = trial["novelty_detection_step"]
+                                first_detection_action = (
+                                    trial["actions"][detection_step - 1]
+                                    if detection_step is not None else None
+                                )
                                 trial_results.append({
                                     "configuration": config_key,
                                     "noise": noise,
                                     "phase": phase,
+                                    "seed": seed,
+                                    "family_id": family_id,
+                                    "scenario_id": scenario.scenario_id,
+                                    "first_detection_action": first_detection_action,
                                     "expected_novelty": scenario.expected_novelty,
                                     "novelty_detected": bool(trial["novelty_detected"]),
                                 })
@@ -1068,9 +1077,46 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                 "mean_mode_threshold": bucket["mode_threshold_sum"] / count,
             }
 
+        stratified = {}
+        alarm_actions = {}
+        for row in trial_results:
+            config_key = row["configuration"]
+            noise_key = f'{row["noise"]:.3f}'
+            phase = row["phase"]
+            expected_key = "known" if not row["expected_novelty"] else "novel"
+            positive_key = "known_false_positive" if not row["expected_novelty"] else "novel_detected"
+            for dimension in ("seed", "family_id", "scenario_id"):
+                value = str(row[dimension])
+                bucket = (
+                    stratified.setdefault(config_key, {})
+                    .setdefault(noise_key, {})
+                    .setdefault(dimension, {})
+                    .setdefault(value, {})
+                    .setdefault(phase, {
+                        "known": 0, "known_false_positive": 0,
+                        "novel": 0, "novel_detected": 0,
+                    })
+                )
+                bucket[expected_key] += 1
+                bucket[positive_key] += int(row["novelty_detected"])
+            action = row["first_detection_action"]
+            if action is not None:
+                bucket = (
+                    alarm_actions.setdefault(config_key, {})
+                    .setdefault(noise_key, {})
+                    .setdefault(phase, {})
+                    .setdefault(action, {
+                        "known_false_positive": 0,
+                        "novel_detected": 0,
+                    })
+                )
+                bucket[positive_key] += 1
+
         print("STAGE_C_MATCHED_SIGNATURE_PROVENANCE_ABSOLUTE_GATE_SWEEP=" + json.dumps({
             "trial_metrics": report,
             "interaction_gate_metrics": gate_report,
+            "stratified_trial_metrics": stratified,
+            "first_detection_action_counts": alarm_actions,
         }, sort_keys=True))
         self.assertEqual(len(trial_results), 12 * 2 * 20 * 2 * 8)
         self.assertEqual(set(report), {
