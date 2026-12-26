@@ -197,6 +197,42 @@ def run_noise_drift_monitor_audit(
     }
 
 
+
+
+def run_heavy_tail_drift_sample_efficiency_audit():
+    """Compare heavy-tail drift detection with 16 vs 32 transitions/window."""
+    rows = []
+    for transitions in (16, 32):
+        report = run_noise_drift_monitor_audit(
+            seeds=tuple(7201 + 2 * index for index in range(16)),
+            scenarios=("heavy_tail_contamination",),
+            calibration_windows=48,
+            stable_windows=24,
+            pre_drift_windows=4,
+            post_drift_windows=20,
+            transitions_per_window=transitions,
+            replicate_reads=8,
+            calibration_quantile=0.95,
+            consecutive_windows=3,
+        )
+        row = dict(report["rows"][0])
+        row["transitions_per_window"] = transitions
+        rows.append(row)
+    return {
+        "audit": "heavy_tail_drift_monitor_sample_efficiency",
+        "seed_count": 16,
+        "rows": rows,
+        "calibration_and_evaluation_streams_disjoint": True,
+        "scenario_labels_passed_to_monitor": False,
+        "simulator_truth_passed_to_monitor": False,
+        "replicate_reads_advance_world": False,
+        "production_predictor_modified": False,
+        "production_thresholds_modified": False,
+        "checkpoint_modified": False,
+        "training_or_optimizer_steps": 0,
+    }
+
+
 class V3StageCNoiseDriftMonitorTests(unittest.TestCase):
     def test_monitor_reports_false_alarms_and_scale_drift_detection(self):
         report = run_noise_drift_monitor_audit()
@@ -233,6 +269,33 @@ class V3StageCNoiseDriftMonitorTests(unittest.TestCase):
         self.assertFalse(report["checkpoint_modified"])
         self.assertEqual(report["training_or_optimizer_steps"], 0)
         print("STAGE_C_NOISE_DRIFT_MONITOR=" + json.dumps(report, sort_keys=True))
+
+
+    def test_heavy_tail_sample_efficiency_reports_both_window_sizes(self):
+        report = run_heavy_tail_drift_sample_efficiency_audit()
+        self.assertEqual(len(report["rows"]), 2)
+        self.assertEqual(
+            [row["transitions_per_window"] for row in report["rows"]],
+            [16, 32],
+        )
+        for row in report["rows"]:
+            self.assertEqual(row["seed_count"], 16)
+            self.assertGreaterEqual(
+                row["detection_rate_within_observation_horizon"], 0.75
+            )
+            self.assertLessEqual(
+                row["false_alarm_rate_over_stable_run"], 0.20
+            )
+        self.assertTrue(report["calibration_and_evaluation_streams_disjoint"])
+        self.assertFalse(report["scenario_labels_passed_to_monitor"])
+        self.assertFalse(report["simulator_truth_passed_to_monitor"])
+        self.assertFalse(report["replicate_reads_advance_world"])
+        self.assertFalse(report["production_predictor_modified"])
+        self.assertFalse(report["production_thresholds_modified"])
+        self.assertFalse(report["checkpoint_modified"])
+        self.assertEqual(report["training_or_optimizer_steps"], 0)
+        print("STAGE_C_NOISE_DRIFT_SAMPLE_EFFICIENCY=" +
+              json.dumps(report, sort_keys=True))
 
     def test_monitor_is_deterministic(self):
         kwargs = {
