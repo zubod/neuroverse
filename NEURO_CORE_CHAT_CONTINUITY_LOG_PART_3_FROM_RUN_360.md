@@ -1958,3 +1958,19 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - CI workflow дополнен новым unittest. Test commit: `75b1070065aeffcf07370cc831565ae465b87c388bdd1fe8bce2f69d44a0855d`; workflow wiring commit: `622bae3212b66784c52f80f1b869a2f0cd03a1c4cf4f8611c1233dbb7b9db96b`.
 - Workflow Run `51961067585` queued на момент записи; результат не подтверждён. Не интерпретировать сравнение до успешного CI и анализа JSON marker `STAGE_C_NOISE_AWARE_GATE_COMPARISON`.
 - Следующий шаг: дождаться Run 51961067585, проверить все тесты/guard markers и изучить FPR-recall trade-off и prior cluster fragmentation. При падении — исследовать конкретную причину, не ослаблять критерии механически.
+
+
+### Запись OJ-117 — Run #704: noise-aware novelty-gate comparison успешно пройден
+
+- Важно различать два последовательных CI запуска: Run **#703** / workflow **51961067585** был запущен на test commit `75b1070065aeffcf07370cc831565ae465b87c388bdd1fe8bce2f69d44a0855d`, до отдельного commit подключения теста к CI. Поэтому он прошёл 167 старых тестов, но **не запускал OJ-116** и не подтверждает сравнение. После wiring commit **622bae3212b66784c52f80f1b869a2f0cd03a1c4cf4f8611c1233dbb7b9db96b** корректный Run **#704** / workflow **51961079686**, Environment job **160654263678**, завершился **SUCCESS** на нужном SHA.
+- В Run #704 unittest-команда явно включала `test_v3_stage_c_noise_aware_gate_comparison.py`; оба теста нового модуля отмечены `ok`. Всего **169 tests passed** за **137.843s**. JSON marker `STAGE_C_NOISE_AWARE_GATE_COMPARISON` извлечён и разобран.
+- Условия: 16 независимых seeds, 64 transitions на режим, 12 повторных sensor reads одного неизменённого latent transition, evaluation measurement noise std **0.08**, latent transition std **0.025**. Средняя оценка replicated measurement noise **0.0784688**, абсолютная ошибка **0.0015312**.
+- Сопоставимые результаты:
+  - Current gate: средний radius **0.075**; known false-positive rate **0.38691** (1039 known); novelty recall **0.77502** (1009 novel).
+  - Oracle-known-noise gate: radius **0.12572**; false-positive rate **0.14148**; novelty recall **0.55401**.
+  - Replicated-read gate: radius **0.12379**; false-positive rate **0.14726**; novelty recall **0.58474**.
+  - Среднее число training clusters **2.0** для каждого варианта; в этой конфигурации fragmentation не наблюдалась.
+- Интерпретация: при сильном росте evaluation sensor noise текущий узкий gate сохраняет более высокую novelty recall, но ценой большого числа ложных срабатываний. Добавление корректно оценённой measurement-noise uncertainty заметно снижает FPR примерно с **38.7% до 14.7%**, но одновременно снижает recall примерно с **77.5% до 58.5%**. Replicated-read вариант близок к oracle по FPR и немного лучше по recall; он не является безусловно лучшим — это измеренный trade-off, а не готовое production-решение. Cluster-count результат ограничен данной синтетической конфигурацией.
+- Защитные проверки в Run #704: PPO candidate compile прошёл; `SELF_REPAIR_MAIN_WRITE_GUARD_PASSED` и `GYMNASIUM_ENVIRONMENT_CHECK_PASSED_FOR_DEFAULT_META_AND_HELD_OUT_TASKS` подтверждены. Все PPO/Reptile/training/benchmark jobs **SKIPPED**; marker фиксирует `training_or_optimizer_steps=0`, `production_predictor_modified=false`, `thresholds_modified=false`, `checkpoint_modified=false`, `hidden_labels_used_by_gate=false`, `replicate_reads_advance_world=false`.
+- Никаких production predictor/threshold/checkpoint, Main/Production или recovery-state изменений не делалось. OJ-116 считается подтверждённым только по Run #704, не по Run #703.
+- Следующий шаг: read-only аудит математической постановки и устойчивости FPR/recall trade-off на других noise levels, latent spreads и разделённых held-out seeds/scenarios; отдельно проверить, как выбирать operating point без подглядывания в hidden labels. Не менять production gate и не запускать обучение/оптимизаторы.
