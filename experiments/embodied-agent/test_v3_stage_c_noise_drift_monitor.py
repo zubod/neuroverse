@@ -1587,7 +1587,6 @@ def run_adaptive_mad_qn_temporal_shape_transition_audit():
             refresh_rng = random.Random(base + 307)
             for refresh_index in range(1, 5):
                 progress = min(1.0, refresh_index / 4.0)
-                shape = end_shape
                 refresh_windows = [
                     sample_profile_window(refresh_rng, start_shape, end_shape, progress)
                     for _ in range(16)
@@ -1643,22 +1642,19 @@ def run_adaptive_mad_qn_temporal_shape_transition_audit():
                     refresh_slot = transition_index // refresh_interval
                     adaptive_refreshed.append(refresh_choices[refresh_slot])
 
-            for policy, choices in (
-                ("adaptive_frozen", adaptive_frozen),
-                ("adaptive_refreshed", adaptive_refreshed),
-            ):
-                flips = sum(
-                    choices[index] != choices[index - 1]
-                    for index in range(1, len(choices))
-                )
-                selection_counts["selector_flips"].append(flips)
-                first_changed = next(
-                    (index for index, choice in enumerate(choices[8:], start=8)
-                     if choice != initial_choice),
-                    None,
-                )
-                if first_changed is not None:
-                    selection_counts["switch_delays"].append(first_changed - 7)
+            flips = sum(
+                adaptive_refreshed[index] != adaptive_refreshed[index - 1]
+                for index in range(1, len(adaptive_refreshed))
+            )
+            selection_counts["selector_flips"].append(flips)
+            first_changed = next(
+                (index for index, choice in enumerate(
+                    adaptive_refreshed[8:], start=8
+                ) if choice != initial_choice),
+                None,
+            )
+            if first_changed is not None:
+                selection_counts["switch_delays"].append(first_changed - 7)
 
             policy_values = {
                 "pooled_mad": values["pooled_mad"],
