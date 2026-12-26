@@ -1438,13 +1438,12 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                         self.assertIsNone(metrics["false_positive_rate"])
         for config_buckets in action_report.values():
             for noise_buckets in config_buckets.values():
-                for phase_buckets in noise_buckets.values():
-                    self.assertEqual(set(phase_buckets), set(ACTION_SEQUENCE))
-                    for phase, action_buckets in phase_buckets.items():
-                        expected_label = "novel" if phase.startswith("novel_") else "known"
-                        for labels in action_buckets.values():
-                            self.assertEqual(set(labels), {expected_label})
-                            self.assertEqual(labels[expected_label]["count"], 80)
+                for phase, action_buckets in noise_buckets.items():
+                    expected_label = "novel" if phase.startswith("novel_") else "known"
+                    self.assertEqual(set(action_buckets), set(ACTION_SEQUENCE))
+                    for label_metrics in action_buckets.values():
+                        self.assertEqual(set(label_metrics), {expected_label})
+                        self.assertEqual(label_metrics[expected_label]["count"], 80)
 
     def test_crossed_signature_mechanics_grid_reports_pair_and_profile_metrics(self):
         scenarios = CROSSED_COLD_START_EVALUATION_SCENARIOS
