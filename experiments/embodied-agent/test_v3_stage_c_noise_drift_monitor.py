@@ -19,16 +19,19 @@ def _nearest_rank(values, quantile):
     return ordered[index]
 
 
-def _sensor_noise(rng, scenario, noise_std):
+def _sensor_noise(rng, scenario, noise_std, contamination_rate=0.05):
     if scenario == "matched_gaussian":
         return rng.gauss(0.0, noise_std)
     if scenario == "heavy_tail_contamination":
-        # Five-percent contamination; total variance is noise_std ** 2.
+        # Configurable contamination; total variance remains noise_std ** 2.
+        if not 0.0 < contamination_rate < 1.0:
+            raise ValueError("contamination_rate must be between zero and one")
         central_std = noise_std * 0.25
         tail_std = math.sqrt(
-            (noise_std ** 2 - 0.95 * central_std ** 2) / 0.05
+            (noise_std ** 2 - (1.0 - contamination_rate) * central_std ** 2)
+            / contamination_rate
         )
-        if rng.random() < 0.05:
+        if rng.random() < contamination_rate:
             return rng.gauss(0.0, tail_std)
         return rng.gauss(0.0, central_std)
     if scenario == "asymmetric_centered":
@@ -36,13 +39,14 @@ def _sensor_noise(rng, scenario, noise_std):
     raise ValueError(f"unknown scenario: {scenario}")
 
 
-def _sample_window(rng, scenario, noise_std, transitions=16, repeats=8):
+def _sample_window(rng, scenario, noise_std, transitions=16, repeats=8,
+                   contamination_rate=0.05):
     """Return repeated reads; each group is the same unchanged transition."""
     groups = []
     for _ in range(transitions):
         latent = rng.gauss(0.0, 0.025)
         groups.append(tuple(
-            latent + _sensor_noise(rng, scenario, noise_std)
+            latent + _sensor_noise(rng, scenario, noise_std, contamination_rate)
             for _ in range(repeats)
         ))
     return tuple(groups)
@@ -770,7 +774,194 @@ def run_heavy_tail_robust_scale_statistic_audit():
     }
 
 
+def run_qn_heavy_tail_independent_replication():
+    """Replicate the weak-drift Qn result across tail rates and more seeds."""
+    seeds = tuple(19103 + 5 * index for index in range(96))
+    conditions = (
+        ("matched_gaussian", None),
+        ("heavy_tail_1pct", 0.01),
+        ("heavy_tail_5pct", 0.05),
+        ("heavy_tail_10pct", 0.10),
+    )
+    statistics = {
+        "pooled_mad": _robust_within_scale,
+        "median_group_qn": _median_group_qn_scale,
+    }
+    rows = []
+    transitions = 32
+    drift_multiplier = 1.25
+
+    for condition, contamination_rate in conditions:
+        outcomes = {
+            name: {
+                "stable_false_alarms": [],
+                "pre_drift_alarms": [],
+                "early_detections": [],
+                "horizon_detections": [],
+                "delays": [],
+            }
+            for name in statistics
+        }
+        for seed in seeds:
+            base = seed * 1000033 + 3201 + (
+                0 if contamination_rate is None
+                else int(contamination_rate * 10000)
+            )
+            family = (
+                "matched_gaussian" if contamination_rate is None
+                else "heavy_tail_contamination"
+            )
+            calibration_rng = random.Random(base + 101)
+            stable_rng = random.Random(base + 211)
+            drift_rng = random.Random(base + 307)
+
+            def sample(rng, noise_std):
+                return _sample_window(
+                    rng, family, noise_std, transitions, 8,
+                    contamination_rate=(
+                        0.05 if contamination_rate is None
+                        else contamination_rate
+                    ),
+                )
+
+            calibration = [sample(calibration_rng, 0.04) for _ in range(64)]
+            stable = [sample(stable_rng, 0.04) for _ in range(40)]
+            drift = [
+                sample(drift_rng, 0.04 if index < 8 else 0.05)
+                for index in range(32)
+            ]
+
+            for name, statistic in statistics.items():
+                threshold = _nearest_rank(
+                    [statistic(window) for window in calibration], 0.95
+                )
+                stable_values = [statistic(window) for window in stable]
+                drift_values = [statistic(window) for window in drift]
+                stable_alarm = _consecutive_alarm(stable_values, threshold, 3) is not None
+                alarm_index = _consecutive_alarm(drift_values, threshold, 3)
+                pre_alarm = alarm_index is not None and alarm_index < 8
+                delay = (
+                    alarm_index - 8 + 1
+                    if alarm_index is not None and not pre_alarm else None
+                )
+                bucket = outcomes[name]
+                bucket["stable_false_alarms"].append(int(stable_alarm))
+                bucket["pre_drift_alarms"].append(int(pre_alarm))
+                bucket["early_detections"].append(int(delay is not None and delay <= 8))
+                bucket["horizon_detections"].append(int(delay is not None))
+                if delay is not None:
+                    bucket["delays"].append(delay)
+
+        by_stat = {}
+        for name, bucket in outcomes.items():
+            count = len(seeds)
+            by_stat[name] = {
+                "seed_count": count,
+                "stable_false_alarm_rate": mean(bucket["stable_false_alarms"]),
+                "pre_drift_alarm_rate": mean(bucket["pre_drift_alarms"]),
+                "detection_rate_within_8_post_drift_windows": mean(bucket["early_detections"]),
+                "detection_rate_within_observation_horizon": mean(bucket["horizon_detections"]),
+                "miss_rate": 1.0 - mean(bucket["horizon_detections"]) -
+                    mean(bucket["pre_drift_alarms"]),
+                "mean_detection_delay_windows": (
+                    mean(bucket["delays"]) if bucket["delays"] else None
+                ),
+                "p90_detection_delay_windows": (
+                    _nearest_rank(bucket["delays"], 0.90)
+                    if bucket["delays"] else None
+                ),
+            }
+
+        mad = outcomes["pooled_mad"]
+        qn = outcomes["median_group_qn"]
+        rows.append({
+            "condition": condition,
+            "contamination_rate": contamination_rate,
+            "drift_multiplier": drift_multiplier,
+            "transitions_per_window": transitions,
+            "seed_count": len(seeds),
+            "statistics": by_stat,
+            "paired_early_detection_qn_wins": sum(
+                q > m for q, m in zip(
+                    qn["early_detections"], mad["early_detections"]
+                )
+            ),
+            "paired_early_detection_qn_losses": sum(
+                q < m for q, m in zip(
+                    qn["early_detections"], mad["early_detections"]
+                )
+            ),
+            "paired_stable_false_alarm_qn_reductions": sum(
+                q < m for q, m in zip(
+                    qn["stable_false_alarms"], mad["stable_false_alarms"]
+                )
+            ),
+            "paired_stable_false_alarm_qn_increases": sum(
+                q > m for q, m in zip(
+                    qn["stable_false_alarms"], mad["stable_false_alarms"]
+                )
+            ),
+        })
+
+    return {
+        "audit": "qn_heavy_tail_independent_replication",
+        "seed_count": len(seeds),
+        "conditions": [name for name, _ in conditions],
+        "drift_multiplier": drift_multiplier,
+        "transitions_per_window": transitions,
+        "calibration_windows": 64,
+        "stable_windows": 40,
+        "pre_drift_windows": 8,
+        "post_drift_windows": 24,
+        "calibration_quantile": 0.95,
+        "consecutive_alarm_windows": 3,
+        "repeats_per_transition": 8,
+        "rows": rows,
+        "calibration_and_evaluation_streams_disjoint": True,
+        "scenario_labels_passed_to_monitor": False,
+        "simulator_truth_passed_to_monitor": False,
+        "replicate_reads_advance_world": False,
+        "production_predictor_modified": False,
+        "production_thresholds_modified": False,
+        "checkpoint_modified": False,
+        "training_or_optimizer_steps": 0,
+    }
+
+
 class V3StageCNoiseDriftMonitorTests(unittest.TestCase):
+
+    def test_qn_heavy_tail_independent_replication_reports_complete_matrix(self):
+        report = run_qn_heavy_tail_independent_replication()
+        self.assertEqual(report["seed_count"], 96)
+        self.assertEqual(report["conditions"], [
+            "matched_gaussian", "heavy_tail_1pct",
+            "heavy_tail_5pct", "heavy_tail_10pct",
+        ])
+        self.assertEqual(len(report["rows"]), 4)
+        for row in report["rows"]:
+            self.assertEqual(row["seed_count"], 96)
+            self.assertEqual(row["transitions_per_window"], 32)
+            self.assertEqual(set(row["statistics"]), {
+                "pooled_mad", "median_group_qn"
+            })
+            for result in row["statistics"].values():
+                for metric in (
+                    "stable_false_alarm_rate", "pre_drift_alarm_rate",
+                    "detection_rate_within_8_post_drift_windows",
+                    "detection_rate_within_observation_horizon", "miss_rate",
+                ):
+                    self.assertGreaterEqual(result[metric], 0.0)
+                    self.assertLessEqual(result[metric], 1.0)
+        self.assertTrue(report["calibration_and_evaluation_streams_disjoint"])
+        self.assertFalse(report["scenario_labels_passed_to_monitor"])
+        self.assertFalse(report["simulator_truth_passed_to_monitor"])
+        self.assertFalse(report["replicate_reads_advance_world"])
+        self.assertFalse(report["production_predictor_modified"])
+        self.assertFalse(report["production_thresholds_modified"])
+        self.assertFalse(report["checkpoint_modified"])
+        self.assertEqual(report["training_or_optimizer_steps"], 0)
+        print("STAGE_C_QN_HEAVY_TAIL_INDEPENDENT_REPLICATION=" +
+              json.dumps(report, sort_keys=True))
 
     def test_heavy_tail_robust_scale_statistic_audit_reports_complete_matrix(self):
         report = run_heavy_tail_robust_scale_statistic_audit()
