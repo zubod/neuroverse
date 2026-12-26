@@ -1636,11 +1636,11 @@ def run_adaptive_mad_qn_temporal_shape_transition_audit():
             for index in range(len(eval_windows)):
                 if index < 8:
                     adaptive_refreshed.append(initial_choice)
+                elif index >= 24:
+                    adaptive_refreshed.append(refresh_choices[4])
                 else:
-                    transition_index = min(index - 8, 15)
-                    refresh_slot = min(
-                        4, transition_index // refresh_interval + 1
-                    )
+                    transition_index = index - 8
+                    refresh_slot = transition_index // refresh_interval
                     adaptive_refreshed.append(refresh_choices[refresh_slot])
 
             for policy, choices in (
@@ -1687,7 +1687,14 @@ def run_adaptive_mad_qn_temporal_shape_transition_audit():
                 )
                 # Refreshed selection keeps statistic-specific thresholds from
                 # the independent initial calibration partition.
-                alarm = _consecutive_alarm(series, threshold, 3)
+                if policy == "adaptive_refreshed":
+                    alarm_series = [
+                        int(values[choice][index] > thresholds[choice])
+                        for index, choice in enumerate(adaptive_refreshed)
+                    ]
+                    alarm = _consecutive_alarm(alarm_series, 0.5, 3)
+                else:
+                    alarm = _consecutive_alarm(series, threshold, 3)
                 bucket = totals[policy]
                 if alarm is not None and alarm < 8:
                     bucket["baseline_false_alarm_seeds"] += 1
@@ -1768,6 +1775,42 @@ def run_adaptive_mad_qn_temporal_shape_transition_audit():
 
 
 class V3StageCNoiseDriftMonitorTests(unittest.TestCase):
+
+    def test_adaptive_selector_handles_gradual_temporal_shape_transitions(self):
+        report = run_adaptive_mad_qn_temporal_shape_transition_audit()
+        self.assertEqual(report["seed_count"], 32)
+        self.assertEqual(len(report["rows"]), 4)
+        self.assertEqual(report["selector_threshold"], 4.0)
+        self.assertTrue(report["selector_refresh_uses_only_independent_unlabeled_streams"])
+        self.assertTrue(report["calibration_and_evaluation_streams_disjoint"])
+        self.assertFalse(report["evaluation_data_used_for_selection"])
+        self.assertFalse(report["scenario_labels_passed_to_selector_or_monitor"])
+        self.assertFalse(report["simulator_truth_passed_to_selector_or_monitor"])
+        for row in report["rows"]:
+            self.assertEqual(row["seed_count"], 32)
+            self.assertEqual(set(row["statistics"]), {
+                "pooled_mad", "median_group_qn",
+                "adaptive_frozen", "adaptive_refreshed",
+            })
+            self.assertGreaterEqual(row["initial_selector_qn_rate"], 0.0)
+            self.assertLessEqual(row["initial_selector_qn_rate"], 1.0)
+            self.assertGreaterEqual(row["transition_refresh_qn_rate"], 0.0)
+            self.assertLessEqual(row["transition_refresh_qn_rate"], 1.0)
+            for result in row["statistics"].values():
+                for metric in (
+                    "baseline_false_alarm_rate", "transition_alarm_rate",
+                    "post_transition_alarm_rate",
+                ):
+                    self.assertGreaterEqual(result[metric], 0.0)
+                    self.assertLessEqual(result[metric], 1.0)
+        self.assertFalse(report["replicate_reads_advance_world"])
+        self.assertFalse(report["production_predictor_modified"])
+        self.assertFalse(report["production_thresholds_modified"])
+        self.assertFalse(report["checkpoint_modified"])
+        self.assertEqual(report["training_or_optimizer_steps"], 0)
+        print("STAGE_C_ADAPTIVE_MAD_QN_TEMPORAL_SHAPE_TRANSITION=" +
+              json.dumps(report, sort_keys=True))
+
 
     def test_adaptive_mad_qn_selector_generalizes_to_unseen_noise_families(self):
         report = run_adaptive_mad_qn_out_of_family_audit()
