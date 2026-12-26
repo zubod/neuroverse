@@ -1523,10 +1523,10 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
         self.assertEqual(len(paired_rows), 4 * len(seeds) * 2 * 8 * len(ACTION_SEQUENCE))
         for config_phases in paired_report.values():
             self.assertEqual(set(config_phases), {"known_pre", "known_post", "novel_a", "novel_b"})
-            for phase_actions in config_phases.values():
+            for phase, phase_actions in config_phases.items():
+                expected_label = "novel" if phase in {"novel_a", "novel_b"} else "known"
                 self.assertEqual(set(phase_actions), set(ACTION_SEQUENCE))
                 for action_labels in phase_actions.values():
-                    expected_label = "novel" if phase in {"novel_a", "novel_b"} else "known"
                     self.assertEqual(set(action_labels), {expected_label})
                     self.assertEqual(action_labels[expected_label]["count"], 80)
         self.assertEqual(set(trial_report), {
