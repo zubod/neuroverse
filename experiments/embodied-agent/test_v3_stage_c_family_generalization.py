@@ -21,6 +21,8 @@ from v3_stage_c_comparison import (
     _is_observably_novel_mechanic_profile,
     STATEFUL_SIGNATURE_SWITCH_EVALUATION_SCENARIOS,
     STATEFUL_SIGNATURE_SWITCH_PHASE_BY_SCENARIO_ID,
+    MATCHED_SIGNATURE_STATEFUL_EVALUATION_SCENARIOS,
+    MATCHED_SIGNATURE_STATEFUL_PHASE_BY_SCENARIO_ID,
     _wilson_interval,
     _ActionLevelFallbackModel,
     _HierarchicalShrinkageModel,
@@ -745,6 +747,80 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
         self.assertFalse(report["hidden_family_labels_used_by_learner"])
         self.assertFalse(report["expected_novelty_labels_used_by_learner"])
         self.assertFalse(report["production_predictor_modified"])
+
+    def test_matched_training_signatures_exercise_signature_conditioned_priors(self):
+        scenarios = MATCHED_SIGNATURE_STATEFUL_EVALUATION_SCENARIOS
+        phase_by_id = MATCHED_SIGNATURE_STATEFUL_PHASE_BY_SCENARIO_ID
+        self.assertEqual(len(scenarios), 16)
+        self.assertEqual(sum(not item.expected_novelty for item in scenarios), 8)
+        self.assertEqual(sum(item.expected_novelty for item in scenarios), 8)
+        self.assertEqual(set(item.family_id for item in scenarios), {"family-a", "family-b"})
+
+        training_by_family = {}
+        for item in FAMILY_TRAINING_SCENARIOS:
+            training_by_family.setdefault(item.family_id, []).append(item)
+        for family_id, family_scenarios in (
+            (family, [item for item in scenarios if item.family_id == family])
+            for family in ("family-a", "family-b")
+        ):
+            training = training_by_family[family_id]
+            visible = {(item.appearance, item.surface_hint) for item in training}
+            evaluated = {(item.appearance, item.surface_hint) for item in family_scenarios}
+            self.assertEqual(evaluated, visible)
+            known = [item for item in family_scenarios if not item.expected_novelty]
+            self.assertEqual(
+                {(item.raw_effect, abs(item.processed_effect), item.processing_cost) for item in known},
+                {(item.raw_effect, abs(item.processed_effect), item.processing_cost) for item in training},
+            )
+
+        report = evaluate_hierarchical_shrinkage_sweep(
+            noise_levels=(0.005, 0.04),
+            sigma_thresholds=(1.0, 1.4),
+            prior_strengths=(1.0, 4.0, 8.0),
+            training_noise_std=0.005,
+            seeds=(11, 23, 37, 53, 71),
+            evaluation_scenarios=scenarios,
+            episodes_per_replication=8,
+            persist_state_within_family=True,
+            scenario_phase_by_id=phase_by_id,
+            include_multimodal_method=True,
+            include_multimodal_ablation_methods=True,
+        )
+        print("STAGE_C_MATCHED_SIGNATURE_STATEFUL_SWEEP=" + json.dumps(report, sort_keys=True))
+        self.assertEqual(report["scenario_count"], 16)
+        self.assertEqual(report["known_scenario_count"], 8)
+        self.assertEqual(report["novel_scenario_count"], 8)
+        self.assertEqual(report["replication_count"], 5)
+        self.assertEqual(report["episodes_per_replication"], 8)
+        self.assertTrue(report["persist_state_within_family"])
+        self.assertEqual(report["scenario_phase_count"], 4)
+        self.assertFalse(report["hidden_family_labels_used_by_learner"])
+        self.assertFalse(report["expected_novelty_labels_used_by_learner"])
+        self.assertFalse(report["production_predictor_modified"])
+
+        for noise in ("0.005", "0.04"):
+            for threshold in ("1.0", "1.4"):
+                for method in (
+                    "online_transition", "action_fallback_transition",
+                    "hierarchical_shrinkage_1", "hierarchical_shrinkage_4",
+                    "hierarchical_shrinkage_8", "multimodal_transition",
+                    "multimodal_nearest_prediction", "multimodal_provenance_transition",
+                ):
+                    metrics = report["results"][noise][threshold][method]
+                    self.assertEqual(metrics["trial_count"], 640)
+                    self.assertEqual(metrics["known_trial_count"], 320)
+                    self.assertEqual(metrics["novel_trial_count"], 320)
+                    self.assertEqual(len(metrics["per_scenario_family"]), 2)
+                    self.assertEqual(set(metrics["per_scenario_phase_metrics"]), {
+                        "known_pre", "novel_a", "novel_b", "known_post",
+                    })
+                    self.assertTrue(metrics["model_state_persisted_across_scenarios_within_family"])
+                    self.assertFalse(metrics["model_state_reset_between_scenarios"])
+                    if method == "multimodal_provenance_transition":
+                        self.assertGreater(metrics["mode_diagnostic_count"], 0)
+                        self.assertGreater(
+                            metrics["prediction_prior_source_counts"].get("signature_local", 0), 0
+                        )
 
     def test_crossed_signature_mechanics_grid_reports_pair_and_profile_metrics(self):
         scenarios = CROSSED_COLD_START_EVALUATION_SCENARIOS
