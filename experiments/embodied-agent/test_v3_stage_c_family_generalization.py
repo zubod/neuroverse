@@ -1331,6 +1331,9 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                                     "configuration": config_key,
                                     "noise": noise,
                                     "phase": phase,
+                                    "seed": seed,
+                                    "family_id": family_id,
+                                    "scenario_id": scenario.scenario_id,
                                     "expected_novelty": scenario.expected_novelty,
                                     **interaction,
                                 })
@@ -1412,12 +1415,120 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                         ),
                     }
 
+        paired_observations = {}
+        for row in rows:
+            key = (
+                row["configuration"], row["seed"], row["family_id"],
+                row["scenario_id"], row["action"],
+            )
+            bucket = paired_observations.setdefault(key, {
+                "phase": row["phase"],
+                "expected_novelty": row["expected_novelty"],
+                "by_noise": {},
+            })
+            bucket["by_noise"][f'{row["noise"]:.3f}'] = {
+                "mode_distance": float(row["mode_distance"]),
+                "prediction_uncertainty": float(row["prediction_uncertainty"]),
+                "absolute_residual": float(row["absolute_residual"]),
+            }
+
+        paired_summary = {}
+        paired_rows = []
+        for (configuration, seed, family_id, scenario_id, action), bucket in sorted(
+            paired_observations.items()
+        ):
+            self.assertEqual(set(bucket["by_noise"]), {"0.005", "0.040"})
+            low = bucket["by_noise"]["0.005"]
+            high = bucket["by_noise"]["0.040"]
+            label = "novel" if bucket["expected_novelty"] else "known"
+            paired_rows.append({
+                "configuration": configuration,
+                "phase": bucket["phase"],
+                "action": action,
+                "label": label,
+                "mode_distance_delta": high["mode_distance"] - low["mode_distance"],
+                "uncertainty_delta": (
+                    high["prediction_uncertainty"] - low["prediction_uncertainty"]
+                ),
+                "residual_delta": high["absolute_residual"] - low["absolute_residual"],
+                "low_normalized_mode_distance": (
+                    low["mode_distance"] / max(low["prediction_uncertainty"], 1e-9)
+                ),
+                "high_normalized_mode_distance": (
+                    high["mode_distance"] / max(high["prediction_uncertainty"], 1e-9)
+                ),
+            })
+
+        for row in paired_rows:
+            key = (
+                row["configuration"], row["phase"], row["action"], row["label"],
+            )
+            bucket = paired_summary.setdefault(key, {
+                "count": 0, "mode_distance_deltas": [],
+                "uncertainty_deltas": [], "residual_deltas": [],
+                "positive_mode_distance_deltas": 0,
+                "low_normalized_mode_distances": [],
+                "high_normalized_mode_distances": [],
+            })
+            bucket["count"] += 1
+            bucket["mode_distance_deltas"].append(row["mode_distance_delta"])
+            bucket["uncertainty_deltas"].append(row["uncertainty_delta"])
+            bucket["residual_deltas"].append(row["residual_delta"])
+            bucket["positive_mode_distance_deltas"] += int(
+                row["mode_distance_delta"] > 0
+            )
+            bucket["low_normalized_mode_distances"].append(
+                row["low_normalized_mode_distance"]
+            )
+            bucket["high_normalized_mode_distances"].append(
+                row["high_normalized_mode_distance"]
+            )
+
+        def paired_percentile(values, fraction):
+            ordered = sorted(values)
+            return ordered[min(len(ordered) - 1, int(math.ceil(fraction * len(ordered))) - 1)]
+
+        paired_report = {}
+        for (configuration, phase, action, label), bucket in sorted(paired_summary.items()):
+            deltas = bucket["mode_distance_deltas"]
+            count = bucket["count"]
+            paired_report.setdefault(configuration, {}).setdefault(phase, {}).setdefault(
+                action, {},
+            )[label] = {
+                "count": count,
+                "mean_mode_distance_delta": sum(deltas) / count,
+                "mode_distance_delta_p10": paired_percentile(deltas, 0.10),
+                "mode_distance_delta_p50": paired_percentile(deltas, 0.50),
+                "mode_distance_delta_p90": paired_percentile(deltas, 0.90),
+                "positive_mode_distance_delta_rate": (
+                    bucket["positive_mode_distance_deltas"] / count
+                ),
+                "mean_uncertainty_delta": sum(bucket["uncertainty_deltas"]) / count,
+                "mean_residual_delta": sum(bucket["residual_deltas"]) / count,
+                "mean_low_normalized_mode_distance": (
+                    sum(bucket["low_normalized_mode_distances"]) / count
+                ),
+                "mean_high_normalized_mode_distance": (
+                    sum(bucket["high_normalized_mode_distances"]) / count
+                ),
+            }
+
         print("STAGE_C_PAIRED_KNOWN_NOVEL_MODE_DISTANCE_DISTRIBUTIONS=" + json.dumps({
             "trial_metrics": trial_report,
             "action_mode_distance_metrics": action_report,
+            "paired_noise_delta_metrics": paired_report,
         }, sort_keys=True))
         self.assertEqual(len(trial_rows), 4 * 2 * len(seeds) * 2 * 8)
         self.assertEqual(len(rows), len(trial_rows) * len(ACTION_SEQUENCE))
+        self.assertEqual(len(paired_rows), 4 * len(seeds) * 2 * 8 * len(ACTION_SEQUENCE))
+        for config_phases in paired_report.values():
+            self.assertEqual(set(config_phases), {"known_pre", "known_post", "novel_a", "novel_b"})
+            for phase_actions in config_phases.values():
+                self.assertEqual(set(phase_actions), set(ACTION_SEQUENCE))
+                for action_labels in phase_actions.values():
+                    expected_label = "novel" if phase in {"novel_a", "novel_b"} else "known"
+                    self.assertEqual(set(action_labels), {expected_label})
+                    self.assertEqual(action_labels[expected_label]["count"], 80)
         self.assertEqual(set(trial_report), {
             f"train_noise={training_noise:.3f};"
             f"provenance={int(provenance_aware)};absolute=0.05"
