@@ -1761,3 +1761,17 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Commit: 8a46f08b83937e9baa199552925825e0ff2aa405bf48a5af0dac04730e2aebff.
 - Acceptance Run #682, workflow ID **51908064567**, Environment tests job **160486700689**, на текущем feature branch head: IN_PROGRESS на момент записи; checkout завершён, Python setup выполнялся. После завершения извлечь marker STAGE_C_MATCHED_SIGNATURE_PROVENANCE_ABSOLUTE_GATE_SWEEP=, проверить suite и guard checks, затем сравнить pooled vs provenance-aware threshold trade-offs.
 - PPO, Reptile, training, optimizer updates, checkpoint promotion, Main/Production, browser simulation и recovery checkpoints не затронуты.
+
+
+### Запись OJ-100 — первый provenance × threshold sweep; исправлена ошибка счётчика теста
+
+- Acceptance Run #682, workflow **51908064567**, job **160486700689**, commit `8a46f08b...`: unit suite выполнил 161 тест, но завершился с одним assertion failure в новом sweep: фактическое число trials **960**, ошибочно ожидалось **480**. Marker sweep был полностью напечатан до assertion; compile/guard/Gymnasium шаги были пропущены из-за test failure. Все остальные 160 тестов прошли.
+- Исправлена только арифметика harness: у каждой семьи 8 сценариев, поэтому ожидаемый размер `6 configurations × 2 noise × 5 seeds × 2 families × 8 scenarios = 960`; ожидаемые per-phase known/novel counts — по 40. Исправление commit **7557bf88fdf582b915442bc05c43f2337f1f0483b9c3d90b1eefcad56d46b69d**. Production code не менялся.
+- Предварительные evaluator результаты Run #682 (они валидны как данные выполненного sweep, но acceptance suite требует повторного зелёного CI):
+  - Pooled prior, absolute floor 0.05 (0.02 фактически даёт те же effective thresholds): known-pre FPR **27.5%**, known-post **15.0%**; novel-a recall **67.5%**, novel-b **72.5%**.
+  - Pooled prior, floor 0.10: known-pre FPR **5.0%**, known-post **2.5%**; novel-a recall **45.0%**, novel-b **47.5%**.
+  - Provenance-aware prior, floor 0.05: known-pre FPR **35.0%**, known-post **12.5%**; novel-a recall **77.5%**, novel-b **80.0%**.
+  - Provenance-aware prior, floor 0.10: known-pre FPR **10.0%**, known-post **0%**; novel-a recall **52.5%**, novel-b **55.0%**.
+  - For both prior variants, configured absolute floors 0.02 and 0.05 produced identical results because effective mode threshold is clamped by nearest-cluster spread (mean threshold ~0.05). The sweep therefore reveals an effective floor, not three distinct operating points.
+- Interpretation: provenance matching improves recall in this evaluator at the cost of more known-pre false positives; raising the absolute floor reduces false positives but materially reduces novel recall. No tested point is a validated universal operating point. Do not change production thresholds or enable PPO from these results.
+- No PPO, Reptile, training, optimizer updates, checkpoint promotion, Main/Production, browser simulation or recovery checkpoints were changed. Awaiting CI for corrected assertion commit.
