@@ -1058,7 +1058,7 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
             "trial_metrics": report,
             "interaction_gate_metrics": gate_report,
         }, sort_keys=True))
-        self.assertEqual(len(trial_results), 6 * 2 * 5 * 2 * 4)
+        self.assertEqual(len(trial_results), 6 * 2 * 5 * 2 * 8)
         self.assertEqual(set(report), {
             "provenance=0;absolute=0.02",
             "provenance=0;absolute=0.05",
@@ -1068,7 +1068,7 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
             "provenance=1;absolute=0.10",
         })
         self.assertTrue(all(
-            bucket["known"] == 10 and bucket["novel"] == 10
+            bucket["known"] == 40 and bucket["novel"] == 40
             for phases in report.values() for bucket in phases.values()
         ))
         self.assertTrue(all(bucket["count"] > 0 for bucket in gate_summary.values()))
