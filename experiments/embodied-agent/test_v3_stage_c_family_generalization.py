@@ -29,6 +29,7 @@ from v3_stage_c_comparison import (
     _HierarchicalShrinkageModel,
     _train_model,
     _train_multimodal_model,
+    _MultiModalHierarchicalModel,
     ACTION_SEQUENCE,
     FAMILY_TRAINING_SCENARIOS,
 )
@@ -93,7 +94,7 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
             captured.append(repr((before, action, after, measured_outcome)))
             return original_update(model, before, action, after, measured_outcome)
 
-        with patch.object(OnlineTransitionModel, "update", new=spy_update):
+        with patch.object(_MultiModalHierarchicalModel, "update", new=spy_update):
             evaluate_family_generalization(
                 noise_levels=(0.005,),
                 training_noise_std=0.005,
