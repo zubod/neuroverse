@@ -1,5 +1,6 @@
 """Independent-family and held-out-combination checks for Stage C."""
 import json
+from copy import deepcopy
 import math
 import unittest
 from types import SimpleNamespace
@@ -821,6 +822,123 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                         self.assertGreater(
                             metrics["prediction_prior_source_counts"].get("signature_local", 0), 0
                         )
+
+
+    def test_matched_signature_residual_gate_diagnostics(self):
+        """Measure residual, uncertainty and both novelty gates without changing the learner."""
+        captured = []
+        active_phase = {"value": None}
+        original_update = OnlineTransitionModel.update
+
+        def spy_update(model, before, action, after, measured_outcome=None):
+            prediction = model.predict(before, action)
+            result = original_update(model, before, action, after, measured_outcome)
+            error = float(result["prediction_error"])
+            uncertainty = float(prediction.energy_uncertainty)
+            captured.append({
+                "phase": active_phase["value"],
+                "action": model._action_token(action),
+                "absolute_error": abs(error),
+                "uncertainty": uncertainty,
+                "normalized_surprise": abs(error) / max(uncertainty, 1e-9),
+                "absolute_gate": abs(error) > model.novelty_absolute_threshold,
+                "sigma_gate": abs(error) / max(uncertainty, 1e-9) > model.novelty_sigma_threshold,
+                "energy_novelty": (
+                    abs(error) > model.novelty_absolute_threshold
+                    and abs(error) / max(uncertainty, 1e-9) > model.novelty_sigma_threshold
+                ),
+                "affordance_error": result["affordance_prediction_error"],
+                "novelty_detected": result["novelty_detected"],
+            })
+            return result
+
+        for noise in (0.005, 0.04):
+            for family_id in ("family-a", "family-b"):
+                family_scenarios = [
+                    item for item in MATCHED_SIGNATURE_STATEFUL_EVALUATION_SCENARIOS
+                    if item.family_id == family_id
+                ]
+                model_template = _train_multimodal_model(0.005, seed=2991)
+                model_template.novelty_sigma_threshold = 1.0
+                model = deepcopy(model_template)
+                for scenario in family_scenarios:
+                    active_phase["value"] = MATCHED_SIGNATURE_STATEFUL_PHASE_BY_SCENARIO_ID[
+                        scenario.scenario_id
+                    ]
+                    for seed in (11, 23, 37, 53, 71):
+                        _run_trial(
+                            "multimodal_transition",
+                            scenario,
+                            seed=seed,
+                            trained_online=model,
+                            noise_std=noise,
+                            copy_trained_online=False,
+                        )
+
+        with patch.object(OnlineTransitionModel, "update", new=spy_update):
+            # Repeat with instrumentation active; each family starts from a fresh trained model.
+            captured.clear()
+            for noise in (0.005, 0.04):
+                for family_id in ("family-a", "family-b"):
+                    family_scenarios = [
+                        item for item in MATCHED_SIGNATURE_STATEFUL_EVALUATION_SCENARIOS
+                        if item.family_id == family_id
+                    ]
+                    model = _train_multimodal_model(0.005, seed=2991)
+                    model.novelty_sigma_threshold = 1.0
+                    for scenario in family_scenarios:
+                        active_phase["value"] = MATCHED_SIGNATURE_STATEFUL_PHASE_BY_SCENARIO_ID[
+                            scenario.scenario_id
+                        ]
+                        for seed in (11, 23, 37, 53, 71):
+                            _run_trial(
+                                "multimodal_transition",
+                                scenario,
+                                seed=seed,
+                                trained_online=model,
+                                noise_std=noise,
+                                copy_trained_online=False,
+                            )
+
+        summary = {}
+        for row in captured:
+            key = (row["phase"], row["action"])
+            item = summary.setdefault(key, {
+                "count": 0, "absolute_error_sum": 0.0, "uncertainty_sum": 0.0,
+                "normalized_surprise_sum": 0.0, "absolute_gate_count": 0,
+                "sigma_gate_count": 0, "energy_novelty_count": 0,
+                "affordance_error_count": 0, "novelty_count": 0,
+            })
+            item["count"] += 1
+            item["absolute_error_sum"] += row["absolute_error"]
+            item["uncertainty_sum"] += row["uncertainty"]
+            item["normalized_surprise_sum"] += row["normalized_surprise"]
+            item["absolute_gate_count"] += int(row["absolute_gate"])
+            item["sigma_gate_count"] += int(row["sigma_gate"])
+            item["energy_novelty_count"] += int(row["energy_novelty"])
+            item["affordance_error_count"] += int(row["affordance_error"] is True)
+            item["novelty_count"] += int(row["novelty_detected"])
+        result = {}
+        for (phase, action), item in sorted(summary.items()):
+            count = item["count"]
+            result.setdefault(phase, {})[action] = {
+                "count": count,
+                "mean_absolute_error": item["absolute_error_sum"] / count,
+                "mean_uncertainty": item["uncertainty_sum"] / count,
+                "mean_normalized_surprise": item["normalized_surprise_sum"] / count,
+                "absolute_gate_rate": item["absolute_gate_count"] / count,
+                "sigma_gate_rate": item["sigma_gate_count"] / count,
+                "energy_novelty_rate": item["energy_novelty_count"] / count,
+                "affordance_error_rate": item["affordance_error_count"] / count,
+                "novelty_rate": item["novelty_count"] / count,
+            }
+        print("STAGE_C_MATCHED_SIGNATURE_RESIDUAL_GATES=" + json.dumps(result, sort_keys=True))
+        self.assertEqual(len(captured), 2 * 2 * 4 * 5 * 3)
+        self.assertEqual(set(result), {"known_pre", "known_post", "novel_a", "novel_b"})
+        self.assertTrue(all(
+            values["count"] > 0
+            for phase_values in result.values() for values in phase_values.values()
+        ))
 
     def test_crossed_signature_mechanics_grid_reports_pair_and_profile_metrics(self):
         scenarios = CROSSED_COLD_START_EVALUATION_SCENARIOS
