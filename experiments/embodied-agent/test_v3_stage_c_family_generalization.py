@@ -865,32 +865,30 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
             })
             return result
 
-        prepared_models = []
-        for noise in (0.005, 0.04):
-            for family_id in ("family-a", "family-b"):
-                model = _train_multimodal_model(0.005, seed=2991)
-                model.novelty_sigma_threshold = 1.0
-                prepared_models.append((noise, family_id, model))
-
         with patch.object(_MultiModalHierarchicalModel, "update", new=spy_update):
-            for noise, family_id, model in prepared_models:
-                family_scenarios = [
-                    item for item in MATCHED_SIGNATURE_STATEFUL_EVALUATION_SCENARIOS
-                    if item.family_id == family_id
-                ]
-                for scenario in family_scenarios:
-                    active_phase["value"] = MATCHED_SIGNATURE_STATEFUL_PHASE_BY_SCENARIO_ID[
-                        scenario.scenario_id
-                    ]
-                    for seed in (11, 23, 37, 53, 71):
-                        _run_trial(
-                            "multimodal_transition",
-                            scenario,
-                            seed=seed,
-                            trained_online=model,
-                            noise_std=noise,
-                            copy_trained_online=False,
-                        )
+            # Each seed is an independent replication; preserve model state only
+            # across ordered scenarios within the same family and replication.
+            for noise in (0.005, 0.04):
+                for seed in (11, 23, 37, 53, 71):
+                    for family_id in ("family-a", "family-b"):
+                        model = _train_multimodal_model(0.005, seed=2991)
+                        model.novelty_sigma_threshold = 1.0
+                        family_scenarios = [
+                            item for item in MATCHED_SIGNATURE_STATEFUL_EVALUATION_SCENARIOS
+                            if item.family_id == family_id
+                        ]
+                        for scenario in family_scenarios:
+                            active_phase["value"] = MATCHED_SIGNATURE_STATEFUL_PHASE_BY_SCENARIO_ID[
+                                scenario.scenario_id
+                            ]
+                            _run_trial(
+                                "multimodal_transition",
+                                scenario,
+                                seed=seed,
+                                trained_online=model,
+                                noise_std=noise,
+                                copy_trained_online=False,
+                            )
 
         summary = {}
         for row in captured:
