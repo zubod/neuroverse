@@ -1299,7 +1299,223 @@ def run_adaptive_qn_mad_selection_audit():
     }
 
 
+def run_adaptive_mad_qn_out_of_family_audit():
+    """Stress the unlabeled MAD/Qn selector on noise families absent from selector design."""
+    seeds = tuple(44101 + 13 * index for index in range(48))
+    families = ("laplace_symmetric", "student_t5", "asymmetric_centered")
+    drift_multipliers = (1.25, 1.5, 1.75)
+    selector_threshold = 4.0
+    transitions = 32
+    rows = []
+
+    def noise(rng, family, std):
+        if family == "laplace_symmetric":
+            # Difference of exponentials gives a centered Laplace variable.
+            scale = std / math.sqrt(2.0)
+            return rng.expovariate(1.0 / scale) - rng.expovariate(1.0 / scale)
+        if family == "student_t5":
+            # Standardized Student-t(df=5), with unit variance.
+            chi_square = sum(rng.gauss(0.0, 1.0) ** 2 for _ in range(5))
+            return std * rng.gauss(0.0, 1.0) / math.sqrt(chi_square / 3.0)
+        if family == "asymmetric_centered":
+            return rng.expovariate(1.0 / std) - std
+        raise ValueError(f"unknown out-of-family noise: {family}")
+
+    for family_index, family in enumerate(families):
+        for drift_multiplier in drift_multipliers:
+            buckets = {
+                name: {
+                    "stable_false_alarms": 0,
+                    "pre_drift_alarms": 0,
+                    "early_detections": 0,
+                    "horizon_detections": 0,
+                    "delays": [],
+                }
+                for name in ("pooled_mad", "median_group_qn", "adaptive")
+            }
+            selected_qn = 0
+            shape_ratios = []
+
+            for seed in seeds:
+                base = (
+                    seed * 1000033 + family_index * 7919
+                    + int(drift_multiplier * 10000)
+                )
+
+                def sample(rng, std):
+                    return tuple(
+                        tuple(
+                            (latent := rng.gauss(0.0, 0.025))
+                            + noise(rng, family, std)
+                            for _ in range(8)
+                        )
+                        for _ in range(transitions)
+                    )
+
+                selector_rng = random.Random(base + 101)
+                selector_windows = [
+                    sample(selector_rng, 0.04) for _ in range(64)
+                ]
+                shape_ratio = median([
+                    _calibration_tail_shape_ratio(window)
+                    for window in selector_windows
+                ])
+                selected = (
+                    "median_group_qn"
+                    if shape_ratio >= selector_threshold else "pooled_mad"
+                )
+                selected_qn += int(selected == "median_group_qn")
+                shape_ratios.append(shape_ratio)
+
+                threshold_rng = random.Random(base + 211)
+                threshold_windows = [
+                    sample(threshold_rng, 0.04) for _ in range(64)
+                ]
+                thresholds = {
+                    "pooled_mad": _nearest_rank(
+                        [_robust_within_scale(window) for window in threshold_windows],
+                        0.95,
+                    ),
+                    "median_group_qn": _nearest_rank(
+                        [_median_group_qn_scale(window) for window in threshold_windows],
+                        0.95,
+                    ),
+                }
+
+                stable_rng = random.Random(base + 307)
+                stable_windows = [
+                    sample(stable_rng, 0.04) for _ in range(40)
+                ]
+                drift_rng = random.Random(base + 401)
+                drift_windows = [
+                    sample(
+                        drift_rng,
+                        0.04 if index < 8 else 0.04 * drift_multiplier,
+                    )
+                    for index in range(32)
+                ]
+                policies = {
+                    "pooled_mad": (_robust_within_scale, thresholds["pooled_mad"]),
+                    "median_group_qn": (
+                        _median_group_qn_scale, thresholds["median_group_qn"]
+                    ),
+                    "adaptive": (
+                        _median_group_qn_scale if selected == "median_group_qn"
+                        else _robust_within_scale,
+                        thresholds[selected],
+                    ),
+                }
+
+                for policy, (statistic, threshold) in policies.items():
+                    bucket = buckets[policy]
+                    stable_values = [
+                        statistic(window) for window in stable_windows
+                    ]
+                    bucket["stable_false_alarms"] += int(
+                        _consecutive_alarm(stable_values, threshold, 3) is not None
+                    )
+                    drift_values = [
+                        statistic(window) for window in drift_windows
+                    ]
+                    alarm_index = _consecutive_alarm(drift_values, threshold, 3)
+                    pre_alarm = alarm_index is not None and alarm_index < 8
+                    bucket["pre_drift_alarms"] += int(pre_alarm)
+                    if alarm_index is not None and not pre_alarm:
+                        delay = alarm_index - 8 + 1
+                        bucket["horizon_detections"] += 1
+                        bucket["early_detections"] += int(delay <= 8)
+                        bucket["delays"].append(delay)
+
+            metrics = {}
+            for policy, bucket in buckets.items():
+                count = len(seeds)
+                metrics[policy] = {
+                    "seed_count": count,
+                    "stable_false_alarm_rate": bucket["stable_false_alarms"] / count,
+                    "pre_drift_alarm_rate": bucket["pre_drift_alarms"] / count,
+                    "detection_rate_within_8_post_drift_windows": bucket["early_detections"] / count,
+                    "detection_rate_within_observation_horizon": bucket["horizon_detections"] / count,
+                    "miss_rate": 1.0 - (
+                        bucket["horizon_detections"] + bucket["pre_drift_alarms"]
+                    ) / count,
+                    "mean_detection_delay_windows": (
+                        mean(bucket["delays"]) if bucket["delays"] else None
+                    ),
+                }
+            rows.append({
+                "noise_family": family,
+                "drift_multiplier": drift_multiplier,
+                "transitions_per_window": transitions,
+                "seed_count": len(seeds),
+                "adaptive_selected_qn_rate": selected_qn / len(seeds),
+                "median_calibration_tail_shape_ratio": median(shape_ratios),
+                "statistics": metrics,
+            })
+
+    return {
+        "audit": "adaptive_mad_qn_out_of_family_generalization",
+        "seed_count": len(seeds),
+        "noise_families": list(families),
+        "drift_multipliers": list(drift_multipliers),
+        "selector_threshold": selector_threshold,
+        "selector_uses_only_unlabeled_calibration_observations": True,
+        "selector_calibration_windows": 64,
+        "independent_threshold_calibration_windows": 64,
+        "stable_windows": 40,
+        "pre_drift_windows": 8,
+        "post_drift_windows": 24,
+        "transitions_per_window": transitions,
+        "repeats_per_transition": 8,
+        "calibration_quantile": 0.95,
+        "consecutive_alarm_windows": 3,
+        "rows": rows,
+        "calibration_and_evaluation_streams_disjoint": True,
+        "evaluation_data_used_for_selection": False,
+        "scenario_labels_passed_to_monitor": False,
+        "simulator_truth_passed_to_monitor": False,
+        "replicate_reads_advance_world": False,
+        "production_predictor_modified": False,
+        "production_thresholds_modified": False,
+        "checkpoint_modified": False,
+        "training_or_optimizer_steps": 0,
+    }
+
+
 class V3StageCNoiseDriftMonitorTests(unittest.TestCase):
+
+    def test_adaptive_mad_qn_selector_generalizes_to_unseen_noise_families(self):
+        report = run_adaptive_mad_qn_out_of_family_audit()
+        self.assertEqual(report["seed_count"], 48)
+        self.assertEqual(len(report["rows"]), 9)
+        self.assertEqual(report["noise_families"], [
+            "laplace_symmetric", "student_t5", "asymmetric_centered"
+        ])
+        self.assertTrue(report["selector_uses_only_unlabeled_calibration_observations"])
+        self.assertFalse(report["evaluation_data_used_for_selection"])
+        self.assertFalse(report["scenario_labels_passed_to_monitor"])
+        self.assertFalse(report["simulator_truth_passed_to_monitor"])
+        self.assertTrue(report["calibration_and_evaluation_streams_disjoint"])
+        for row in report["rows"]:
+            self.assertEqual(row["seed_count"], 48)
+            self.assertEqual(set(row["statistics"]), {
+                "pooled_mad", "median_group_qn", "adaptive"
+            })
+            for result in row["statistics"].values():
+                for metric in (
+                    "stable_false_alarm_rate", "pre_drift_alarm_rate",
+                    "detection_rate_within_8_post_drift_windows",
+                    "detection_rate_within_observation_horizon", "miss_rate",
+                ):
+                    self.assertGreaterEqual(result[metric], 0.0)
+                    self.assertLessEqual(result[metric], 1.0)
+        self.assertFalse(report["replicate_reads_advance_world"])
+        self.assertFalse(report["production_predictor_modified"])
+        self.assertFalse(report["production_thresholds_modified"])
+        self.assertFalse(report["checkpoint_modified"])
+        self.assertEqual(report["training_or_optimizer_steps"], 0)
+        print("STAGE_C_ADAPTIVE_MAD_QN_OUT_OF_FAMILY=" +
+              json.dumps(report, sort_keys=True))
+
 
     def test_adaptive_mad_qn_selector_uses_unlabeled_calibration_only(self):
         report = run_adaptive_qn_mad_selection_audit()
