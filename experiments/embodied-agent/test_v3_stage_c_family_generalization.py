@@ -829,7 +829,7 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
         """Measure residual, uncertainty and both novelty gates without changing the learner."""
         captured = []
         active_phase = {"value": None}
-        original_update = OnlineTransitionModel.update
+        original_update = _MultiModalHierarchicalModel.update
 
         def spy_update(model, before, action, after, measured_outcome=None):
             prediction = model.predict(before, action)
