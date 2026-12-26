@@ -878,6 +878,63 @@ def _build_stateful_signature_switch_scenarios():
 ) = _build_stateful_signature_switch_scenarios()
 
 
+# Matched-signature control: both visible signatures below are present in
+# FAMILY_TRAINING_SCENARIOS, so the learner can receive a signature-local prior.
+MATCHED_SIGNATURE_NOVEL_MECHANIC_PROFILES = {
+    "family-a": ((0.20, 0.12, 0.08), (0.24, 0.16, 0.10)),
+    "family-b": ((-0.20, 0.12, 0.08), (-0.24, 0.25, 0.01)),
+}
+
+
+def _build_matched_signature_stateful_scenarios():
+    scenarios = []
+    phase_by_scenario_id = {}
+    training_by_family = {}
+    for item in FAMILY_TRAINING_SCENARIOS:
+        training_by_family.setdefault(item.family_id, []).append(item)
+
+    for family_id, novel_profiles in MATCHED_SIGNATURE_NOVEL_MECHANIC_PROFILES.items():
+        training = training_by_family[family_id]
+        first = training[0]
+        appearance, surface_hint = first.appearance, first.surface_hint
+        family_prefix = f"matched-{family_id}"
+        known_raw = first.raw_effect
+        known_cost = first.processing_cost
+        known_processed = abs(first.processed_effect)
+
+        def add_pair(phase, suffix, raw, processed, cost, expected_novelty):
+            for outcome, signed_processed in (("H1", processed), ("H2", -processed)):
+                scenario_id = f"{family_prefix}-{suffix}-{outcome}"
+                scenarios.append(TransitionScenario(
+                    scenario_id, raw, signed_processed, cost, expected_novelty,
+                    appearance=appearance, surface_hint=surface_hint,
+                    family_id=family_id,
+                ))
+                phase_by_scenario_id[scenario_id] = phase
+
+        add_pair("known_pre", "known-pre", known_raw, known_processed, known_cost, False)
+        first_profile, second_profile = novel_profiles
+        add_pair(
+            "novel_a", "novel-a", *first_profile,
+            _is_observably_novel_mechanic_profile(*first_profile),
+        )
+        add_pair(
+            "novel_b", "novel-b", *second_profile,
+            _is_observably_novel_mechanic_profile(
+                *second_profile, additional_profiles=(first_profile,)
+            ),
+        )
+        add_pair("known_post", "known-post", known_raw, known_processed, known_cost, False)
+
+    return tuple(scenarios), phase_by_scenario_id
+
+
+(
+    MATCHED_SIGNATURE_STATEFUL_EVALUATION_SCENARIOS,
+    MATCHED_SIGNATURE_STATEFUL_PHASE_BY_SCENARIO_ID,
+) = _build_matched_signature_stateful_scenarios()
+
+
 class _ActionLevelFallbackModel(OnlineTransitionModel):
     """Evaluator-only model that backs off to pooled action-token training stats."""
 
