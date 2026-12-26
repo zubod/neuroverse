@@ -1428,6 +1428,7 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
             })
             bucket["by_noise"][f'{row["noise"]:.3f}'] = {
                 "mode_distance": float(row["mode_distance"]),
+                "mode_threshold": float(row["mode_threshold"]),
                 "prediction_uncertainty": float(row["prediction_uncertainty"]),
                 "absolute_residual": float(row["absolute_residual"]),
             }
@@ -1447,6 +1448,13 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                 "action": action,
                 "label": label,
                 "mode_distance_delta": high["mode_distance"] - low["mode_distance"],
+                "mode_threshold_delta": high["mode_threshold"] - low["mode_threshold"],
+                "low_threshold_normalized_mode_distance": (
+                    low["mode_distance"] / max(low["mode_threshold"], 1e-9)
+                ),
+                "high_threshold_normalized_mode_distance": (
+                    high["mode_distance"] / max(high["mode_threshold"], 1e-9)
+                ),
                 "uncertainty_delta": (
                     high["prediction_uncertainty"] - low["prediction_uncertainty"]
                 ),
@@ -1465,13 +1473,17 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
             )
             bucket = paired_summary.setdefault(key, {
                 "count": 0, "mode_distance_deltas": [],
+                "mode_threshold_deltas": [],
                 "uncertainty_deltas": [], "residual_deltas": [],
                 "positive_mode_distance_deltas": 0,
                 "low_normalized_mode_distances": [],
                 "high_normalized_mode_distances": [],
+                "low_threshold_normalized_mode_distances": [],
+                "high_threshold_normalized_mode_distances": [],
             })
             bucket["count"] += 1
             bucket["mode_distance_deltas"].append(row["mode_distance_delta"])
+            bucket["mode_threshold_deltas"].append(row["mode_threshold_delta"])
             bucket["uncertainty_deltas"].append(row["uncertainty_delta"])
             bucket["residual_deltas"].append(row["residual_delta"])
             bucket["positive_mode_distance_deltas"] += int(
@@ -1482,6 +1494,12 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
             )
             bucket["high_normalized_mode_distances"].append(
                 row["high_normalized_mode_distance"]
+            )
+            bucket["low_threshold_normalized_mode_distances"].append(
+                row["low_threshold_normalized_mode_distance"]
+            )
+            bucket["high_threshold_normalized_mode_distances"].append(
+                row["high_threshold_normalized_mode_distance"]
             )
 
         def paired_percentile(values, fraction):
@@ -1497,6 +1515,9 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
             )[label] = {
                 "count": count,
                 "mean_mode_distance_delta": sum(deltas) / count,
+                "mean_mode_threshold_delta": (
+                    sum(bucket["mode_threshold_deltas"]) / count
+                ),
                 "mode_distance_delta_p10": paired_percentile(deltas, 0.10),
                 "mode_distance_delta_p50": paired_percentile(deltas, 0.50),
                 "mode_distance_delta_p90": paired_percentile(deltas, 0.90),
@@ -1510,6 +1531,12 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                 ),
                 "mean_high_normalized_mode_distance": (
                     sum(bucket["high_normalized_mode_distances"]) / count
+                ),
+                "mean_low_threshold_normalized_mode_distance": (
+                    sum(bucket["low_threshold_normalized_mode_distances"]) / count
+                ),
+                "mean_high_threshold_normalized_mode_distance": (
+                    sum(bucket["high_threshold_normalized_mode_distances"]) / count
                 ),
             }
 
