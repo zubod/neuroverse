@@ -1,5 +1,6 @@
 """Independent-family and held-out-combination checks for Stage C."""
 import json
+import random
 from copy import deepcopy
 import math
 import unittest
@@ -1136,6 +1137,122 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                     self.assertEqual(bucket[expected_count], 80, (phase, bucket))
                     self.assertEqual(bucket[other_count], 0, (phase, bucket))
         self.assertTrue(all(bucket["count"] > 0 for bucket in gate_summary.values()))
+
+    def test_h1_known_pre_residual_diagnostics_use_paired_noise_draws(self):
+        """Trace every action on known H1 controls under paired low/high measurement noise."""
+        rows = []
+        seeds = (11, 23, 37, 53, 71, 89, 101, 127, 149, 173,
+                 197, 223, 251, 277, 307, 331, 359, 383, 409, 433)
+        scenarios = [
+            scenario for scenario in MATCHED_SIGNATURE_STATEFUL_EVALUATION_SCENARIOS
+            if not scenario.expected_novelty
+            and MATCHED_SIGNATURE_STATEFUL_PHASE_BY_SCENARIO_ID[scenario.scenario_id] == "known_pre"
+            and scenario.scenario_id.endswith("H1")
+        ]
+        self.assertEqual(len(scenarios), 2)
+        configurations = [
+            (training_noise, provenance_aware, absolute_threshold)
+            for training_noise in (0.005, 0.04)
+            for provenance_aware in (False, True)
+            for absolute_threshold in (0.05, 0.10)
+        ]
+        for training_noise, provenance_aware, absolute_threshold in configurations:
+            config_key = (
+                f"train_noise={training_noise:.3f};"
+                f"provenance={int(provenance_aware)};"
+                f"absolute={absolute_threshold:.2f}"
+            )
+            for seed in seeds:
+                standard_draws = tuple(
+                    random.Random(seed + 500_000 + index).gauss(0.0, 1.0)
+                    for index in range(len(ACTION_SEQUENCE))
+                )
+                for scenario in scenarios:
+                    model = _train_multimodal_model(
+                        training_noise,
+                        seed=seed + 100_000,
+                        provenance_aware=provenance_aware,
+                    )
+                    model.novelty_absolute_threshold = absolute_threshold
+                    model.novelty_sigma_threshold = 1.0
+                    for noise in (0.005, 0.04):
+                        trial = _run_trial(
+                            "multimodal_transition",
+                            scenario,
+                            seed=seed,
+                            trained_online=model,
+                            noise_std=noise,
+                            copy_trained_online=True,
+                            capture_interaction_trace=True,
+                            standard_noise_draws=standard_draws,
+                            stop_on_novelty=False,
+                        )
+                        self.assertEqual(len(trial["interaction_trace"]), len(ACTION_SEQUENCE))
+                        self.assertFalse(trial["stopped_after_novelty"])
+                        for step, interaction in enumerate(trial["interaction_trace"]):
+                            rows.append({
+                                "configuration": config_key,
+                                "noise": noise,
+                                "seed": seed,
+                                "family_id": scenario.family_id,
+                                "scenario_id": scenario.scenario_id,
+                                "step": step,
+                                **interaction,
+                            })
+
+        summary = {}
+        for row in rows:
+            key = (row["configuration"], f'{row["noise"]:.3f}', row["action"])
+            bucket = summary.setdefault(key, {
+                "count": 0, "false_alarm_count": 0, "mode_gate_count": 0,
+                "residual_abs_sum": 0.0, "noise_abs_sum": 0.0,
+                "uncertainty_sum": 0.0, "mode_distance_sum": 0.0,
+                "mode_threshold_sum": 0.0, "mode_count": 0,
+            })
+            bucket["count"] += 1
+            bucket["false_alarm_count"] += int(row["novelty_detected"])
+            bucket["mode_gate_count"] += int(bool(row["mode_gate"]))
+            bucket["residual_abs_sum"] += row["absolute_residual"]
+            bucket["noise_abs_sum"] += abs(row["noise_delta"])
+            bucket["uncertainty_sum"] += row["prediction_uncertainty"]
+            if row["mode_distance"] is not None:
+                bucket["mode_count"] += 1
+                bucket["mode_distance_sum"] += row["mode_distance"]
+                bucket["mode_threshold_sum"] += row["mode_threshold"]
+
+        report = {}
+        for (configuration, noise, action), bucket in sorted(summary.items()):
+            count = bucket["count"]
+            report.setdefault(configuration, {}).setdefault(noise, {})[action] = {
+                "attempts": count,
+                "false_alarm_count": bucket["false_alarm_count"],
+                "false_alarm_rate": bucket["false_alarm_count"] / count,
+                "mode_gate_count": bucket["mode_gate_count"],
+                "mean_absolute_residual": bucket["residual_abs_sum"] / count,
+                "mean_absolute_noise": bucket["noise_abs_sum"] / count,
+                "mean_prediction_uncertainty": bucket["uncertainty_sum"] / count,
+                "mode_diagnostic_count": bucket["mode_count"],
+                "mean_mode_distance": (
+                    bucket["mode_distance_sum"] / bucket["mode_count"]
+                    if bucket["mode_count"] else None
+                ),
+                "mean_mode_threshold": (
+                    bucket["mode_threshold_sum"] / bucket["mode_count"]
+                    if bucket["mode_count"] else None
+                ),
+            }
+
+        print("STAGE_C_H1_PAIRED_NOISE_RESIDUAL_DIAGNOSTICS=" + json.dumps(report, sort_keys=True))
+        self.assertEqual(len(rows), 2 * 4 * len(seeds) * len(scenarios) * 2 * len(ACTION_SEQUENCE))
+        for configuration, noise_buckets in report.items():
+            self.assertEqual(set(noise_buckets), {"0.005", "0.040"})
+            for action_buckets in noise_buckets.values():
+                self.assertEqual(set(action_buckets), set(ACTION_SEQUENCE))
+                for metrics in action_buckets.values():
+                    self.assertEqual(metrics["attempts"], len(seeds) * len(scenarios))
+                    self.assertGreaterEqual(metrics["mean_absolute_noise"], 0.0)
+                    self.assertGreaterEqual(metrics["mean_absolute_residual"], 0.0)
+                    self.assertGreaterEqual(metrics["mean_prediction_uncertainty"], 0.0)
 
     def test_crossed_signature_mechanics_grid_reports_pair_and_profile_metrics(self):
         scenarios = CROSSED_COLD_START_EVALUATION_SCENARIOS
