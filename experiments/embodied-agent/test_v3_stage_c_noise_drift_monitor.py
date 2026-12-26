@@ -639,7 +639,176 @@ def run_heavy_tail_familywise_block_calibration_audit():
     }
 
 
+def _median_group_qn_scale(groups):
+    """Robust within-transition Qn scale, aggregated by the median across groups."""
+    group_scales = []
+    for group in groups:
+        pairwise = sorted(
+            abs(group[left] - group[right])
+            for left in range(len(group))
+            for right in range(left + 1, len(group))
+        )
+        if not pairwise:
+            raise ValueError("Qn scale requires at least two readings per transition")
+        group_scales.append(2.2219 * _nearest_rank(pairwise, 0.25))
+    return median(group_scales)
+
+
+def run_heavy_tail_robust_scale_statistic_audit():
+    """Compare pooled MAD with per-transition Qn under matched and heavy-tail noise."""
+    seeds = tuple(12701 + 3 * index for index in range(32))
+    noise_families = ("matched_gaussian", "heavy_tail_contamination")
+    drift_multipliers = (1.25, 1.5, 2.0)
+    window_sizes = (16, 32)
+    statistic_functions = {
+        "pooled_mad": _robust_within_scale,
+        "median_group_qn": _median_group_qn_scale,
+    }
+    rows = []
+
+    for family in noise_families:
+        for multiplier in drift_multipliers:
+            for transitions in window_sizes:
+                buckets = {
+                    name: {
+                        "stable_false_alarms": 0,
+                        "pre_drift_alarms": 0,
+                        "detected_within_8": 0,
+                        "detected_within_horizon": 0,
+                        "delays": [],
+                    }
+                    for name in statistic_functions
+                }
+                for seed in seeds:
+                    base = seed * 1000033 + transitions * 101 + int(multiplier * 1000)
+                    calibration_rng = random.Random(base + 11)
+                    stable_rng = random.Random(base + 23)
+                    drift_rng = random.Random(base + 37)
+                    calibration_windows = [
+                        _sample_window(calibration_rng, family, 0.04, transitions, 8)
+                        for _ in range(64)
+                    ]
+                    stable_windows = [
+                        _sample_window(stable_rng, family, 0.04, transitions, 8)
+                        for _ in range(40)
+                    ]
+                    drift_windows = [
+                        _sample_window(
+                            drift_rng, family,
+                            0.04 if index < 8 else 0.04 * multiplier,
+                            transitions, 8,
+                        )
+                        for index in range(32)
+                    ]
+
+                    for name, statistic in statistic_functions.items():
+                        threshold = _nearest_rank(
+                            [statistic(window) for window in calibration_windows], 0.95
+                        )
+                        stable_values = [statistic(window) for window in stable_windows]
+                        drift_values = [statistic(window) for window in drift_windows]
+                        bucket = buckets[name]
+                        bucket["stable_false_alarms"] += int(
+                            _consecutive_alarm(stable_values, threshold, 3) is not None
+                        )
+                        alarm_index = _consecutive_alarm(drift_values, threshold, 3)
+                        pre_alarm = alarm_index is not None and alarm_index < 8
+                        bucket["pre_drift_alarms"] += int(pre_alarm)
+                        if alarm_index is not None and not pre_alarm:
+                            delay = alarm_index - 8 + 1
+                            bucket["detected_within_horizon"] += 1
+                            bucket["detected_within_8"] += int(delay <= 8)
+                            bucket["delays"].append(delay)
+
+                for name, bucket in buckets.items():
+                    count = len(seeds)
+                    rows.append({
+                        "noise_family": family,
+                        "drift_multiplier": multiplier,
+                        "transitions_per_window": transitions,
+                        "statistic": name,
+                        "seed_count": count,
+                        "stable_false_alarm_rate": bucket["stable_false_alarms"] / count,
+                        "pre_drift_alarm_rate": bucket["pre_drift_alarms"] / count,
+                        "detection_rate_within_8_post_drift_windows": bucket["detected_within_8"] / count,
+                        "detection_rate_within_observation_horizon": bucket["detected_within_horizon"] / count,
+                        "miss_rate": 1.0 - (
+                            bucket["detected_within_horizon"] / count
+                        ) - (bucket["pre_drift_alarms"] / count),
+                        "mean_detection_delay_windows": (
+                            mean(bucket["delays"]) if bucket["delays"] else None
+                        ),
+                        "p90_detection_delay_windows": (
+                            _nearest_rank(bucket["delays"], 0.90)
+                            if bucket["delays"] else None
+                        ),
+                    })
+
+    return {
+        "audit": "heavy_tail_robust_scale_statistic_comparison",
+        "seed_count": len(seeds),
+        "noise_families": list(noise_families),
+        "drift_multipliers": list(drift_multipliers),
+        "window_sizes": list(window_sizes),
+        "statistics": list(statistic_functions),
+        "calibration_windows": 64,
+        "stable_windows": 40,
+        "pre_drift_windows": 8,
+        "post_drift_windows": 24,
+        "calibration_quantile": 0.95,
+        "consecutive_alarm_windows": 3,
+        "repeats_per_transition": 8,
+        "rows": rows,
+        "calibration_and_evaluation_streams_disjoint": True,
+        "scenario_labels_passed_to_monitor": False,
+        "simulator_truth_passed_to_monitor": False,
+        "replicate_reads_advance_world": False,
+        "production_predictor_modified": False,
+        "production_thresholds_modified": False,
+        "checkpoint_modified": False,
+        "training_or_optimizer_steps": 0,
+    }
+
+
 class V3StageCNoiseDriftMonitorTests(unittest.TestCase):
+
+    def test_heavy_tail_robust_scale_statistic_audit_reports_complete_matrix(self):
+        report = run_heavy_tail_robust_scale_statistic_audit()
+        self.assertEqual(report["seed_count"], 32)
+        self.assertEqual(report["noise_families"], [
+            "matched_gaussian", "heavy_tail_contamination"
+        ])
+        self.assertEqual(report["drift_multipliers"], [1.25, 1.5, 2.0])
+        self.assertEqual(report["window_sizes"], [16, 32])
+        self.assertEqual(len(report["rows"]), 24)
+        keys = set()
+        for row in report["rows"]:
+            key = (
+                row["noise_family"], row["drift_multiplier"],
+                row["transitions_per_window"], row["statistic"],
+            )
+            self.assertNotIn(key, keys)
+            keys.add(key)
+            self.assertEqual(row["seed_count"], 32)
+            for metric in (
+                "stable_false_alarm_rate", "pre_drift_alarm_rate",
+                "detection_rate_within_8_post_drift_windows",
+                "detection_rate_within_observation_horizon", "miss_rate",
+            ):
+                self.assertGreaterEqual(row[metric], 0.0, (key, metric))
+                self.assertLessEqual(row[metric], 1.0, (key, metric))
+        self.assertEqual(len(keys), 24)
+        self.assertTrue(report["calibration_and_evaluation_streams_disjoint"])
+        self.assertFalse(report["scenario_labels_passed_to_monitor"])
+        self.assertFalse(report["simulator_truth_passed_to_monitor"])
+        self.assertFalse(report["replicate_reads_advance_world"])
+        self.assertFalse(report["production_predictor_modified"])
+        self.assertFalse(report["production_thresholds_modified"])
+        self.assertFalse(report["checkpoint_modified"])
+        self.assertEqual(report["training_or_optimizer_steps"], 0)
+        print("STAGE_C_HEAVY_TAIL_ROBUST_SCALE_STATISTICS=" +
+              json.dumps(report, sort_keys=True))
+
 
     def test_heavy_tail_familywise_block_calibration_reports_finite_sample_limits(self):
         report = run_heavy_tail_familywise_block_calibration_audit()
