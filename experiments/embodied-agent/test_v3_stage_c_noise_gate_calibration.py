@@ -46,7 +46,7 @@ def run_noise_gate_calibration_audit(
 ):
     if not seeds or len(set(seeds)) != len(seeds):
         raise ValueError("seeds must be unique and non-empty")
-    if not 0.5 < target_false_positive_rate < 1.0:
+    if not 0.0 < target_false_positive_rate < 1.0:
         raise ValueError("target_false_positive_rate must be between 0.5 and 1")
     if min(transitions_per_mode, calibration_per_mode, evaluation_per_mode) < 8:
         raise ValueError("each split needs at least eight independent transitions")
