@@ -1254,6 +1254,187 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                     self.assertGreaterEqual(metrics["mean_absolute_residual"], 0.0)
                     self.assertGreaterEqual(metrics["mean_prediction_uncertainty"], 0.0)
 
+    def test_paired_noise_known_vs_novel_mode_distance_distributions(self):
+        """Compare known and novel mode-distance distributions under paired measurement noise."""
+        seeds = (457, 479, 503, 521, 547, 569, 587, 601, 617, 641,
+                 661, 683, 701, 719, 743, 761, 787, 809, 827, 853)
+        configurations = [
+            (training_noise, provenance_aware)
+            for training_noise in (0.005, 0.04)
+            for provenance_aware in (False, True)
+        ]
+        rows = []
+        trial_rows = []
+        family_ids = ("family-a", "family-b")
+        scenarios_by_family = {
+            family_id: [
+                scenario for scenario in MATCHED_SIGNATURE_STATEFUL_EVALUATION_SCENARIOS
+                if scenario.family_id == family_id
+            ]
+            for family_id in family_ids
+        }
+        self.assertTrue(all(len(items) == 8 for items in scenarios_by_family.values()))
+
+        for training_noise, provenance_aware in configurations:
+            config_key = (
+                f"train_noise={training_noise:.3f};"
+                f"provenance={int(provenance_aware)};absolute=0.05"
+            )
+            for seed in seeds:
+                for family_index, family_id in enumerate(family_ids):
+                    base_model = _train_multimodal_model(
+                        training_noise,
+                        seed=seed + 100_000,
+                        provenance_aware=provenance_aware,
+                    )
+                    models_by_noise = {
+                        noise: deepcopy(base_model) for noise in (0.005, 0.04)
+                    }
+                    for scenario_index, scenario in enumerate(scenarios_by_family[family_id]):
+                        phase = MATCHED_SIGNATURE_STATEFUL_PHASE_BY_SCENARIO_ID[
+                            scenario.scenario_id
+                        ]
+                        standard_draws = tuple(
+                            random.Random(
+                                seed + 900_000 + family_index * 10_000
+                                + scenario_index * 100 + action_index
+                            ).gauss(0.0, 1.0)
+                            for action_index in range(len(ACTION_SEQUENCE))
+                        )
+                        for noise in (0.005, 0.04):
+                            model = models_by_noise[noise]
+                            model.novelty_absolute_threshold = 0.05
+                            model.novelty_sigma_threshold = 1.0
+                            trial = _run_trial(
+                                "multimodal_transition",
+                                scenario,
+                                seed=seed,
+                                trained_online=model,
+                                noise_std=noise,
+                                copy_trained_online=False,
+                                capture_interaction_trace=True,
+                                standard_noise_draws=standard_draws,
+                                stop_on_novelty=False,
+                            )
+                            trial_rows.append({
+                                "configuration": config_key,
+                                "noise": noise,
+                                "phase": phase,
+                                "seed": seed,
+                                "family_id": family_id,
+                                "scenario_id": scenario.scenario_id,
+                                "expected_novelty": scenario.expected_novelty,
+                                "novelty_detected": bool(trial["novelty_detected"]),
+                            })
+                            for interaction in trial["interaction_trace"]:
+                                rows.append({
+                                    "configuration": config_key,
+                                    "noise": noise,
+                                    "phase": phase,
+                                    "expected_novelty": scenario.expected_novelty,
+                                    **interaction,
+                                })
+
+        trial_summary = {}
+        for row in trial_rows:
+            noise_key = f'{row["noise"]:.3f}'
+            bucket = (
+                trial_summary.setdefault(row["configuration"], {})
+                .setdefault(noise_key, {})
+                .setdefault(row["phase"], {
+                    "known": 0, "known_false_positive": 0,
+                    "novel": 0, "novel_detected": 0,
+                })
+            )
+            if row["expected_novelty"]:
+                bucket["novel"] += 1
+                bucket["novel_detected"] += int(row["novelty_detected"])
+            else:
+                bucket["known"] += 1
+                bucket["known_false_positive"] += int(row["novelty_detected"])
+
+        action_summary = {}
+        for row in rows:
+            noise_key = f'{row["noise"]:.3f}'
+            key = (
+                row["configuration"], noise_key, row["phase"], row["action"],
+                "novel" if row["expected_novelty"] else "known",
+            )
+            bucket = action_summary.setdefault(key, {
+                "count": 0, "mode_gate_count": 0, "mode_distances": [],
+                "absolute_residual_sum": 0.0, "prediction_uncertainty_sum": 0.0,
+            })
+            bucket["count"] += 1
+            bucket["mode_gate_count"] += int(bool(row["mode_gate"]))
+            bucket["mode_distances"].append(float(row["mode_distance"]))
+            bucket["absolute_residual_sum"] += float(row["absolute_residual"])
+            bucket["prediction_uncertainty_sum"] += float(row["prediction_uncertainty"])
+
+        def percentile(values, fraction):
+            ordered = sorted(values)
+            return ordered[min(len(ordered) - 1, int(math.ceil(fraction * len(ordered))) - 1)]
+
+        action_report = {}
+        for (configuration, noise, phase, action, label), bucket in sorted(action_summary.items()):
+            distances = bucket["mode_distances"]
+            count = bucket["count"]
+            action_report.setdefault(configuration, {}).setdefault(
+                noise, {},
+            ).setdefault(phase, {}).setdefault(action, {})[label] = {
+                "count": count,
+                "mode_gate_count": bucket["mode_gate_count"],
+                "mode_gate_rate": bucket["mode_gate_count"] / count,
+                "mode_distance_mean": sum(distances) / count,
+                "mode_distance_p10": percentile(distances, 0.10),
+                "mode_distance_p50": percentile(distances, 0.50),
+                "mode_distance_p90": percentile(distances, 0.90),
+                "mean_absolute_residual": bucket["absolute_residual_sum"] / count,
+                "mean_prediction_uncertainty": bucket["prediction_uncertainty_sum"] / count,
+            }
+
+        trial_report = {}
+        for configuration, noise_buckets in trial_summary.items():
+            for noise, phases in noise_buckets.items():
+                for phase, bucket in phases.items():
+                    known = bucket["known"]
+                    novel = bucket["novel"]
+                    fp = bucket["known_false_positive"]
+                    tp = bucket["novel_detected"]
+                    trial_report.setdefault(configuration, {}).setdefault(noise, {})[phase] = {
+                        **bucket,
+                        "false_positive_rate": fp / known,
+                        "false_positive_rate_wilson_95": _wilson_interval(fp, known),
+                        "novelty_recall": tp / novel,
+                        "novelty_recall_wilson_95": _wilson_interval(tp, novel),
+                    }
+
+        print("STAGE_C_PAIRED_KNOWN_NOVEL_MODE_DISTANCE_DISTRIBUTIONS=" + json.dumps({
+            "trial_metrics": trial_report,
+            "action_mode_distance_metrics": action_report,
+        }, sort_keys=True))
+        self.assertEqual(len(trial_rows), 4 * 2 * len(seeds) * 2 * 8)
+        self.assertEqual(len(rows), len(trial_rows) * len(ACTION_SEQUENCE))
+        self.assertEqual(set(trial_report), {
+            f"train_noise={training_noise:.3f};"
+            f"provenance={int(provenance_aware)};absolute=0.05"
+            for training_noise, provenance_aware in configurations
+        })
+        for noise_buckets in trial_report.values():
+            self.assertEqual(set(noise_buckets), {"0.005", "0.040"})
+            for phases in noise_buckets.values():
+                self.assertEqual(set(phases), {"known_pre", "known_post", "novel_a", "novel_b"})
+                for phase, metrics in phases.items():
+                    self.assertEqual(metrics["known"], 80, (phase, metrics))
+                    self.assertEqual(metrics["novel"], 80, (phase, metrics))
+        for config_buckets in action_report.values():
+            for noise_buckets in config_buckets.values():
+                for phase_buckets in noise_buckets.values():
+                    self.assertEqual(set(phase_buckets), set(ACTION_SEQUENCE))
+                    for labels in phase_buckets.values():
+                        self.assertEqual(set(labels), {"known", "novel"})
+                        self.assertEqual(labels["known"]["count"], 80)
+                        self.assertEqual(labels["novel"]["count"], 80)
+
     def test_crossed_signature_mechanics_grid_reports_pair_and_profile_metrics(self):
         scenarios = CROSSED_COLD_START_EVALUATION_SCENARIOS
         self.assertEqual(len(CROSSED_COLD_START_SIGNATURE_MECHANIC_PAIRS), 12)
