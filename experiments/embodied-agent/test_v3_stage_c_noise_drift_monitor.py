@@ -861,8 +861,13 @@ def run_qn_heavy_tail_independent_replication():
                 "pre_drift_alarm_rate": mean(bucket["pre_drift_alarms"]),
                 "detection_rate_within_8_post_drift_windows": mean(bucket["early_detections"]),
                 "detection_rate_within_observation_horizon": mean(bucket["horizon_detections"]),
-                "miss_rate": 1.0 - mean(bucket["horizon_detections"]) -
-                    mean(bucket["pre_drift_alarms"]),
+                "miss_rate": mean([
+                    int(not detected and not pre_alarm)
+                    for detected, pre_alarm in zip(
+                        bucket["horizon_detections"],
+                        bucket["pre_drift_alarms"],
+                    )
+                ]),
                 "mean_detection_delay_windows": (
                     mean(bucket["delays"]) if bucket["delays"] else None
                 ),
