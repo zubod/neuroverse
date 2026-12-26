@@ -976,12 +976,12 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                     f"absolute={absolute_threshold:.2f}"
                 )
                 for noise in (0.005, 0.04):
-                    for seed in (11, 23, 37, 53, 71):
+                    for seed in (11, 23, 37, 53, 71, 89, 101, 127, 149, 173, 197, 223, 251, 277, 307, 331, 359, 383, 409, 433):
                         for family_id in ("family-a", "family-b"):
                             # Fresh model per independent seed/noise/family/configuration.
                             model = _train_multimodal_model(
                                 training_noise,
-                                seed=2991,
+                                seed=seed + 100_000,
                                 provenance_aware=provenance_aware,
                             )
                             model.novelty_absolute_threshold = absolute_threshold
@@ -1072,7 +1072,7 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
             "trial_metrics": report,
             "interaction_gate_metrics": gate_report,
         }, sort_keys=True))
-        self.assertEqual(len(trial_results), 12 * 2 * 5 * 2 * 8)
+        self.assertEqual(len(trial_results), 12 * 2 * 20 * 2 * 8)
         self.assertEqual(set(report), {
             f"train_noise={training_noise:.3f};"
             f"provenance={int(provenance_aware)};"
@@ -1087,7 +1087,7 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                 for phase, bucket in phases.items():
                     expected_count = "known" if phase.startswith("known_") else "novel"
                     other_count = "novel" if expected_count == "known" else "known"
-                    self.assertEqual(bucket[expected_count], 20, (phase, bucket))
+                    self.assertEqual(bucket[expected_count], 80, (phase, bucket))
                     self.assertEqual(bucket[other_count], 0, (phase, bucket))
         self.assertTrue(all(bucket["count"] > 0 for bucket in gate_summary.values()))
 
