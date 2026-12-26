@@ -848,6 +848,18 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                     and abs(error) / max(uncertainty, 1e-9) > model.novelty_sigma_threshold
                 ),
                 "affordance_error": result["affordance_prediction_error"],
+                "mode_distance": float(result.get("mode_distance", abs(error))),
+                "mode_threshold": float(result.get("mode_threshold", max(
+                    model.novelty_absolute_threshold,
+                    model.novelty_sigma_threshold * uncertainty,
+                ))),
+                "mode_gate": (
+                    float(result.get("mode_distance", abs(error)))
+                    > float(result.get("mode_threshold", max(
+                        model.novelty_absolute_threshold,
+                        model.novelty_sigma_threshold * uncertainty,
+                    )))
+                ),
                 "novelty_detected": result["novelty_detected"],
             })
             return result
@@ -884,14 +896,18 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
             key = (row["phase"], row["action"])
             item = summary.setdefault(key, {
                 "count": 0, "absolute_error_sum": 0.0, "uncertainty_sum": 0.0,
-                "normalized_surprise_sum": 0.0, "absolute_gate_count": 0,
+                "normalized_surprise_sum": 0.0, "mode_distance_sum": 0.0,
+                "mode_threshold_sum": 0.0, "absolute_gate_count": 0,
                 "sigma_gate_count": 0, "energy_novelty_count": 0,
-                "affordance_error_count": 0, "novelty_count": 0,
+                "mode_gate_count": 0, "affordance_error_count": 0, "novelty_count": 0,
             })
             item["count"] += 1
             item["absolute_error_sum"] += row["absolute_error"]
             item["uncertainty_sum"] += row["uncertainty"]
             item["normalized_surprise_sum"] += row["normalized_surprise"]
+            item["mode_distance_sum"] += row["mode_distance"]
+            item["mode_threshold_sum"] += row["mode_threshold"]
+            item["mode_gate_count"] += int(row["mode_gate"])
             item["absolute_gate_count"] += int(row["absolute_gate"])
             item["sigma_gate_count"] += int(row["sigma_gate"])
             item["energy_novelty_count"] += int(row["energy_novelty"])
@@ -905,6 +921,9 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                 "mean_absolute_error": item["absolute_error_sum"] / count,
                 "mean_uncertainty": item["uncertainty_sum"] / count,
                 "mean_normalized_surprise": item["normalized_surprise_sum"] / count,
+                "mean_mode_distance": item["mode_distance_sum"] / count,
+                "mean_mode_threshold": item["mode_threshold_sum"] / count,
+                "mode_gate_rate": item["mode_gate_count"] / count,
                 "absolute_gate_rate": item["absolute_gate_count"] / count,
                 "sigma_gate_rate": item["sigma_gate_count"] / count,
                 "energy_novelty_rate": item["energy_novelty_count"] / count,
