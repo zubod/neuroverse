@@ -458,7 +458,235 @@ def run_heavy_tail_block_max_calibration_audit():
     }
 
 
+def run_heavy_tail_familywise_block_calibration_audit():
+    """Evaluate finite-sample block-max calibration for a run-level false-alarm target."""
+    seeds = tuple(11501 + 2 * index for index in range(32))
+    familywise_alpha = 0.10
+    stable_blocks_per_seed = 16
+    block_alpha = familywise_alpha / stable_blocks_per_seed
+    calibration_window_counts = (384, 768, 1536)
+    rows = []
+
+    for transitions in (16, 32):
+        for seed in seeds:
+            base = seed * 1000033 + transitions * 101
+            cal_rng = random.Random(base + 11)
+            calibration_stats = [
+                _robust_within_scale(_sample_window(
+                    cal_rng, "heavy_tail_contamination", 0.04,
+                    transitions, 8
+                ))
+                for _ in range(max(calibration_window_counts))
+            ]
+            stable_rng = random.Random(base + 23)
+            stable_stats = [
+                _robust_within_scale(_sample_window(
+                    stable_rng, "heavy_tail_contamination", 0.04,
+                    transitions, 8
+                ))
+                for _ in range(stable_blocks_per_seed * 3)
+            ]
+            drift_rng = random.Random(base + 37)
+            drift_stats = [
+                _robust_within_scale(_sample_window(
+                    drift_rng, "heavy_tail_contamination",
+                    0.04 if index < 6 else 0.06, transitions, 8
+                ))
+                for index in range(30)
+            ]
+
+            baseline_threshold = _nearest_rank(calibration_stats[:96], 0.95)
+            baseline_stable_alarm = (
+                _consecutive_alarm(stable_stats, baseline_threshold, 3)
+                is not None
+            )
+            baseline_alarm = _consecutive_alarm(drift_stats, baseline_threshold, 3)
+            baseline_pre = baseline_alarm is not None and baseline_alarm < 6
+            baseline_delay = (
+                baseline_alarm - 6 + 1
+                if baseline_alarm is not None and not baseline_pre else None
+            )
+            baseline = next((
+                row for row in rows
+                if row["policy"] == "per_window_q95_three_consecutive"
+                and row["transitions_per_window"] == transitions
+            ), None)
+            if baseline is None:
+                baseline = {
+                    "policy": "per_window_q95_three_consecutive",
+                    "transitions_per_window": transitions,
+                    "calibration_windows": 96,
+                    "calibration_blocks": None,
+                    "threshold_available": True,
+                    "seed_count": 0,
+                    "false_alarms": 0,
+                    "pre_drift_alarms": 0,
+                    "detected_within_8": 0,
+                    "detected_within_horizon": 0,
+                    "delays": [],
+                }
+                rows.append(baseline)
+            baseline["seed_count"] += 1
+            baseline["false_alarms"] += int(baseline_stable_alarm)
+            baseline["pre_drift_alarms"] += int(baseline_pre)
+            if baseline_delay is not None:
+                baseline["detected_within_horizon"] += 1
+                baseline["detected_within_8"] += int(baseline_delay <= 8)
+                baseline["delays"].append(baseline_delay)
+
+            for calibration_windows in calibration_window_counts:
+                calibration_blocks = [
+                    max(calibration_stats[i:i + 3])
+                    for i in range(0, calibration_windows, 3)
+                ]
+                # Split-conformal upper order statistic. If the requested
+                # familywise tail probability is below 1/(n+1), no finite
+                # calibration threshold is statistically available.
+                rank = math.ceil(
+                    (len(calibration_blocks) + 1) * (1.0 - block_alpha)
+                )
+                threshold_available = rank <= len(calibration_blocks)
+                threshold = (
+                    sorted(calibration_blocks)[rank - 1]
+                    if threshold_available else None
+                )
+                candidate = next((
+                    row for row in rows
+                    if row["policy"] == "familywise_block_max"
+                    and row["transitions_per_window"] == transitions
+                    and row["calibration_windows"] == calibration_windows
+                ), None)
+                if candidate is None:
+                    candidate = {
+                        "policy": "familywise_block_max",
+                        "transitions_per_window": transitions,
+                        "calibration_windows": calibration_windows,
+                        "calibration_blocks": len(calibration_blocks),
+                        "threshold_available": threshold_available,
+                        "seed_count": 0,
+                        "false_alarms": 0,
+                        "pre_drift_alarms": 0,
+                        "detected_within_8": 0,
+                        "detected_within_horizon": 0,
+                        "delays": [],
+                    }
+                    rows.append(candidate)
+                candidate["seed_count"] += 1
+                if threshold is not None:
+                    stable_blocks = [
+                        max(stable_stats[i:i + 3])
+                        for i in range(0, len(stable_stats), 3)
+                    ]
+                    candidate["false_alarms"] += int(
+                        any(value > threshold for value in stable_blocks)
+                    )
+                    drift_blocks = [
+                        max(drift_stats[i:i + 3])
+                        for i in range(0, len(drift_stats), 3)
+                    ]
+                    alarm_block = next(
+                        (i for i, value in enumerate(drift_blocks)
+                         if value > threshold),
+                        None,
+                    )
+                    pre_alarm = alarm_block is not None and alarm_block < 2
+                    candidate["pre_drift_alarms"] += int(pre_alarm)
+                    if alarm_block is not None and not pre_alarm:
+                        delay = (alarm_block - 2 + 1) * 3
+                        candidate["detected_within_horizon"] += 1
+                        candidate["detected_within_8"] += int(delay <= 8)
+                        candidate["delays"].append(delay)
+
+    for row in rows:
+        count = row["seed_count"]
+        row["false_alarm_rate_over_stable_run"] = row.pop("false_alarms") / count
+        row["pre_drift_alarm_rate"] = row.pop("pre_drift_alarms") / count
+        row["detection_rate_within_8_post_drift_windows"] = (
+            row.pop("detected_within_8") / count
+        )
+        row["detection_rate_within_observation_horizon"] = (
+            row.pop("detected_within_horizon") / count
+        )
+        row["miss_rate"] = (
+            1.0 - row["detection_rate_within_observation_horizon"]
+            - row["pre_drift_alarm_rate"]
+        )
+        delays = row.pop("delays")
+        row["mean_detection_delay_windows"] = mean(delays) if delays else None
+        row["p90_detection_delay_windows"] = (
+            _nearest_rank(delays, 0.90) if delays else None
+        )
+
+    return {
+        "audit": "heavy_tail_familywise_block_max_calibration",
+        "seed_count": len(seeds),
+        "familywise_target_false_alarm_rate": familywise_alpha,
+        "stable_blocks_per_seed": stable_blocks_per_seed,
+        "block_width_windows": 3,
+        "block_tail_probability": block_alpha,
+        "calibration_window_counts": list(calibration_window_counts),
+        "window_sizes": [16, 32],
+        "drift_multiplier": 1.5,
+        "rows": rows,
+        "calibration_and_evaluation_streams_disjoint": True,
+        "scenario_labels_passed_to_monitor": False,
+        "simulator_truth_passed_to_monitor": False,
+        "replicate_reads_advance_world": False,
+        "production_predictor_modified": False,
+        "production_thresholds_modified": False,
+        "checkpoint_modified": False,
+        "training_or_optimizer_steps": 0,
+    }
+
+
 class V3StageCNoiseDriftMonitorTests(unittest.TestCase):
+
+    def test_heavy_tail_familywise_block_calibration_reports_finite_sample_limits(self):
+        report = run_heavy_tail_familywise_block_calibration_audit()
+        self.assertEqual(report["seed_count"], 32)
+        self.assertEqual(report["calibration_window_counts"], [384, 768, 1536])
+        self.assertEqual(len(report["rows"]), 8)
+        by_key = {
+            (row["policy"], row["transitions_per_window"],
+             row["calibration_windows"]): row
+            for row in report["rows"]
+        }
+        for transitions in (16, 32):
+            baseline = by_key[(
+                "per_window_q95_three_consecutive", transitions, 96
+            )]
+            self.assertEqual(baseline["seed_count"], 32)
+            for calibration_windows in (384, 768, 1536):
+                row = by_key[(
+                    "familywise_block_max", transitions, calibration_windows
+                )]
+                self.assertEqual(row["seed_count"], 32)
+                self.assertEqual(row["calibration_blocks"], calibration_windows // 3)
+                self.assertTrue(row["threshold_available"] ==
+                                (calibration_windows >= 768))
+                self.assertGreaterEqual(
+                    row["false_alarm_rate_over_stable_run"], 0.0
+                )
+                self.assertLessEqual(
+                    row["false_alarm_rate_over_stable_run"], 1.0
+                )
+                self.assertGreaterEqual(
+                    row["detection_rate_within_observation_horizon"], 0.0
+                )
+                self.assertLessEqual(
+                    row["detection_rate_within_observation_horizon"], 1.0
+                )
+        self.assertTrue(report["calibration_and_evaluation_streams_disjoint"])
+        self.assertFalse(report["scenario_labels_passed_to_monitor"])
+        self.assertFalse(report["simulator_truth_passed_to_monitor"])
+        self.assertFalse(report["replicate_reads_advance_world"])
+        self.assertFalse(report["production_predictor_modified"])
+        self.assertFalse(report["production_thresholds_modified"])
+        self.assertFalse(report["checkpoint_modified"])
+        self.assertEqual(report["training_or_optimizer_steps"], 0)
+        print("STAGE_C_HEAVY_TAIL_FAMILYWISE_BLOCK_CALIBRATION=" +
+              json.dumps(report, sort_keys=True))
+
     def test_monitor_reports_false_alarms_and_scale_drift_detection(self):
         report = run_noise_drift_monitor_audit()
         self.assertEqual(len(report["rows"]), 3)
