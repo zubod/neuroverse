@@ -1637,3 +1637,23 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
   - action_fallback_transition: FPR 0.485000, recall 0.617188, MAE 0.108330.
 - Эти результаты — evaluator output, но Run 51835076025 не является acceptance pass из-за ошибки unit test. Они подтверждают прежний precision/recall trade-off: multimodal baseline снижает FPR примерно до 1.2%, но recall остаётся около 25.4%; nearest/provenance ablations не изменили decision rates.
 - Следующий шаг: дождаться Run 51836868777, проверить все unit tests и свежий sweep marker, включая новые aggregate diagnostic counts и provenance/source breakdowns. PPO/training/optimizer/checkpoint jobs не запускать; Main/Production, recovery checkpoints и production predictor не изменялись.
+
+
+### Запись OJ-091 — Run #669 принят; aggregate diagnostics проверены; установлен следующий изолирующий эксперимент
+
+- Embodied Agent Run ID **51836868777** (Run #669), head commit `022ae1811f35e4bf8deb29bc5ca719e269e089f4a2737b3aef61651daaa78fd9`, Environment tests job **160258312591**: SUCCESS.
+- Полный unit suite: **158 tests, 216.641s, OK**. Compile PPO v2 candidate scripts, self-repair main-write guard и Gymnasium environment checker — SUCCESS. Все условные PPO/Reptile/training/benchmark jobs SKIPPED (ожидаемо); обучение и оптимизаторы не выполнялись.
+- Sweep marker `STAGE_C_STATEFUL_SIGNATURE_SWITCH_SWEEP=` получен и JSON parsed. Grid: 48 scenarios × 5 independent replications × 8 episodes × 2 noise × 2 thresholds × 8 methods = **61,440 trials**; 1,920 trials на method/noise/threshold cell. 40 known / 8 novel scenarios; 40 episodes per scenario; state persists across scenarios within family. `hidden_family_labels_used_by_learner=false`, `expected_novelty_labels_used_by_learner=false`, `production_predictor_modified=false`.
+- Новый aggregate diagnostics контракт подтверждён: multimodal methods экспортируют `mode_diagnostic_count`, `mean_mode_distance`, `prediction_prior_source_counts`, `prediction_cluster_provenance_counts`, `prediction_selected_cluster_counts`. Для multimodal_transition diagnostics counts по четырём cells: 5730, 5730, 5678, 5678; mean mode distance около 0.02331. Источник prior: signature_local 5588–5640 и action_pooled 90 на cell. Provenance-aware variant сообщает signature_local и action_pooled_fallback (90 fallback на cell). Nearest variant выбирает кластеры по base prediction, но decision rates не меняет.
+- Equal-weight means across four noise/threshold cells:
+  - multimodal_transition: FPR **0.011875**, recall **0.253906**, MAE **0.113944**.
+  - multimodal_nearest_prediction: FPR **0.011875**, recall **0.253906**, MAE **0.117631**.
+  - multimodal_provenance_transition: FPR **0.011875**, recall **0.253906**, MAE **0.113944**.
+  - hierarchical_shrinkage_1: FPR 0.475625, recall 0.620313, MAE 0.109852.
+  - hierarchical_shrinkage_4: FPR 0.459063, recall 0.644531, MAE 0.113201.
+  - hierarchical_shrinkage_8: FPR 0.435938, recall 0.658594, MAE 0.114987.
+  - online_transition: FPR 0.492031, recall 0.616406, MAE 0.108634.
+  - action_fallback_transition: FPR 0.485000, recall 0.617188, MAE 0.108330.
+- Важное уточнение по prior provenance: в текущем stateful sweep все шесть визуальных signatures (violet/silver/teal/copper/obsidian/ivory) являются held-out по отношению к train signatures (amber/blue). Поэтому provenance-aware ablation почти всегда использует action-pooled fallback для обучающего prior; signature_local count в sweep возникает из evaluation-local online clusters. Отсутствие улучшения provenance variant в этом тесте не опровергает потенциальную пользу transfer по совпадающей training signature — совпадающая signature ещё не была проверена.
+- Следующий evaluator-only шаг: создать matched-signature stateful grid с двумя реально присутствующими в training визуальными signatures (amber/rough и blue/smooth). Known pre/post controls должны точно соответствовать своим training transitions (amber: raw -0.10, processed ±0.20, cost 0.05; blue: raw +0.12, processed ±0.16, cost 0.04). Для каждой signature добавить две novel mechanics, сохраняя различие профилей и H1/H2 противоположные знаки. Повторить все 8 методов, те же 5 seeds, 8 episodes, 2 noise × 2 thresholds; измерить prior source, selected cluster provenance, FPR/recall/MAE по phase/signature. Это изолирует пользу signature-conditioned prior там, где он действительно существует в обучении.
+- Не менять production predictor, не выполнять PPO/training/optimizer/checkpoint actions, не трогать main/Production или recovery checkpoints.
