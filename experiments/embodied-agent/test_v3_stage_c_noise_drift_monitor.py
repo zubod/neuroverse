@@ -1,0 +1,256 @@
+"""Evaluator-only sequential monitor for sensor-noise scale drift.
+
+The monitor receives repeated readings grouped by unchanged transition. It sees
+neither scenario labels nor simulator truth and never touches production gates.
+"""
+from __future__ import annotations
+
+import json
+import math
+import random
+import unittest
+from statistics import median, mean
+
+
+def _nearest_rank(values, quantile):
+    ordered = sorted(values)
+    index = max(0, min(len(ordered) - 1,
+                       math.ceil(quantile * len(ordered)) - 1))
+    return ordered[index]
+
+
+def _sensor_noise(rng, scenario, noise_std):
+    if scenario == "matched_gaussian":
+        return rng.gauss(0.0, noise_std)
+    if scenario == "heavy_tail_contamination":
+        # Five-percent contamination; total variance is noise_std ** 2.
+        central_std = noise_std * 0.25
+        tail_std = math.sqrt(
+            (noise_std ** 2 - 0.95 * central_std ** 2) / 0.05
+        )
+        if rng.random() < 0.05:
+            return rng.gauss(0.0, tail_std)
+        return rng.gauss(0.0, central_std)
+    if scenario == "asymmetric_centered":
+        return rng.expovariate(1.0 / noise_std) - noise_std
+    raise ValueError(f"unknown scenario: {scenario}")
+
+
+def _sample_window(rng, scenario, noise_std, transitions=16, repeats=8):
+    """Return repeated reads; each group is the same unchanged transition."""
+    groups = []
+    for _ in range(transitions):
+        latent = rng.gauss(0.0, 0.025)
+        groups.append(tuple(
+            latent + _sensor_noise(rng, scenario, noise_std)
+            for _ in range(repeats)
+        ))
+    return tuple(groups)
+
+
+def _robust_within_scale(groups):
+    if not groups or any(len(group) < 2 for group in groups):
+        raise ValueError("each window needs repeated readings per transition")
+    residuals = []
+    for group in groups:
+        center = mean(group)
+        residuals.extend(value - center for value in group)
+    center = median(residuals)
+    return 1.4826 * median(abs(value - center) for value in residuals)
+
+
+def _consecutive_alarm(values, threshold, required=3):
+    streak = 0
+    for index, value in enumerate(values):
+        streak = streak + 1 if value > threshold else 0
+        if streak >= required:
+            return index
+    return None
+
+
+def run_noise_drift_monitor_audit(
+    *,
+    seeds=tuple(6101 + 2 * index for index in range(32)),
+    scenarios=("matched_gaussian", "heavy_tail_contamination",
+               "asymmetric_centered"),
+    calibration_noise_std=0.04,
+    drift_multiplier=1.5,
+    calibration_windows=64,
+    stable_windows=40,
+    pre_drift_windows=8,
+    post_drift_windows=24,
+    transitions_per_window=16,
+    replicate_reads=8,
+    calibration_quantile=0.95,
+    consecutive_windows=3,
+):
+    if not seeds or len(set(seeds)) != len(seeds):
+        raise ValueError("seeds must be unique and non-empty")
+    if not 0.0 < calibration_quantile < 1.0:
+        raise ValueError("calibration_quantile must be between 0 and 1")
+    if calibration_noise_std <= 0.0 or drift_multiplier <= 1.0:
+        raise ValueError("noise std must be positive and drift multiplier > 1")
+    if min(calibration_windows, stable_windows, post_drift_windows) < 8:
+        raise ValueError("at least eight calibration and evaluation windows required")
+    if pre_drift_windows < 0 or transitions_per_window < 2 or replicate_reads < 3:
+        raise ValueError("invalid window dimensions")
+    if consecutive_windows < 2:
+        raise ValueError("persistence rule must require at least two windows")
+
+    rows = []
+    for scenario_index, scenario in enumerate(scenarios):
+        false_alarms = 0
+        pre_drift_alarms = 0
+        detected_within_8 = 0
+        delays = []
+        misses = 0
+        thresholds = []
+
+        for seed in seeds:
+            base_seed = seed * 1000033 + scenario_index * 7919
+            calibration_rng = random.Random(base_seed + 11)
+            calibration_statistics = [
+                _robust_within_scale(_sample_window(
+                    calibration_rng, scenario, calibration_noise_std,
+                    transitions_per_window, replicate_reads
+                ))
+                for _ in range(calibration_windows)
+            ]
+            threshold = _nearest_rank(
+                calibration_statistics, calibration_quantile
+            )
+            thresholds.append(threshold)
+
+            stable_rng = random.Random(base_seed + 23)
+            stable_statistics = [
+                _robust_within_scale(_sample_window(
+                    stable_rng, scenario, calibration_noise_std,
+                    transitions_per_window, replicate_reads
+                ))
+                for _ in range(stable_windows)
+            ]
+            false_alarms += int(
+                _consecutive_alarm(
+                    stable_statistics, threshold, consecutive_windows
+                ) is not None
+            )
+
+            drift_rng = random.Random(base_seed + 37)
+            drift_statistics = []
+            for window_index in range(pre_drift_windows + post_drift_windows):
+                scale = (calibration_noise_std if window_index < pre_drift_windows
+                         else calibration_noise_std * drift_multiplier)
+                drift_statistics.append(_robust_within_scale(_sample_window(
+                    drift_rng, scenario, scale,
+                    transitions_per_window, replicate_reads
+                )))
+            alarm_index = _consecutive_alarm(
+                drift_statistics, threshold, consecutive_windows
+            )
+            if alarm_index is None:
+                misses += 1
+            elif alarm_index < pre_drift_windows:
+                pre_drift_alarms += 1
+            else:
+                delay = alarm_index - pre_drift_windows + 1
+                delays.append(delay)
+                detected_within_8 += int(delay <= 8)
+
+        detected = len(delays)
+        rows.append({
+            "scenario": scenario,
+            "seed_count": len(seeds),
+            "false_alarm_rate_over_stable_run": false_alarms / len(seeds),
+            "pre_drift_alarm_rate": pre_drift_alarms / len(seeds),
+            "detection_rate_within_8_post_drift_windows": detected_within_8 / len(seeds),
+            "detection_rate_within_observation_horizon": detected / len(seeds),
+            "mean_detection_delay_windows": mean(delays) if delays else None,
+            "p90_detection_delay_windows": (
+                _nearest_rank(delays, 0.90) if delays else None
+            ),
+            "miss_rate": misses / len(seeds),
+            "mean_calibration_threshold": mean(thresholds),
+        })
+
+    return {
+        "audit": "sequential_sensor_noise_scale_drift_monitor",
+        "seed_count": len(seeds),
+        "calibration_noise_std": calibration_noise_std,
+        "drift_multiplier": drift_multiplier,
+        "calibration_windows_per_seed": calibration_windows,
+        "stable_evaluation_windows_per_seed": stable_windows,
+        "pre_drift_windows": pre_drift_windows,
+        "post_drift_windows": post_drift_windows,
+        "transitions_per_window": transitions_per_window,
+        "replicate_reads_per_transition": replicate_reads,
+        "calibration_quantile": calibration_quantile,
+        "consecutive_windows_required": consecutive_windows,
+        "rows": rows,
+        "calibration_and_evaluation_streams_disjoint": True,
+        "scenario_labels_passed_to_monitor": False,
+        "simulator_truth_passed_to_monitor": False,
+        "replicate_reads_advance_world": False,
+        "production_predictor_modified": False,
+        "production_thresholds_modified": False,
+        "checkpoint_modified": False,
+        "training_or_optimizer_steps": 0,
+    }
+
+
+class V3StageCNoiseDriftMonitorTests(unittest.TestCase):
+    def test_monitor_reports_false_alarms_and_scale_drift_detection(self):
+        report = run_noise_drift_monitor_audit()
+        self.assertEqual(len(report["rows"]), 3)
+        for row in report["rows"]:
+            self.assertEqual(row["seed_count"], 32)
+            self.assertLessEqual(row["false_alarm_rate_over_stable_run"], 0.10)
+            self.assertLessEqual(row["pre_drift_alarm_rate"], 0.10)
+            self.assertGreaterEqual(
+                row["detection_rate_within_observation_horizon"], 0.70
+            )
+        by_scenario = {row["scenario"]: row for row in report["rows"]}
+        self.assertGreaterEqual(
+            by_scenario["matched_gaussian"][
+                "detection_rate_within_8_post_drift_windows"
+            ], 0.90
+        )
+        self.assertGreaterEqual(
+            by_scenario["asymmetric_centered"][
+                "detection_rate_within_8_post_drift_windows"
+            ], 0.85
+        )
+        self.assertGreaterEqual(
+            by_scenario["heavy_tail_contamination"][
+                "detection_rate_within_8_post_drift_windows"
+            ], 0.65
+        )
+        self.assertTrue(report["calibration_and_evaluation_streams_disjoint"])
+        self.assertFalse(report["scenario_labels_passed_to_monitor"])
+        self.assertFalse(report["simulator_truth_passed_to_monitor"])
+        self.assertFalse(report["replicate_reads_advance_world"])
+        self.assertFalse(report["production_predictor_modified"])
+        self.assertFalse(report["production_thresholds_modified"])
+        self.assertFalse(report["checkpoint_modified"])
+        self.assertEqual(report["training_or_optimizer_steps"], 0)
+        print("STAGE_C_NOISE_DRIFT_MONITOR=" + json.dumps(report, sort_keys=True))
+
+    def test_monitor_is_deterministic(self):
+        kwargs = {
+            "seeds": (6101, 6103, 6105, 6107),
+            "calibration_windows": 16,
+            "stable_windows": 12,
+            "pre_drift_windows": 4,
+            "post_drift_windows": 12,
+            "transitions_per_window": 8,
+            "replicate_reads": 6,
+        }
+        self.assertEqual(run_noise_drift_monitor_audit(**kwargs),
+                         run_noise_drift_monitor_audit(**kwargs))
+
+    def test_robust_scale_requires_repeated_read_groups(self):
+        with self.assertRaises(ValueError):
+            _robust_within_scale(((1.0,), (2.0,)))
+
+
+if __name__ == "__main__":
+    unittest.main()
