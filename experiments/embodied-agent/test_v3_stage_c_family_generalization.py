@@ -1067,10 +1067,12 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
             "provenance=1;absolute=0.05",
             "provenance=1;absolute=0.10",
         })
-        self.assertTrue(all(
-            bucket["known"] == 40 and bucket["novel"] == 40
-            for phases in report.values() for bucket in phases.values()
-        ))
+        for phases in report.values():
+            for phase, bucket in phases.items():
+                expected_count = "known" if phase.startswith("known_") else "novel"
+                other_count = "novel" if expected_count == "known" else "known"
+                self.assertEqual(bucket[expected_count], 40, (phase, bucket))
+                self.assertEqual(bucket[other_count], 0, (phase, bucket))
         self.assertTrue(all(bucket["count"] > 0 for bucket in gate_summary.values()))
 
     def test_crossed_signature_mechanics_grid_reports_pair_and_profile_metrics(self):
