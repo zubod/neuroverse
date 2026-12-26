@@ -1501,19 +1501,20 @@ def run_adaptive_mad_qn_temporal_shape_transition_audit():
     refresh_interval = 4
     rows = []
 
-    def sample_profile_window(rng, shape, progress):
-        if shape == "gaussian":
+    def sample_profile_window(rng, start, end, progress):
+        # Interpolate contamination probability from zero to five percent
+        # (or in reverse); the mixture's total variance remains 0.04**2.
+        start_heavy = start != "gaussian"
+        end_heavy = end != "gaussian"
+        contamination = 0.05 * (
+            progress if end_heavy else 1.0 - progress
+        )
+        if not start_heavy and not end_heavy or contamination < 1e-9:
             return _sample_window(
                 rng, "matched_gaussian", 0.04, 32, 8
             )
-        # Smoothly introduce/remove rare tail events while preserving total
-        # variance. At progress=0 this is exactly the Gaussian control.
-        contamination = 0.05 * progress
-        if contamination < 1e-9:
-            return _sample_window(
-                rng, "matched_gaussian", 0.04, 32, 8
-            )
-        core_fraction = 0.10 if shape == "narrow" else 0.50
+        heavy_shape = end if end_heavy else start
+        core_fraction = 0.10 if heavy_shape == "narrow" else 0.50
         return _sample_window(
             rng, "heavy_tail_contamination", 0.04, 32, 8,
             contamination_rate=contamination,
@@ -1549,7 +1550,7 @@ def run_adaptive_mad_qn_temporal_shape_transition_audit():
             # Independent selector calibration at the initial shape.
             initial_selector_rng = random.Random(base + 101)
             initial_windows = [
-                sample_profile_window(initial_selector_rng, start_shape, 0.0)
+                sample_profile_window(initial_selector_rng, start_shape, end_shape, 0.0)
                 for _ in range(64)
             ]
             initial_ratio = median([
@@ -1567,7 +1568,7 @@ def run_adaptive_mad_qn_temporal_shape_transition_audit():
             # Independent threshold calibration, never shared with selector.
             threshold_rng = random.Random(base + 211)
             threshold_windows = [
-                sample_profile_window(threshold_rng, start_shape, 0.0)
+                sample_profile_window(threshold_rng, start_shape, end_shape, 0.0)
                 for _ in range(64)
             ]
             thresholds = {
@@ -1588,7 +1589,7 @@ def run_adaptive_mad_qn_temporal_shape_transition_audit():
                 progress = min(1.0, refresh_index / 4.0)
                 shape = end_shape
                 refresh_windows = [
-                    sample_profile_window(refresh_rng, shape, progress)
+                    sample_profile_window(refresh_rng, start_shape, end_shape, progress)
                     for _ in range(16)
                 ]
                 ratio = median([
@@ -1609,16 +1610,16 @@ def run_adaptive_mad_qn_temporal_shape_transition_audit():
             # 16 post-transition windows. No evaluation data enters selector.
             eval_rng = random.Random(base + 401)
             eval_windows = [
-                sample_profile_window(eval_rng, start_shape, 0.0)
+                sample_profile_window(eval_rng, start_shape, end_shape, 0.0)
                 for _ in range(8)
             ]
             for index in range(transitions):
                 progress = (index + 1) / transitions
                 eval_windows.append(
-                    sample_profile_window(eval_rng, end_shape, progress)
+                    sample_profile_window(eval_rng, start_shape, end_shape, progress)
                 )
             eval_windows.extend(
-                sample_profile_window(eval_rng, end_shape, 1.0)
+                sample_profile_window(eval_rng, start_shape, end_shape, 1.0)
                 for _ in range(16)
             )
 
