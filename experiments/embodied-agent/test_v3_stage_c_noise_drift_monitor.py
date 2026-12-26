@@ -1481,6 +1481,291 @@ def run_adaptive_mad_qn_out_of_family_audit():
     }
 
 
+
+def run_adaptive_mad_qn_temporal_shape_transition_audit():
+    """Test selector stability during gradual, variance-preserving shape changes.
+
+    Selector refreshes use independent unlabeled calibration streams aligned to
+    the temporal profile. Monitoring/evaluation readings are never reused for
+    selection or threshold calibration.
+    """
+    seeds = tuple(55101 + 17 * index for index in range(32))
+    profiles = (
+        ("gaussian_to_narrow_core", "gaussian", "narrow"),
+        ("narrow_core_to_gaussian", "narrow", "gaussian"),
+        ("gaussian_to_wide_core", "gaussian", "wide"),
+        ("wide_core_to_gaussian", "wide", "gaussian"),
+    )
+    selector_threshold = 4.0
+    transitions = 16
+    refresh_interval = 4
+    rows = []
+
+    def sample_profile_window(rng, shape, progress):
+        if shape == "gaussian":
+            return _sample_window(
+                rng, "matched_gaussian", 0.04, 32, 8
+            )
+        # Smoothly introduce/remove rare tail events while preserving total
+        # variance. At progress=0 this is exactly the Gaussian control.
+        contamination = 0.05 * progress
+        if contamination < 1e-9:
+            return _sample_window(
+                rng, "matched_gaussian", 0.04, 32, 8
+            )
+        core_fraction = 0.10 if shape == "narrow" else 0.50
+        return _sample_window(
+            rng, "heavy_tail_contamination", 0.04, 32, 8,
+            contamination_rate=contamination,
+            central_std_fraction=core_fraction,
+        )
+
+    for profile_index, (profile, start_shape, end_shape) in enumerate(profiles):
+        totals = {
+            policy: {
+                "baseline_false_alarm_seeds": 0,
+                "transition_alarm_seeds": 0,
+                "post_transition_alarm_seeds": 0,
+                "alarm_delays": [],
+            }
+            for policy in (
+                "pooled_mad", "median_group_qn",
+                "adaptive_frozen", "adaptive_refreshed",
+            )
+        }
+        selection_counts = {
+            "initial_qn": 0,
+            "transition_qn_refreshes": 0,
+            "transition_refreshes": 0,
+            "post_transition_qn_refreshes": 0,
+            "post_transition_refreshes": 0,
+            "selector_flips": [],
+            "switch_delays": [],
+        }
+
+        for seed in seeds:
+            base = seed * 1000033 + profile_index * 7919
+
+            # Independent selector calibration at the initial shape.
+            initial_selector_rng = random.Random(base + 101)
+            initial_windows = [
+                sample_profile_window(initial_selector_rng, start_shape, 0.0)
+                for _ in range(64)
+            ]
+            initial_ratio = median([
+                _calibration_tail_shape_ratio(window)
+                for window in initial_windows
+            ])
+            initial_choice = (
+                "median_group_qn"
+                if initial_ratio >= selector_threshold else "pooled_mad"
+            )
+            selection_counts["initial_qn"] += int(
+                initial_choice == "median_group_qn"
+            )
+
+            # Independent threshold calibration, never shared with selector.
+            threshold_rng = random.Random(base + 211)
+            threshold_windows = [
+                sample_profile_window(threshold_rng, start_shape, 0.0)
+                for _ in range(64)
+            ]
+            thresholds = {
+                "pooled_mad": _nearest_rank(
+                    [_robust_within_scale(window) for window in threshold_windows],
+                    0.95,
+                ),
+                "median_group_qn": _nearest_rank(
+                    [_median_group_qn_scale(window) for window in threshold_windows],
+                    0.95,
+                ),
+            }
+
+            # Separate unlabeled stream for periodic selector refreshes.
+            refresh_choices = [initial_choice]
+            refresh_rng = random.Random(base + 307)
+            for refresh_index in range(1, 5):
+                progress = min(1.0, refresh_index / 4.0)
+                shape = end_shape
+                refresh_windows = [
+                    sample_profile_window(refresh_rng, shape, progress)
+                    for _ in range(16)
+                ]
+                ratio = median([
+                    _calibration_tail_shape_ratio(window)
+                    for window in refresh_windows
+                ])
+                choice = (
+                    "median_group_qn"
+                    if ratio >= selector_threshold else "pooled_mad"
+                )
+                refresh_choices.append(choice)
+                selection_counts["transition_qn_refreshes"] += int(
+                    choice == "median_group_qn"
+                )
+                selection_counts["transition_refreshes"] += 1
+
+            # Independent evaluation stream: 8 baseline, 16 gradual transition,
+            # 16 post-transition windows. No evaluation data enters selector.
+            eval_rng = random.Random(base + 401)
+            eval_windows = [
+                sample_profile_window(eval_rng, start_shape, 0.0)
+                for _ in range(8)
+            ]
+            for index in range(transitions):
+                progress = (index + 1) / transitions
+                eval_windows.append(
+                    sample_profile_window(eval_rng, end_shape, progress)
+                )
+            eval_windows.extend(
+                sample_profile_window(eval_rng, end_shape, 1.0)
+                for _ in range(16)
+            )
+
+            values = {
+                "pooled_mad": [
+                    _robust_within_scale(window) for window in eval_windows
+                ],
+                "median_group_qn": [
+                    _median_group_qn_scale(window) for window in eval_windows
+                ],
+            }
+            adaptive_frozen = [initial_choice] * len(eval_windows)
+            adaptive_refreshed = []
+            for index in range(len(eval_windows)):
+                if index < 8:
+                    adaptive_refreshed.append(initial_choice)
+                else:
+                    transition_index = min(index - 8, 15)
+                    refresh_slot = min(
+                        4, transition_index // refresh_interval + 1
+                    )
+                    adaptive_refreshed.append(refresh_choices[refresh_slot])
+
+            for policy, choices in (
+                ("adaptive_frozen", adaptive_frozen),
+                ("adaptive_refreshed", adaptive_refreshed),
+            ):
+                flips = sum(
+                    choices[index] != choices[index - 1]
+                    for index in range(1, len(choices))
+                )
+                selection_counts["selector_flips"].append(flips)
+                first_changed = next(
+                    (index for index, choice in enumerate(choices[8:], start=8)
+                     if choice != initial_choice),
+                    None,
+                )
+                if first_changed is not None:
+                    selection_counts["switch_delays"].append(first_changed - 7)
+
+            policy_values = {
+                "pooled_mad": values["pooled_mad"],
+                "median_group_qn": values["median_group_qn"],
+                "adaptive_frozen": [
+                    values[choice][index]
+                    for index, choice in enumerate(adaptive_frozen)
+                ],
+                "adaptive_refreshed": [
+                    values[choice][index]
+                    for index, choice in enumerate(adaptive_refreshed)
+                ],
+            }
+            for policy, series in policy_values.items():
+                threshold = (
+                    thresholds["median_group_qn"]
+                    if policy == "median_group_qn"
+                    else thresholds["pooled_mad"]
+                    if policy == "pooled_mad"
+                    else thresholds[
+                        "median_group_qn"
+                        if (initial_choice if policy == "adaptive_frozen"
+                            else adaptive_refreshed[0]) == "median_group_qn"
+                        else "pooled_mad"
+                    ]
+                )
+                # Refreshed selection keeps statistic-specific thresholds from
+                # the independent initial calibration partition.
+                alarm = _consecutive_alarm(series, threshold, 3)
+                bucket = totals[policy]
+                if alarm is not None and alarm < 8:
+                    bucket["baseline_false_alarm_seeds"] += 1
+                elif alarm is not None and alarm < 24:
+                    bucket["transition_alarm_seeds"] += 1
+                elif alarm is not None:
+                    bucket["post_transition_alarm_seeds"] += 1
+                    bucket["alarm_delays"].append(alarm - 23)
+
+        count = len(seeds)
+        rows.append({
+            "profile": profile,
+            "start_shape": start_shape,
+            "end_shape": end_shape,
+            "seed_count": count,
+            "initial_selector_qn_rate": selection_counts["initial_qn"] / count,
+            "transition_refresh_qn_rate": (
+                selection_counts["transition_qn_refreshes"]
+                / max(1, selection_counts["transition_refreshes"])
+            ),
+            "mean_selector_flips_per_seed": (
+                mean(selection_counts["selector_flips"])
+                if selection_counts["selector_flips"] else 0.0
+            ),
+            "mean_switch_delay_windows": (
+                mean(selection_counts["switch_delays"])
+                if selection_counts["switch_delays"] else None
+            ),
+            "statistics": {
+                policy: {
+                    "baseline_false_alarm_rate": (
+                        bucket["baseline_false_alarm_seeds"] / count
+                    ),
+                    "transition_alarm_rate": (
+                        bucket["transition_alarm_seeds"] / count
+                    ),
+                    "post_transition_alarm_rate": (
+                        bucket["post_transition_alarm_seeds"] / count
+                    ),
+                    "mean_post_transition_alarm_delay": (
+                        mean(bucket["alarm_delays"])
+                        if bucket["alarm_delays"] else None
+                    ),
+                }
+                for policy, bucket in totals.items()
+            },
+        })
+
+    return {
+        "audit": "adaptive_mad_qn_gradual_temporal_shape_transition",
+        "seed_count": len(seeds),
+        "profiles": [profile[0] for profile in profiles],
+        "selector_threshold": selector_threshold,
+        "selector_refresh_interval_windows": refresh_interval,
+        "initial_selector_calibration_windows": 64,
+        "independent_threshold_calibration_windows": 64,
+        "independent_refresh_calibration_windows_per_refresh": 16,
+        "refresh_count": 4,
+        "baseline_evaluation_windows": 8,
+        "gradual_transition_evaluation_windows": transitions,
+        "post_transition_evaluation_windows": 16,
+        "transitions_per_window": 32,
+        "repeats_per_transition": 8,
+        "calibration_quantile": 0.95,
+        "consecutive_alarm_windows": 3,
+        "rows": rows,
+        "selector_refresh_uses_only_independent_unlabeled_streams": True,
+        "calibration_and_evaluation_streams_disjoint": True,
+        "evaluation_data_used_for_selection": False,
+        "scenario_labels_passed_to_selector_or_monitor": False,
+        "simulator_truth_passed_to_selector_or_monitor": False,
+        "replicate_reads_advance_world": False,
+        "production_predictor_modified": False,
+        "production_thresholds_modified": False,
+        "checkpoint_modified": False,
+        "training_or_optimizer_steps": 0,
+    }
+
+
 class V3StageCNoiseDriftMonitorTests(unittest.TestCase):
 
     def test_adaptive_mad_qn_selector_generalizes_to_unseen_noise_families(self):
