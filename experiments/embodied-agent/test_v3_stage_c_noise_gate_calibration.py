@@ -103,7 +103,11 @@ def run_noise_gate_calibration_audit(
 
                 noise_estimate = _pooled_within_std(calibration_groups)
                 estimated_noise.append(noise_estimate)
-                latent_estimate = mean(prior_std.values())
+                latent_variance_estimate = mean(
+                    max(0.0, value ** 2 - training_noise_std ** 2)
+                    for value in prior_std.values()
+                )
+                latent_estimate = math.sqrt(latent_variance_estimate)
                 replicated_radius = max(
                     absolute_floor,
                     sigma_multiplier * math.sqrt(
