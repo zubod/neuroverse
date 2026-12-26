@@ -327,6 +327,137 @@ def run_heavy_tail_threshold_quantile_ablation():
     }
 
 
+def run_heavy_tail_block_max_calibration_audit():
+    """Compare per-window persistence with calibration of 3-window block maxima."""
+    seeds = tuple(10501 + 2 * index for index in range(32))
+    rows = []
+    for transitions in (16, 32):
+        for policy, quantile in (
+            ("per_window_q95_three_consecutive", 0.95),
+            ("block_max_q90", 0.90),
+            ("block_max_q95", 0.95),
+            ("block_max_q975", 0.975),
+        ):
+            false_alarms = 0
+            pre_drift_alarms = 0
+            detected_within_8 = 0
+            detected_within_horizon = 0
+            delays = []
+            thresholds = []
+            for seed in seeds:
+                base = seed * 1000033 + transitions * 101
+                cal_rng = random.Random(base + 11)
+                cal_stats = [
+                    _robust_within_scale(_sample_window(
+                        cal_rng, "heavy_tail_contamination", 0.04,
+                        transitions, 8
+                    ))
+                    for _ in range(96)
+                ]
+                if policy == "per_window_q95_three_consecutive":
+                    threshold = _nearest_rank(cal_stats, quantile)
+                else:
+                    calibration_blocks = [
+                        max(cal_stats[i:i + 3])
+                        for i in range(0, len(cal_stats) - 2, 3)
+                    ]
+                    threshold = _nearest_rank(calibration_blocks, quantile)
+                thresholds.append(threshold)
+
+                stable_rng = random.Random(base + 23)
+                stable = [
+                    _robust_within_scale(_sample_window(
+                        stable_rng, "heavy_tail_contamination", 0.04,
+                        transitions, 8
+                    ))
+                    for _ in range(48)
+                ]
+                if policy == "per_window_q95_three_consecutive":
+                    stable_alarm = _consecutive_alarm(stable, threshold, 3) is not None
+                else:
+                    stable_blocks = [
+                        max(stable[i:i + 3])
+                        for i in range(0, len(stable) - 2, 3)
+                    ]
+                    stable_alarm = any(value > threshold for value in stable_blocks)
+                false_alarms += int(stable_alarm)
+
+                drift_rng = random.Random(base + 37)
+                drift = []
+                for i in range(30):
+                    scale = 0.04 if i < 6 else 0.04 * 1.5
+                    drift.append(_robust_within_scale(_sample_window(
+                        drift_rng, "heavy_tail_contamination", scale,
+                        transitions, 8
+                    )))
+                if policy == "per_window_q95_three_consecutive":
+                    alarm = _consecutive_alarm(drift, threshold, 3)
+                    if alarm is not None and alarm < 6:
+                        pre_drift_alarms += 1
+                    elif alarm is not None:
+                        delay = alarm - 6 + 1
+                        delays.append(delay)
+                        detected_within_horizon += 1
+                        detected_within_8 += int(delay <= 8)
+                else:
+                    blocks = [
+                        max(drift[i:i + 3])
+                        for i in range(0, len(drift) - 2, 3)
+                    ]
+                    alarm_block = next(
+                        (i for i, value in enumerate(blocks) if value > threshold),
+                        None,
+                    )
+                    if alarm_block is not None and alarm_block < 2:
+                        pre_drift_alarms += 1
+                    elif alarm_block is not None:
+                        delay = (alarm_block - 2 + 1) * 3
+                        delays.append(delay)
+                        detected_within_horizon += 1
+                        detected_within_8 += int(delay <= 8)
+
+            rows.append({
+                "policy": policy,
+                "calibration_quantile": quantile,
+                "transitions_per_window": transitions,
+                "seed_count": len(seeds),
+                "false_alarm_rate_over_stable_run": false_alarms / len(seeds),
+                "pre_drift_alarm_rate": pre_drift_alarms / len(seeds),
+                "detection_rate_within_8_post_drift_windows": detected_within_8 / len(seeds),
+                "detection_rate_within_observation_horizon": detected_within_horizon / len(seeds),
+                "miss_rate": (len(seeds) - detected_within_horizon - pre_drift_alarms) / len(seeds),
+                "mean_detection_delay_windows": mean(delays) if delays else None,
+                "p90_detection_delay_windows": _nearest_rank(delays, 0.90) if delays else None,
+                "mean_calibration_threshold": mean(thresholds),
+            })
+    return {
+        "audit": "heavy_tail_block_max_calibration_policy",
+        "seed_count": len(seeds),
+        "policies": [
+            "per_window_q95_three_consecutive",
+            "block_max_q90",
+            "block_max_q95",
+            "block_max_q975",
+        ],
+        "window_sizes": [16, 32],
+        "calibration_windows_per_seed": 96,
+        "stable_evaluation_windows_per_seed": 48,
+        "pre_drift_windows": 6,
+        "post_drift_windows": 24,
+        "block_width_windows": 3,
+        "drift_multiplier": 1.5,
+        "rows": rows,
+        "calibration_and_evaluation_streams_disjoint": True,
+        "scenario_labels_passed_to_monitor": False,
+        "simulator_truth_passed_to_monitor": False,
+        "replicate_reads_advance_world": False,
+        "production_predictor_modified": False,
+        "production_thresholds_modified": False,
+        "checkpoint_modified": False,
+        "training_or_optimizer_steps": 0,
+    }
+
+
 class V3StageCNoiseDriftMonitorTests(unittest.TestCase):
     def test_monitor_reports_false_alarms_and_scale_drift_detection(self):
         report = run_noise_drift_monitor_audit()
@@ -460,6 +591,38 @@ class V3StageCNoiseDriftMonitorTests(unittest.TestCase):
         self.assertFalse(report["checkpoint_modified"])
         self.assertEqual(report["training_or_optimizer_steps"], 0)
         print("STAGE_C_HEAVY_TAIL_THRESHOLD_QUANTILE_ABLATION=" +
+              json.dumps(report, sort_keys=True))
+
+    def test_heavy_tail_block_max_calibration_reports_complete_policy_matrix(self):
+        report = run_heavy_tail_block_max_calibration_audit()
+        self.assertEqual(len(report["rows"]), 8)
+        self.assertEqual(report["seed_count"], 32)
+        self.assertEqual(report["window_sizes"], [16, 32])
+        cells = {
+            (row["policy"], row["transitions_per_window"])
+            for row in report["rows"]
+        }
+        self.assertEqual(len(cells), 8)
+        for row in report["rows"]:
+            self.assertEqual(row["seed_count"], 32)
+            for metric in (
+                "false_alarm_rate_over_stable_run",
+                "pre_drift_alarm_rate",
+                "detection_rate_within_8_post_drift_windows",
+                "detection_rate_within_observation_horizon",
+                "miss_rate",
+            ):
+                self.assertGreaterEqual(row[metric], 0.0)
+                self.assertLessEqual(row[metric], 1.0)
+        self.assertTrue(report["calibration_and_evaluation_streams_disjoint"])
+        self.assertFalse(report["scenario_labels_passed_to_monitor"])
+        self.assertFalse(report["simulator_truth_passed_to_monitor"])
+        self.assertFalse(report["replicate_reads_advance_world"])
+        self.assertFalse(report["production_predictor_modified"])
+        self.assertFalse(report["production_thresholds_modified"])
+        self.assertFalse(report["checkpoint_modified"])
+        self.assertEqual(report["training_or_optimizer_steps"], 0)
+        print("STAGE_C_HEAVY_TAIL_BLOCK_MAX_CALIBRATION=" +
               json.dumps(report, sort_keys=True))
 
     def test_monitor_is_deterministic(self):
