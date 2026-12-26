@@ -881,8 +881,8 @@ def _build_stateful_signature_switch_scenarios():
 # Matched-signature control: both visible signatures below are present in
 # FAMILY_TRAINING_SCENARIOS, so the learner can receive a signature-local prior.
 MATCHED_SIGNATURE_NOVEL_MECHANIC_PROFILES = {
-    "family-a": ((0.20, 0.12, 0.08), (0.24, 0.16, 0.10)),
-    "family-b": ((-0.20, 0.12, 0.08), (-0.24, 0.25, 0.01)),
+    "family-a": ((0.24, 0.12, 0.08), (-0.24, 0.16, 0.10)),
+    "family-b": ((-0.24, 0.12, 0.08), (0.24, 0.25, 0.01)),
 }
 
 
