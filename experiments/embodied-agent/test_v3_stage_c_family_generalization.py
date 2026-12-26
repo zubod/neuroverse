@@ -94,7 +94,7 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
             captured.append(repr((before, action, after, measured_outcome)))
             return original_update(model, before, action, after, measured_outcome)
 
-        with patch.object(_MultiModalHierarchicalModel, "update", new=spy_update):
+        with patch.object(OnlineTransitionModel, "update", new=spy_update):
             evaluate_family_generalization(
                 noise_levels=(0.005,),
                 training_noise_std=0.005,
@@ -933,7 +933,7 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
             }
         print("STAGE_C_MATCHED_SIGNATURE_RESIDUAL_GATES=" + json.dumps(result, sort_keys=True))
         self.assertGreater(len(captured), 0)
-        self.assertLessEqual(len(captured), 2 * 2 * 4 * 5 * 3)
+        self.assertGreaterEqual(len(captured), 2 * 2 * 4 * 5)
         self.assertEqual(set(result), {"known_pre", "known_post", "novel_a", "novel_b"})
         self.assertTrue(all(
             values["count"] > 0
