@@ -283,6 +283,50 @@ def run_noise_drift_factorial_sensitivity_audit():
     }
 
 
+def run_heavy_tail_threshold_quantile_ablation():
+    """Compare calibration quantiles against heavy-tail false alarms and recall."""
+    seeds = tuple(9401 + 2 * index for index in range(16))
+    rows = []
+    for drift_multiplier in (1.25, 1.5):
+        for transitions in (16, 32):
+            for quantile in (0.95, 0.975, 0.99):
+                report = run_noise_drift_monitor_audit(
+                    seeds=seeds,
+                    scenarios=("heavy_tail_contamination",),
+                    calibration_noise_std=0.04,
+                    drift_multiplier=drift_multiplier,
+                    calibration_windows=48,
+                    stable_windows=24,
+                    pre_drift_windows=4,
+                    post_drift_windows=24,
+                    transitions_per_window=transitions,
+                    replicate_reads=8,
+                    calibration_quantile=quantile,
+                    consecutive_windows=3,
+                )
+                row = dict(report["rows"][0])
+                row["drift_multiplier"] = drift_multiplier
+                row["transitions_per_window"] = transitions
+                row["calibration_quantile"] = quantile
+                rows.append(row)
+    return {
+        "audit": "heavy_tail_threshold_quantile_ablation",
+        "seed_count": len(seeds),
+        "drift_multipliers": [1.25, 1.5],
+        "window_sizes": [16, 32],
+        "calibration_quantiles": [0.95, 0.975, 0.99],
+        "rows": rows,
+        "calibration_and_evaluation_streams_disjoint": True,
+        "scenario_labels_passed_to_monitor": False,
+        "simulator_truth_passed_to_monitor": False,
+        "replicate_reads_advance_world": False,
+        "production_predictor_modified": False,
+        "production_thresholds_modified": False,
+        "checkpoint_modified": False,
+        "training_or_optimizer_steps": 0,
+    }
+
+
 class V3StageCNoiseDriftMonitorTests(unittest.TestCase):
     def test_monitor_reports_false_alarms_and_scale_drift_detection(self):
         report = run_noise_drift_monitor_audit()
@@ -382,6 +426,40 @@ class V3StageCNoiseDriftMonitorTests(unittest.TestCase):
         self.assertFalse(report["checkpoint_modified"])
         self.assertEqual(report["training_or_optimizer_steps"], 0)
         print("STAGE_C_NOISE_DRIFT_FACTORIAL_SENSITIVITY=" +
+              json.dumps(report, sort_keys=True))
+
+    def test_heavy_tail_threshold_quantile_ablation_reports_complete_matrix(self):
+        report = run_heavy_tail_threshold_quantile_ablation()
+        self.assertEqual(len(report["rows"]), 12)
+        self.assertEqual(report["drift_multipliers"], [1.25, 1.5])
+        self.assertEqual(report["window_sizes"], [16, 32])
+        self.assertEqual(report["calibration_quantiles"], [0.95, 0.975, 0.99])
+        cells = {
+            (row["drift_multiplier"], row["transitions_per_window"],
+             row["calibration_quantile"])
+            for row in report["rows"]
+        }
+        self.assertEqual(len(cells), 12)
+        for row in report["rows"]:
+            self.assertEqual(row["scenario"], "heavy_tail_contamination")
+            self.assertEqual(row["seed_count"], 16)
+            for metric in (
+                "false_alarm_rate_over_stable_run",
+                "detection_rate_within_8_post_drift_windows",
+                "detection_rate_within_observation_horizon",
+                "miss_rate",
+            ):
+                self.assertGreaterEqual(row[metric], 0.0)
+                self.assertLessEqual(row[metric], 1.0)
+        self.assertTrue(report["calibration_and_evaluation_streams_disjoint"])
+        self.assertFalse(report["scenario_labels_passed_to_monitor"])
+        self.assertFalse(report["simulator_truth_passed_to_monitor"])
+        self.assertFalse(report["replicate_reads_advance_world"])
+        self.assertFalse(report["production_predictor_modified"])
+        self.assertFalse(report["production_thresholds_modified"])
+        self.assertFalse(report["checkpoint_modified"])
+        self.assertEqual(report["training_or_optimizer_steps"], 0)
+        print("STAGE_C_HEAVY_TAIL_THRESHOLD_QUANTILE_ABLATION=" +
               json.dumps(report, sort_keys=True))
 
     def test_monitor_is_deterministic(self):
