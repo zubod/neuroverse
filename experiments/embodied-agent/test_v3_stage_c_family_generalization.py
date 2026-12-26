@@ -1402,10 +1402,14 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                     tp = bucket["novel_detected"]
                     trial_report.setdefault(configuration, {}).setdefault(noise, {})[phase] = {
                         **bucket,
-                        "false_positive_rate": fp / known,
-                        "false_positive_rate_wilson_95": _wilson_interval(fp, known),
-                        "novelty_recall": tp / novel,
-                        "novelty_recall_wilson_95": _wilson_interval(tp, novel),
+                        "false_positive_rate": fp / known if known else None,
+                        "false_positive_rate_wilson_95": (
+                            _wilson_interval(fp, known) if known else None
+                        ),
+                        "novelty_recall": tp / novel if novel else None,
+                        "novelty_recall_wilson_95": (
+                            _wilson_interval(tp, novel) if novel else None
+                        ),
                     }
 
         print("STAGE_C_PAIRED_KNOWN_NOVEL_MODE_DISTANCE_DISTRIBUTIONS=" + json.dumps({
@@ -1424,16 +1428,23 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
             for phases in noise_buckets.values():
                 self.assertEqual(set(phases), {"known_pre", "known_post", "novel_a", "novel_b"})
                 for phase, metrics in phases.items():
-                    self.assertEqual(metrics["known"], 80, (phase, metrics))
-                    self.assertEqual(metrics["novel"], 80, (phase, metrics))
+                    if phase.startswith("known_"):
+                        self.assertEqual(metrics["known"], 80, (phase, metrics))
+                        self.assertEqual(metrics["novel"], 0, (phase, metrics))
+                        self.assertIsNone(metrics["novelty_recall"])
+                    else:
+                        self.assertEqual(metrics["known"], 0, (phase, metrics))
+                        self.assertEqual(metrics["novel"], 80, (phase, metrics))
+                        self.assertIsNone(metrics["false_positive_rate"])
         for config_buckets in action_report.values():
             for noise_buckets in config_buckets.values():
                 for phase_buckets in noise_buckets.values():
                     self.assertEqual(set(phase_buckets), set(ACTION_SEQUENCE))
-                    for labels in phase_buckets.values():
-                        self.assertEqual(set(labels), {"known", "novel"})
-                        self.assertEqual(labels["known"]["count"], 80)
-                        self.assertEqual(labels["novel"]["count"], 80)
+                    for phase, action_buckets in phase_buckets.items():
+                        expected_label = "novel" if phase.startswith("novel_") else "known"
+                        for labels in action_buckets.values():
+                            self.assertEqual(set(labels), {expected_label})
+                            self.assertEqual(labels[expected_label]["count"], 80)
 
     def test_crossed_signature_mechanics_grid_reports_pair_and_profile_metrics(self):
         scenarios = CROSSED_COLD_START_EVALUATION_SCENARIOS
