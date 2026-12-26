@@ -123,8 +123,8 @@ class V3StageCMultimodalNoiseDecompositionTests(unittest.TestCase):
                          low["sample_processed_prior_std_count"])
         self.assertEqual(high["sample_processed_prior_std_at_floor_count"],
                          high["sample_processed_prior_std_count"])
-        self.assertEqual(low["sample_processed_cluster_count"], 4)
-        self.assertEqual(high["sample_processed_cluster_count"], 4)
+        self.assertEqual(low["mean_sample_processed_cluster_count"], 4)
+        self.assertEqual(high["mean_sample_processed_cluster_count"], 4)
         self.assertFalse(report["sensor_replicates_advance_world"])
         self.assertFalse(report["hidden_labels_passed_to_variance_estimator"])
         self.assertFalse(report["production_predictor_modified"])
