@@ -872,7 +872,7 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                 model.novelty_sigma_threshold = 1.0
                 prepared_models.append((noise, family_id, model))
 
-        with patch.object(OnlineTransitionModel, "update", new=spy_update):
+        with patch.object(_MultiModalHierarchicalModel, "update", new=spy_update):
             for noise, family_id, model in prepared_models:
                 family_scenarios = [
                     item for item in MATCHED_SIGNATURE_STATEFUL_EVALUATION_SCENARIOS
