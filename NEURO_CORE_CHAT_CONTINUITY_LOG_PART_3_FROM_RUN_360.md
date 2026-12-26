@@ -1974,3 +1974,14 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
 - Защитные проверки в Run #704: PPO candidate compile прошёл; `SELF_REPAIR_MAIN_WRITE_GUARD_PASSED` и `GYMNASIUM_ENVIRONMENT_CHECK_PASSED_FOR_DEFAULT_META_AND_HELD_OUT_TASKS` подтверждены. Все PPO/Reptile/training/benchmark jobs **SKIPPED**; marker фиксирует `training_or_optimizer_steps=0`, `production_predictor_modified=false`, `thresholds_modified=false`, `checkpoint_modified=false`, `hidden_labels_used_by_gate=false`, `replicate_reads_advance_world=false`.
 - Никаких production predictor/threshold/checkpoint, Main/Production или recovery-state изменений не делалось. OJ-116 считается подтверждённым только по Run #704, не по Run #703.
 - Следующий шаг: read-only аудит математической постановки и устойчивости FPR/recall trade-off на других noise levels, latent spreads и разделённых held-out seeds/scenarios; отдельно проверить, как выбирать operating point без подглядывания в hidden labels. Не менять production gate и не запускать обучение/оптимизаторы.
+
+
+### Запись OJ-118 — held-out calibration audit для noise-aware novelty gate (CI pending)
+
+- По результатам OJ-117 следующий вопрос — не просто оценка noise std, а выбор рабочего порога без подглядывания в novelty labels. Добавлен отдельный evaluator-only test `experiments/embodied-agent/test_v3_stage_c_noise_gate_calibration.py`.
+- Эксперимент сравнивает три стратегии: текущий порог от low-noise training prior; параметрический порог из оценки latent spread + replicated sensor noise; empirical quantile gate, где порог вычисляется по отдельной calibration выборке стабильных known-reference transitions, а качество измеряется на независимой held-out evaluation выборке.
+- Матрица: 12 seeds, evaluation noise std 0.005/0.02/0.04/0.08, novelty offsets 0.10/0.14/0.20, по 64 training, 64 calibration и 64 evaluation transitions на mode, 12 repeated reads на calibration transition. Calibration/evaluation splits disjoint; hidden evaluation labels не передаются gate. Проверяются FPR и novelty recall отдельно.
+- Test commit **d5be9a265230f08882ccef414048e044519a99f0c7267754aa38930ef71de018**; CI wiring commit **fe77716f9b015c66df900fa115277fa6d3962528ae80e92cf17f102d522c4701** на `feature/core-evolution`.
+- Run **#705** / workflow **51962152041** поставлен в очередь. Результаты OJ-118 не подтверждены до появления test marker и успешного завершения job. Не делать вывод о целевом FPR по самому факту запуска.
+- Инварианты: production predictor/thresholds/checkpoints не меняются; optimizer/training steps = 0; Main/Production и recovery state не затрагиваются. Все PPO/Reptile/training jobs должны оставаться SKIPPED.
+- Следующий шаг: дождаться Run #705, разобрать JSON marker `STAGE_C_NOISE_GATE_HELDOUT_CALIBRATION`; проверить полный test count, compile, write guard и environment checker. При сбое диагностировать конкретную причину, не ослаблять assertions механически.
