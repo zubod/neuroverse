@@ -963,13 +963,15 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
             return result
 
         configurations = [
-            (provenance_aware, absolute_threshold)
+            (training_noise, provenance_aware, absolute_threshold)
+            for training_noise in (0.005, 0.04)
             for provenance_aware in (False, True)
             for absolute_threshold in (0.02, 0.05, 0.10)
         ]
         with patch.object(_MultiModalHierarchicalModel, "update", new=spy_update):
-            for provenance_aware, absolute_threshold in configurations:
+            for training_noise, provenance_aware, absolute_threshold in configurations:
                 config_key = (
+                    f"train_noise={training_noise:.3f};"
                     f"provenance={int(provenance_aware)};"
                     f"absolute={absolute_threshold:.2f}"
                 )
@@ -978,7 +980,7 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                         for family_id in ("family-a", "family-b"):
                             # Fresh model per independent seed/noise/family/configuration.
                             model = _train_multimodal_model(
-                                0.005,
+                                training_noise,
                                 seed=2991,
                                 provenance_aware=provenance_aware,
                             )
@@ -1070,14 +1072,14 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
             "trial_metrics": report,
             "interaction_gate_metrics": gate_report,
         }, sort_keys=True))
-        self.assertEqual(len(trial_results), 6 * 2 * 5 * 2 * 8)
+        self.assertEqual(len(trial_results), 12 * 2 * 5 * 2 * 8)
         self.assertEqual(set(report), {
-            "provenance=0;absolute=0.02",
-            "provenance=0;absolute=0.05",
-            "provenance=0;absolute=0.10",
-            "provenance=1;absolute=0.02",
-            "provenance=1;absolute=0.05",
-            "provenance=1;absolute=0.10",
+            f"train_noise={training_noise:.3f};"
+            f"provenance={int(provenance_aware)};"
+            f"absolute={absolute_threshold:.2f}"
+            for training_noise in (0.005, 0.04)
+            for provenance_aware in (False, True)
+            for absolute_threshold in (0.02, 0.05, 0.10)
         })
         for noise_buckets in report.values():
             self.assertEqual(set(noise_buckets), {"0.005", "0.040"})
