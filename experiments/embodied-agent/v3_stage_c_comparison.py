@@ -106,7 +106,17 @@ def _run_trial(
     noise_std: float,
     calibrated_uncertainty_by_action: dict[tuple[str, str], float] | None = None,
     copy_trained_online: bool = True,
+    capture_interaction_trace: bool = False,
+    standard_noise_draws: tuple[float, ...] | None = None,
+    stop_on_novelty: bool = True,
 ) -> dict:
+    if not isinstance(capture_interaction_trace, bool) or not isinstance(stop_on_novelty, bool):
+        raise ValueError("trace and stop controls must be booleans")
+    if standard_noise_draws is not None:
+        standard_noise_draws = tuple(float(value) for value in standard_noise_draws)
+        if (len(standard_noise_draws) < len(ACTION_SEQUENCE)
+                or any(not math.isfinite(value) for value in standard_noise_draws)):
+            raise ValueError("standard_noise_draws must contain finite values for every action")
     world = _build_world(scenario)
     rng = random.Random(seed)
     online = (
@@ -134,13 +144,15 @@ def _run_trial(
     actions = []
     energy_cost = 0.0
     novelty_detected = False
+    first_novelty_detection_step = None
+    interaction_trace = []
     mode_distance_sum = 0.0
     mode_diagnostic_count = 0
     prediction_prior_source_counts = {}
     prediction_cluster_provenance_counts = {}
     prediction_selected_cluster_counts = {}
 
-    for token in ACTION_SEQUENCE:
+    for action_index, token in enumerate(ACTION_SEQUENCE):
         before = world.observation()
         action = _action_for(world, token)
         if action is None:
@@ -161,7 +173,11 @@ def _run_trial(
 
         result = world.step(action)
         actual_delta = float(result.outcome["energy_delta"])
-        noisy_delta = actual_delta + rng.gauss(0.0, noise_std)
+        noise_delta = (
+            float(standard_noise_draws[action_index]) * noise_std
+            if standard_noise_draws is not None else rng.gauss(0.0, noise_std)
+        )
+        noisy_delta = actual_delta + noise_delta
         measured = dict(result.outcome)
         measured["energy_delta"] = noisy_delta
         errors.append(abs(noisy_delta - predicted_delta))
@@ -173,6 +189,7 @@ def _run_trial(
         energy_cost += max(0.0, -actual_delta)
         actions.append(token)
 
+        update = None
         if online is not None:
             update = online.update(before, action, result.observation, measured)
             if isinstance(update, dict) and "mode_distance" in update:
@@ -210,16 +227,49 @@ def _run_trial(
                 abs(error) > 0.10 and abs(error) / max(uncertainty, 1e-9) > 3.0
             )
 
-        if novelty_detected:
-            break
+        detected_now = bool(novelty_detected)
+        if detected_now and first_novelty_detection_step is None:
+            first_novelty_detection_step = len(actions)
+        if capture_interaction_trace:
+            diagnostics = (
+                dict(getattr(online, "_last_prediction_diagnostics", {}))
+                if online is not None else {}
+            )
+            interaction_trace.append({
+                "action": token,
+                "actual_delta": actual_delta,
+                "measured_delta": noisy_delta,
+                "noise_delta": noise_delta,
+                "predicted_delta": predicted_delta,
+                "prediction_uncertainty": uncertainty,
+                "residual": noisy_delta - predicted_delta,
+                "absolute_residual": abs(noisy_delta - predicted_delta),
+                "mode_distance": update.get("mode_distance") if isinstance(update, dict) else None,
+                "mode_threshold": update.get("mode_threshold") if isinstance(update, dict) else None,
+                "mode_gate": (
+                    bool(update.get("mode_distance", 0.0) > update.get("mode_threshold", 0.0))
+                    if isinstance(update, dict) and "mode_distance" in update else None
+                ),
+                "affordance_prediction_error": (
+                    update.get("affordance_prediction_error")
+                    if isinstance(update, dict) else None
+                ),
+                "novelty_detected": detected_now,
+                "prediction_prior_source": diagnostics.get("prediction_prior_source"),
+            })
+        if detected_now:
+            novelty_detected = True
+            if stop_on_novelty:
+                break
 
     return {
         "scenario_id": scenario.scenario_id,
         "seed": seed,
         "actions": list(actions),
+        "interaction_trace": interaction_trace,
         "expected_novelty": scenario.expected_novelty,
-        "novelty_detected": novelty_detected,
-        "novelty_detection_step": len(actions) if novelty_detected else None,
+        "novelty_detected": first_novelty_detection_step is not None,
+        "novelty_detection_step": first_novelty_detection_step,
         "interactions": len(actions),
         "stopped_after_novelty": novelty_detected and len(actions) < len(ACTION_SEQUENCE),
         # Opportunity cost only: how many planned interactions were not executed.
