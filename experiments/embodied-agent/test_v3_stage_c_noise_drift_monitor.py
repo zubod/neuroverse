@@ -1343,14 +1343,14 @@ def run_adaptive_mad_qn_out_of_family_audit():
                 )
 
                 def sample(rng, std):
-                    return tuple(
-                        tuple(
-                            (latent := rng.gauss(0.0, 0.025))
-                            + noise(rng, family, std)
+                    groups = []
+                    for _ in range(transitions):
+                        latent = rng.gauss(0.0, 0.025)
+                        groups.append(tuple(
+                            latent + noise(rng, family, std)
                             for _ in range(8)
-                        )
-                        for _ in range(transitions)
-                    )
+                        ))
+                    return tuple(groups)
 
                 selector_rng = random.Random(base + 101)
                 selector_windows = [
