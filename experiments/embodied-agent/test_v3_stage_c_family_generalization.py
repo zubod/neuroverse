@@ -950,6 +950,7 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
             result = original_update(model, before, action, after, measured_outcome)
             captured.append({
                 "configuration": active["configuration"],
+                "noise": active["noise"],
                 "phase": active["phase"],
                 "action": model._action_token(action),
                 "mode_distance": float(result.get("mode_distance", 0.0)),
@@ -992,6 +993,7 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                                     scenario.scenario_id
                                 ]
                                 active["configuration"] = config_key
+                                active["noise"] = noise
                                 active["phase"] = phase
                                 trial = _run_trial(
                                     "multimodal_transition",
@@ -1003,6 +1005,7 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                                 )
                                 trial_results.append({
                                     "configuration": config_key,
+                                    "noise": noise,
                                     "phase": phase,
                                     "expected_novelty": scenario.expected_novelty,
                                     "novelty_detected": bool(trial["novelty_detected"]),
@@ -1010,7 +1013,10 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
 
         report = {}
         for row in trial_results:
+            noise_key = f"{row['noise']:.3f}"
             bucket = report.setdefault(row["configuration"], {}).setdefault(
+                noise_key, {},
+            ).setdefault(
                 row["phase"],
                 {"known": 0, "known_false_positive": 0, "novel": 0, "novel_detected": 0},
             )
@@ -1021,20 +1027,24 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
                 bucket["known"] += 1
                 bucket["known_false_positive"] += int(row["novelty_detected"])
 
-        for configuration, phases in report.items():
-            for phase, bucket in phases.items():
-                bucket["false_positive_rate"] = (
-                    bucket["known_false_positive"] / bucket["known"]
-                    if bucket["known"] else None
-                )
-                bucket["novelty_recall"] = (
-                    bucket["novel_detected"] / bucket["novel"]
-                    if bucket["novel"] else None
-                )
+        for configuration, noise_buckets in report.items():
+            for noise_key, phases in noise_buckets.items():
+                for phase, bucket in phases.items():
+                    bucket["false_positive_rate"] = (
+                        bucket["known_false_positive"] / bucket["known"]
+                        if bucket["known"] else None
+                    )
+                    bucket["novelty_recall"] = (
+                        bucket["novel_detected"] / bucket["novel"]
+                        if bucket["novel"] else None
+                    )
 
         gate_summary = {}
         for row in captured:
-            key = (row["configuration"], row["phase"], row["action"])
+            key = (
+                row["configuration"], f"{row['noise']:.3f}",
+                row["phase"], row["action"],
+            )
             bucket = gate_summary.setdefault(key, {
                 "count": 0, "mode_gate_count": 0,
                 "mode_distance_sum": 0.0, "mode_threshold_sum": 0.0,
@@ -1045,9 +1055,11 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
             bucket["mode_threshold_sum"] += row["mode_threshold"]
 
         gate_report = {}
-        for (configuration, phase, action), bucket in sorted(gate_summary.items()):
+        for (configuration, noise_key, phase, action), bucket in sorted(gate_summary.items()):
             count = bucket["count"]
-            gate_report.setdefault(configuration, {}).setdefault(phase, {})[action] = {
+            gate_report.setdefault(configuration, {}).setdefault(
+                noise_key, {},
+            ).setdefault(phase, {})[action] = {
                 "count": count,
                 "mode_gate_rate": bucket["mode_gate_count"] / count,
                 "mean_mode_distance": bucket["mode_distance_sum"] / count,
@@ -1067,12 +1079,14 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
             "provenance=1;absolute=0.05",
             "provenance=1;absolute=0.10",
         })
-        for phases in report.values():
-            for phase, bucket in phases.items():
-                expected_count = "known" if phase.startswith("known_") else "novel"
-                other_count = "novel" if expected_count == "known" else "known"
-                self.assertEqual(bucket[expected_count], 40, (phase, bucket))
-                self.assertEqual(bucket[other_count], 0, (phase, bucket))
+        for noise_buckets in report.values():
+            self.assertEqual(set(noise_buckets), {"0.005", "0.040"})
+            for phases in noise_buckets.values():
+                for phase, bucket in phases.items():
+                    expected_count = "known" if phase.startswith("known_") else "novel"
+                    other_count = "novel" if expected_count == "known" else "known"
+                    self.assertEqual(bucket[expected_count], 20, (phase, bucket))
+                    self.assertEqual(bucket[other_count], 0, (phase, bucket))
         self.assertTrue(all(bucket["count"] > 0 for bucket in gate_summary.values()))
 
     def test_crossed_signature_mechanics_grid_reports_pair_and_profile_metrics(self):
