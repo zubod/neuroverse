@@ -1671,3 +1671,23 @@ Values below are for the Stage C `online_transition` model, 30 trials per noise 
   - novelty-tolerance correction to scenario profiles: `330fb46247598347ef68b52a548e82a184406f8f3c254f4fe7f99db2181794c7` (current feature branch head at journal time).
 - CI workflows triggered for successive commits: Run #670 ID `51882791499` (old scenario commit), Run #671 ID `51882814371` (test commit before profile correction), and latest Run #672 ID `51882837211` on corrected head `330fb46247598347ef68b52a548e82a184406f8f3c254f4fe7f99db2181794c7`. Latest Run #672 is the acceptance target; older runs are superseded by latest head.
 - Next: wait for Run #672 Environment tests; if failure, inspect exact traceback and adjust evaluator/test only. If pass, parse `STAGE_C_MATCHED_SIGNATURE_STATEFUL_SWEEP=`, verify all 20,480 trials, `signature_local` prior usage, FPR/recall/MAE by method/phase/signature, and update journal. No PPO/training/optimizer/checkpoint execution; no production predictor or Main/Production changes.
+
+
+### Запись OJ-093 — matched-signature sweep принят; signature-local prior не решает novelty recall
+
+- Embodied Agent Run #672, workflow ID **51882837211**, acceptance head `330fb46247598347ef68b52a548e82a184406f8f3c254f4fe7f99db2181794c7`, Environment tests job **160406009263**: SUCCESS.
+- Полный unit suite: **159 tests, 238.684s, OK**. PPO v2 candidate scripts compile, self-repair main-write guard и Gymnasium environment checker — SUCCESS. Все условные PPO/Reptile/training/benchmark jobs SKIPPED (ожидаемо); training/optimizer не запускались.
+- Marker `STAGE_C_MATCHED_SIGNATURE_STATEFUL_SWEEP=` получен и JSON parsed. Grid подтверждён: 16 scenarios (8 known / 8 novel) × 5 replications × 8 episodes × 2 noise × 2 thresholds × 8 methods = **20,480 trials**; 640 trials на method/noise/threshold cell (320 known + 320 novel). Две обучающие сигнатуры реально совпадают: amber/rough и blue/smooth. `hidden_family_labels_used_by_learner=false`, `expected_novelty_labels_used_by_learner=false`, `production_predictor_modified=false`.
+- Multimodal diagnostic counts: примерно 1,851–1,880 prior decisions на cell; signature-local prior доминирует (1,821–1,850), с малым fallback (30). Значит matched-signature тест действительно проверил локальный prior, а не только action-pooled fallback.
+- Equal-weight means across 4 noise/threshold cells:
+  - `multimodal_transition`: FPR **0.00625**, novelty recall **0.096875**, MAE **0.121494**.
+  - `multimodal_nearest_prediction`: FPR **0.00625**, recall **0.096875**, MAE **0.118946**.
+  - `multimodal_provenance_transition`: FPR **0.009375**, recall **0.1375**, MAE **0.115977**.
+  - `hierarchical_shrinkage_1`: FPR **0.288281**, recall **0.750000**, MAE около **0.120372**.
+  - `hierarchical_shrinkage_4`: FPR **0.261719**, recall **0.763281**, MAE около **0.123096**.
+  - `hierarchical_shrinkage_8`: FPR **0.237500**, recall **0.775781**, MAE **0.125265**.
+  - `online_transition`: FPR **0.289844**, recall **0.746094**, MAE **0.119091**.
+  - `action_fallback_transition`: FPR **0.289844**, recall **0.746094**, MAE **0.119342**.
+- Interpretation: signature-local multimodal prior gives a very conservative detector: near-zero FPR, but only ~9.7% recall (provenance-aware ~13.8%). Hierarchical methods retain substantially higher recall (~75–77.6%) at much higher FPR (~23.8–28.8%). At threshold 1.4 the multimodal recall is only 13.1–18.4%; hierarchical recall is 53.4–59.1% with FPR 4.1–15.0%. The provenance-aware variant improves recall and MAE versus multimodal control but increases FPR slightly; it does not close the gap to hierarchical methods. This confirms a real precision/recall calibration problem, not a missing-signature-only issue.
+- Next evaluator-only investigation: isolate *why* signature-local prediction suppresses novelty flags. Inspect the detector's exact residual/uncertainty calculation and compare (a) pre-update predictive residual, (b) predictive interval width/coverage, and (c) novelty decision threshold, with diagnostics stratified by known_pre/known_post/novel_a/novel_b and signature. Prefer a small deterministic diagnostic harness with no changes to production predictor; test whether wide/overconfident intervals or update timing masks novelty. Add unit tests for metric accounting and verify no hidden labels reach learner. Do not select a production threshold from this synthetic sweep.
+- No PPO, Reptile, training, optimizer, checkpoint promotion, production predictor, Main/Production, or recovery checkpoint changes.
