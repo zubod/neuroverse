@@ -938,6 +938,141 @@ class StageCFamilyGeneralizationTests(unittest.TestCase):
             for phase_values in result.values() for values in phase_values.values()
         ))
 
+    def test_matched_signature_provenance_and_absolute_gate_sweep(self):
+        """Compare pooled vs signature-matched priors across absolute novelty floors."""
+        captured = []
+        trial_results = []
+        active = {"phase": None}
+
+        original_update = _MultiModalHierarchicalModel.update
+
+        def spy_update(model, before, action, after, measured_outcome=None):
+            result = original_update(model, before, action, after, measured_outcome)
+            captured.append({
+                "configuration": active["configuration"],
+                "phase": active["phase"],
+                "action": model._action_token(action),
+                "mode_distance": float(result.get("mode_distance", 0.0)),
+                "mode_threshold": float(result.get("mode_threshold", 0.0)),
+                "mode_gate": bool(
+                    float(result.get("mode_distance", 0.0))
+                    > float(result.get("mode_threshold", 0.0))
+                ),
+            })
+            return result
+
+        configurations = [
+            (provenance_aware, absolute_threshold)
+            for provenance_aware in (False, True)
+            for absolute_threshold in (0.02, 0.05, 0.10)
+        ]
+        with patch.object(_MultiModalHierarchicalModel, "update", new=spy_update):
+            for provenance_aware, absolute_threshold in configurations:
+                config_key = (
+                    f"provenance={int(provenance_aware)};"
+                    f"absolute={absolute_threshold:.2f}"
+                )
+                for noise in (0.005, 0.04):
+                    for seed in (11, 23, 37, 53, 71):
+                        for family_id in ("family-a", "family-b"):
+                            # Fresh model per independent seed/noise/family/configuration.
+                            model = _train_multimodal_model(
+                                0.005,
+                                seed=2991,
+                                provenance_aware=provenance_aware,
+                            )
+                            model.novelty_absolute_threshold = absolute_threshold
+                            model.novelty_sigma_threshold = 1.0
+                            family_scenarios = [
+                                item for item in MATCHED_SIGNATURE_STATEFUL_EVALUATION_SCENARIOS
+                                if item.family_id == family_id
+                            ]
+                            for scenario in family_scenarios:
+                                phase = MATCHED_SIGNATURE_STATEFUL_PHASE_BY_SCENARIO_ID[
+                                    scenario.scenario_id
+                                ]
+                                active["configuration"] = config_key
+                                active["phase"] = phase
+                                trial = _run_trial(
+                                    "multimodal_transition",
+                                    scenario,
+                                    seed=seed,
+                                    trained_online=model,
+                                    noise_std=noise,
+                                    copy_trained_online=False,
+                                )
+                                trial_results.append({
+                                    "configuration": config_key,
+                                    "phase": phase,
+                                    "expected_novelty": scenario.expected_novelty,
+                                    "novelty_detected": bool(trial["novelty_detected"]),
+                                })
+
+        report = {}
+        for row in trial_results:
+            bucket = report.setdefault(row["configuration"], {}).setdefault(
+                row["phase"],
+                {"known": 0, "known_false_positive": 0, "novel": 0, "novel_detected": 0},
+            )
+            if row["expected_novelty"]:
+                bucket["novel"] += 1
+                bucket["novel_detected"] += int(row["novelty_detected"])
+            else:
+                bucket["known"] += 1
+                bucket["known_false_positive"] += int(row["novelty_detected"])
+
+        for configuration, phases in report.items():
+            for phase, bucket in phases.items():
+                bucket["false_positive_rate"] = (
+                    bucket["known_false_positive"] / bucket["known"]
+                    if bucket["known"] else None
+                )
+                bucket["novelty_recall"] = (
+                    bucket["novel_detected"] / bucket["novel"]
+                    if bucket["novel"] else None
+                )
+
+        gate_summary = {}
+        for row in captured:
+            key = (row["configuration"], row["phase"], row["action"])
+            bucket = gate_summary.setdefault(key, {
+                "count": 0, "mode_gate_count": 0,
+                "mode_distance_sum": 0.0, "mode_threshold_sum": 0.0,
+            })
+            bucket["count"] += 1
+            bucket["mode_gate_count"] += int(row["mode_gate"])
+            bucket["mode_distance_sum"] += row["mode_distance"]
+            bucket["mode_threshold_sum"] += row["mode_threshold"]
+
+        gate_report = {}
+        for (configuration, phase, action), bucket in sorted(gate_summary.items()):
+            count = bucket["count"]
+            gate_report.setdefault(configuration, {}).setdefault(phase, {})[action] = {
+                "count": count,
+                "mode_gate_rate": bucket["mode_gate_count"] / count,
+                "mean_mode_distance": bucket["mode_distance_sum"] / count,
+                "mean_mode_threshold": bucket["mode_threshold_sum"] / count,
+            }
+
+        print("STAGE_C_MATCHED_SIGNATURE_PROVENANCE_ABSOLUTE_GATE_SWEEP=" + json.dumps({
+            "trial_metrics": report,
+            "interaction_gate_metrics": gate_report,
+        }, sort_keys=True))
+        self.assertEqual(len(trial_results), 6 * 2 * 5 * 2 * 4)
+        self.assertEqual(set(report), {
+            "provenance=0;absolute=0.02",
+            "provenance=0;absolute=0.05",
+            "provenance=0;absolute=0.10",
+            "provenance=1;absolute=0.02",
+            "provenance=1;absolute=0.05",
+            "provenance=1;absolute=0.10",
+        })
+        self.assertTrue(all(
+            bucket["known"] == 10 and bucket["novel"] == 10
+            for phases in report.values() for bucket in phases.values()
+        ))
+        self.assertTrue(all(bucket["count"] > 0 for bucket in gate_summary.values()))
+
     def test_crossed_signature_mechanics_grid_reports_pair_and_profile_metrics(self):
         scenarios = CROSSED_COLD_START_EVALUATION_SCENARIOS
         self.assertEqual(len(CROSSED_COLD_START_SIGNATURE_MECHANIC_PAIRS), 12)
